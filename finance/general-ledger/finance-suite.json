@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "xpert-assistant-suite@1",
+  "key": "xpert-finance",
+  "plugin": {
+    "name": "@xpert-ai/plugin-finance"
+  },
+  "roles": [
+    {
+      "key": "accountant",
+      "name": "finance-accountant",
+      "templateKey": "finance-accountant",
+      "title": "林溪 · 总账会计",
+      "primaryAgentKey": "Agent_FinanceAccountant"
+    },
+    {
+      "key": "reviewer",
+      "name": "finance-reviewer",
+      "templateKey": "finance-reviewer",
+      "title": "顾言 · 复核会计",
+      "primaryAgentKey": "Agent_FinanceReviewer"
+    },
+    {
+      "key": "analyst",
+      "name": "finance-analyst",
+      "templateKey": "finance-analyst",
+      "title": "程澄 · 财务分析师",
+      "primaryAgentKey": "Agent_FinanceAnalyst"
+    }
+  ],
+  "orchestrator": {
+    "key": "finance",
+    "templateKey": "finance-director",
+    "name": "finance-director",
+    "title": "沈知衡 · 财务负责人",
+    "primaryAgentKey": "Agent_FinanceDirector",
+    "externalRoleKeys": []
+  }
+}

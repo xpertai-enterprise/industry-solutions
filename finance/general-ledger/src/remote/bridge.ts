@@ -1,0 +1,351 @@
+import type {
+  AssistantComposerAppendReferencesPayload,
+  AssistantComposerReference,
+  XpertRemoteComponentInvokeClientCommandRequest,
+  ASSISTANT_COMPOSER_APPEND_REFERENCES_COMMAND
+} from '@xpert-ai/contracts'
+import type { QuoteRequest } from '../domain/reference'
+import { installShadcnThemeVars } from '@xpert-ai/shadcn-ui/theme'
+import type { Book, Command } from '../domain/types.js'
+import {
+  SIMULATION,
+  workbenchLocale,
+  type PlatformSession,
+  type SessionDescriptor,
+  type WorkbenchLocale
+} from '../lib/session.js'
+
+const protocol = { channel: 'xpertai.remote_component', protocolVersion: 1 } as const
+interface HostStyle {
+  mode?: 'light' | 'dark'
+  density?: 'compact' | 'default'
+  tokens?: Record<string, string>
+}
+interface HostContext {
+  locale?: string
+  theme?: HostStyle
+  debug?: { enabled?: boolean }
+  scopeRevision?: number
+}
+type CreateBookInput = { company: string; name: string; sample: boolean; entityId?: string; preset?: boolean }
+type RunInput = {
+  entityId: string
+  bookId: string
+  expectedRevision: number
+  periodId: string
+  command: Command
+  locale: WorkbenchLocale
+}
+type WriteRequest = { actionKey: 'createBook'; input: CreateBookInput } | { actionKey: 'runCommand'; input: RunInput }
+type Receipt = { ok: true; book: Book; message: string } | { ok: false; code: string; message: string }
+export type PolicyForm={bookId:string;types:string[];mode:'group'|'inbox'|'digest'|'immediate';dailyLimit:number;quietStart:number;quietEnd:number;windowMinutes:number}
+export type SubscriptionRow=Omit<PolicyForm,'bookId'>&{sourceBindingRef:string;generation:number;enabled:boolean}
+export interface PlatformClient {
+  subscriptions:(bookId:string)=>Promise<SubscriptionRow[]>
+  manage:(form:PolicyForm|SubscriptionRow,label:string)=>Promise<boolean>
+  member?: PlatformSession['member']
+  selection?: PlatformSession['selection']
+  books: Book[]
+  quote: (input: QuoteRequest, current: () => boolean) => Promise<'added' | 'stale' | 'unknown'>
+  write: (request: WriteRequest) => Promise<Receipt>
+  reload: () => void
+}
+interface HostMessage extends HostContext {
+  initialQuery?: { selectionId?: string }
+  channel: string
+  protocolVersion: number
+  instanceId: string
+  type: 'init' | 'data' | 'actionResult' | 'clientCommandResult' | 'error'
+  requestId?: string
+  data?: { item?: PlatformSession }
+  result?: { success: boolean; message?: string; data?: Receipt | {sourceBindingRef:string} | {subscriptions:SubscriptionRow[]} | { reference: AssistantComposerReference | null } }
+  message?: string
+}
+
+declare global {
+  interface Window {
+    XpertRemoteUI: { applyTheme(theme: HostStyle): void }
+    /** Supplied only by the standalone HTML launcher. */
+    financePreview?: HostContext & { item: SessionDescriptor }
+  }
+}
+
+const labels = {
+  'zh-CN': {
+    loading: '正在打开 Xpert Finance…',
+    error: '无法读取演练账簿，请重新加载。',
+    uncertain: '写入结果待核对。请重新读取账簿，核对后再操作。'
+  },
+  'en-US': {
+    loading: 'Opening Xpert Finance…',
+    error: 'Unable to load your practice books. Please reload.',
+    uncertain: 'Write result unconfirmed. Reload and check the book before continuing.'
+  }
+} as const
+
+interface SessionRender {
+  locale: WorkbenchLocale
+  scope: string
+  status?: string
+  platform?: PlatformClient
+  retry?: () => void
+}
+
+function installContext(context: HostContext) {
+  const locale = workbenchLocale(context.locale)
+  document.documentElement.lang = locale
+  // Each init can change just the mode. Supply missing colors so the last mode's
+  // inline tokens do not leak into this one. The host's explicit values win.
+  const theme = context.theme ?? {}
+  const palette =
+    theme.mode === 'dark'
+      ? {
+          colorBackground: '#121c24',
+          colorCard: '#18252f',
+          colorForeground: '#e3edf4',
+          colorCardForeground: '#e3edf4',
+          colorMuted: '#22323e',
+          colorMutedForeground: '#a4bbc9',
+          colorBorder: '#334956',
+          colorInput: '#3a5361',
+          colorPrimary: '#65d9c7',
+          colorPrimaryForeground: '#0c2726',
+          colorDestructive: '#ff8885'
+        }
+      : {
+          colorBackground: '#ffffff',
+          colorCard: '#ffffff',
+          colorForeground: '#182c39',
+          colorCardForeground: '#182c39',
+          colorMuted: '#f3f6f8',
+          colorMutedForeground: '#607684',
+          colorBorder: '#dce5ea',
+          colorInput: '#dce5ea',
+          colorPrimary: '#08796f',
+          colorPrimaryForeground: '#ffffff',
+          colorDestructive: '#c43434'
+        }
+  window.XpertRemoteUI.applyTheme({ ...theme, tokens: { ...palette, ...theme.tokens } })
+  installShadcnThemeVars({ density: context.theme?.density ?? 'default' })
+  if (context.debug?.enabled === true) console.debug('[finance] host context initialized', { locale })
+  return locale
+}
+
+function validSession(item?: SessionDescriptor) {
+  return (
+    item?.mode === SIMULATION.mode && item.persistence === SIMULATION.persistence && item.version === SIMULATION.version
+  )
+}
+
+function validBook(book?: Book): book is Book {
+  return (
+    !!book &&
+    !!book.id &&
+    !!book.entityId &&
+    Number.isSafeInteger(book.revision) &&
+    Array.isArray(book.accounts) &&
+    Array.isArray(book.opening) &&
+    Array.isArray(book.logs) &&
+    Array.isArray(book.periods) &&
+    book.periods.length > 0 &&
+    book.periods.every((p) => !!p?.id && Array.isArray(p.sources) && Array.isArray(p.vouchers))
+  )
+}
+
+function newId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('')
+}
+
+/** Each frame is bound to one host scope at a time. Never fall back to the offline ledger on host errors. */
+export function startSession(render: (state: SessionRender) => void) {
+  const preview = window.financePreview
+  if (preview) {
+    const locale = installContext(preview)
+    render({ locale, scope: 'standalone', status: validSession(preview.item) ? undefined : labels[locale].error })
+    return
+  }
+
+  type Scope = Pick<HostMessage, 'instanceId' | 'scopeRevision'>
+  type Request =
+    | { type: 'requestData'; query: { selectionId?: string } }
+    | ({ type: 'executeAction' } & (WriteRequest | {actionKey:'listSubscriptions';input:{bookId:string}}|{actionKey:'prepareSubscription';input:PolicyForm}| { actionKey: 'quote'; input: QuoteRequest }))
+    | Omit<XpertRemoteComponentInvokeClientCommandRequest, 'requestId'>
+  let requested: string | undefined
+  let current: Scope | undefined
+  let locale: WorkbenchLocale = workbenchLocale(document.documentElement.lang)
+  let platform: PlatformClient | undefined
+  let loading = false
+  const pending = new Map<string, { expect: HostMessage['type']; resolve: (message?: HostMessage) => void }>()
+
+  function request(scope: Scope, body: Request): Promise<HostMessage | undefined> {
+    if (scope !== current) return Promise.resolve(undefined)
+    const requestId = newId()
+    const expect =
+      body.type === 'requestData'
+        ? 'data'
+        : body.type === 'invokeClientCommand'
+          ? 'clientCommandResult'
+          : 'actionResult'
+    return new Promise((resolve) => {
+      const done = (reply?: HostMessage) => {
+        window.clearTimeout(timer)
+        pending.delete(requestId)
+        resolve(reply)
+      }
+      const timer = window.setTimeout(done, body.type === 'requestData' ? 15000 : body.type==='invokeClientCommand'&&body.commandKey==='event-subscription.open'?300000:30000)
+      pending.set(requestId, { expect, resolve: done })
+      const message = body.type === 'executeAction' && body.actionKey!=='prepareSubscription' && body.actionKey!=='listSubscriptions' ? { ...body, input: { ...body.input, requestId } } : body
+      window.parent.postMessage({ ...protocol, ...scope, ...message, requestId }, '*')
+    })
+  }
+
+  function connect(scope: Scope, books: Book[]): PlatformClient {
+    return {
+      books,
+      reload: () => {
+        if (scope === current) void read(scope)
+      },
+      async subscriptions(bookId) {
+        const msg=await request(scope,{type:'executeAction',actionKey:'listSubscriptions',input:{bookId}})
+        const result=msg?.result?.data
+        if(!msg?.result?.success||!result||!('subscriptions' in result)||!Array.isArray(result.subscriptions))throw new Error('list_unavailable')
+        return result.subscriptions
+      },
+      async manage(input,label){
+        let ref:string
+        if('sourceBindingRef' in input)ref=input.sourceBindingRef
+        else {
+          const msg=await request(scope,{type:'executeAction',actionKey:'prepareSubscription',input})
+          const result=msg?.result?.data
+          if(!msg?.result?.success||!result||!('sourceBindingRef' in result))throw new Error('source_unavailable')
+          ref=result.sourceBindingRef
+        }
+        const ack=await request(scope,{type:'invokeClientCommand',commandKey:'event-subscription.open',payload:{
+          sourceBindingRef:ref,adapter:'finance',group:input.mode==='group',label
+        }})
+        return ack?.result?.success===true
+      },
+      async quote(input, stillSelected) {
+        const resolved = await request(scope, { type: 'executeAction', actionKey: 'quote', input })
+        if (scope !== current || !stillSelected()) return 'stale'
+        const data = resolved?.result?.data
+        if (!resolved?.result?.success || !data || !('reference' in data)) return 'unknown'
+        if (!data.reference || data.reference.type !== 'quote') return 'stale'
+        const payload: AssistantComposerAppendReferencesPayload = { references: [data.reference] }
+        const commandKey: typeof ASSISTANT_COMPOSER_APPEND_REFERENCES_COMMAND = 'assistant.composer.append_references'
+        const ack = await request(scope, { type: 'invokeClientCommand', commandKey, payload })
+        return ack?.result?.success === true ? 'added' : 'unknown'
+      },
+      async write(action) {
+        const reply = await request(scope, { ...action, type: 'executeAction' })
+        const result = reply?.result,
+          receipt = result?.data
+        if (result?.success === true && receipt && 'ok' in receipt) {
+          if (receipt.ok === false) return receipt
+          if (
+            receipt.ok === true &&
+            validBook(receipt.book) &&
+            (action.actionKey === 'createBook'
+              ? !action.input.entityId || receipt.book.entityId === action.input.entityId
+              : receipt.book.id === action.input.bookId &&
+                receipt.book.entityId === action.input.entityId &&
+                receipt.book.revision >= action.input.expectedRevision + 1)
+          )
+            return receipt
+        }
+        return {
+          ok: false,
+          code: 'unknown',
+          message: [reply?.message ?? result?.message, labels[locale].uncertain].filter(Boolean).join(' ')
+        }
+      }
+    }
+  }
+
+  async function read(scope: Scope) {
+    if (scope !== current || loading) return
+    loading = true
+    platform = undefined
+    const key = JSON.stringify(scope)
+    render({ locale, scope: key, status: labels[locale].loading })
+    const response = await request(scope, { type: 'requestData', query: requested ? { selectionId: requested } : {} })
+    if (scope !== current) return
+    loading = false
+    const item = response?.data?.item
+    if (
+      item?.mode !== 'platform' ||
+      item.version !== 1 ||
+      item.persistence !== 'database' ||
+      !Array.isArray(item.books) ||
+      !item.books.every(validBook)
+    ) {
+      render({ locale, scope: key, status: response?.message || labels[locale].error, retry: () => void read(scope) })
+      return
+    }
+    platform = connect(scope, item.books)
+    platform.selection = item.selection
+    platform.member = item.member
+    render({ locale, scope: key, platform })
+  }
+
+  window.addEventListener('message', (event: MessageEvent<HostMessage>) => {
+    const msg = event.data
+    if (
+      event.source !== window.parent ||
+      !msg ||
+      msg.channel !== protocol.channel ||
+      msg.protocolVersion !== protocol.protocolVersion ||
+      typeof msg.instanceId !== 'string' ||
+      !msg.instanceId
+    )
+      return
+    if (msg.type === 'init') {
+      if (
+        current &&
+        current.instanceId === msg.instanceId &&
+        current.scopeRevision !== undefined &&
+        msg.scopeRevision !== undefined &&
+        msg.scopeRevision < current.scopeRevision
+      )
+        return
+      if (!current || msg.instanceId !== current.instanceId || msg.scopeRevision !== current.scopeRevision) {
+        for (const operation of pending.values()) operation.resolve()
+        platform = undefined
+        loading = false
+        current = { instanceId: msg.instanceId, scopeRevision: msg.scopeRevision }
+      }
+      requested = msg.initialQuery?.selectionId
+      locale = installContext(msg)
+      const envelope = { ...protocol, ...current }
+      window.parent.postMessage({ ...envelope, type: 'resize', height: window.innerHeight, viewportBound: true }, '*')
+      if (platform) {
+        const client = platform
+        if (requested) {
+          const selectionId = requested
+          void request(current, { type: 'requestData', query: { selectionId } }).then((reply) => {
+            if (client !== platform || selectionId !== requested) return
+            platform = {
+              ...client,
+              selection: reply?.data?.item?.selection ?? null,
+              member: client.member === undefined ? undefined : (reply?.data?.item?.member ?? null)
+            }
+            render({ locale, scope: JSON.stringify(current), platform })
+          })
+        } else {
+          if (client.member !== undefined) platform = { ...client, member: null }
+          render({ locale, scope: JSON.stringify(current), platform })
+        }
+      } else void read(current)
+      return
+    }
+    if (!msg.requestId || !current) return
+    if (
+      msg.instanceId !== current.instanceId ||
+      (msg.scopeRevision !== undefined && msg.scopeRevision !== current.scopeRevision)
+    )
+      return
+    const operation = pending.get(msg.requestId)
+    if (operation && (msg.type === 'error' || msg.type === operation.expect)) operation.resolve(msg)
+  })
+  window.parent.postMessage({ ...protocol, type: 'ready' }, '*')
+}

@@ -85,6 +85,19 @@ Before packing a new release, keep the version in `manufacturing/bom/package.jso
 
 The archive intentionally excludes `node_modules`. During installation the platform installs the package's runtime dependencies, so the API service must be able to resolve those dependencies from its configured npm registry or cache.
 
+### Xpert Finance general ledger
+
+[General ledger](finance/general-ledger/README.md) is an AGPL-3.0 industry solution for a two-period accounting exercise. Four independent Assistants can investigate entries, review evidence and compare scenarios in a Xpert group. All examples use fictional data.
+
+Use Node.js 22.13 or later and the workspace version of pnpm. Run the accounting tests without a Xpert server:
+
+```bash
+corepack pnpm --filter @xpert-ai/plugin-finance test:ledger
+node finance/general-ledger/design/verify-case.mjs
+```
+
+For full workspace builds and plugin tests, follow the [Finance setup](finance/general-ledger/README.md#本地开发) after installation. The plugin needs a Xpert build with the ResourceCard Action Gateway. The published SDK through 3.43.1 lacks those exports. See the [domain model and ER diagrams](finance/general-ledger/design/05-domain.md) and [integration guide](finance/general-ledger/docs/integration.mdx).
+
 ### Sales reconciliation plugin
 
 `finance/sales-reconciliation` is a system-level Agentic App for SAP and Golden

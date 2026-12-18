@@ -1,0 +1,378 @@
+import { observation as resource, observationActions } from './observation-actions.js'
+import { randomUUID } from 'node:crypto'
+import { Injectable } from '@nestjs/common'
+import { InjectRepository } from '@nestjs/typeorm'
+import { In, type Repository } from 'typeorm'
+import { z } from 'zod'
+import {
+  agentEventDigest,
+  emitResourceCard,
+  parseResourceCard,
+  ResourceCardProvider,
+  type IResourceCardProvider,
+  type ResourceCardContext,
+  type ResourceCardReadRequest,
+  type ResourceCardResolution,
+  type IAgentMiddlewareContext,
+  type ConversationResourceCard
+} from '@xpert-ai/plugin-sdk'
+import { Evidence, JournalFact, Subscription, type Summary } from './activity.entity.js'
+import { FinanceLedgerEntity } from './finance-ledger.entity.js'
+import { scopeSchema, type FinanceScope } from './schemas.js'
+import type { Selection } from '../session.js'
+import type { Book } from '../../domain/types.js'
+import { PROVIDER, VIEW } from '../workbench.js'
+import { ledgerReference } from '../ledger-tools.js'
+const targetView = PROVIDER + '__' + VIEW
+import { roles, type FinanceRole } from '../roles.js'
+
+export type ReadingContext = Pick<
+  IAgentMiddlewareContext,
+  | 'tenantId'
+  | 'organizationId'
+  | 'userId'
+  | 'executionId'
+  | 'inputMessageId'
+  | 'conversationId'
+  | 'eventReceiptId'
+  | 'xpertId'
+  | 'projectId'
+>
+const fields = z.object({
+  book: z.object({ ref: z.string(), company: z.string() }),
+  period: z.string(),
+  revision: z.number(),
+  reportVersion: z.number().optional(),
+  cutoffSeq: z.number()
+})
+const amount = z.string().regex(/^-?\d+\.\d{2}$/)
+const invoice = z.object({
+  number: z.string().optional(),
+  sourceNumber: z.string().optional(),
+  ref: z.string(),
+  voucherStatus: z.string(),
+  voucherRevision: z.number(),
+  approvalMatchesContent: z.boolean(),
+  debit: amount,
+  credit: amount,
+  items: z.array(z.object({ account: z.string(), name: z.string(), debit: amount, credit: amount }))
+})
+const customer = z.object({
+  items: z.array(
+    z.object({
+      customer: z.object({ name: z.string() }),
+      opening: amount,
+      debit: amount,
+      credit: amount,
+      closing: amount,
+      sources: z.array(z.object({ number: z.string().optional() }))
+    })
+  ),
+  total: z.number(),
+  page: z.number()
+})
+const reports = z.object({
+  current: z.object({
+    coreRevenue: amount,
+    coreCost: amount,
+    admin: amount,
+    profit: amount,
+    operatingCashFlow: amount,
+    openingCash: amount,
+    closingCash: amount,
+    netCashChange: amount
+  })
+})
+const metric = z.object({ metric: z.string(), amount, column: z.string() })
+
+export function summarise(result: object, op: string): Summary[] {
+  const entry = invoice.safeParse(result)
+  if (op === 'voucher' && entry.success) {
+    const v = entry.data
+    const rows: [string, string][] = [
+      ['状态', v.voucherStatus + ' · v' + v.voucherRevision],
+      ['来源', v.sourceNumber ?? '未关联']
+    ]
+    for (const i of v.items) {
+      if (i.debit !== '0.00') rows.push(['借 · ' + i.name, i.debit])
+      if (i.credit !== '0.00') rows.push(['贷 · ' + i.name, i.credit])
+    }
+    rows.push(
+      ['借 / 贷合计', v.debit + ' / ' + v.credit],
+      ['审签', v.approvalMatchesContent ? '与凭证内容一致' : '需核实'],
+      ['银行实收', '需另核回单']
+    )
+    return [{ title: '凭证 · ' + (v.number ?? '未编号'), kind: 'voucher', voucher: v.ref, rows }]
+  }
+  const ar = customer.safeParse(result)
+  if (op === 'receivables' && ar.success) {
+    const rows: [string, string][] = []
+    for (const line of ar.data.items.slice(0, 4)) {
+      rows.push(
+        [line.customer.name, line.closing],
+        ['期初 + 新增 − 收回', line.opening + ' + ' + line.debit + ' − ' + line.credit]
+      )
+      const links = line.sources.map((s) => s.number).filter(Boolean)
+      if (links.length) rows.push(['关联凭证', links.join(' · ')])
+    }
+    rows.push(
+      ['本页展示', Math.min(4, ar.data.items.length) + ' / ' + ar.data.total + ' 户 · 第 ' + ar.data.page + ' 页'],
+      ['账期', '缺少合同到期日，无法判断逾期']
+    )
+    return [{ title: '客户应收', kind: 'receivables', rows }]
+  }
+  const r = reports.safeParse(result)
+  if (op === 'overview' && r.success) {
+    const p = r.data.current
+    return [
+      {
+        title: '利润表',
+        kind: 'profit',
+        rows: [
+          ['主营收入', p.coreRevenue],
+          ['主营成本', p.coreCost],
+          ['管理费用', p.admin],
+          ['本期利润', p.profit]
+        ]
+      },
+      {
+        title: '现金流量表',
+        kind: 'cash',
+        rows: [
+          ['期初资金', p.openingCash],
+          ['经营现金净额', p.operatingCashFlow],
+          ['资金净变动', p.netCashChange],
+          ['期末资金', p.closingCash]
+        ]
+      }
+    ]
+  }
+  const m = metric.safeParse(result)
+  if (op === 'report' && m.success) {
+    const kind = m.data.metric === 'profit' ? 'profit' : m.data.metric === 'operating' ? 'cash' : 'report'
+    const title = kind === 'profit' ? '利润表' : kind === 'cash' ? '现金流量表' : '报表项目'
+    const label = kind === 'profit' ? '净利润' : kind === 'cash' ? '经营现金净额' : m.data.metric
+    return [{ title, kind, rows: [[label + ' · ' + m.data.column, m.data.amount]] }]
+  }
+  return [{ title: op === 'scenario' ? '情景测算' : '账簿查询', kind: 'other', rows: [] }]
+}
+
+export function placeholder(id: string, revision: number): ConversationResourceCard {
+  return {
+    resource: { ...resource, id },
+    revision,
+    actions: observationActions(),
+    title: 'Xpert Finance',
+    description: '仅限有权查看的账簿使用者',
+    open: { target: 'workbench.view', viewKey: targetView, selectionId: id }
+  }
+}
+export function liveCard(e: Evidence, current: number, bookRef?: string): ConversationResourceCard {
+  const rows: [string, string][] = [
+    ...e.summary.rows,
+    ['查证人', roles[e.role].name],
+    ['查询时间', e.observed.replace('T', ' ').slice(0, 19) + ' UTC'],
+    ['账簿版本', e.revision === current ? 'v' + current : 'v' + e.revision + ' → v' + current + ' · 影响待核']
+  ]
+  const root = 'sheet'
+  const surfaceId = 'finance'
+  const ids = rows.map((_, i) => 'r' + i)
+  const components: object[] = [{ id: root, component: { Column: { children: { explicitList: ids } } } }]
+  rows.forEach(([label, value], i) => {
+    const a = 'a' + i,
+      b = 'b' + i
+    components.push(
+      { id: ids[i], component: { Row: { children: { explicitList: [a, b] } } } },
+      { id: a, component: { Text: { text: { literalString: label }, usageHint: 'caption' } } },
+      { id: b, component: { Text: { text: { literalString: value } } } }
+    )
+  })
+  const card = parseResourceCard({
+    ...placeholder(e.id, current),
+    title: e.summary.title,
+    description: e.period + ' · CNY · 查询快照' + (bookRef ? ' · 账簿 ' + bookRef : ''),
+    content: [{ kind: 'fields', fields: rows.map(([label, value]) => ({ label, value })) }],
+    presentation: {
+      kind: 'a2ui',
+      version: '0.8',
+      messages: [{ surfaceUpdate: { surfaceId, components } }, { beginRendering: { surfaceId, root } }]
+    }
+  })
+  if (!card) throw new Error('invalid_observation')
+  return card
+}
+
+@Injectable()
+@ResourceCardProvider(resource)
+export class FinanceEvidence implements IResourceCardProvider {
+  constructor(@InjectRepository(Evidence) private readonly evidence: Repository<Evidence>) {}
+  async locate(scope: FinanceScope, project: string, id: string, books: Book[]): Promise<Selection | null> {
+    if (!/^[0-9a-f-]{32,64}$/.test(id)) return null
+    const e = await this.evidence.findOneBy({ ...scopeSchema.parse(scope), id, project })
+    const book = books.find((b) => b.id === e?.bookId)
+    const period = book?.periods.find((p) => p.id === e?.period)
+    if (!e || !period || !book || e.revision > book.revision || e.summary.kind === 'other') return null
+    const kind = e.summary.kind
+    const focus =
+      kind === 'voucher'
+        ? period.vouchers.find(
+            (v) => agentEventDigest(['voucher', book.entityId, book.id, v.id]).slice(0, 16) === e.summary.voucher
+          )?.id
+        : kind === 'profit'
+          ? 'income'
+          : kind === 'cash'
+            ? 'cash'
+            : kind === 'receivables'
+              ? '1122'
+              : undefined
+    if (kind === 'voucher' && !focus) return null
+    return { bookId: book.id, period: e.period, revision: e.revision, kind, focus }
+  }
+  async versions(scope: FinanceScope, bookIds?: string[]) {
+    return this.evidence.manager.find(FinanceLedgerEntity, {
+      where: { ...scopeSchema.parse(scope), ...(bookIds ? { bookId: In(bookIds) } : {}) },
+      select: ['bookId', 'entityId', 'revision'],
+      order: { bookId: 'ASC' }
+    })
+  }
+  async trigger(scope: FinanceScope, c: ReadingContext) {
+    if (!c.eventReceiptId || !c.xpertId) return
+    const db = this.evidence.manager
+    const fact = await db.findOneBy(JournalFact, { receipt: c.eventReceiptId })
+    if (!fact) return
+    const sub = await db.findOneBy(Subscription, {
+      ...scopeSchema.parse(scope),
+      binding: fact.binding,
+      assistant: c.xpertId,
+      project: c.projectId ?? '',
+      generation: fact.event.bindingRevision,
+      enabled: true
+    })
+    if (!sub) return
+    const ledger = await db.findOneBy(FinanceLedgerEntity, { ...scope, bookId: sub.bookId })
+    const v = ledger?.book.periods
+      .find((p) => p.id === fact.snapshot.period)
+      ?.vouchers.find((v) => v.id === fact.snapshot.voucher)
+    if (!v || v.status !== 'posted') return
+    return {
+      bookId: sub.bookId,
+      period: fact.snapshot.period,
+      revision: fact.snapshot.revision,
+      type: fact.event.type,
+      voucher: v.number,
+      postingSeq: v.postingSeq
+    }
+  }
+  async record(
+    scope: FinanceScope,
+    c: ReadingContext,
+    role: FinanceRole,
+    bookId: string,
+    query: { op: string },
+    result: object,
+    config: Parameters<typeof emitResourceCard>[1]
+  ) {
+    const source = fields.parse(result)
+    const observed = new Date().toISOString()
+    const invoices = summarise(result, query.op)
+    const entries = invoices.map((summary) => {
+      const execution = c.executionId ?? '',
+        inputAnchor = c.inputMessageId ?? '',
+        conversation = c.conversationId ?? ''
+      const fingerprint = agentEventDigest({ query, source, summary })
+      const id =
+        execution && inputAnchor
+          ? agentEventDigest([scope, role, execution, inputAnchor, conversation, fingerprint])
+          : randomUUID()
+      const rows: [string, string][] = [
+        ['企业', source.book.company],
+        ...summary.rows,
+        ['过账截止', String(source.cutoffSeq)]
+      ]
+      if (source.reportVersion !== undefined) rows.push(['报表版本', String(source.reportVersion)])
+      return {
+        ...scopeSchema.parse(scope),
+        id,
+        role,
+        bookId,
+        revision: source.revision,
+        period: source.period,
+        operation: query.op,
+        execution,
+        inputAnchor,
+        conversation,
+        project: c.projectId ?? '',
+        receipt: c.eventReceiptId ?? '',
+        observed,
+        fingerprint,
+        summary: { ...summary, rows }
+      }
+    })
+    await this.evidence.createQueryBuilder().insert().into(Evidence).values(entries).orIgnore().execute()
+    let sent = 0
+    for (const entry of entries) {
+      if (!entry.conversation || !entry.execution || entry.summary.kind === 'other') continue
+      try {
+        await emitResourceCard(placeholder(entry.id, entry.revision), config)
+        sent++
+      } catch {
+        /* A read remains valid if the client disconnected. */
+      }
+    }
+    return {
+      observed,
+      role,
+      kind: query.op === 'scenario' ? 'scenario' : 'ledger_read',
+      turnBound: !!(c.inputMessageId && c.executionId),
+      cards: sent
+    }
+  }
+  async resolveMany(
+    context: ResourceCardContext,
+    requests: readonly ResourceCardReadRequest[]
+  ): Promise<ResourceCardResolution[]> {
+    const { tenantId, organizationId, userId, conversationId, signal } = context
+    const denied = (key: string): ResourceCardResolution => ({ key, status: 'unavailable', reason: 'forbidden' })
+    if (!organizationId || !conversationId || !userId || !tenantId || signal.aborted || !requests.length)
+      return requests.map((r) => denied(r.key))
+    const owner = { tenantId, organizationId, userId }
+    const rows = await this.evidence.findBy({
+      ...owner,
+      project: context.projectId ?? '',
+      conversation: conversationId,
+      id: In(requests.map((r) => r.card.resource.id))
+    })
+    signal.throwIfAborted()
+    const versions = new Map(
+      (
+        await this.versions(
+          owner,
+          rows.map((r) => r.bookId)
+        )
+      ).map((r) => [r.bookId, r])
+    )
+    signal.throwIfAborted()
+    return requests.map(({ key, card, executionId, messageId }) => {
+      const row = rows.find((r) => r.id === card.resource.id)
+      const current = row && versions.get(row.bookId)
+      if (
+        !row ||
+        current === undefined ||
+        current.revision < row.revision ||
+        !messageId ||
+        !executionId ||
+        executionId !== row.execution ||
+        card.resource.namespace !== resource.namespace ||
+        card.resource.type !== resource.type ||
+        card.open.selectionId !== row.id ||
+        ![targetView, VIEW].includes(card.open.viewKey)
+      )
+        return denied(key)
+      return {
+        key,
+        status: 'resolved',
+        card: liveCard(row, current.revision, ledgerReference(current.entityId, current.bookId))
+      }
+    })
+  }
+}

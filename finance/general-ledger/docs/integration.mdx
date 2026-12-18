@@ -1,0 +1,160 @@
+---
+title: "插件集成与验证"
+description: "区分工作台、Assistant、TypeORM 持久化、离线预览和临时 SQLite 验算。"
+---
+
+## 插件入口与安装
+
+| 入口 | 用途 |
+|---|---|
+| `package.json` 与 `src/index.ts` | 声明 `@xpert-ai/plugin-finance`，安装层级 `tenant`，命名空间 `finance`。插件本身无需填写财税服务配置 |
+| `src/lib/workbench.ts` | `agent.workbench` 中的固定视图 `finance-workbench`，兼容 `agent.workbench.fixed`。主管完整入口由 `finance-ledger` 激活，三位成员按各自财务特性激活只读入口 |
+| `src/lib/provider.ts` | 注册工作台提供方、TypeORM 实体、存储服务和四个角色的工具中间件 |
+| `src/lib/template.ts` 与 `finance-suite.json` | 生成四个单角色模板，主管负责群工作台。成员之间通过群消息协作 |
+| `src/remote/bridge.ts` | React 18 隔离 iframe 通过宿主协议读取账簿和提交账务操作 |
+
+安装插件与发布助手分开处理。先按租户级别安装，确认服务进程加载了提供方、模板和实体，数据库按宿主流程准备就绪。再在有权编辑的组织工作空间用套件清单创建四名助手，逐一确认模型、工具与发布状态，再建立 Chat Group。模板不预置特定模型、组织或账号。更新插件后，单独核实已安装助手的图、模型与发布版本。
+
+用工作台前确认当前身份、目标组织和可访问空间。遇到访问拒绝时先核实范围，不能用手填主体或用户标识代替授权。
+
+## 个人演练账如何保存
+
+1. 视图请求由服务端解析租户、组织与登录用户。`FinanceStore.list` 在该范围查询账簿，未建账时返回空列表。视图数据不启用平台缓存，读取失败会提示重读。
+2. 视图只提供 `createBook` 和 `runCommand` 两种写操作。`src/lib/platform/schemas.ts` 限定参数，前端不能直接上传账簿快照、签署记录或身份。建账时服务端产生新账簿标识，复用主体需验证其属于当前范围。
+3. `src/application/ledger-service.ts` 校验主体、账簿、岗位、请求和版本，`src/domain` 执行会计规则。平台从命令类型分配虚构办理岗位，当前用户在工作台逐步确认。演练岗位并未接入真实多人权限分离。
+4. `src/lib/platform/finance-ledger.entity.ts` 声明宿主管理的 `practice_ledger` 插件实体。每本账一行，保存业务快照、版本和命令回执。`src/lib/platform/finance-store.ts` 在内存中试算，再按归属、主体、账簿和期望版本条件更新该行。只有成功回执中的账簿才用于更新页面。
+5. 相同请求编号与相同内容可匹配原结果，复用编号提交不同内容会被拒绝。并发修改若未命中原请求，旧页面应重新读取。建账请求另有唯一约束及内容核对。
+6. 账内 `CloseRun` 固定结账依据和过账截止序号，`ReportRun` 固定签发时的报告行及来源索引。详见 `src/domain/report-run.ts`。资产负债表比较列为期初，利润和现金流比较列为启用以来累计。
+
+平台将账簿与回执整体保存，适用于规模有限的个人练习。不要将该存储结构当作正式多企业共享总账、长期档案或可独立验证的电子签名。
+
+## 会话与查账分开处理
+
+视图通过只读的 `quote` 操作核对已保存的选择，再用 `assistant.composer.append_references` 向原生草稿追加引用。Finance 未注册直接发消息的命令。用户从群成员中点名并发送。每次查账，中间件核对当前请求与执行上下文中的租户、组织、用户，由 `FinanceStore.list` 重新取数。业务引用只用于定位。
+
+主节点含上下文压缩和任务进展中间件，工具绑定见 `src/lib/capabilities.ts`。核对真机调用时，区分宿主收消息、模型回复、成功查账、实际委派及返回意见。不要根据角色文案或消息中的汇总数推断模型调用过工具。
+
+## 过账、订阅与查询证据
+
+使用 PostgreSQL 时，一次过账在同一 TypeORM 事务内更新账簿版本、命令回执、领域事实与已授权的投递。独立的 SQLite 验算和离线预览不启动后台活动。通过宿主的插件实体同步管理以下六张表，名称以 `plugin_finance_` 开头。
+
+| 表名后缀 | 用途 |
+|---|---|
+| `domain_event` | 保存新增过账和分客户的应收变动。没有订阅也保留业务历史 |
+| `event_subscription` | 保存个人账簿、目标 Assistant、项目、工作空间、策略及绑定代次 |
+| `event_route`、`event_fact` | 供 SDK 事件日志核对投递范围、来源摘要、决定和回执 |
+| `event_intent` | 记录合并窗口、活动预算、已受理、被替代、取消及待人工核实状态 |
+| `query_evidence` | 将取数结果关联到查询时间、账簿版本、执行和会话，以便核对历史答复 |
+
+`finance.voucher.posted` 说明凭证已过账。`finance.receivable.changed` 说明应收科目 1122 某一客户的余额发生变化。两者均不证明银行已经确认到账。未获授权的订阅、其他账簿和历史业务不会因新建订阅而收到补投。
+
+### 工作台订阅
+
+从主管的总账工作台选择目标账簿，打开「事件订阅」。选择凭证过账或客户应收变动，填写活动模式、安静时间和每日上限。先准备来源，再进入 Xpert 宿主的确认对话框。群主核对所有可见成员，勾选可协作的助手，填写希望主管关注的目标，主动同意后启用。查看、暂停与重新配置使用「管理与决策记录」。
+
+例如，填写“对于部分回款，判断是否需要同事查清该客户余额；只在账面出现未收风险时打扰群聊。已收款并且该客户账面余额为零时只记录”。目标供主助手判断使用，不等于必定发言。只选有业务查看权、已发布的协作岗位。变更群成员、授权或发布版本后重新核对。
+
+插件保留账簿、事件类型、安静时间、预算、专业术语和金额计算。应收摘要只描述单户当时的余额方向，按过账序号截断，后续回款不改写此事实。多个客户混合时不推测某一户的状态。客户名称和凭证摘要可能出现在群消息中，只能选允许分享的群。账面余额归零不证明逐单核销、合同到期日或银行到账。
+
+平台把经授权的目标、摘要、主助手身份和候选岗位职责提供给主助手。可只记录、向人提问或请一名同事核实。工具查证由参与助手决定。决策记录的业务依据可在宿主授权页查看，保留当前代次最近 24 条。暂停后保留历史，旧事件不会因重新订阅而补发。
+
+### 核验已安装团队
+
+用构建后的团队检查脚本读取套件群回执。它只读检查同一工作空间的四个已发布实例、一个独立的主节点、岗位工具中间件、头像和总账视图权限。执行记录与实际问题的内容另行核对。
+
+```sh
+node scripts/verify-team.mjs "$XPERT_ROOT" "$GROUP_RECEIPT" http://localhost:3333
+```
+
+生成带动作声明的新卡片后，在空闲的演练群运行下列检查。脚本使用同一份仅限当前用户读取的群回执，读取最近一张 Finance 卡片，验证刷新、重放、伪造标识、旧版本、引用和预览。平台会保存动作回执。脚本不提交确认、不发消息、不写账。若同时有新群消息，消息数校验会失败。
+
+```sh
+node scripts/verify-card-actions.mjs "$XPERT_ROOT" "$GROUP_RECEIPT" http://localhost:3333
+```
+
+### 本地命令行订阅
+
+在 Finance 插件目录运行以下命令。CLI 随应用维护，XPERT_ROOT 指向已配置本地登录的 Xpert 平台工作树根目录。目标配置和运行回执放在仓外的私人目录，设置为当前用户所有、权限 0600。不得在其中保存令牌或密码。命令从本机登录配置获取凭据。先检查 `status`，确认目标、预算和权限后再启用。每次 `prepare` 使用新的回执文件名。
+
+```sh
+: "${XPERT_ROOT:?Set XPERT_ROOT to your Xpert checkout}"
+node scripts/finance-event-subscription.mjs prepare "$target" "$receipt"
+node scripts/finance-event-subscription.mjs status "$receipt"
+node scripts/finance-event-subscription.mjs enable "$receipt"
+node scripts/finance-event-subscription.mjs status "$receipt"
+node scripts/finance-event-subscription.mjs pause "$receipt"
+```
+
+- `target` 指向含 `apiUrl`、`orgId`、`assistant`、`bookId` 和 `policy` 的 JSON 文件。仅接受本机 HTTP 地址。组织、已发布助手和账簿标识从当前用户有权访问的 API 中获取。有项目时再给出 `projectId`。
+- `policy.types` 选择上面一至两类事件。`mode` 默认为 `inbox`，只收件。选用 `immediate` 或 `digest` 还须在顶层提供此助手有权使用的 `conversationId`。群协作使用单独的 `group` 模式，不能同时指定个人会话。
+- 群模式只接受经确认的候选集合。顶层 `group` 包含 `groupId`、`recipients`、`audience`、`objective` 和 `shareWithGroup: true`。从同一组织内群主有权访问的 `GET /api/ai/groups/{groupId}/event-team` 获取群成员和受众摘要，核对全部可见成员，再按成员标识选 1 至 16 位不同的非主管助手。目标用 1 至 400 字描述业务需要。群内全部成员可见发言，选择候选人不会授予账簿权限。群成员发生变化后须重新核对授权。
+- `enable` 先保存订阅回执，再按订阅代次绑定群。第二步失败时先查看回执。使用相同回执再次执行 `enable` 可核对绑定，不会重复启用。需更换群或成员时先暂停并按新目标重新配置。未绑定期间的事实不向群补投。
+- `windowMinutes` 默认为 30 分钟，`dailyLimit` 默认为每个订阅每天 2 次。北京时间默认 22 时至次日 8 时安静，可配置 `quietStart` 和 `quietEnd`。集中跟进保留第一个到期时间，同一主题的新事实替代窗口内的旧待办。
+- 暂停后停止新捕获，取消等待中的意图，保留已有历史。状态未确认时先核对回执和会话，禁止盲目重复受理。收到 `binding_changed` 时检查是否有其他操作者已更新绑定。
+
+### 群内复核
+
+同一消息有多条业务记录时，依据序号选择卡片。点击「刷新」按当前用户权限读取短引用，收起、切换页面可见性或一分钟后清除。摘要不写入公开卡片。点击「引用到对话」只向当前草稿追加已获授权的短引用。点击「请同事复核」后选择岗位，先看收件人和将发送到群的文字。取消不会发消息。确认时，宿主重新核对发行者、当前成员、目标、记录版本和人员范围。签名有效两分钟，切换页面或停留一分钟后界面会清除预览。相同有效确认只产生一个请求。若发送结果不确定，请先到原群核对。接收助手自行判断怎样查账及答复。此操作不修改业务状态，凭证审签留在工作台。
+
+### 只读卡片与核对
+
+查账工具可读取轻量版本，版本不一致时返回可核对的变更信息。模型自行决定是否进一步查证。消息保存查询引用，宿主按当前身份、范围和执行重新解析卡片。原回答保留原查询值，新版本提示重新核实。打开卡片时仍要由工作台校验定位引用，用户确认后才切换当前记录。群消息只保留通用的「财务记录」入口及不可逆的引用摘要，不投影个人卡片的金额、正文或原始定位参数。打开时使用当前成员的业务权限，无法核实来源时不返回原件。历史回复中的文字仍然可见。
+
+主管保留完整的个人演练工作台。总账会计、复核和分析角色从卡片进入只读核对页。服务端根据当前特性区分访问模式，成员页只返回已核实引用对应的记录，无有效引用时不返回账簿。成员会话的视图没有业务写操作或订阅操作。
+
+只读正文使用 ChatKit 的 A2UI 0.8 子集。没有动作声明的历史卡片只展示已授权内容。凭证、客户应收、利润表和现金流量表可用于核对。点击卡片不执行审签、过账、付款或催收。
+
+### ResourceCard 服务端动作
+
+Finance 通过 `IResourceCardActionProvider` 注册 `refresh`、`quote`、`review` 和 `confirm` 四个领域动作。平台只负责解析持久化卡片、身份范围、消息来源、版本、幂等回执和复核票据。Finance Handler 只读取已授权账簿和查询快照，返回结构化结果及 i18n message key，不接收客户端租户或用户身份，也不执行审签、过账、付款或报税。
+
+ChatKit 通过 `Client.resourceCards.execute` 调用 `/api/ai/resource-cards/actions`。`workbench.resource.open` 与事件订阅授权仍是宿主导航命令。旧的 `group.card.*` 业务命令已经删除。服务端返回 `unknown` 时禁止自动重放，版本过期返回 `stale` 并要求重新刷新。
+
+## 工作台图标
+
+共享 `@xpert-ai/shadcn-ui` 导出 `Icon` 组件和 `IconSvgElement` 类型。页面显式导入 `@hugeicons/core-free-icons` 中需要的图标，统一交给共享组件渲染。仅含图标的按钮须提供本地化可访问名称。侧栏与宿主菜单共用 `Book02Icon` 的图形，宿主使用静态 SVG，界面测试校验两端路径一致。财务趋势图表达账簿数据，四个岗位的头像独立于图标库。
+
+## 构建和本地验证
+
+使用 Node.js 22.13+ 和 pnpm 10.24.0。在仓库根执行 `corepack pnpm install --frozen-lockfile`，进入 `finance/general-ledger`。前两条命令可独立运行。其余命令需要支持 ResourceCard Action Gateway 的 Xpert 构建。npm 的 SDK 3.43.1 尚未提供完整接口，请先按源码包 README 中的「本地开发」配置两个官方依赖。
+
+```sh
+corepack pnpm test:ledger
+node design/verify-case.mjs
+corepack pnpm typecheck
+corepack pnpm build
+corepack pnpm test
+corepack pnpm run verify:dist
+corepack pnpm run verify:ledger
+corepack pnpm pack --pack-destination ../../artifacts
+```
+
+`pnpm build` 生成服务端入口、`dist/remote-components/finance/frame.html`、`dist/preview.html` 和四份 `dist/finance-*.yaml` 角色模板。`verify:dist` 复核生成文件与构建源的一致性。打包前核对目标目录和文件清单。
+
+| 检查入口 | 验证对象 | 不能据此推断 |
+|---|---|---|
+| `pnpm test` | 领域、报表、工具与适配器等单测。平台存储测试使用隔离的 SQL.js 数据源 | 宿主数据库已有表或用户已获授权 |
+| `pnpm run verify:ledger` | 独立 Node 进程向临时 SQLite 文件写入两期业务，另一进程重新加载，检查审签、报表和 SQL 复算余额。脚本结束后清理临时目录 | 平台使用 SQLite，或离线页具备持久化 |
+| `node design/verify-case.mjs` | 仓库产品样例的独立算例 | 实际页面或工具取数已验证 |
+| `node scripts/verify-host.mjs` | 模拟宿主的 iframe 读写、无内嵌聊天入口、迟到回执、访问范围变化和模板一致性 | 已发布的助手能访问个人账 |
+| `node scripts/verify-preview.mjs` | 年月示例、经营协作、手工分录、两期结账、穿透和导出等离线交互 | 平台服务及模型已执行 |
+
+两个浏览器脚本使用本地文件，使用开发依赖中的 Playwright。首次运行可用 `pnpm exec playwright install chromium` 准备浏览器，随后执行 `pnpm run verify:ui`。离线预览脚本使用 1380 和 390 像素两种宽度，桌面另测手工制证。`FINANCE_SCREENSHOTS` 可指向已有截图目录。Node.js 运行旧 SQLite 验算时可能提示实验性功能。
+
+## 平台验收时应分别采集的证据
+
+- **加载与发布**　确认租户级运行插件、视图提供方、四个工具中间件、组织内工作空间、四个独立发布图和群成员。
+- **持久化**　在个人范围创建虚构账簿，确认一次业务操作，再重新打开核对账簿、凭证状态和操作记录。离线页面不能代替这一步。
+- **并发与隔离**　在两个页面读取同一账簿，先从一页保存，再从旧页面提交，核实旧版本无法覆盖新版本。仅在另有授权的测试范围内核对隔离。
+- **助手执行**　在群内引用客户并点名林溪，核对公开消息收件人、独立执行记录和查账结果。成员间协作还要检查请求与最终答复的关联。
+- **业务对照**　用[两期参考结果](/practice)核对 11 月应收、本期利润和现金变动，确认只读咨询未引起凭证、报表和账簿版本变化。
+
+## 常见问题
+
+| 现象 | 建议操作 |
+|---|---|
+| 看不到工作台 | 确认使用 Agent 宿主、`finance-ledger` 已启用、当前助手已发布且插件实际加载 |
+| 无法读取账簿 | 先核实组织上下文和数据库实体，再重新读取。平台错误不会回落到离线样例 |
+| 提示 `stale_version`、`missing` 或 `unknown` | 先复制需保留的输入，选择 **重新读取账簿**，按操作记录和凭证状态核对。重读会丢弃未保存输入，不自动重发原命令 |
+| 业务拒绝或建账重名 | 按返回原因修正分录、状态或名称。已有主体可另建不同名称的账簿 |
+| 模型说找不到账 | 确认在同一组织、同一账号创建了平台账并启用了期初。多本账请给出明确目标。离线样例不在查询范围内 |

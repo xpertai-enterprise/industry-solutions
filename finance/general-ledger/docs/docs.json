@@ -1,0 +1,22 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "Xpert Finance",
+  "colors": {
+    "primary": "#0F766E",
+    "light": "#14B8A6",
+    "dark": "#115E59"
+  },
+  "navigation": {
+    "groups": [
+      {
+        "group": "个人演练",
+        "pages": ["index", "practice", "assistant"]
+      },
+      {
+        "group": "插件开发",
+        "pages": ["integration"]
+      }
+    ]
+  }
+}

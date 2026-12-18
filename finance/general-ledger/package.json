@@ -1,0 +1,99 @@
+{
+  "name": "@xpert-ai/plugin-finance",
+  "version": "0.4.0",
+  "description": "Xpert Finance · Persistent general ledger practice with a four-role Assistant team",
+  "author": {
+    "name": "XpertAI",
+    "url": "https://xpertai.cn"
+  },
+  "license": "AGPL-3.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xpertai-enterprise/industry-solutions.git",
+    "directory": "finance/general-ledger"
+  },
+  "bugs": {
+    "url": "https://github.com/xpertai-enterprise/industry-solutions/issues"
+  },
+  "engines": { "node": ">=22.13" },
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "@xpert-plugins-starter/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "finance-suite.json",
+    "THIRD_PARTY_NOTICES.md",
+    "dist",
+    "docs",
+    "README.md",
+    "!dist/infrastructure/sqlite-*",
+    "!**/*.tsbuildinfo"
+  ],
+  "scripts": {
+    "build:ui": "pnpm --filter @xpert-ai/shadcn-ui build",
+    "build": "pnpm run build:ui && tsc -p tsconfig.lib.json && node scripts/build-remote-components.mjs",
+    "typecheck": "pnpm run build:ui && tsc -p tsconfig.lib.json --noEmit && tsc -p tsconfig.remote.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
+    "test": "vitest run",
+    "test:ledger": "vitest run src/application src/domain src/infrastructure",
+    "verify:ui": "node scripts/verify-host.mjs && node scripts/verify-preview.mjs",
+    "verify:ledger": "node scripts/verify-ledger.mjs",
+    "verify:dist": "node scripts/build-remote-components.mjs --check"
+  },
+  "xpert": {
+    "plugin": {
+      "level": "tenant",
+      "artifactNamespace": "finance"
+    }
+  },
+  "dependencies": {
+    "tslib": "^2.3.0",
+    "@langchain/core": "0.3.72",
+    "zod": "3.25.67",
+    "reflect-metadata": "^0.2.2"
+  },
+  "peerDependencies": {
+    "@nestjs/common": "^11.1.6",
+    "@nestjs/core": "^11.1.6",
+    "@xpert-ai/contracts": "^3.43.0",
+    "@xpert-ai/plugin-sdk": "^3.43.0",
+    "react": ">=18",
+    "react-dom": ">=18",
+    "@nestjs/typeorm": "^11.0.0",
+    "typeorm": "^0.3.28"
+  },
+  "devDependencies": {
+    "@nestjs/common": "^11.1.6",
+    "@nestjs/core": "^11.1.6",
+    "@tailwindcss/cli": "^4.1.18",
+    "@types/node": "^22.20.8",
+    "@types/react": "^18.3.31",
+    "@types/react-dom": "^18.3.7",
+    "@xpert-ai/contracts": "3.43.0",
+    "@xpert-ai/plugin-sdk": "3.43.0",
+    "@xpert-ai/shadcn-ui": "workspace:*",
+    "esbuild": "^0.27.0",
+    "@hugeicons/core-free-icons": "^4.5.0",
+    "playwright": "1.58.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tailwindcss": "^4.1.18",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.7",
+    "yaml": "^2.6.1",
+    "@nestjs/typeorm": "^11.0.0",
+    "typeorm": "^0.3.28",
+    "sql.js": "^1.13.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

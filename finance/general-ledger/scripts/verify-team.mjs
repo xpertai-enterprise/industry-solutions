@@ -1,0 +1,93 @@
+/** Verify the installed team via the normal local login and read-only host APIs. No prompts or mutations. */
+import { localGroupSession } from './local-group-session.mjs'
+import { bindings, roleKeys } from '../dist/lib/capabilities.js'
+import { portraits } from '../dist/lib/portraits.js'
+import { financeTemplates } from '../dist/lib/template.js'
+import { PLUGIN, PROVIDER, VIEW } from '../dist/lib/workbench.js'
+
+let step = 'private group receipt'
+const requireCheck = (value) => {
+  if (!value) throw Error('verification failed')
+}
+try {
+  const { groupId, workspaceId, get } = await localGroupSession(process.argv.slice(2))
+  step = 'current authoring workspace'
+  const workspace = []
+  for (let skip = 0; ; skip += 100) {
+    const result = await get(
+      'xpert/by-workspace/' +
+        workspaceId +
+        '?data=' +
+        encodeURIComponent(JSON.stringify({ where: { latest: true }, take: 100, skip }))
+    )
+    const items = result.items ?? result
+    workspace.push(...items)
+    if (items.length < 100 || workspace.length >= result.total) break
+    requireCheck(skip < 9900)
+  }
+  step = 'one set of active roles'
+  const live = workspace.filter((x) => x.latest && x.active && x.publishAt)
+  const people = live.filter(
+    (x) => roleKeys.some((k) => x.name.startsWith('finance-' + k)) || x.title?.includes('沈知衡')
+  )
+  requireCheck(people.length === roleKeys.length)
+  step = 'team membership'
+  const group = await get('ai/groups/' + groupId)
+  const members = group.members.filter((m) => m.active && m.kind === 'assistant')
+  requireCheck(members.length === roleKeys.length && new Set(members.map((m) => m.subjectId)).size === roleKeys.length)
+  const catalog = (await get('xpert-template/catalog?pluginName=' + encodeURIComponent(PLUGIN) + '&limit=50')).items
+  for (const role of roleKeys) {
+    step = role + ' identity'
+    const name = 'finance-' + role
+    const item = people.find((x) => x.name.startsWith(name))
+    const member = members.find((m) => m.subjectId === item?.id)
+    requireCheck(item && member && (group.xpertId === item.id) === (role === 'director'))
+    const actor = await get('xpert/' + item.id + '?$relations=' + encodeURIComponent('["agent","agents"]'))
+    const binding = bindings[role]
+    requireCheck(
+      actor.workspaceId === workspaceId && actor.id === member.subjectId && !actor.draft && !!actor.copilotModelId
+    )
+    step = role + ' independent graph'
+    const agents = actor.graph.nodes.filter((n) => n.type === 'agent')
+    requireCheck(
+      agents.length === 1 &&
+        agents[0].key === binding.agent &&
+        actor.agent.key === binding.agent &&
+        !actor.agents.length
+    )
+    requireCheck(!actor.agent.leaderKey && !actor.agent.collaboratorNames?.length)
+    const expected = financeTemplates.find((t) => t.key === name)
+    const template = JSON.parse(expected.dslContent)
+    requireCheck(actor.agent.prompt === template.nodes.find((n) => n.type === 'agent').entity.prompt)
+    const provider = actor.graph.nodes.find((n) => n.entity.provider === binding.provider)
+    requireCheck(provider && actor.agent.options.middlewares.order.includes(provider.key))
+    step = role + ' shared portrait'
+    const card = catalog.find(
+      (c) => c.pluginName === PLUGIN && (c.key === name || c.name === name || c.title === expected.title)
+    )
+    requireCheck(card?.avatar?.url?.startsWith('/api/xpert-template/catalog-avatar/'))
+    const catalogIcon = await get(card.avatar.url.slice(5))
+    for (const icon of [
+      catalogIcon,
+      expected.avatar,
+      member.avatar,
+      actor.avatar,
+      actor.agent.avatar,
+      agents[0].entity.avatar
+    ])
+      requireCheck(icon?.url === portraits[role] && !icon.emoji && !icon.background)
+    step = role + ' authorized view'
+    const view = await get('view-hosts/agent/' + item.id + '/views/' + PROVIDER + '__' + VIEW + '/data')
+    requireCheck(view.item.mode === 'platform' && Array.isArray(view.item.books))
+    if (role !== 'director') requireCheck(!view.item.books.length && !view.item.member)
+    console.log(role, '· independent graph, profile, group and authorized view verified')
+  }
+  console.log('Four independent Assistants · one director · no changes')
+} catch {
+  console.error(
+    'Finance team verification failed at ' +
+      step +
+      '. Use node scripts/verify-team.mjs <xpert-root> <private-group-receipt> <localhost-origin>'
+  )
+  process.exitCode = 1
+}

@@ -1,0 +1,303 @@
+import 'reflect-metadata'
+import { readFileSync } from 'node:fs'
+import type { XpertResolvedViewHostContext } from '@xpert-ai/contracts'
+import { describe, expect, it } from 'vitest'
+import { parse } from 'yaml'
+import { z } from 'zod'
+import plugin from '../index.js'
+import { bindings, roleKeys, roleTitle } from './capabilities.js'
+import { calculators } from './calculators.js'
+import { financeMiddlewares, FinanceViewProvider } from './provider.js'
+import { roles } from './roles.js'
+import { portraits } from './portraits.js'
+import { ledgerToolName } from './ledger-tools.js'
+import { vi } from 'vitest'
+import { RequestContext } from '@xpert-ai/plugin-sdk'
+import { demoBook } from '../simulation/actions.js'
+import { financeTemplates } from './template.js'
+import { ENTRY, FEATURE, PLUGIN, PROVIDER, SLOT, VIEW } from './workbench.js'
+
+const context: XpertResolvedViewHostContext = {
+  tenantId: 'example',
+  organizationId: 'demo-org',
+  userId: 'simulator',
+  hostType: 'agent',
+  hostId: 'demo',
+  slots: [{ key: SLOT, mode: 'tabs' }],
+  capabilities: { features: [FEATURE] }
+}
+const store = {
+  list: vi.fn(async () => [demoBook('zh-CN')]),
+  act: vi.fn(async () => ({ ok: false as const, code: 'invalid_request', message: 'Invalid' }))
+}
+const provider = new FinanceViewProvider(store)
+const graphSchema = z.object({
+  team: z.object({
+    type: z.literal('agent'),
+    version: z.string(),
+    name: z.string(),
+    title: z.string(),
+    avatar: z.object({}).passthrough(),
+    description: z.string(),
+    agent: z.object({ key: z.string() }),
+    options: z.object({ workbench: z.object({ defaultViewKey: z.string(), initialLayout: z.string() }).optional() }),
+    features: z.object({
+      opener: z.object({ enabled: z.literal(true), questions: z.array(z.string()) }),
+      attachment: z.object({ enabled: z.literal(false) })
+    })
+  }),
+  nodes: z.array(
+    z.object({
+      type: z.enum(['agent', 'workflow']),
+      key: z.string(),
+      entity: z
+        .object({
+          key: z.string(),
+          name: z.string().optional(),
+          title: z.string(),
+          prompt: z.string().optional(),
+          leaderKey: z.string().nullish(),
+          type: z.string().optional(),
+          provider: z.string().optional(),
+          tools: z.record(z.boolean()).optional()
+        })
+        .passthrough()
+    })
+  ),
+  connections: z.array(z.object({ type: z.string(), from: z.string(), to: z.string(), required: z.literal(true) }))
+})
+
+describe('Xpert Finance contribution', () => {
+  it('installs one group lead and one independent Assistant for each of the other three roles', () => {
+    const suite = JSON.parse(readFileSync(new URL('../../finance-suite.json', import.meta.url), 'utf8'))
+    const people = [suite.orchestrator, ...suite.roles]
+    expect(people).toHaveLength(roleKeys.length)
+    expect(suite.orchestrator.externalRoleKeys).toEqual([])
+    for (const [index, role] of roleKeys.entries()) {
+      const person = people[index]
+      expect(person.name).toBe('finance-' + role)
+      expect(person.templateKey).toBe(person.name)
+      expect(person.title).toBe(roleTitle(role))
+      expect(person.primaryAgentKey).toBe(bindings[role].agent)
+      const template = financeTemplates.find((item) => item.key === person.templateKey)!
+      const graph = JSON.parse(template.dslContent!)
+      const agent = graph.nodes.find((n: { type: string }) => n.type === 'agent')
+      expect(agent.entity.collaboratorNames).toEqual([])
+      expect(agent.entity.prompt).toContain('群聊')
+      expect(agent.entity.prompt).toContain('私聊')
+    }
+  })
+
+  it('uses a distinct offline portrait for the same role on the catalog, team and primary node', () => {
+    expect(new Set(Object.values(portraits)).size).toBe(roleKeys.length)
+    for (const role of roleKeys) {
+      const template = financeTemplates.find((item) => item.key === 'finance-' + role)!
+      const data = parse(template.dslContent!)
+      const url = portraits[role]
+      expect(url.startsWith('data:image/webp;base64,')).toBe(true)
+      const bytes = Buffer.from(url.split(',')[1], 'base64')
+      expect(bytes.subarray(8, 12).toString()).toBe('WEBP')
+      expect(bytes.subarray(12, 16).toString()).toBe('VP8X')
+      expect(bytes[20] & 0x10).toBe(0x10) // WebP alpha channel
+      expect(bytes.readUIntLE(24, 3) + 1).toBe(256)
+      expect(bytes.readUIntLE(27, 3) + 1).toBe(256)
+      expect(bytes.length).toBeLessThan(16384)
+      const agent = data.nodes.find((node: { key: string }) => node.key === bindings[role].agent)
+      for (const item of [template, data.team, agent.entity]) {
+        expect(item.avatar?.url === url).toBe(true)
+        expect(item.avatar?.emoji).toBeUndefined()
+        expect(item.avatar?.background).toBeUndefined()
+      }
+    }
+  })
+
+  it('publishes four primary assistants with one role middleware each and no hidden delegates', () => {
+    const catalog = plugin.templates
+    expect(catalog).toEqual(financeTemplates)
+    expect(financeTemplates).toHaveLength(4)
+    const instances = financeMiddlewares.map((Strategy) => new Strategy(store))
+    for (const [index, role] of roleKeys.entries()) {
+      const template = financeTemplates[index]
+      const { team, nodes, connections } = graphSchema.parse(parse(template.dslContent!))
+      const { agent, provider, tool, feature } = bindings[role]
+      expect(template.key).toBe('finance-' + role)
+      expect(template.dependencies).toEqual({ plugins: [PLUGIN] })
+      expect(team.version).toBe('4')
+      expect(team.name).toBe(template.key)
+      expect(team.title).toContain(roles[role].name)
+      expect(team.features.opener.questions).toEqual(template.startPrompts)
+      expect(team.agent.key).toBe(agent)
+      expect(team.options.workbench).toEqual(
+        role === 'director' ? { defaultViewKey: PROVIDER + '__' + VIEW, initialLayout: 'two-columns' } : undefined
+      )
+      expect(nodes).toHaveLength(4)
+      expect(nodes.filter((n) => n.type === 'agent')).toHaveLength(1)
+      const participant = nodes.find((n) => n.key === agent)!
+      expect(participant.entity.prompt).toContain(roles[role].voice)
+      expect(participant.entity).toMatchObject({
+        leaderKey: null,
+        parameters: null,
+        promptTemplates: null,
+        options: { fileUnderstanding: { enabled: false }, attachment: { enabled: false } }
+      })
+      expect(connections).toHaveLength(3)
+      expect(connections.every((c) => c.type === 'workflow' && c.from === agent)).toBe(true)
+      const capability = nodes.find((n) => n.entity.provider === provider)
+      expect(capability?.entity.tools).toEqual({ [tool]: true, [ledgerToolName(role)]: true })
+      expect(connections.map((c) => c.to)).toEqual(nodes.slice(1).map((n) => n.key))
+      const strategy = instances.find((m) => m.meta.name === provider)
+      expect(strategy?.meta.features).toEqual([feature])
+      expect(strategy?.createMiddleware({}, context).tools?.map((value) => value.name)).toEqual([
+        tool,
+        ledgerToolName(role)
+      ])
+    }
+  })
+
+  it('rechecks the invocation identity when reading from a compiled middleware', async () => {
+    const role = new financeMiddlewares[0](store)
+    const query = role.createMiddleware({}, context).tools?.[1]
+    if (!query) throw Error('Missing query')
+    try {
+      vi.spyOn(RequestContext, 'currentTenantId').mockReturnValue(context.tenantId)
+      vi.spyOn(RequestContext, 'getOrganizationId').mockReturnValue(context.organizationId!)
+      const identity = vi.spyOn(RequestContext, 'currentUserId').mockReturnValue(context.userId)
+      store.list.mockClear()
+      await query.invoke({ op: 'books' })
+      expect(store.list).toHaveBeenCalledTimes(1)
+      identity.mockReturnValue('another')
+      await query.invoke({ op: 'books' })
+      expect(store.list).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('limits the three non-director views to a resolved record and disallows writes', async () => {
+    for (const role of ['accountant', 'reviewer', 'analyst'] as const) {
+      const feature = bindings[role].feature
+      const viewer = { ...context, capabilities: { features: [feature] } }
+      expect(provider.getViewManifests(viewer, SLOT)[0]).toMatchObject({
+        activation: { requiredFeatures: [feature] },
+        actions: [],
+        clientCommands: []
+      })
+      expect(await provider.getViewData(viewer, VIEW, { selectionId: 'forged' })).toMatchObject({
+        item: { member: null, books: [] }
+      })
+      for (const action of ['runCommand', 'quote', 'createBook', 'prepareSubscription'])
+        await expect(provider.executeViewAction(viewer, VIEW, action, {})).rejects.toThrow()
+    }
+  })
+  it('exposes an authenticated personal ledger and the declared action surface', async () => {
+    expect(plugin.meta).toMatchObject({ name: PLUGIN, level: 'tenant', artifactNamespace: PROVIDER })
+    const manifests = provider.getViewManifests(context, SLOT)
+    expect(manifests).toHaveLength(1)
+    expect(manifests[0]).toMatchObject({
+      key: VIEW,
+      source: { provider: PROVIDER },
+      workbench: { fixed: true },
+      activation: { requiredFeatures: [FEATURE] },
+      view: { type: 'remote_component', component: { isolation: 'iframe', entry: ENTRY } }
+    })
+    expect(manifests[0].actions?.map((a) => a.key)).toEqual([
+      'listSubscriptions',
+      'prepareSubscription',
+      'quote',
+      'createBook',
+      'runCommand'
+    ])
+    expect(manifests[0].clientCommands?.map((c) => c.key)).toEqual(['event-subscription.open','assistant.composer.append_references'])
+    expect(provider.getViewManifests({ ...context, hostType: 'project' }, SLOT)).toEqual([])
+    expect(await provider.getViewData(context, VIEW)).toMatchObject({
+      item: { mode: 'platform', persistence: 'database', books: [{ company: '宁松设计有限公司' }] }
+    })
+    expect(store.list).toHaveBeenCalledWith({
+      tenantId: context.tenantId,
+      userId: context.userId,
+      organizationId: context.organizationId
+    })
+    await expect(provider.getViewData({ ...context, capabilities: {} }, VIEW)).rejects.toThrow()
+    await expect(provider.getViewData({ ...context, organizationId: null }, VIEW)).rejects.toThrow()
+    await expect(provider.getViewData(context, 'unrelated')).rejects.toThrow()
+    await expect(provider.executeViewAction(context, VIEW, 'delete', {})).rejects.toThrow()
+    expect(store.act).not.toHaveBeenCalled()
+    await provider.executeViewAction(context, VIEW, 'runCommand', { input: { foo: true } })
+    expect(store.act).toHaveBeenCalledWith(
+      { tenantId: context.tenantId, organizationId: context.organizationId, userId: context.userId },
+      'runCommand',
+      { foo: true }
+    )
+    await expect(
+      provider.getRemoteComponentEntry(context, VIEW, {
+        isolation: 'iframe',
+        entry: '../preview.html'
+      })
+    ).rejects.toThrow()
+  })
+})
+
+describe('read-only financial calculations from explicitly supplied figures', () => {
+  it('distinguishes expected inflows from a collection delay', async () => {
+    const result = await calculators.director().invoke({
+      available: '300000',
+      inflows: '120000',
+      committed: '260000',
+      reserve: '100000'
+    })
+    expect(JSON.parse(result)).toMatchObject({
+      source: 'supplied_figures',
+      writes: false,
+      basis: 'forecast_only',
+      headroomAfterReserve: '60000.00',
+      headroomWithoutCollections: '-60000.00'
+    })
+  })
+
+  it('preserves cent precision, reversal and exact zero', async () => {
+    const tool = calculators.accountant()
+    const reversal = await tool.invoke({ openingSide: 'credit', opening: '0.3', debits: '0.40', credits: '0.09' })
+    expect(JSON.parse(reversal)).toMatchObject({ closingSide: 'debit', closingAmount: '0.01' })
+    const zero = await tool.invoke({ openingSide: 'debit', opening: '0.1', debits: '0.2', credits: '0.30' })
+    expect(JSON.parse(zero)).toMatchObject({ closingSide: 'zero', closingAmount: '0.00' })
+  })
+
+  it('flags imbalances, zero entries and same-account offsets independently', async () => {
+    const result = await calculators.reviewer().invoke({
+      lines: [
+        { account: '1002', side: 'debit', amount: '9800' },
+        { account: '1122', side: 'credit', amount: '10000' },
+        { account: '1002', side: 'credit', amount: '0' }
+      ]
+    })
+    expect(JSON.parse(result)).toMatchObject({
+      balanced: false,
+      debitMinusCredit: '-200.00',
+      zeroLines: [3],
+      sameAccountBothSidesForReview: [{ debit: [1], credit: [3] }]
+    })
+  })
+
+  it('calculates the margin bridge and treats zero revenue as an undefined rate', async () => {
+    const tool = calculators.analyst()
+    const input = { priorRevenue: '800000', priorCost: '480000', currentRevenue: '960000', currentCost: '640000' }
+    expect(JSON.parse(await tool.invoke(input))).toMatchObject({
+      grossProfitChange: '0.00',
+      revenueContribution: '160000.00',
+      costContribution: '-160000.00',
+      changePercentagePoints: '-6.67'
+    })
+    expect(JSON.parse(await tool.invoke({ ...input, priorRevenue: '0' }))).toMatchObject({
+      priorMarginPercent: null,
+      changePercentagePoints: null
+    })
+  })
+
+  it('rejects sub-cent amounts and undeclared authority or scope inputs', async () => {
+    const tool = calculators.director()
+    const input = { available: '300', inflows: '50', committed: '240', reserve: '50' }
+    await expect(tool.invoke({ ...input, available: '0.001' })).rejects.toThrow()
+    const unexpected = { ...input, projectId: 'unexpected', approve: true }
+    await expect(tool.invoke(unexpected)).rejects.toThrow()
+  })
+})

@@ -1,5 +1,17 @@
+import { monthEnd } from '../domain/book'
 import { useState } from 'react'
-import { Icon, type IconSvgElement, Button, Table, TableRow, TableBody, TableHead, TableHeader, TableCell, cn } from '@xpert-ai/shadcn-ui'
+import {
+  Icon,
+  type IconSvgElement,
+  Button,
+  Table,
+  TableRow,
+  TableBody,
+  TableHead,
+  TableHeader,
+  TableCell,
+  cn
+} from '@xpert-ai/shadcn-ui'
 import {
   ArrowDownLeftIcon,
   ArrowLeftRightIcon,
@@ -21,7 +33,7 @@ function Trend({ p }: { p: FinanceProps }) {
   const [day, focus] = useState<number>()
   const t = tr(p.locale),
     s = statement(p.book, p.period),
-    n = p.period.id === '2026-10' ? 31 : 30
+    n = Number(monthEnd(p.period.id).slice(-2))
   const lines = cashFlowLines(p.book, p.period)
   const daily = Array.from({ length: n }, () => 0)
   for (const { voucher, entry } of lines) daily[Number(voucher.date.slice(-2)) - 1] += value(entry)

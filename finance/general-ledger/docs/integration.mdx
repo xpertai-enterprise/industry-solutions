@@ -17,16 +17,18 @@ description: "区分工作台、Assistant、TypeORM 持久化、离线预览和�
 
 用工作台前确认当前身份、目标组织和可访问空间。遇到访问拒绝时先核实范围，不能用手填主体或用户标识代替授权。
 
-## 个人演练账如何保存
+## 个人账与协作账如何保存
 
 1. 视图请求由服务端解析租户、组织与登录用户。`FinanceStore.list` 在该范围查询账簿，未建账时返回空列表。视图数据不启用平台缓存，读取失败会提示重读。
 2. 视图只提供 `createBook` 和 `runCommand` 两种写操作。`src/lib/platform/schemas.ts` 限定参数，前端不能直接上传账簿快照、签署记录或身份。建账时服务端产生新账簿标识，复用主体需验证其属于当前范围。
-3. `src/application/ledger-service.ts` 校验主体、账簿、岗位、请求和版本，`src/domain` 执行会计规则。平台从命令类型分配虚构办理岗位，当前用户在工作台逐步确认。演练岗位并未接入真实多人权限分离。
+3. `src/application/ledger-service.ts` 校验主体、账簿、岗位、请求和版本，`src/domain` 执行会计规则。个人账由当前用户模拟不同岗位。协作账按组织内当前身份校验成员、到期日、岗位和同人自审限制。详见[岗位说明](/collaboration)。
 4. `src/lib/platform/finance-ledger.entity.ts` 声明宿主管理的 `practice_ledger` 插件实体。每本账一行，保存业务快照、版本和命令回执。`src/lib/platform/finance-store.ts` 在内存中试算，再按归属、主体、账簿和期望版本条件更新该行。只有成功回执中的账簿才用于更新页面。
 5. 相同请求编号与相同内容可匹配原结果，复用编号提交不同内容会被拒绝。并发修改若未命中原请求，旧页面应重新读取。建账请求另有唯一约束及内容核对。
 6. 账内 `CloseRun` 固定结账依据和过账截止序号，`ReportRun` 固定签发时的报告行及来源索引。详见 `src/domain/report-run.ts`。资产负债表比较列为期初，利润和现金流比较列为启用以来累计。
 
-平台将账簿与回执整体保存，适用于规模有限的个人练习。不要将该存储结构当作正式多企业共享总账、长期档案或可独立验证的电子签名。
+0.6.0 由宿主 TypeORM 为账表同步可空的 `memberIndex`。原有个人账无需设置成员。该字段只用于缩小候选范围，实际读取与写入仍核对租户、组织、成员授权和期限。协作写入按账簿版本条件更新，事件订阅仍限个人账。升级后须核实插件实际运行版本、实体加载、旧账可读与私有性，再创建新的协作账做分权验证。
+
+平台将账簿与回执整体保存，适用于规模有限的练习。不要将该存储结构当作正式多企业共享总账、长期档案或可独立验证的电子签名。
 
 ## 会话与查账分开处理
 
@@ -146,8 +148,13 @@ corepack pnpm pack --pack-destination ../../artifacts
 | `node scripts/verify-host.mjs` | 模拟宿主的 iframe 读写、无内嵌聊天入口、迟到回执、访问范围变化和模板一致性 | 已发布的助手能访问个人账 |
 | `node scripts/verify-preview.mjs` | 年月示例、经营协作、手工分录、两期结账、穿透和导出等离线交互 | 平台服务及模型已执行 |
 | `node scripts/verify-cashbook.mjs` | 桌面和移动宽度下导入与防重、收支转账、批量操作、关联与撤销、快捷制证、复核记账与打印 | 真实银行对账、交易授权或多人审签 |
+| `node scripts/verify-banking.mjs` | 流水导入、匹配与撤销、日结和签字 | 银行直连 |
+| `node scripts/verify-documents.mjs` | 小文件上传、版本、下载、流水制证与打印 | 生产档案与电子签章 |
+| `node scripts/verify-subledger.mjs` | 费用过账、工资、资产、库存与票据 | 真实工资个税申报 |
+| `node scripts/verify-analysis.mjs` | 汇总、维度、导出和分录追查 | 法定报表认证 |
+| `node scripts/verify-operations.mjs` | 核销、调汇、续期与余额交接 | 外币结算和全账恢复 |
 
-三个浏览器脚本通过 Playwright 加载本地文件。首次运行可用 `pnpm exec playwright install chromium` 准备浏览器，随后执行 `pnpm run verify:ui`。离线预览脚本使用 1380 和 390 像素两种宽度，桌面另测手工制证。`FINANCE_SCREENSHOTS` 可指向已有截图目录。Node.js 运行旧 SQLite 验算时可能提示实验性功能。
+八个浏览器脚本通过 Playwright 加载本地文件。首次运行可用 `pnpm exec playwright install chromium` 准备浏览器，随后执行 `pnpm run verify:ui`。离线预览脚本使用 1380 和 390 像素两种宽度，桌面另测手工制证。`FINANCE_SCREENSHOTS` 可指向已有截图目录。Node.js 运行旧 SQLite 验算时可能提示实验性功能。
 
 ## 平台验收时应分别采集的证据
 

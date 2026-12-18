@@ -30,7 +30,7 @@ interface HostContext {
   debug?: { enabled?: boolean }
   scopeRevision?: number
 }
-type CreateBookInput = { company: string; name: string; sample: boolean; entityId?: string; preset?: boolean }
+type CreateBookInput = {shared?:boolean;start?:string; company: string; name: string; sample: boolean; entityId?: string; preset?: boolean }
 type RunInput = {
   entityId: string
   bookId: string
@@ -44,6 +44,7 @@ type Receipt = { ok: true; book: Book; bookRef?: string; message: string } | { o
 export type PolicyForm={bookId:string;types:string[];mode:'group'|'inbox'|'digest'|'immediate';dailyLimit:number;quietStart:number;quietEnd:number;windowMinutes:number}
 export type SubscriptionRow=Omit<PolicyForm,'bookId'>&{sourceBindingRef:string;generation:number;enabled:boolean}
 export interface PlatformClient {
+  collaborationCode?:string
   subscriptions:(bookId:string)=>Promise<SubscriptionRow[]>
   manage:(form:PolicyForm|SubscriptionRow,label:string)=>Promise<boolean>
   member?: PlatformSession['member']
@@ -318,6 +319,7 @@ export function startSession(render: (state: SessionRender) => void) {
     }
     platform = connect(scope, item.books, item.bookRefs)
     platform.selection = item.selection
+    platform.collaborationCode=item.collaborationCode
     platform.member = item.member
     // Starting a new conversation changes the host revision in the same frame.
     // Keep editor state only if the newly authorized books have identical versions.

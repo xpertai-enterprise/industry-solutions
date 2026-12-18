@@ -1,3 +1,8 @@
+import { accessSchema } from '../../domain/access.js'
+import { bankingSchema } from '../../domain/banking.js'
+import { documentsSchema } from '../../domain/documents.js'
+import { subledgerSchema } from '../../domain/subledger.js'
+import { operationsSchema } from '../../domain/operations.js'
 import { z } from 'zod'
 import type { Command } from '../../domain/types.js'
 
@@ -85,6 +90,11 @@ const batch = <T extends 'approve' | 'post' | 'submit' | 'reject'>(type: T) =>
 // A page submits a business command, never a Book snapshot, a role or an approval record.
 const command: z.ZodType<Command> = z
   .discriminatedUnion('type', [
+    accessSchema,
+    bankingSchema,
+    documentsSchema,
+    subledgerSchema,
+    operationsSchema,
     z
       .object({
         type: z.literal('decision'),
@@ -150,9 +160,16 @@ export const createSchema = z
     name: required(120),
     sample: z.boolean(),
     entityId: key.optional(),
-    preset: z.boolean().optional()
+    preset: z.boolean().optional(),
+    shared: z.boolean().optional(),
+    start: z
+      .string()
+      .regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/)
+      .refine((s) => s < '9999-12')
+      .optional()
   })
   .strict()
+  .refine((v) => (!v.start && !v.shared) || (!v.sample && !v.preset))
 export type CreatePayload = z.infer<typeof createSchema>
 
 export const runSchema = z

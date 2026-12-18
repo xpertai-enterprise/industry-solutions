@@ -1,3 +1,10 @@
+import { Banking } from './banking'
+import { Documents } from './documents'
+import { Subledger } from './subledger'
+import { Settlement } from './settlement'
+import { Analysis } from './analysis'
+import { Handover, CollaborationCode, Viewer } from './handover'
+import { Fx } from './fx'
 import { Subscriptions } from './Subscriptions'
 import { Quote } from './Quote'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -16,6 +23,13 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   BalanceScaleIcon,
+  Building03Icon,
+  FileAttachmentIcon,
+  PackageIcon,
+  Exchange01Icon,
+  ChartColumnIcon,
+  FolderShared01Icon,
+  Coins01Icon,
   BankIcon,
   Book02Icon,
   BookCopyIcon,
@@ -39,7 +53,7 @@ import type { FinanceProps, Page } from './view-types'
 import type { PlatformClient } from './bridge'
 import { FirstBook, usePlatformWrite } from './platform'
 import type { Book, Locale, Command } from '../domain/types'
-import { months } from '../simulation/fixtures.js'
+
 import { PracticeSession } from '../simulation/session'
 import { checkPeriod, waiting } from '../domain/ledger'
 import { tr, pageTitle, Choose, Confirm, name, Face, PendingChanges } from './shared'
@@ -53,6 +67,13 @@ import { Close } from './close'
 const icons: Record<Page, IconSvgElement> = {
   overview: PieChart01Icon,
   team: UserGroupIcon,
+  banking: Building03Icon,
+  documents: FileAttachmentIcon,
+  subledger: PackageIcon,
+  settlement: Exchange01Icon,
+  analysis: ChartColumnIcon,
+  handover: FolderShared01Icon,
+  fx: Coins01Icon,
   cashbook: BankIcon,
   journal: NoteEditIcon,
   review: TaskDone01Icon,
@@ -135,18 +156,46 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
     remember(keep ? route : undefined)
   }
   const create = () => open('add')
-  async function add(company: string, name: string, sample: boolean, entityId?: string, preset?: boolean) {
+  async function add(
+    company: string,
+    name: string,
+    sample: boolean,
+    entityId?: string,
+    preset?: boolean,
+    start?: string,
+    shared?: boolean
+  ) {
     const b = session
-      ? session.add(company, name, sample, entityId)
-      : (await write({ actionKey: 'createBook', input: { company, name, sample, entityId, preset } }))?.book
+      ? session.add(company, name, sample, entityId, start)
+      : (
+          await write({
+            actionKey: 'createBook',
+            input: {
+              company,
+              name,
+              sample,
+              entityId,
+              preset,
+              ...(start ? { start } : {}),
+              ...(shared ? { shared: true } : {})
+            }
+          })
+        )?.book
     if (!b) return
     update([b, ...books.filter((existing) => existing.id !== b.id)])
     jump(initialRoute(b))
   }
-  const newBook = dialog === 'add' && <NewBook {...{ locale, books, create: add }} close={() => open(undefined)} />
+  const newBook = dialog === 'add' && (
+    <NewBook
+      collaboration={!!platform?.collaborationCode}
+      {...{ locale, books: books.filter((b) => !b.team?.as), create: add }}
+      close={() => open(undefined)}
+    />
+  )
   if (!books.length)
     return (
       <>
+        {platform?.collaborationCode && <CollaborationCode locale={locale} code={platform.collaborationCode} />}
         <FirstBook
           locale={locale}
           add={create}
@@ -161,6 +210,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
   const selectedBook = books.find(
     (b) => b.id === selection?.bookId && b.periods.some((p) => p.id === selection?.period)
   )
+  const nextPeriod = book.periods[book.periods.indexOf(period) + 1]
   const state = checkPeriod(book, period)
   function go(page: Page, focus?: string) {
     const target =
@@ -216,7 +266,25 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
     notify('receipt' in result ? result.receipt.message : result.message)
     return true
   }
-  const props: FinanceProps = { book, period, locale, page, focus, run, notify, go, quote: platform?.quote }
+  const props: FinanceProps = {
+    book,
+    period,
+    locale,
+    page,
+    focus,
+    run,
+    notify,
+    go,
+    collaborationCode: platform?.collaborationCode,
+    quote: platform?.quote
+  }
+  if (book.team?.as === 'viewer')
+    return (
+      <Viewer {...props} books={books} select={selectBook} add={create}>
+        {newBook}
+        {feedback}
+      </Viewer>
+    )
   const canWrite = book.active && period.status === 'open' && !state.locked
   const counts: Partial<Record<Page, number>> = {
     cashbook: period.cashRecords?.filter((record) => !record.voucherId).length,
@@ -225,9 +293,12 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
   }
   const groups: [string, Page[]][] = [
     [t('工作区', 'Workspace'), ['overview', 'team']],
-    [t('日常核算', 'Transactions'), ['cashbook', 'journal', 'review']],
-    [t('账簿与报表', 'Books & reports'), ['ledger', 'balance', 'close', 'reports']],
-    [t('账簿设置', 'Configuration'), ['setup', 'opening', 'accounts', 'audit']]
+    [
+      t('日常核算', 'Transactions'),
+      ['cashbook', 'banking', 'journal', 'documents', 'review', 'settlement', 'subledger']
+    ],
+    [t('账簿与报表', 'Books & reports'), ['ledger', 'balance', 'fx', 'close', 'reports', 'analysis']],
+    [t('账簿设置', 'Configuration'), ['setup', 'opening', 'accounts', 'handover', 'audit']]
   ]
   const inBook = page !== 'setup' && page !== 'team' && page !== 'audit'
   function sidebar() {
@@ -244,6 +315,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
             <div key={label}>
               <h2>{label}</h2>
               {keys.map((key) => {
+                if (key === 'documents' && book.team?.as) return null
                 const glyph = icons[key],
                   n = pageTitle(key, locale)
                 return (
@@ -266,7 +338,9 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
           ))}
         </nav>
         <div className="fn-end">
-          {platform && book && <Subscriptions key={book.id} book={book} platform={platform} locale={locale} />}
+          {platform && book && !book.team && (
+            <Subscriptions key={book.id} book={book} platform={platform} locale={locale} />
+          )}
           {!platform && (
             <Button
               variant="ghost"
@@ -303,6 +377,20 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
         return <Team {...props} />
       case 'audit':
         return <Activity {...props} />
+      case 'banking':
+        return <Banking {...props} />
+      case 'documents':
+        return <Documents {...props} />
+      case 'subledger':
+        return <Subledger {...props} />
+      case 'settlement':
+        return <Settlement {...props} />
+      case 'analysis':
+        return <Analysis {...props} />
+      case 'handover':
+        return <Handover {...props} />
+      case 'fx':
+        return <Fx {...props} />
       case 'cashbook':
         return <Cashbook {...props} />
       case 'journal':
@@ -313,7 +401,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
       case 'reports':
         return <Reports {...props} />
       case 'close':
-        return <Close {...props} next={() => jump({ id, month: months[1], page: 'journal' })} />
+        return <Close {...props} next={() => jump({ id, month: nextPeriod?.id ?? month, page: 'journal' })} />
     }
   }
   return (
@@ -340,25 +428,41 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
           <span
             className="fn-sim"
             title={
-              platform
+              book.team
                 ? t(
-                    '按当前用户保存在 Xpert，各签署岗位均为模拟。',
-                    'Saved for your Xpert account. All signatories are simulated.'
+                    '本账簿由授权成员共同操作，使用各自的平台身份。',
+                    'Authorized members work under their own platform identities.'
                   )
-                : t('仅模拟数据，刷新后还原', 'Demo data resets on refresh')
+                : platform
+                  ? t(
+                      '按当前用户保存在 Xpert，各签署岗位均为模拟。',
+                      'Saved for your Xpert account. All signatories are simulated.'
+                    )
+                  : t('仅模拟数据，刷新后还原', 'Demo data resets on refresh')
             }
           >
             <i />
-            {platform ? t('演练账簿 · 平台保存', 'Practice · Saved') : t('模拟演练', 'Practice')}
+            {book.team
+              ? t('协作演练 · 实名岗位', 'Shared · Individual roles')
+              : platform
+                ? t('演练账簿 · 平台保存', 'Practice · Saved')
+                : t('模拟演练', 'Practice')}
           </span>
           <Choose
             label={t('会计期间', 'Period')}
             icon={<Icon icon={Calendar03Icon} />}
             cls="fn-month"
             value={month}
-            choices={months.map((m, i) => [
+            choices={book.periods.map(({ id: m }) => [
               m,
-              t('2026 年 ' + (10 + i) + ' 月', i === 0 ? 'October 2026' : 'November 2026')
+              t(
+                m.slice(0, 4) + ' 年 ' + Number(m.slice(-2)) + ' 月',
+                new Date(m + '-01T00:00:00Z').toLocaleString('en-US', {
+                  month: 'long',
+                  year: 'numeric',
+                  timeZone: 'UTC'
+                })
+              )
             ])}
             change={pickPeriod}
           />
@@ -454,9 +558,9 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
                   )}
                 </div>
               )}
-              {page === 'reports' && period.status === 'closed' && month === months[0] && (
-                <Button variant="outline" onClick={() => jump({ id, month: months[1], page: 'journal' })}>
-                  {t('继续十一月', 'Continue in November')}
+              {page === 'reports' && period.status === 'closed' && nextPeriod && (
+                <Button variant="outline" onClick={() => jump({ id, month: nextPeriod?.id ?? month, page: 'journal' })}>
+                  {month === '2026-10' ? t('继续十一月', 'Continue in November') : t('进入下期', 'Next period')}
                   <Icon icon={ArrowRightIcon} />
                 </Button>
               )}

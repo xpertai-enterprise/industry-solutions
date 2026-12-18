@@ -2,7 +2,8 @@ import { observation as resource, observationActions } from './observation-actio
 import { randomUUID } from 'node:crypto'
 import { Injectable } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
-import { In, type Repository } from 'typeorm'
+import { In, Like, type Repository } from 'typeorm'
+import { memberCode, roleIn } from './collaboration.js'
 import { z } from 'zod'
 import {
   agentEventDigest,
@@ -326,11 +327,37 @@ export class FinanceEvidence implements IResourceCardProvider {
     return { bookId: book.id, period: e.period, revision: e.revision, kind, focus }
   }
   async versions(scope: FinanceScope, bookIds?: string[]) {
-    return this.evidence.manager.find(FinanceLedgerEntity, {
-      where: { ...scopeSchema.parse(scope), ...(bookIds ? { bookId: In(bookIds) } : {}) },
+    const principal = scopeSchema.parse(scope)
+    const restriction = bookIds ? { bookId: In(bookIds) } : {}
+    const own = await this.evidence.manager.find(FinanceLedgerEntity, {
+      where: { ...principal, ...restriction },
       select: ['bookId', 'entityId', 'revision'],
       order: { bookId: 'ASC' }
     })
+    // Only shared candidates need a membership check. A stale card may never grant access.
+    const shared = await this.evidence.manager.find(FinanceLedgerEntity, {
+      where: {
+        tenantId: principal.tenantId,
+        organizationId: principal.organizationId,
+        memberIndex: Like('%|' + memberCode(principal) + '|%'),
+        ...restriction
+      },
+      select: ['bookId', 'entityId', 'revision', 'userId', 'tenantId', 'organizationId', 'book']
+    })
+    return [
+      ...own,
+      ...shared.filter((row) => {
+        const role = roleIn(row, principal)
+        return (
+          role &&
+          role !== 'owner' &&
+          role !== 'viewer' &&
+          row.book.id === row.bookId &&
+          row.book.entityId === row.entityId &&
+          row.book.revision === row.revision
+        )
+      })
+    ].map(({ bookId, entityId, revision }) => ({ bookId, entityId, revision }))
   }
   async trigger(scope: FinanceScope, c: ReadingContext) {
     if (!c.eventReceiptId || !c.xpertId) return

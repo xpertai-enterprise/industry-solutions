@@ -207,16 +207,23 @@ describe('Xpert Finance contribution', () => {
       'createBook',
       'runCommand'
     ])
-    expect(manifests[0].clientCommands?.map((c) => c.key)).toEqual(['event-subscription.open','assistant.context.set','assistant.composer.append_references'])
+    expect(manifests[0].clientCommands?.map((c) => c.key)).toEqual([
+      'event-subscription.open',
+      'assistant.context.set',
+      'assistant.composer.append_references'
+    ])
     expect(provider.getViewManifests({ ...context, hostType: 'project' }, SLOT)).toEqual([])
     expect(await provider.getViewData(context, VIEW)).toMatchObject({
       item: { mode: 'platform', persistence: 'database', books: [{ company: '宁松设计有限公司' }] }
     })
-    expect(store.list).toHaveBeenCalledWith({
-      tenantId: context.tenantId,
-      userId: context.userId,
-      organizationId: context.organizationId
-    })
+    expect(store.list).toHaveBeenCalledWith(
+      {
+        tenantId: context.tenantId,
+        userId: context.userId,
+        organizationId: context.organizationId
+      },
+      true
+    )
     await expect(provider.getViewData({ ...context, capabilities: {} }, VIEW)).rejects.toThrow()
     await expect(provider.getViewData({ ...context, organizationId: null }, VIEW)).rejects.toThrow()
     await expect(provider.getViewData(context, 'unrelated')).rejects.toThrow()

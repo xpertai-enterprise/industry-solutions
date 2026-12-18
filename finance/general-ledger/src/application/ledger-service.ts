@@ -1,3 +1,4 @@
+import { sha256 } from '../domain/documents-hash.js'
 import { establish, type BookDefinition } from '../domain/book.js'
 import { execute } from '../domain/actions.js'
 import type { Book, Command, Locale, Source } from '../domain/types.js'
@@ -27,10 +28,12 @@ export type Outcome =
   | { ok: false; code: FailureCode; effect: 'none' | 'unknown'; message: string }
 
 export function requiredDuty(c: Command): Duty {
+  if (c.type === 'operations' && c.op.kind === 'extend') return 'close'
   return c.type === 'opening' ? (c.activate ? 'review' : 'prepare') : dutyForAction(c.type)
 }
 function dutyForAction(action: Exclude<Command['type'], 'opening'>): Duty {
   switch (action) {
+    case 'access':
     case 'account':
     case 'publish':
     case 'close':
@@ -41,6 +44,10 @@ function dutyForAction(action: Exclude<Command['type'], 'opening'>): Duty {
       return 'review'
     case 'post':
       return 'post'
+    case 'banking':
+    case 'documents':
+    case 'subledger':
+    case 'operations':
     case 'save':
     case 'cashAdd':
     case 'cashBatch':
@@ -70,7 +77,10 @@ function authorize(grant: Grant, key: LedgerKey) {
 }
 // A canonical command comparison, not a cryptographic signature. Keep it inside the repository.
 function canonical(request: Request, actorId: string) {
-  return JSON.stringify([actorId, request.periodId, request.expectedRevision, request.command], (_, v) => {
+  const c = request.command
+  const comparable =
+    c.type === 'documents' && c.op.type === 'upload' ? { ...c, op: { ...c.op, data: sha256(c.op.data) } } : c
+  return JSON.stringify([actorId, request.periodId, request.expectedRevision, comparable], (_, v) => {
     if (typeof v === 'number' && !Number.isSafeInteger(v)) throw new Error('Invalid numeric input')
     if (v && typeof v === 'object' && !Array.isArray(v))
       return Object.fromEntries(

@@ -4,6 +4,13 @@ export type Page =
   | 'setup'
   | 'opening'
   | 'accounts'
+  | 'banking'
+  | 'documents'
+  | 'subledger'
+  | 'settlement'
+  | 'analysis'
+  | 'handover'
+  | 'fx'
   | 'cashbook'
   | 'journal'
   | 'review'
@@ -18,6 +25,7 @@ export type FinanceProps = {
   book: Book
   period: Period
   page: Page
+  collaborationCode?: string
   focus?: string
   go: (page: Page, focus?: string) => void
   run: (command: Command) => Promise<boolean>

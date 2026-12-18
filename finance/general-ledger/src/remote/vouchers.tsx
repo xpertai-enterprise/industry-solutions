@@ -35,6 +35,7 @@ import { VoucherEditor } from './vouchers.editor'
 import { Choice, Mark, editable, total } from './vouchers.ui'
 import { voucherText } from './vouchers.locale'
 import { voucherLabel } from './vouchers.model'
+import { JournalLibrary } from './vouchers.library'
 
 const defaults = { query: '', status: 'all', kind: 'all', from: '', to: '', min: '', max: '' }
 const statuses = ['all', 'draft', 'returned', 'pending', 'approved', 'posted'] as const
@@ -175,6 +176,7 @@ function Journal({ context }: { context: FinanceProps }) {
               </span>
             </h2>
             {review && <Quote p={context} selection={{ kind: 'review' }} />}
+            {!review && book.active && <JournalLibrary p={context} />}
             {!book.active && (
               <Button onClick={() => go('opening')}>
                 {t.opening}

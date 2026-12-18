@@ -1,3 +1,8 @@
+import { grantAccess } from './access.js'
+import { applyBanking } from './banking.js'
+import { applyDocuments, documentsGuard } from './documents.js'
+import { applySubledger, preservesSubledgerLink } from './subledger.js'
+import { applyOperations, operationsGuard, extendCalendar } from './operations.js'
 import { auditLabel, type AuditAction, type Log } from './audit.js'
 import type { Book, Command, Draft, Entry, Locale, Period, Voucher } from './types.js'
 import {
@@ -35,6 +40,20 @@ export function execute(original: Book, periodId: string, command: Command, loca
     const log: Log = { actor: principal, period: p.id, action, date: monthEnd(p.id), detail, count }
     book.logs.unshift(log)
     return { ok: true, book, message: auditLabel(log, locale) }
+  }
+  if (command.type === 'access') {
+    const error = grantAccess(book, command, locale)
+    return error ? fail(error) : event('access', [command.code.slice(-6), command.role, command.expires].join(' · '))
+  }
+  if (command.type === 'operations' && command.op.kind === 'extend') {
+    const extended = extendCalendar(book, p, command.op.months, locale)
+    return extended.ok ? event('operations', extended.detail) : extended
+  }
+  if (command.type === 'documents' && command.op.type === 'download' && book.active && p.status !== 'future') {
+    const change = applyDocuments(book, p, command, locale, principal, () => {
+      throw new Error('Read-only operation')
+    })
+    return change.ok ? event('documents', change.detail) : change
   }
   if (command.type === 'decision') {
     const item = exposures(book, p).find((r) => r.customer === command.customer)
@@ -112,6 +131,37 @@ export function execute(original: Book, periodId: string, command: Command, loca
     return v
   }
   const frozen = t('已生成结转凭证，请完成期末处理', 'Closing voucher created. Complete closing first.')
+  const linkedError = documentsGuard(book, p, command, locale) || operationsGuard(book, p, command, locale)
+  if (linkedError) return fail(linkedError)
+  if (
+    (command.type === 'discard' || command.type === 'correct' || command.type === 'save') &&
+    command.id &&
+    !preservesSubledgerLink(book, command.id, command.type === 'save' ? command.draft : undefined)
+  )
+    return fail(t('该凭证已关联业务子账，请从子账核对登记', 'Review this linked voucher in Subledgers.'))
+  if (
+    command.type === 'banking' ||
+    command.type === 'documents' ||
+    command.type === 'subledger' ||
+    command.type === 'operations'
+  ) {
+    if (state.locked) return fail(frozen)
+    const size = p.vouchers.length
+    const changed =
+      command.type === 'banking'
+        ? applyBanking(book, p, command, locale, principal)
+        : command.type === 'documents'
+          ? applyDocuments(book, p, command, locale, principal, (d) => attach(d))
+          : command.type === 'subledger'
+            ? applySubledger(book, p, command, locale, principal, (d) => attach(d))
+            : applyOperations(book, p, command, locale, principal, (d) => attach(d))
+    if (!changed.ok) return changed
+    for (const draft of p.vouchers.slice(size)) {
+      const invalid = validate(book, p, draft, locale)
+      if (invalid) return fail(invalid)
+    }
+    return event(command.type, changed.detail)
+  }
   const cashOverflow = t('日记账累计发生额超过精确金额范围', 'Cashbook totals exceed exact integer precision')
   if (
     command.type === 'cashAdd' ||
@@ -218,7 +268,13 @@ export function execute(original: Book, periodId: string, command: Command, loca
       undefined,
       orig.id
     )
-    attach({ ...orig, evidence, summary: t('重制 ', 'Replace ') + orig.summary }, 'replacement', undefined, orig.id)
+    const replacement = attach(
+      { ...orig, evidence, summary: t('重制 ', 'Replace ') + orig.summary },
+      'replacement',
+      undefined,
+      orig.id
+    )
+    if (orig.bankOrigins) replacement.bankOrigins = structuredClone(orig.bankOrigins)
     return event('correct', evidence)
   }
   if (command.type === 'closing') {
@@ -233,7 +289,9 @@ export function execute(original: Book, periodId: string, command: Command, loca
       {
         date: monthEnd(p.id),
         entries,
-        summary: t('期末损益结转', 'Close income and expenses'),
+        summary: p.id.endsWith('-12')
+          ? t('期末损益与年度利润结转', 'Year-end profit transfer')
+          : t('期末损益结转', 'Close income and expenses'),
         evidence: p.id + t(' · 已记账损益科目余额表', ' · P&L balance by account')
       },
       'closing'

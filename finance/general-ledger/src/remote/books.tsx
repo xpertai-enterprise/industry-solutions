@@ -52,12 +52,23 @@ const dimensions = (t: T) => ({
 })
 type NewBookProps = Pick<FinanceProps, 'locale'> & {
   books: Book[]
-  create: (company: string, name: string, sample: boolean, entityId?: string) => void
+  collaboration?: boolean
+  create: (
+    company: string,
+    name: string,
+    sample: boolean,
+    entityId?: string,
+    preset?: boolean,
+    start?: string,
+    shared?: boolean
+  ) => void
   close: () => void
 }
-export function NewBook({ locale, create, close, books }: NewBookProps) {
+export function NewBook({ locale, create, close, books, collaboration }: NewBookProps) {
   const t = tr(locale)
   const [entity, setEntity] = useState('new')
+  const [shared, share] = useState(false)
+  const [start, changeStart] = useState('2026-10')
   const existing = new Map(books.map((b) => [b.entityId, b.company]))
   const [company, setCompany] = useState(''),
     [name, setName] = useState(t('企业主账', 'Primary ledger')),
@@ -69,7 +80,17 @@ export function NewBook({ locale, create, close, books }: NewBookProps) {
       return show(t('已存在同名主体，请从现有主体中选择', 'Select the existing company'))
     if (books.some((b) => b.entityId === entity && b.name === name.trim()))
       return show(t('同名主体已存在此账簿', 'Book already exists for this company'))
-    create(company.trim(), name.trim(), sample, entity === 'new' ? undefined : entity)
+    if (!sample && (!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(start) || start >= '9999-12'))
+      return show(t('请选择有效启用月', 'Select a valid start month'))
+    create(
+      company.trim(),
+      name.trim(),
+      sample,
+      entity === 'new' ? undefined : entity,
+      undefined,
+      sample ? undefined : start,
+      !sample && shared && collaboration
+    )
   }
   return (
     <Dialog open onOpenChange={(o) => !o && close()}>
@@ -116,7 +137,10 @@ export function NewBook({ locale, create, close, books }: NewBookProps) {
             {[
               [t('会计制度', 'Policy'), t('小企业会计准则', 'Small business standards')],
               [t('本位币', 'Base currency'), t('人民币 CNY', 'CNY')],
-              [t('演练期间', 'Practice period'), '2026-10 — 2026-11']
+              [
+                t('演练期间', 'Practice period'),
+                sample ? '2026-10 — 2026-11' : t('连续两个月，可续建', 'Two months, extendible')
+              ]
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-2">
                 <dt className="text-muted-foreground">{k}</dt>
@@ -128,6 +152,24 @@ export function NewBook({ locale, create, close, books }: NewBookProps) {
             <Checkbox checked={sample} onCheckedChange={(v) => preset(v === true)} />
             {t('载入两个月的业务原件', 'Include two months of evidence')}
           </Label>
+          {!sample && collaboration && (
+            <Label>
+              <Checkbox checked={shared} onCheckedChange={(v) => share(v === true)} />
+              {t('协作演练账 · 需要另一位成员审核', 'Shared practice book · requires a separate reviewer')}
+            </Label>
+          )}
+          {!sample && (
+            <Label className="fn-label">
+              {t('启用月份', 'Start month')}
+              <Input
+                type="month"
+                min="1000-01"
+                max="9999-11"
+                value={start}
+                onChange={(e) => changeStart(e.target.value)}
+              />
+            </Label>
+          )}
           <p className="text-muted-foreground text-xs leading-5">
             {sample
               ? t(
@@ -258,7 +300,8 @@ export function Opening(p: FinanceProps) {
       </Partner>
       <div className="flex justify-between items-center flex-wrap gap-2">
         <h2 className="font-semibold">
-          {t('启用日', 'As of')}　2026-10-01　<span className="text-muted-foreground font-normal">CNY</span>
+          {t('启用日', 'As of')}　{book.periods[0].id}-01　
+          <span className="text-muted-foreground font-normal">CNY</span>
         </h2>
         {!book.active ? (
           <div className="flex gap-2 flex-wrap">
@@ -444,11 +487,16 @@ export function Opening(p: FinanceProps) {
             if (saved && (await run({ type: 'opening', entries: book.opening, activate: true }))) go('journal')
           }}
         >
-          {book.company} · 2026-10 ·{' '}
-          {t(
-            '模拟复核人王宁签署。启用后期初将锁定，借贷各 ',
-            'Wang Ning signs the opening. Locked after activation. Each side '
-          )}
+          {book.company} · {book.periods[0].id} ·{' '}
+          {book.team
+            ? t(
+                '由有权复核的另一位成员签署，启用后期初锁定。借贷各 ',
+                'A different authorized reviewer activates the opening. Each side '
+              )
+            : t(
+                '模拟复核人王宁签署。启用后期初将锁定，借贷各 ',
+                'Wang Ning signs the opening. Locked after activation. Each side '
+              )}
           {money(debit)}
         </Confirm>
       )}

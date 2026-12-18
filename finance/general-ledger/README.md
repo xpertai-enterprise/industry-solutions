@@ -1,12 +1,12 @@
 # Xpert Finance · 专业总账
 
-Xpert Finance 将同一本个人演练账和四位独立发布的 Assistant 接入 Xpert Chat Group。沈知衡负责财务部群聊的总账视图。林溪、顾言、程澄各自通过独立的查账和测算工具提供依据。
+Xpert Finance 将获授权的演练账和四位独立发布的 Assistant 接入 Xpert Chat Group。沈知衡负责财务部群聊的总账视图。林溪、顾言、程澄各自通过独立的查账和测算工具提供依据。
 
-**只使用虚构资料。** 个人账簿由一名用户模拟不同岗位。插件不提供真实多人审签、支付、税务申报、法定档案或银行直连。
+**只使用虚构资料。** 个人账簿由一名用户模拟不同岗位。0.6.0 支持在平台中另建协作账，由不同账号分工。暂不提供法定电子签章、支付、税务申报、法定档案或银行直连。
 
 | 使用方式 | 账簿与进度 | 财务助手 |
 |---|---|---|
-| Xpert 工作台 | 按当前租户、组织、用户保存在平台数据库。首次进入需创建账簿，重新进入可继续 | 直接在当前 Assistant 的聊天中提问。已配置的 Finance Assistant 可只读查询本人演练账并测算 |
+| Xpert 工作台 | 按当前租户、组织、用户保存在平台数据库。首次进入需创建账簿，重新进入可继续 | 直接在当前 Assistant 的聊天中提问。已配置的 Finance Assistant 可只读查询本人有明细权限的演练账并测算 |
 | 离线预览 | 构建后打开 `dist/preview.html`。样例和修改只在当前页面内存，刷新或重置后还原 | 仅提供本地规则演练，不包含聊天 |
 | SQLite 独立验算 | 构建后执行 `corepack pnpm run verify:ledger`。两个 Node 进程写入和复核临时文件，结束后清理 | 无界面或助手，不读写平台账 |
 
@@ -30,7 +30,9 @@ Xpert Finance 将同一本个人演练账和四位独立发布的 Assistant 接�
 
 ## 文档
 
-- [后续功能路线图](docs/roadmap.mdx) · 下一批优先开发银行对账、凭证原件和拆分合并制证。各阶段均列出验收条件和 Assistant 分工。
+- [银行对账](docs/banking.mdx) · [凭证原件与制证](docs/originals.mdx) · [往来、调汇和交接](docs/operations.mdx)
+- [五类业务子账与管理报表](docs/subledgers.mdx) · [协作账簿与岗位授权](docs/collaboration.mdx)
+- [后续功能路线图](docs/roadmap.mdx) · 0.6.0 的交付范围、各阶段验收条件和 Assistant 分工。P3 仅作预留。
 - [开始使用和数据范围](docs/index.mdx) · [两个月的账务练习与参考结果](docs/practice.mdx)
 - [Assistant 分工、工具和证据边界](docs/assistant.mdx) · [集成、构建、验证与故障处理](docs/integration.mdx)
 - 仓库内另有[产品与核算设计](design/README.md)、[领域模型和 ER 图](design/05-domain.md)与[独立验算样本](design/03-case.md)。

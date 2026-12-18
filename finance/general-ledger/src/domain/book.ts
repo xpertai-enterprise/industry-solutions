@@ -16,6 +16,13 @@ export function monthEnd(period: string) {
   return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10)
 }
 
+export function accountingMonths(start: string, count: number) {
+  if (!Number.isInteger(count) || count < 1 || count > 120) throw new RangeError('Choose one to 120 periods')
+  monthEnd(start)
+  const [year, month] = start.split('-').map(Number)
+  if (year * 12 + month + count - 1 > 120000) throw new RangeError('Calendar outside supported years')
+  return Array.from({ length: count }, (_, i) => new Date(Date.UTC(year, month - 1 + i, 1)).toISOString().slice(0, 7))
+}
 export function establish(def: BookDefinition, supervisor: string): Book {
   if (![def.id, def.name, def.entity.name, def.entity.id, supervisor].every((s) => s.trim() && s === s.trim()))
     throw new RangeError('Invalid book or entity')

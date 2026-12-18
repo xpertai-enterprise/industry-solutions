@@ -251,3 +251,48 @@ describe('Finance Assistant graph', () => {
     }
   })
 })
+
+describe('Operational evidence for authorized Finance Assistants', () => {
+  it('separates allocation, conflicting terms and authorized resources across all four tools', async () => {
+    let book = example()
+    const p = book.periods[1]
+    function ref(source: string) {
+      const voucher = p.vouchers.find((v) => v.source === source)!
+      return voucher.id + '#' + voucher.entries.findIndex((e) => e.code === '1122')
+    }
+    const item = ref('R03')
+    const commands: Command[] = [
+      {
+        type: 'operations',
+        op: { kind: 'allocate', payment: ref('R03-P'), parts: [{ item, amount: 350000 }], basis: 'Receipt' }
+      },
+      { type: 'operations', op: { kind: 'terms', item, contract: 'A', due: '2026-11-01' } },
+      { type: 'operations', op: { kind: 'terms', item, contract: 'B', due: '2026-12-01' } }
+    ]
+    for (const command of commands) {
+      const r = execute(book, p.id, command)
+      if (!r.ok) throw Error(r.message)
+      book = r.book
+    }
+    const before = structuredClone(book)
+    for (const role of roleKeys) {
+      const t = ledgerTool(role, async () => [book])
+      const result = JSON.parse(await t.invoke({ op: 'settlements', period: p.id }))
+      expect(result).toMatchObject({ ok: true, writes: false, revision: book.revision, allocations: 1, valid: true })
+      const line = result.items.find((row: { source: string }) => row.source === 'R03')
+      expect(line).toMatchObject({ unallocated: '5500.00', conflictingTerms: true })
+      expect(line).not.toHaveProperty('overdueDays')
+      expect(JSON.parse(await t.invoke({ op: 'banking', period: p.id }))).toMatchObject({
+        ok: true,
+        checks: { accounts: 0, imported: 0 }
+      })
+      expect(JSON.parse(await t.invoke({ op: 'resources', period: p.id }))).toMatchObject({
+        ok: true,
+        originals: { files: 0 }
+      })
+      const staff = ledgerTool(role, async () => [{ ...book, team: { as: 'review', members: [] } }])
+      expect(JSON.parse(await staff.invoke({ op: 'resources', period: p.id }))).not.toHaveProperty('originals')
+    }
+    expect(book).toEqual(before)
+  })
+})

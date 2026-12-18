@@ -38,6 +38,8 @@ import { voucherText } from './vouchers.locale'
 import { documentCount, voucherLabel } from './vouchers.model'
 import { ShortcutDialog, TemplateDialog } from './vouchers.tools'
 import { PrintDialog } from './vouchers.print'
+import { SaveTemplate, FileLinks } from './vouchers.library'
+import { numberRule } from '../domain/documents-number'
 
 type EditorProps = {
   context: FinanceProps
@@ -66,7 +68,7 @@ export function VoucherEditor({ context, voucher: v, prev, next, back, view, res
       ? currentLinks(period).get(v.status === 'posted' ? v.id : (v.corrects ?? ''))
       : undefined)
   const canFill = canEdit && !direct && v?.kind !== 'reversal'
-  const free = canFill && (!v || (!v.source && v.kind === 'regular'))
+  const free = canFill && (!v || (!v.source && !v.bankOrigins && v.kind === 'regular'))
   const source = period.sources.find((s) => s.id === v?.source)
   const parent = period.vouchers.find((item) => item.id === v?.corrects)
   const children = period.vouchers.filter((item) => item.corrects && item.corrects === (v?.corrects ?? v?.id))
@@ -209,7 +211,7 @@ export function VoucherEditor({ context, voucher: v, prev, next, back, view, res
     }
     setRequest({ action, rows: batch })
   }
-  const audience = v?.status === 'approved' ? people.post : v?.status === 'pending' ? people.review : people.prepare
+  const audience = book.team?(locale==='zh-CN'?'当前授权成员':'Signed-in member'):v?.status === 'approved' ? people.post : v?.status === 'pending' ? people.review : people.prepare
   const nextTarget =
     v &&
     period.vouchers.find(
@@ -235,6 +237,10 @@ export function VoucherEditor({ context, voucher: v, prev, next, back, view, res
         )}
         {!v && <span className="text-xs text-muted-foreground">{t.unsaved}</span>}
         {v && <Quote p={context} selection={{ kind: 'voucher', id: v.id }} disabled={changed} />}
+        {v && !book.team?.as && <FileLinks p={context} voucher={v} disabled={changed} />}
+        {v?.kind === 'regular' && !book.team?.as && !review && open && !closing && (
+          <SaveTemplate p={context} voucher={v} disabled={changed || !!error} />
+        )}
         {v && (
           <>
             <Mark t={t} v={v} />
@@ -322,7 +328,7 @@ export function VoucherEditor({ context, voucher: v, prev, next, back, view, res
         <div className="grid content-start gap-1.5">
           <span className="text-xs text-muted-foreground">{t.prefix}</span>
           <span className="flex h-9 w-fit min-w-10 items-center justify-center rounded-md border bg-muted/40 font-medium">
-            {t.prefixValue}
+            {v?.number?.split('-')[0] ?? (book.team?.as ? '—' : numberRule(book, period).prefix)}
           </span>
         </div>
         <div className="grid content-start gap-1.5">
@@ -483,7 +489,7 @@ export function VoucherEditor({ context, voucher: v, prev, next, back, view, res
       />
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
         {[
-          [t.author, v?.author ?? people.prepare],
+          [t.author, v?.author ?? (book.team?'—':people.prepare)],
           [t.reviewer, v?.reviewer],
           [t.postedBy, v?.postedBy],
           ...(v?.approval ? [[locale === 'zh-CN' ? '审签版本' : 'Approved revision', 'v' + v.approval.revision]] : []),
@@ -528,7 +534,7 @@ export function VoucherEditor({ context, voucher: v, prev, next, back, view, res
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {canEdit ? (
             <>
-              {v?.kind === 'regular' && !v.source && !linked && (
+              {v?.kind === 'regular' && !v.source && !linked && !v.bankOrigins && (
                 <Button variant="ghost" onClick={() => setDiscard(true)}>
                   {t.discard}
                 </Button>

@@ -1,0 +1,131 @@
+.gl-work {
+  font-size: 13px;
+  line-height: 1.6;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.gl-work .gl-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  overflow: hidden;
+}
+.gl-work .gl-stats div {
+  padding: 16px 20px;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.gl-work .gl-stats small {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.gl-work .gl-stats b {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.gl-work .gl-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+  align-items: start;
+}
+.gl-work .gl-panel {
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 18px;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.gl-work .gl-panel h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.gl-work .gl-panel p,
+.gl-work .gl-caption {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+.gl-work .gl-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.gl-work .gl-toolbar > * {
+  max-width: 100%;
+}
+.gl-work .gl-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.gl-work .gl-pill {
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  color: var(--primary);
+  border-radius: 7px;
+  padding: 3px 8px;
+  font-size: 12px;
+}
+.gl-work .gl-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.gl-work .gl-field input,
+.gl-work .gl-field button {
+  max-width: 100%;
+  color: var(--foreground);
+  font-size: 13px;
+}
+.gl-work .gl-cell {
+  max-width: 18em;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.gl-work .gl-neg {
+  color: var(--destructive);
+}
+@container (max-width:880px) {
+  .gl-work .gl-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 1150px) {
+  .gl-work .gl-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gl-work .gl-panel {
+    padding: 13px;
+  }
+  .gl-work .gl-stats div {
+    padding: 10px 12px;
+  }
+  .gl-work .gl-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gl-work .gl-stats b {
+    font-size: 16px;
+  }
+}

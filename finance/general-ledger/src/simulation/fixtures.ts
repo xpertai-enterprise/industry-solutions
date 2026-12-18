@@ -26,6 +26,13 @@ export const chart: Account[] = [
   { code: '5602', name: '管理费用', category: 'expense', aux: 'department' },
   { code: '5603', name: '财务费用', category: 'expense' }
 ]
+export const extendedChart: Account[] = (
+  [
+    ...chart,
+    { code: '1121', name: '应收票据', category: 'asset' },
+    { code: '5711', name: '营业外支出', category: 'expense' }
+  ] satisfies Account[]
+).sort((a, b) => a.code.localeCompare(b.code))
 export function openingExample(): Entry[] {
   return [
     { code: '1002', ...side(5000000) },

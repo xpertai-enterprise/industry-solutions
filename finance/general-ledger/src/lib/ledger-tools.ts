@@ -5,6 +5,10 @@ import type { FinanceScope } from './platform/schemas.js'
 import { createHash } from 'node:crypto'
 import { tool } from '@langchain/core/tools'
 import { z } from 'zod'
+import { bankingSummary, bankingEvidence } from '../domain/banking-view.js'
+import { documentsSummary } from '../domain/documents.js'
+import { subledgerSummary } from '../domain/subledger.js'
+import { openItems } from '../domain/operations.js'
 import { cashbook } from '../domain/cashbook.js'
 import { hasValidApproval } from '../domain/journal.js'
 import { exposures } from '../domain/receivables.js'
@@ -27,13 +31,16 @@ const query = z
         'receivables',
         'account',
         'cashbook',
+        'banking',
+        'settlements',
+        'resources',
         'voucher',
         'review',
         'report',
         'scenario'
       ])
       .describe(
-        'show 展示已选卡片（只传 card），books 列表，version 只核实账簿版本（需账簿 ref），overview 当期经营和上期数，receivables 应收按客户，account 科目明细，cashbook 查现金或银行日记账及未入账差额，voucher 查凭证，review 月结疑点，report 报表溯源，scenario 回款情景'
+        'show 展示已选卡片（只传 card），books 列表，version 只核实账簿版本（需账簿 ref），overview 当期经营和上期数，receivables 应收按客户，account 科目明细，cashbook 查现金或银行日记账及未入账差额，banking 银行对账和未达项，settlements 查往来未清明细、核销与到期证据，resources 查原件和各子账进度，voucher 查凭证，review 月结疑点，report 报表溯源，scenario 回款情景'
       ),
     card: selector.optional().describe('仅 show 使用本轮 evidence.available 里的一个 card 值。普通查账不会显示卡片。'),
     book: selector.optional().describe('books 返回的 ref 或可唯一识别的企业名称。仅一本账时可省略'),
@@ -79,6 +86,9 @@ const allowed: Record<Query['op'], (keyof Query)[]> = {
   overview: [],
   receivables: ['customer', 'page'],
   account: ['account', 'page'],
+  banking: ['page'],
+  settlements: ['page'],
+  resources: [],
   cashbook: ['account', 'page'],
   voucher: ['voucher', 'page'],
   review: ['page'],
@@ -303,6 +313,53 @@ function receivables(book: Book, period: Period, q: Query) {
 }
 
 function details(book: Book, period: Period, q: Query, original: Book) {
+  const actual = original.periods.find((m) => m.id === period.id) ?? period
+  if (q.op === 'banking') {
+    const rows = bankingEvidence(original, actual)
+    return {
+      checks: bankingSummary(original, actual),
+      basis: '列前 50 条未达项。登记或解释不能证明到账。金额以元列示。',
+      ...page(
+        rows.map((r) => ({ ...r, amount: decimal(r.amount), remaining: decimal(r.remaining) })),
+        q.page
+      )
+    }
+  }
+  if (q.op === 'resources')
+    return {
+      originals: original.team?.as ? undefined : documentsSummary(original, actual),
+      subledger: subledgerSummary(original, actual),
+      basis: '仅汇总本期登记及其凭证状态。不包含原件内容或个人薪酬。'
+    }
+  if (q.op === 'settlements') {
+    const { rows, allocations, valid } = openItems(original, actual)
+    return {
+      valid,
+      allocations: allocations.length,
+      basis: '逐笔核销口径。未分配清偿不能自行指向某一债项。无到期依据、存在约定冲突或尚未分配款项时不可直接断言逾期。',
+      ...page(
+        rows.map((r) => ({
+          ref: ref(original.id, r.id),
+          code: r.code,
+          date: r.date,
+          counterparty: party(original, r.party),
+          source: label(r.label, '未提供'),
+          side: r.receipt ? 'payment' : 'claim',
+          amount: decimal(r.amount),
+          unallocated: decimal(r.remaining),
+          due: r.due,
+          conflictingTerms: r.conflict,
+          overdueDays:
+            r.remaining &&
+            !r.receipt &&
+            !rows.some((v) => v.party === r.party && v.code === r.code && v.receipt && v.remaining)
+              ? r.late
+              : undefined
+        })),
+        q.page
+      )
+    }
+  }
   if (q.op === 'overview') {
     // A closed-period reconstruction contains the posting history only. The earlier
     // period owns its separate publication status and the exact report snapshot.

@@ -8,6 +8,7 @@ export type Selection = {
   revision: number
 }
 export type PlatformSession = {
+  collaborationCode?: string
   member?: import('./platform/member-record.js').MemberRecord | null
   selection?: Selection | null
   mode: 'platform'

@@ -1,6 +1,6 @@
 {
   "name": "@xpert-ai/plugin-finance",
-  "version": "0.5.3",
+  "version": "0.6.0",
   "description": "Xpert Finance · Persistent general ledger practice with a four-role Assistant team",
   "author": {
     "name": "XpertAI",
@@ -44,7 +44,7 @@
     "typecheck": "pnpm run build:ui && tsc -p tsconfig.lib.json --noEmit && tsc -p tsconfig.remote.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
     "test": "vitest run",
     "test:ledger": "vitest run src/application src/domain src/infrastructure",
-    "verify:ui": "node scripts/verify-host.mjs && node scripts/verify-preview.mjs && node scripts/verify-cashbook.mjs",
+    "verify:ui": "node scripts/verify-host.mjs && node scripts/verify-preview.mjs && node scripts/verify-cashbook.mjs && node scripts/verify-banking.mjs && node scripts/verify-documents.mjs && node scripts/verify-subledger.mjs && node scripts/verify-analysis.mjs && node scripts/verify-operations.mjs",
     "verify:ledger": "node scripts/verify-ledger.mjs",
     "verify:dist": "node scripts/build-remote-components.mjs --check"
   },

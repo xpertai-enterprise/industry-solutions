@@ -1,3 +1,4 @@
+import { memberCode } from './platform/collaboration.js'
 import { activeSelection, selectionForTurn } from './turn-selection.js'
 import { FinanceCardActions } from './platform/card-handler.js'
 import { ledgerQuote, type QuoteResult } from './quote.js'
@@ -181,7 +182,7 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
   ): Promise<XpertViewDataResult<PlatformSession>> {
     this.assertView(context, viewKey)
     const owner = scopeOf(context)
-    const books = await this.store.list(owner)
+    const books = await this.store.list(owner, this.feature(context) === FEATURE)
     const selection =
       query.selectionId && this.evidence
         ? await this.evidence.locate(owner, context.runtimeScope?.projectId ?? '', query.selectionId, books)
@@ -198,19 +199,41 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
       }
     }
     const bookRefs = Object.fromEntries(books.map((b) => [b.id, ledgerReference(b.entityId, b.id)]))
-    return { item: { mode: 'platform', persistence: 'database', version: 1, books, bookRefs, selection } }
+    return {
+      item: {
+        mode: 'platform',
+        persistence: 'database',
+        version: 1,
+        books,
+        bookRefs,
+        selection,
+        collaborationCode: memberCode(owner)
+      }
+    }
   }
   async executeViewAction(
     context: XpertResolvedViewHostContext,
     viewKey: string,
     actionKey: string,
     request: XpertViewActionRequest
-  ): Promise<XpertViewActionResult<FinanceResult | QuoteResult | Awaited<ReturnType<FinanceEvents['subscriptions']>> | { sourceBindingRef: string; enabled: boolean }>> {
+  ): Promise<
+    XpertViewActionResult<
+      | FinanceResult
+      | QuoteResult
+      | Awaited<ReturnType<FinanceEvents['subscriptions']>>
+      | { sourceBindingRef: string; enabled: boolean }
+    >
+  > {
     this.assertView(context, viewKey)
     if (this.feature(context) !== FEATURE) throw new ForbiddenException()
-    if(actionKey==='listSubscriptions'&&this.events){
-      const data=await this.events.subscriptions(scopeOf(context),context.hostId,context.runtimeScope?.projectId??'',request.input)
-      return {success:true,data,refresh:false}
+    if (actionKey === 'listSubscriptions' && this.events) {
+      const data = await this.events.subscriptions(
+        scopeOf(context),
+        context.hostId,
+        context.runtimeScope?.projectId ?? '',
+        request.input
+      )
+      return { success: true, data, refresh: false }
     }
     if (actionKey === 'prepareSubscription' && this.events) {
       const target = {
@@ -258,6 +281,13 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
 @XpertServerPlugin({
   imports: [TypeOrmModule.forFeature([FinanceLedgerEntity, ...activityEntities])],
   entities: [FinanceLedgerEntity, ...activityEntities],
-  providers: [FinanceStore, FinanceEvidence, FinanceCardActions, FinanceEvents, ...financeMiddlewares, FinanceViewProvider]
+  providers: [
+    FinanceStore,
+    FinanceEvidence,
+    FinanceCardActions,
+    FinanceEvents,
+    ...financeMiddlewares,
+    FinanceViewProvider
+  ]
 })
 export class FinanceModule {}

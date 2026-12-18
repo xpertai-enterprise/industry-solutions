@@ -267,6 +267,17 @@ export function closingEntries(book: Book, p: Period): Entry[] {
       }
     }
   }
+  // Under the included December year-end policy, roll total profit into retained earnings.
+  if (p.id.endsWith('-12') && book.accounts.some((a) => a.code === '3104' && a.category === 'equity' && !a.aux)) {
+    const current = balances(book, p).find((r) => r.account.code === '3103')?.closing ?? 0
+    const total = current + sum(lines.filter((e) => e.code === '3103'))
+    for (let left = Math.abs(total); left > 0; ) {
+      const chunk = Math.min(left, MAX_LINE_FEN)
+      const signed = Math.sign(total) * chunk
+      lines.push({ code: '3103', ...side(-signed) }, { code: '3104', ...side(signed) })
+      left -= chunk
+    }
+  }
   return lines
 }
 export const cashAccounts = (b: Book) => b.accounts.filter((a) => a.cash).map((a) => a.code)
@@ -293,6 +304,9 @@ export function validCorrections(p: Period) {
       )
     })
 }
+import { bankingSummary } from './banking.js'
+import { subledgerSummary } from './subledger.js'
+import { operationsReady } from './operations.js'
 export function checkPeriod(book: Book, p: Period) {
   const s = statement(book, p)
   const open = p.vouchers.filter((v) => v.status !== 'posted')
@@ -301,7 +315,12 @@ export function checkPeriod(book: Book, p: Period) {
   const locked = p.vouchers.some((v) => v.kind === 'closing')
   // Opening is debit-positive. Include unclosed P&L in the current result until transfer.
   const broughtForward = balances(book, p).find((r) => r.account.code === '3103')?.opening ?? 0
-  const profitGap = s.result + broughtForward - s.profit
+  const annualTransfer = sum(
+    posted(p)
+      .filter((v) => v.kind === 'closing')
+      .flatMap((v) => v.entries.filter((e) => e.code === '3104'))
+  )
+  const profitGap = s.result + broughtForward - s.profit - annualTransfer
   const reservedUsed = posted(p).some((v) => v.kind !== 'closing' && !v.entries.every(manualAccount))
   const checks = {
     active: book.active && p.status !== 'future',
@@ -310,6 +329,9 @@ export function checkPeriod(book: Book, p: Period) {
     balance: s.assets === s.liabilities + s.equity,
     cash: s.bank - s.bankOpening === s.cashChange,
     cashbook: cashLinksReady(book, p),
+    banking: !book.banking || bankingSummary(book, p).ready,
+    subledger: !book.subledger || subledgerSummary(book, p).ready,
+    operations: !book.operations || operationsReady(book, p),
     profit: profitGap === 0 && !reservedUsed,
     corrections: validCorrections(p)
   }

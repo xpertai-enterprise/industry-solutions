@@ -2,6 +2,11 @@ import type { CashCommand, Locale } from './types.js'
 import type { Step } from './receivables.js'
 
 export type AuditAction =
+  | 'banking'
+  | 'documents'
+  | 'subledger'
+  | 'operations'
+  | 'access'
   | CashCommand['type']
   | 'cashUnlinkDiscard'
   | Step
@@ -32,6 +37,11 @@ export type Log = {
 
 const labels: Record<Locale, Record<AuditAction, string>> = {
   'zh-CN': {
+    banking: '资金对账已更新',
+    documents: '凭证资料已更新',
+    subledger: '业务子账已更新',
+    operations: '账务处理已记录',
+    access: '协作授权已更新',
     cashAdd: '已登记日记账',
     cashBatch: '已批量处理日记账',
     cashEdit: '已修改日记账',
@@ -63,6 +73,11 @@ const labels: Record<Locale, Record<AuditAction, string>> = {
     defer: '暂缓跟进'
   },
   'en-US': {
+    banking: 'Bank reconciliation updated',
+    documents: 'Voucher resources updated',
+    subledger: 'Subledger updated',
+    operations: 'Ledger operation recorded',
+    access: 'Access updated',
     cashAdd: 'Cashbook entries recorded',
     cashBatch: 'Cashbook batch applied',
     cashEdit: 'Cashbook entry updated',

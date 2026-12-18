@@ -1,4 +1,5 @@
 import { totalsFit } from './amount.js'
+import { numberRule, officialNumber } from './documents-number.js'
 import { preservesCashLink } from './cash-links.js'
 import { matchesReversal, validate, posted } from './ledger.js'
 import type { Book, Command, Locale, Period, Voucher } from './types.js'
@@ -37,7 +38,8 @@ function contentKey(book: Book, period: Period, v: Voucher, revision: number) {
     v.entries.map((e) => [e.code, e.aux, e.memo, e.flow, e.debit, e.credit]),
     // Historical approvals without these optional fields must compare byte-for-byte.
     ...(v.attachmentCount === undefined && v.note === undefined ? [] : [v.attachmentCount, v.note]),
-    ...(v.cashOriginId === undefined ? [] : [['cashOrigin', v.cashOriginId]])
+    ...(v.cashOriginId === undefined ? [] : [['cashOrigin', v.cashOriginId]]),
+    ...(v.bankOrigins === undefined ? [] : [['bankOrigins', v.bankOrigins.map((o) => [o.id, o.amount])]])
   ])
 }
 
@@ -63,13 +65,12 @@ export function hasValidApproval(book: Book, period: Period, v: Voucher): boolea
   )
 }
 
-const officialNumber = (n: number) => '记-' + String(n).padStart(3, '0')
-
 // The in-memory aggregate contains the full posting history. Derive the two high-water
 // marks from issued values so abandoned draft IDs and a new fiscal month cannot reuse a sequence.
 function postingCounters(book: Book, period: Period, count: number) {
   let seq = 0
-  let number = 0
+  const rule = numberRule(book, period)
+  let number = rule.first - 1
   const sequences = new Set<number>()
   const numbers = new Set<number>()
   for (const p of book.periods) {
@@ -80,8 +81,9 @@ function postingCounters(book: Book, period: Period, count: number) {
       sequences.add(s)
       seq = Math.max(seq, s)
       if (p !== period) continue
-      const n = Number(v.number?.slice(2))
-      if (!Number.isSafeInteger(n) || n < 1 || v.number !== officialNumber(n) || numbers.has(n)) return null
+      const n = Number(v.number?.slice(rule.prefix.length + 1))
+      if (!Number.isSafeInteger(n) || n < rule.first || v.number !== officialNumber(rule, n) || numbers.has(n))
+        return null
       numbers.add(n)
       number = Math.max(number, n)
     }
@@ -206,7 +208,7 @@ export function journalBatch(
       case 'post':
         v.status = 'posted'
         v.postedBy = signer
-        v.number = officialNumber(++counters.number)
+        v.number = officialNumber(numberRule(book, period), ++counters.number)
         v.postingSeq = ++counters.seq
         break
     }

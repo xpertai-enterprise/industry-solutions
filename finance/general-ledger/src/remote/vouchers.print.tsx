@@ -17,6 +17,7 @@ import { voucherText } from './vouchers.locale'
 import { uppercaseCny, voucherLabel } from './vouchers.model'
 import { total } from './vouchers.ui'
 import type { FinanceProps } from './view-types'
+import { numberRule } from '../domain/documents-number'
 
 // The file is a self-contained print copy of the same React-rendered text, with no scripts or external resources.
 const paperStyle = `
@@ -29,6 +30,7 @@ const paperStyle = `
 .fn-voucher-paper td:nth-last-child(-n+2){text-align:right}
 .fn-voucher-paper tr,.fn-voucher-paper footer,.fn-voucher-paper header{break-inside:avoid}
 .fn-voucher-paper p{margin:5px 0;white-space:pre-wrap}
+.fn-voucher-paper+.fn-voucher-paper{break-before:page}
 @media print{.fn-voucher-paper{padding:0;color:#000;font-size:10pt}.fn-voucher-paper thead{display:table-header-group}}
 `
 
@@ -57,7 +59,7 @@ export function VoucherPaper({ context, draft, voucher: v, unsaved }: PrintDetai
           {t.date}　{draft.date || '—'}
         </span>
         <span>
-          {t.no}　{v?.number ?? t.prefixValue + ' · ' + t.unnumbered}
+          {t.no}　{v?.number ?? numberRule(book, context.period).prefix + ' · ' + t.unnumbered}
         </span>
         <span>
           {t.attachments}　{draft.attachmentCount ?? '—'}
@@ -116,7 +118,7 @@ export function VoucherPaper({ context, draft, voucher: v, unsaved }: PrintDetai
       )}
       <footer>
         <span>
-          {t.author}　{v?.author ?? people.prepare}
+          {t.author}　{v?.author ?? (book.team?'—':people.prepare)}
         </span>
         <span>
           {t.reviewer}　{v?.reviewer ?? '—'}
@@ -129,11 +131,12 @@ export function VoucherPaper({ context, draft, voucher: v, unsaved }: PrintDetai
   )
 }
 
-export function PrintDialog({ close, ...details }: PrintDetails & { close: () => void }) {
+export type PrintRow = { period: FinanceProps['period']; voucher: Voucher }
+export function PrintDialog({ close, batch, ...details }: PrintDetails & { close: () => void; batch?: PrintRow[] }) {
   const t = voucherText[details.context.locale]
   const paper = useRef<HTMLDivElement>(null)
   const download = () => {
-    const content = paper.current?.querySelector('article')
+    const content = paper.current?.querySelectorAll('article')
     if (!content) return
     const html =
       '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><title>' +
@@ -141,11 +144,16 @@ export function PrintDialog({ close, ...details }: PrintDetails & { close: () =>
       '</title><style>' +
       paperStyle +
       '</style>' +
-      content.outerHTML
+      [...content].map((item) => item.outerHTML).join('')
     const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
     const anchor = document.createElement('a')
     const label = details.voucher ? voucherLabel(details.voucher, details.context.period.id, t) : t.unsaved
-    anchor.download = [t.voucher, details.context.period.id, label].join('-') + '.html'
+    anchor.download =
+      [
+        t.voucher,
+        batch ? batch[0].period.id : details.context.period.id,
+        batch ? batch.at(-1)!.period.id + '-' + batch.length : label
+      ].join('-') + '.html'
     anchor.href = url
     anchor.click()
     window.setTimeout(() => URL.revokeObjectURL(url), 30000)
@@ -160,7 +168,19 @@ export function PrintDialog({ close, ...details }: PrintDetails & { close: () =>
         <style>{paperStyle}</style>
         <div ref={paper} className="min-w-0 overflow-auto border print:overflow-visible print:border-0">
           <div className="min-w-[540px] print:min-w-0">
-            <VoucherPaper {...details} />
+            {batch ? (
+              batch.map(({ period, voucher }) => (
+                <VoucherPaper
+                  key={voucher.id}
+                  context={{ ...details.context, period }}
+                  voucher={voucher}
+                  draft={voucher}
+                  unsaved={false}
+                />
+              ))
+            ) : (
+              <VoucherPaper {...details} />
+            )}
           </div>
         </div>
         <DialogFooter>

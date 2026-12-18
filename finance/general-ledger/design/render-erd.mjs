@@ -6,9 +6,10 @@ import { fileURLToPath } from 'node:url'
 const require = createRequire(import.meta.url)
 const {chromium} = require('playwright')
 const here = dirname(fileURLToPath(import.meta.url))
-const markdown = await readFile(join(here,'05-domain.md'),'utf8')
+const linked = process.argv.includes('--linked')
+const markdown = await readFile(join(here,linked ? '11-connected-ledger.md' : '05-domain.md'),'utf8')
 const diagrams = [...markdown.matchAll(/!\[([^\]]+)\]\((diagrams\/[\w-]+\.svg)\)\s*<details>[\s\S]*?`{3}mermaid\n([\s\S]*?)\n`{3}/g)]
-if (diagrams.length !== 5) throw Error('Expected five source diagrams')
+if (diagrams.length !== (linked ? 2 : 5)) throw Error('Unexpected diagram count')
 const browser = await chromium.launch({headless:true})
 try {
  const page = await browser.newPage({offline:true,viewport:{width:1700,height:1100}})

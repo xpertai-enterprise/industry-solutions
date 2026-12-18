@@ -81,6 +81,7 @@ export function balancingAmounts(entries: Entry[]) {
 export const MAX_VOUCHER_LINES = 500
 export type LineTemplate = {
   key: string
+  custom?: boolean
   origin?: string
   summary: string
   entries: Entry[]
@@ -88,6 +89,13 @@ export type LineTemplate = {
 export function voucherTemplates(book: Book, t: Copy): LineTemplate[] {
   const line = (code: string, flow?: Flow): Entry => ({ code, flow, debit: 0, credit: 0 })
   const templates: LineTemplate[] = [
+    ...[...(book.team?.as ? [] : (book.documents?.templates ?? []))].reverse().map((tpl) => ({
+      key: tpl.id,
+      custom: true,
+      origin: tpl.name + ' · v' + tpl.version,
+      summary: tpl.summary,
+      entries: tpl.entries
+    })),
     { key: 'wage', summary: t.wage, entries: [line('5602'), line('2211')] },
     { key: 'payout', summary: t.payout, entries: [line('2211'), line('1002', 'staff')] },
     { key: 'collect', summary: t.collect, entries: [line('1002', 'sales'), line('1122')] },

@@ -20,7 +20,31 @@ export function Close(p: FinanceProps & { next: () => void }) {
   const closed = period.status === 'closed'
   const s = statement(book, period)
   const checkRows: [string, boolean, Page, string][] = [
-    [t('期初审核', 'Opening'), state.checks.active, 'opening', t('启用日 2026-10-01', 'Enabled 2026-10-01')],
+    [t('期初审核', 'Opening'), state.checks.active, 'opening', t('启用日 ', 'Enabled ') + book.periods[0].id + '-01'],
+    [
+      t('银行对账', 'Bank matching'),
+      state.checks.banking,
+      'banking',
+      state.checks.banking
+        ? t('无待处理的银行核对', 'No blocking discrepancies')
+        : t('核实未达项并确认余额调节表', 'Review outstanding items and sign off')
+    ],
+    [
+      t('业务子账', 'Subledgers'),
+      state.checks.subledger,
+      'subledger',
+      state.checks.subledger
+        ? t('未发现待处理业务', 'No outstanding items')
+        : t('请核对未处理的业务和凭证', 'Check entries and vouchers')
+    ],
+    [
+      t('外币与核销', 'FX and allocations'),
+      state.checks.operations,
+      'fx',
+      state.checks.operations
+        ? t('未发现失效关联', 'No broken links')
+        : t('请检查期末调汇和核销依据', 'Check FX and allocations')
+    ],
     [
       t('日记账与凭证核对', 'Cashbook reconciliation'),
       state.checks.cashbook,
@@ -88,9 +112,9 @@ export function Close(p: FinanceProps & { next: () => void }) {
         <div className="flex flex-wrap items-center gap-2">
           {closed ? (
             <>
-              {period.id === '2026-10' && (
+              {!!book.periods[book.periods.indexOf(period) + 1] && (
                 <Button variant="outline" onClick={p.next}>
-                  {t('继续十一月', 'Continue in November')}
+                  {period.id === '2026-10' ? t('继续十一月', 'Continue in November') : t('进入下期', 'Next period')}
                 </Button>
               )}
               <Button onClick={() => go('reports')}>
@@ -196,10 +220,15 @@ export function Close(p: FinanceProps & { next: () => void }) {
                 '生成一张损益结转凭证并交给复核人。之后停止本月普通制证，请先确认业务已完整。',
                 'Create a closing voucher and submit for review. This stops ordinary posting.'
               )
-            : t(
-                '模拟主管陈岚签署。本期凭证将锁定，余额自动承接至后续期间。',
-                'Simulate approval by Chen Lan. Entries will be locked and balances carried forward.'
-              )}
+            : book.team
+              ? t(
+                  '由本账管理员签署并锁定本期，余额自动结转。',
+                  'The administrator will lock this period and carry balances forward.'
+                )
+              : t(
+                  '模拟主管陈岚签署。本期凭证将锁定，余额自动承接至后续期间。',
+                  'Simulate approval by Chen Lan. Entries will be locked and balances carried forward.'
+                )}
         </Confirm>
       )}
     </div>

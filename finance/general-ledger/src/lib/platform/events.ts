@@ -136,7 +136,10 @@ export class FinanceEvents implements PluginAgentEventSource {
   constructor(@InjectRepository(Subscription) private readonly routes: Repository<Subscription>) {}
   async subscriptions(scope: FinanceScope, assistant: string, project: string, raw: unknown) {
     const { bookId } = z.object({ bookId: z.string().uuid() }).strict().parse(raw)
-    if (!assistant || !(await this.routes.manager.existsBy(FinanceLedgerEntity, { ...owner(scope), bookId })))
+    if (
+      !assistant ||
+      !(await this.routes.manager.existsBy(FinanceLedgerEntity, { ...owner(scope), bookId, memberIndex: IsNull() }))
+    )
       throw new Error('invalid_subscription_scope')
     const rows = await this.routes.find({
       where: { ...owner(scope), bookId, assistant, project },
@@ -167,7 +170,7 @@ export class FinanceEvents implements PluginAgentEventSource {
       !target.assistant ||
       !target.workspace ||
       (!conversationId && policy.mode !== 'inbox' && policy.mode !== 'group') ||
-      !(await this.routes.manager.existsBy(FinanceLedgerEntity, { ...owner(scope), bookId }))
+      !(await this.routes.manager.existsBy(FinanceLedgerEntity, { ...owner(scope), bookId, memberIndex: IsNull() }))
     )
       throw new Error('invalid_subscription_scope')
     const id = randomUUID()

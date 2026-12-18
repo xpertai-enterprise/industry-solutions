@@ -281,12 +281,19 @@ export function Team(p: FinanceProps) {
       <div className="flex gap-3 text-[13px] leading-6">
         <Icon icon={UserCheck01Icon} className="shrink-0 text-primary" />
         <div>
-          <strong>{t('模拟人类岗位', 'Simulated human signatories')}</strong>
+          <strong>
+            {p.book.team ? t('协作账簿岗位', 'Individual roles') : t('模拟人类岗位', 'Simulated human signatories')}
+          </strong>
           <p>
-            {t(
-              '张禾制单，王宁复核，陆远记账，陈岚负责结账与报表签发。演练时由你分别确认。助手提供意见与拟稿，没有签署权。',
-              'Zhang He prepares, Wang Ning reviews, Lu Yuan posts, and Chen Lan closes and signs reports. You simulate all four. Assistants cannot sign.'
-            )}
+            {p.book.team
+              ? t(
+                  '通过账簿交接页授权成员。制单人和复核人必须使用不同账号。助手可以核查，不参与签字。',
+                  'Manage members in Book administration. Authors cannot self-approve. Assistants cannot sign.'
+                )
+              : t(
+                  '张禾制单，王宁复核，陆远记账，陈岚负责结账与报表签发。演练时由你分别确认。助手提供意见与拟稿，没有签署权。',
+                  'Zhang He prepares, Wang Ning reviews, Lu Yuan posts, and Chen Lan closes and signs reports. You simulate all four. Assistants cannot sign.'
+                )}
           </p>
         </div>
       </div>

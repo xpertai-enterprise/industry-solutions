@@ -10,8 +10,12 @@
   "navigation": {
     "groups": [
       {
-        "group": "个人演练",
-        "pages": ["index", "cashbook", "practice", "assistant"]
+        "group": "开始使用",
+        "pages": ["index", "practice", "assistant", "collaboration"]
+      },
+      {
+        "group": "日常核算与期末处理",
+        "pages": ["cashbook", "banking", "originals", "operations", "subledgers"]
       },
       {
         "group": "产品规划",

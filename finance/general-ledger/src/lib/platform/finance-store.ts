@@ -1,14 +1,16 @@
+import { memberCode, memberIndex, canAct, presentBook, roleIn } from './collaboration.js'
 import { captureChanges } from './events.js'
 import { randomUUID } from 'node:crypto'
 import { Injectable } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
-import { MoreThan, type Repository } from 'typeorm'
+import { Like, MoreThan, type Repository } from 'typeorm'
 import { LedgerService, requiredDuty } from '../../application/ledger-service.js'
 import { keyOf, type LedgerKey, type Receipt } from '../../application/repository.js'
 import type { Book } from '../../domain/types.js'
 import { MemoryLedgerRepository } from '../../infrastructure/memory-ledger.js'
 import { demoBook, people } from '../../simulation/actions.js'
-import { chart, months, sources } from '../../simulation/fixtures.js'
+import { accountingMonths } from '../../domain/book.js'
+import { extendedChart, chart, months, sources } from '../../simulation/fixtures.js'
 import { FinanceLedgerEntity } from './finance-ledger.entity.js'
 import {
   createSchema,
@@ -44,14 +46,14 @@ class CommandSnapshot extends MemoryLedgerRepository {
   }
 }
 
-function evaluate(row: FinanceLedgerEntity, input: RunPayload) {
+function evaluate(row: FinanceLedgerEntity, input: RunPayload, principal: string) {
   const { requestId, expectedRevision, periodId, command, locale } = input
   const key = keyOf(row.book)
   const duty = requiredDuty(command)
   const snapshot = new CommandSnapshot(row)
   // The row owner is the platform user. These names only represent distinct duties in the practice book.
   const outcome = new LedgerService(snapshot).dispatch(
-    { kind: 'human', actorId: people[duty], duties: [duty], key },
+    { kind: 'human', actorId: row.book.team ? principal : people[duty], duties: [duty], key },
     { key, requestId, expectedRevision, periodId, command },
     locale
   )
@@ -59,7 +61,15 @@ function evaluate(row: FinanceLedgerEntity, input: RunPayload) {
 }
 
 function creationFingerprint(input: CreatePayload) {
-  return JSON.stringify([input.company, input.name, input.sample, input.entityId ?? null, input.preset ?? false])
+  return JSON.stringify([
+    input.company,
+    input.name,
+    input.sample,
+    input.entityId ?? null,
+    input.preset ?? false,
+    ...(input.start ? [input.start] : []),
+    ...(input.shared ? [true] : [])
+  ])
 }
 function existing(row: FinanceLedgerEntity, input: CreatePayload): FinanceResult {
   return row.createFingerprint === creationFingerprint(input)
@@ -67,15 +77,26 @@ function existing(row: FinanceLedgerEntity, input: CreatePayload): FinanceResult
     : failure('request_reused', '该请求编号已用于其他建账操作。')
 }
 
-function newBook(input: CreatePayload) {
+function newBook(input: CreatePayload, principal: string) {
   const id = randomUUID()
   const entityId = input.entityId ?? randomUUID()
   const { name, company } = input
   if (input.preset) return demoBook('zh-CN', { id, entityId, name, company })
   const service = new LedgerService(new MemoryLedgerRepository())
   return service.open(
-    { kind: 'human', actorId: people.close, duties: ['close'], key: { bookId: id, entityId } },
-    { id, entity: { id: entityId, name: company }, name, periods: months, chart },
+    {
+      kind: 'human',
+      actorId: input.shared ? principal : people.close,
+      duties: ['close'],
+      key: { bookId: id, entityId }
+    },
+    {
+      id,
+      entity: { id: entityId, name: company },
+      name,
+      periods: input.start ? accountingMonths(input.start, 2) : months,
+      chart: input.sample ? chart : extendedChart
+    },
     input.sample ? new Map(months.map((period) => [period, sources(period)])) : undefined
   )
 }
@@ -89,21 +110,30 @@ function usable(row: FinanceLedgerEntity) {
 export class FinanceStore {
   constructor(@InjectRepository(FinanceLedgerEntity) private readonly ledgers: Repository<FinanceLedgerEntity>) {}
 
-  async list(scope: FinanceScope): Promise<Book[]> {
+  async list(scope: FinanceScope, view = false): Promise<Book[]> {
     const owner = scopeSchema.parse(scope)
     const books: Book[] = []
     const pageSize = 20
     let cursor: string | undefined
     for (;;) {
       const rows: FinanceLedgerEntity[] = await this.ledgers.find({
-        where: cursor ? { ...owner, bookId: MoreThan(cursor) } : owner,
-        select: ['bookId', 'entityId', 'revision', 'book'],
+        where: [
+          cursor ? { ...owner, bookId: MoreThan(cursor) } : owner,
+          {
+            tenantId: owner.tenantId,
+            organizationId: owner.organizationId,
+            memberIndex: Like('%|' + memberCode(owner) + '|%'),
+            ...(cursor ? { bookId: MoreThan(cursor) } : {})
+          }
+        ],
+        select: ['bookId', 'entityId', 'revision', 'book', 'tenantId', 'organizationId', 'userId'],
         order: { bookId: 'ASC' },
         take: pageSize
       })
       for (const row of rows) {
         if (!usable(row)) throw new Error('Inconsistent practice ledger')
-        books.push(row.book)
+        const role = roleIn(row, owner)
+        if (role && (view || role !== 'viewer')) books.push(presentBook(row.book, role))
       }
       if (rows.length < pageSize) return books
       cursor = rows[rows.length - 1].bookId
@@ -137,7 +167,8 @@ export class FinanceStore {
       const parent = await this.ledgers.findOneBy({ ...scope, entityId: input.entityId, newCompany: input.company })
       if (!parent) return missing()
     }
-    const book = newBook(input)
+    const book = newBook(input, memberCode(scope))
+    if (input.shared) book.team = { members: [] }
     try {
       await this.ledgers.insert({
         ...request,
@@ -146,6 +177,7 @@ export class FinanceStore {
         name: book.name,
         newCompany: input.entityId ? null : book.company,
         createFingerprint: creationFingerprint(input),
+        memberIndex: memberIndex(book),
         revision: book.revision,
         book,
         receipts: []
@@ -163,38 +195,53 @@ export class FinanceStore {
   }
 
   private async run(scope: FinanceScope, input: RunPayload): Promise<FinanceResult> {
-    const key = { ...scope, bookId: input.bookId, entityId: input.entityId }
-    const row = await this.ledgers.findOneBy(key)
-    if (!row) return missing()
+    const target = {
+      tenantId: scope.tenantId,
+      organizationId: scope.organizationId,
+      bookId: input.bookId,
+      entityId: input.entityId
+    }
+    const row = await this.ledgers.findOneBy([
+      { ...target, userId: scope.userId },
+      { ...target, memberIndex: Like('%|' + memberCode(scope) + '|%') }
+    ])
+    const role = row && roleIn(row, scope)
+    if (!row || !role) return missing()
+    if (!canAct(scope, row, input.command)) return failure('forbidden', '当前岗位没有这项操作权限。')
+    const key = { ...target, userId: row.userId }
+    const principal = memberCode(scope)
     if (!usable(row)) return uncertain()
-    const { outcome, receipt } = evaluate(row, input)
+    const { outcome, receipt } = evaluate(row, input, principal)
     if (!outcome.ok) return failure(outcome.code, outcome.message)
     if (!receipt) return uncertain()
     const { book } = outcome
     const message = outcome.receipt.message
-    if (outcome.replayed) return { ok: true, book, message }
+    if (outcome.replayed) return { ok: true, book: presentBook(book, role), message }
     const update = (repo: Repository<FinanceLedgerEntity>) =>
       repo.update(
         { ...key, revision: input.expectedRevision },
-        { revision: book.revision, book, receipts: [...row.receipts, receipt] }
+        { revision: book.revision, book, memberIndex: memberIndex(book), receipts: [...row.receipts, receipt] }
       )
     const manager = this.ledgers.manager
     const result =
-      manager.connection.options.type === 'postgres'
+      !row.book.team && manager.connection.options.type === 'postgres'
         ? await manager.transaction(async (tx) => {
             const result = await update(tx.getRepository(FinanceLedgerEntity))
             if (result.affected === 1) await captureChanges(tx, scope, row.book, book, input.requestId)
             return result
           })
         : await update(this.ledgers)
-    if (result.affected === 1) return { ok: true, book, message }
+    if (result.affected === 1) return { ok: true, book: presentBook(book, role), message }
     if (result.affected !== 0) return uncertain()
     const latest = await this.ledgers.findOneBy(key)
     if (!latest || !usable(latest)) return uncertain()
+    if (!canAct(scope, latest, input.command)) return missing()
     if (!latest.receipts.some((item) => item.requestId === input.requestId)) return stale()
     // The same request won the race. Let the shared application layer verify its fingerprint.
-    const { outcome: retry } = evaluate(latest, input)
+    const { outcome: retry } = evaluate(latest, input, principal)
     if (!retry.ok) return failure(retry.code, retry.message)
-    return retry.replayed ? { ok: true, book: retry.book, message: retry.receipt.message } : uncertain()
+    return retry.replayed
+      ? { ok: true, book: presentBook(retry.book, roleIn(latest, scope)), message: retry.receipt.message }
+      : uncertain()
   }
 }

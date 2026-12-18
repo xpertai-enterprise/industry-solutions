@@ -5,6 +5,7 @@ import type { Copy } from './vouchers.locale'
 import { voucherText } from './vouchers.locale'
 import { ActionDialog, Preview } from './vouchers.ui'
 import { applyTemplate, voucherTemplates } from './vouchers.model'
+import { tr } from './shared'
 
 export function ShortcutDialog({ t, close }: { t: Copy; close: () => void }) {
   return (
@@ -71,12 +72,20 @@ export function TemplateDialog({
       <div className="grid min-w-0 gap-4 sm:grid-cols-2">
         <div className="max-h-[32vh] min-w-0 space-y-1 overflow-auto pr-1">
           {!results.length && <p className="p-2 text-sm text-muted-foreground">{t.empty}</p>}
-          {[false, true].map((history) => {
-            const group = results.filter((row) => Boolean(row.origin) === history)
+          {['custom', 'common', 'history'].map((groupId) => {
+            const group = results.filter(
+              (row) => (row.custom ? 'custom' : row.origin ? 'history' : 'common') === groupId
+            )
             if (!group.length) return null
             return (
-              <div key={String(history)} className="grid min-w-0 gap-1">
-                <h3 className="p-1 text-xs font-medium text-muted-foreground">{history ? t.reuse : t.quick}</h3>
+              <div key={groupId} className="grid min-w-0 gap-1">
+                <h3 className="p-1 text-xs font-medium text-muted-foreground">
+                  {groupId === 'custom'
+                    ? tr(locale)('自定义模板', 'Saved templates')
+                    : groupId === 'history'
+                      ? t.reuse
+                      : t.quick}
+                </h3>
                 {group.map((item) => (
                   <Button
                     key={item.key}

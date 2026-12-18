@@ -69,6 +69,7 @@ export type Voucher = Draft & {
   source?: string
   /** Assigned only by cashGenerate. Linking an existing voucher never transfers its ownership. */
   cashOriginId?: string
+  bankOrigins?: { id: string; amount: number }[]
   kind: Kind
   revision: number
   status: 'draft' | 'returned' | 'pending' | 'approved' | 'posted'
@@ -97,6 +98,11 @@ export type Period = {
   decisions?: Decision[]
 }
 export type Book = {
+  team?: import('./access.js').Team
+  banking?: import('./banking.js').BankingState
+  documents?: import('./documents.js').DocumentsState
+  subledger?: import('./subledger.js').SubledgerState
+  operations?: import('./operations.js').OperationsState
   entityId: string
   revision: number
   currency: 'CNY'
@@ -113,6 +119,11 @@ export type Book = {
   sample: boolean
 }
 export type Command =
+  | import('./access.js').AccessCommand
+  | import('./banking.js').BankingCommand
+  | import('./documents.js').DocumentsCommand
+  | import('./subledger.js').SubledgerCommand
+  | import('./operations.js').OperationsCommand
   | CashCommand
   | ({ type: 'decision' } & Decision)
   | { type: 'generate'; sources: string[] }

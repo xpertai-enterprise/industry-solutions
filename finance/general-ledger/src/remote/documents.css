@@ -1,0 +1,17 @@
+.doc-draft-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  align-items: end;
+  gap: 10px;
+}
+.fn-voucher-paper + .fn-voucher-paper {
+  margin-top: 1rem;
+  border-top: 1px dashed #ced6d5;
+}
+@media print {
+  .fn-voucher-paper + .fn-voucher-paper {
+    break-before: page;
+    border-top: none;
+    margin: 0;
+  }
+}

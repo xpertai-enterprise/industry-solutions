@@ -45,6 +45,10 @@ export class FinanceLedgerEntity {
   @Column({ type: 'integer' })
   revision!: number
 
+  /** Denormalized lookup only. Expiry and capabilities are verified on the loaded book. */
+  @Column({ type: 'text', nullable: true })
+  memberIndex!: string | null
+
   @Column({ type: 'simple-json' })
   book!: Book
 

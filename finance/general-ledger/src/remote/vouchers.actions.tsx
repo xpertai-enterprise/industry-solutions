@@ -166,7 +166,7 @@ export function Decide({
         )
     )
   const blocked = split || changes.some((r) => r.error) || !rows.length || (needsNote && !reason.trim())
-  const actor =
+  const actor =book.team?(locale==='zh-CN'?'当前授权成员':'Signed-in member'):
     action === 'post' ? people.post : action === 'approve' || action === 'reject' ? people.review : people.prepare
   const description = [book.company, book.name, period.id, actor, help].join(' · ')
   const fields = (

@@ -2,6 +2,10 @@
 @import './workspace.css';
 @import './cashbook.css';
 @import './vouchers.css';
+@import './banking.css';
+@import './documents.css';
+@import './subledger.css';
+@import './operations.css';
 
 @source "./**/*.{ts,tsx}";
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));

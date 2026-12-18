@@ -238,6 +238,22 @@ const cashbookIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32
     stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`
 
+// Only the authorized view has a business category. Keep the stored placeholder neutral.
+export function observationGroup(kind: Summary['kind']) {
+  switch (kind) {
+    case 'cashbook':
+      return { key: 'cashbook', title: '资金日记账' }
+    case 'voucher':
+      return { key: 'voucher', title: '会计凭证' }
+    case 'profit':
+    case 'cash':
+    case 'report':
+      return { key: 'report', title: '财务报表' }
+    default:
+      return undefined
+  }
+}
+
 export function liveCard(e: Evidence, current: number, bookRef?: string): ConversationResourceCard {
   const rows: [string, string][] = [
     ...e.summary.rows,
@@ -261,6 +277,7 @@ export function liveCard(e: Evidence, current: number, bookRef?: string): Conver
   })
   const card = parseResourceCard({
     ...placeholder(e.id, current),
+    group: observationGroup(e.summary.kind),
     ...(e.summary.kind === 'cashbook' ? { css: cashbookCss, icon: { type: 'svg', value: cashbookIcon } } : {}),
     title: e.summary.title,
     description: [e.revision !== current ? '旧版 · 待核' : null, e.summary.headline, e.period, e.summary.company]

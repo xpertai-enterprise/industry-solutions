@@ -3,13 +3,24 @@ import { randomUUID } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import { demoBook } from '../../simulation/actions.js'
 import { postingEvents, postingBalance } from '../../domain/events.js'
-import { liveCard, placeholder, summarise } from './evidence.js'
+import { liveCard, observationGroup, placeholder, summarise } from './evidence.js'
 import { Evidence, type Policy } from './activity.entity.js'
 import { schedule, subscriptionSchema } from './events.js'
 import { memberRecord } from './member-record.js'
 import { ledgerTool } from '../ledger-tools.js'
 
 describe('Private financial observations', () => {
+  it('groups only designated authorized categories and keeps placeholders neutral', () => {
+    expect(observationGroup('cashbook')).toEqual({ key: 'cashbook', title: '资金日记账' })
+    expect(observationGroup('voucher')).toEqual({ key: 'voucher', title: '会计凭证' })
+    for (const kind of ['profit', 'cash', 'report'] as const) {
+      expect(observationGroup(kind)).toEqual({ key: 'report', title: '财务报表' })
+    }
+    expect(observationGroup('receivables')).toBeUndefined()
+    expect(observationGroup('other')).toBeUndefined()
+    expect(placeholder('entry', 1)).not.toHaveProperty('group')
+  })
+
   it('records only the newly posted movement, including the customer delta in cents', () => {
     const after = demoBook('zh-CN')
     const before = structuredClone(after)

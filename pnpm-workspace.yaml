@@ -5,6 +5,7 @@ packages:
   - 'solutions/**'
   - 'manufacturing/**'
   - 'finance/**'
+  - 'sales/**'
   - '!**/node_modules/**'
   - '!**/dist/**'
   - '!**/coverage/**'

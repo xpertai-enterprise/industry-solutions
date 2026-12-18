@@ -11,9 +11,12 @@ plugins/**          cross-domain plugins
 solutions/**        general solution projects
 manufacturing/**    manufacturing domain projects
 finance/**          finance domain projects
+sales/**             sales domain projects
 ```
 
 Every directory below these roots that contains a `package.json` is discovered as a workspace project. Generated directories such as `node_modules`, `dist`, and `coverage` are excluded.
+
+See [INDUSTRY_APPS.md](INDUSTRY_APPS.md) for the categorized community apps migrated into this workspace.
 
 ## Commands
 

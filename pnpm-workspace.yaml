@@ -1,0 +1,21 @@
+packages:
+  - 'apps/**'
+  - 'packages/**'
+  - 'plugins/**'
+  - 'solutions/**'
+  - 'manufacturing/**'
+  - 'finance/**'
+  - '!**/node_modules/**'
+  - '!**/dist/**'
+  - '!**/coverage/**'
+
+preferWorkspacePackages: true
+
+allowBuilds:
+  '@nestjs/core': true
+  '@parcel/watcher': set this to true or false
+  '@swc/core': set this to true or false
+  esbuild: true
+  protobufjs: set this to true or false
+  sharp: set this to true or false
+  unrs-resolver: set this to true or false

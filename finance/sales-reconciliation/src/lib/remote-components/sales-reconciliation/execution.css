@@ -1,0 +1,11 @@
+.sr-execution-list { display: flex; flex-wrap: wrap; gap: .125rem; align-items: center; max-width: 18rem; }
+.sr-execution-dot[data-slot="button"] { width: 2rem; height: 2rem; padding: .375rem; flex-shrink: 0; }
+.sr-execution-dot svg { width: .75rem; height: .75rem; fill: currentColor; }
+.sr-execution-dot { color: var(--sr-muted); }
+.sr-execution-success, .sr-execution-completed { color: var(--sr-success); }
+.sr-execution-failed { color: var(--sr-danger); }
+.sr-execution-running, .sr-execution-queued { color: var(--sr-warning); }
+
+.sr-execution-dot[aria-disabled="true"] { opacity: .4; cursor: default; }
+.sr-runs-section { min-width: 0; background: var(--sr-panel); padding: 1rem; }
+[data-slot="tooltip-content"] { z-index: 110; }

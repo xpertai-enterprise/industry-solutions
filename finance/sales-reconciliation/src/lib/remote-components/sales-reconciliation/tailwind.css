@@ -1,0 +1,9 @@
+@import '../../../../../../packages/shadcn-ui/src/styles.css';
+@import './theme.css';
+@import './component.css';
+@import './forms.css';
+@import './studio.css';
+@import './typography.css';
+@import './execution.css';
+
+@source "./src/**/*.{ts,tsx}";

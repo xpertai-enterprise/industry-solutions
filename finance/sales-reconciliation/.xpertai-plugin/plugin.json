@@ -1,0 +1,557 @@
+{
+  "name": "@xpert-ai/plugin-sales-reconciliation",
+  "version": "0.1.0",
+  "artifactNamespace": "sales_reconciliation",
+  "description": "对 SAP 与金税发票进行自动对账，并提供受控复核、规则治理、封账导出与审计闭环。",
+  "author": "XpertAI Solutions",
+  "targetApps": [
+    "xpert",
+    "data-xpert"
+  ],
+  "targetAppMeta": {
+    "xpert": {
+      "types": [
+        "workbench-view",
+        "assistant-tool",
+        "business-app",
+        "assistant-template"
+      ],
+      "capabilities": [
+        "sales_reconciliation_workbench",
+        "sales_reconciliation_automation"
+      ],
+      "marketplace": {
+        "contents": [
+          {
+            "type": "app",
+            "name": "sales_reconciliation-app",
+            "displayName": {
+              "en_US": "Sales Reconciliation",
+              "zh_Hans": "销售对账"
+            },
+            "appConfig": {
+              "scope": "organization",
+              "assistantTemplateKey": "sales-reconciliation-assistant",
+              "workspace": {
+                "mode": "dedicated",
+                "name": {
+                  "en_US": "Sales Reconciliation Workspace",
+                  "zh_Hans": "销售对账工作空间"
+                },
+                "description": {
+                  "en_US": "Private workspace for invoice reconciliation maintainers, exception review and audited exports.",
+                  "zh_Hans": "由维护成员管理的销售发票对账私有工作空间，支持异常复核及审计导出。"
+                },
+                "sharing": "private"
+              },
+              "knowledgebases": [],
+              "modelRequirements": {
+                "primary": true,
+                "embedding": false,
+                "vision": false
+              },
+              "presentation": {
+                "tagline": {
+                  "en_US": "Reconcile SAP and Golden Tax invoices with traceable decisions",
+                  "zh_Hans": "逐票核对 SAP 与金税发票，让差异与处理决定可追溯"
+                },
+                "longDescription": {
+                  "en_US": "Import SAP invoices, Golden Tax details and customer/material master workbooks. Run background reconciliation, inspect invoice and customer summaries, review exceptions, version rules, seal batches and export Excel results with an audit trail.",
+                  "zh_Hans": "导入 SAP 发票、金税明细及客户和物料主数据工作簿，执行后台对账。通过发票明细、客户汇总、异常复核、规则配置和运行记录追踪差异，完成受控封账并导出带审计轨迹的 Excel 结果。"
+                },
+                "developer": "XpertAI Solutions",
+                "features": [
+                  {
+                    "key": "workbook-reconciliation",
+                    "title": {
+                      "en_US": "Workbook reconciliation",
+                      "zh_Hans": "工作簿对账"
+                    },
+                    "description": {
+                      "en_US": "Validate four source workbook types and reconcile invoices in managed background runs.",
+                      "zh_Hans": "校验四类源工作簿，通过托管后台任务执行逐票核对。"
+                    }
+                  },
+                  {
+                    "key": "exception-review",
+                    "title": {
+                      "en_US": "Evidence-based review",
+                      "zh_Hans": "异常证据复核"
+                    },
+                    "description": {
+                      "en_US": "Inspect amount, tax and master-data differences and record human review decisions.",
+                      "zh_Hans": "检查金额、税额及主数据差异，记录人工复核决定。"
+                    }
+                  },
+                  {
+                    "key": "rule-governance",
+                    "title": {
+                      "en_US": "Versioned rules and batches",
+                      "zh_Hans": "规则与批次版本"
+                    },
+                    "description": {
+                      "en_US": "Version rule changes and block sealing while high-risk issues remain unresolved.",
+                      "zh_Hans": "规则变更保留版本，存在未解决高风险问题时阻止封账。"
+                    }
+                  },
+                  {
+                    "key": "audited-export",
+                    "title": {
+                      "en_US": "Audited Excel exports",
+                      "zh_Hans": "审计导出"
+                    },
+                    "description": {
+                      "en_US": "Export invoice details, customer summaries, exception reviews and audit events.",
+                      "zh_Hans": "导出发票明细、客户汇总、异常复核和审计轨迹。"
+                    }
+                  }
+                ],
+                "useCases": [
+                  {
+                    "en_US": "Monthly sales invoice reconciliation",
+                    "zh_Hans": "月度销售发票对账"
+                  },
+                  {
+                    "en_US": "Amount and tax discrepancy review",
+                    "zh_Hans": "金额与税额差异复核"
+                  },
+                  {
+                    "en_US": "Period close and audit preparation",
+                    "zh_Hans": "期间封账与审计准备"
+                  }
+                ],
+                "dataScope": {
+                  "en_US": "The private application workspace is maintained by its owner and explicit members. Business users access the published Assistant through authorized organization groups. Batches and files remain subject to tenant, organization and Workspace Files access controls.",
+                  "zh_Hans": "应用私有工作空间由所有者和维护成员访问；业务用户通过获授权的组织用户组使用已发布助手。对账批次及文件仍受租户、组织和工作空间文件权限控制。"
+                },
+                "initializationSummary": {
+                  "en_US": "Create a private workspace in the organization and publish the Sales Reconciliation Assistant. An administrator then grants access to user groups before business users import workbooks.",
+                  "zh_Hans": "创建组织内的私有工作空间并发布销售对账助手。管理员分配用户组授权后，业务用户即可导入对账工作簿。"
+                },
+                "initializationSteps": [
+                  {
+                    "en_US": "Create the private application workspace",
+                    "zh_Hans": "创建应用私有工作空间"
+                  },
+                  {
+                    "en_US": "Install the Sales Reconciliation Assistant template",
+                    "zh_Hans": "安装销售对账助手模板"
+                  },
+                  {
+                    "en_US": "Publish the Assistant and open its workbench",
+                    "zh_Hans": "发布助手并打开对账工作台"
+                  }
+                ]
+              },
+              "entry": {
+                "type": "assistant-chat"
+              }
+            },
+            "projectTypes": [
+              {
+                "key": "reconciliation",
+                "title": {
+                  "en_US": "Sales reconciliation project",
+                  "zh_Hans": "销售对账项目"
+                },
+                "binding": {
+                  "kind": "entity",
+                  "providerKey": "sales_reconciliation_project_provider"
+                }
+              }
+            ],
+            "description": {
+              "en_US": "Auditable SAP and Golden Tax reconciliation, review, rule governance and Excel export.",
+              "zh_Hans": "SAP 与金税发票对账、异常复核、规则治理及审计导出。"
+            },
+            "icon": {
+              "type": "svg",
+              "value": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"none\" focusable=\"false\"><rect x=\"24\" y=\"24\" width=\"208\" height=\"208\" rx=\"44\" fill=\"#DFF3EF\"/><path d=\"M74 58h88l28 28v94c0 12.15-9.85 22-22 22H74c-12.15 0-22-9.85-22-22V80c0-12.15 9.85-22 22-22Z\" fill=\"#FFFFFF\" stroke=\"#0F766E\" stroke-width=\"14\" stroke-linejoin=\"round\"/><path d=\"M162 58v30h28\" stroke=\"#0F766E\" stroke-width=\"14\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M82 106h58M82 137h42\" stroke=\"#5AA89F\" stroke-width=\"13\" stroke-linecap=\"round\"/><circle cx=\"158\" cy=\"158\" r=\"38\" fill=\"#0F766E\"/><path d=\"m139 159 13 13 26-29\" stroke=\"#FFFFFF\" stroke-width=\"12\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+              "color": "#0f766e"
+            },
+            "operations": [
+              {
+                "name": "read-reconciliation",
+                "displayName": "Read reconciliation",
+                "description": "Read batches, invoice matches, summaries, runs and audit events.",
+                "access": "read"
+              },
+              {
+                "name": "run-reconciliation",
+                "displayName": "Run reconciliation",
+                "description": "Import scoped source files and execute managed reconciliation.",
+                "access": "write"
+              },
+              {
+                "name": "govern-reconciliation",
+                "displayName": "Govern reconciliation",
+                "description": "Review exceptions, version rules, seal batches and export results.",
+                "access": "admin"
+              }
+            ]
+          },
+          {
+            "type": "view",
+            "name": "sales_reconciliation-workbench",
+            "displayName": "Sales Reconciliation Workbench",
+            "description": "Six-module finance workbench for overview, invoices, customers, exceptions, rules and runs."
+          },
+          {
+            "type": "tool",
+            "name": "SalesReconciliationMiddleware",
+            "displayName": "Sales Reconciliation Agent Tools",
+            "description": "Strict, auditable tools for the complete sales reconciliation workflow.",
+            "operations": [
+              {
+                "name": "sales_reconciliation_get_current_project",
+                "description": "Execute get current project.",
+                "access": "read"
+              },
+              {
+                "name": "sales_reconciliation_attach_source",
+                "description": "Execute attach source.",
+                "access": "write"
+              },
+              {
+                "name": "sales_reconciliation_validate_sources",
+                "description": "Execute validate sources.",
+                "access": "write"
+              },
+              {
+                "name": "sales_reconciliation_start_run",
+                "description": "Execute start run.",
+                "access": "write"
+              },
+              {
+                "name": "sales_reconciliation_get_run_status",
+                "description": "Execute get run status.",
+                "access": "read"
+              },
+              {
+                "name": "sales_reconciliation_get_summary",
+                "description": "Execute get summary.",
+                "access": "read"
+              },
+              {
+                "name": "sales_reconciliation_list_invoices",
+                "description": "Execute list invoices.",
+                "access": "read"
+              },
+              {
+                "name": "sales_reconciliation_list_exceptions",
+                "description": "Execute list exceptions.",
+                "access": "read"
+              },
+              {
+                "name": "sales_reconciliation_save_invoice_drafts",
+                "description": "Execute save invoice drafts.",
+                "access": "write"
+              },
+              {
+                "name": "sales_reconciliation_submit_exception_review",
+                "description": "Execute submit exception review.",
+                "access": "write"
+              },
+              {
+                "name": "sales_reconciliation_upsert_rule",
+                "description": "Execute upsert rule.",
+                "access": "write"
+              },
+              {
+                "name": "sales_reconciliation_seal_batch",
+                "description": "Execute seal batch.",
+                "access": "write"
+              },
+              {
+                "name": "sales_reconciliation_export_batch",
+                "description": "Execute export batch.",
+                "access": "write"
+              }
+            ]
+          }
+        ],
+        "category": "finance"
+      },
+      "runtime": {
+        "middlewareProviders": [
+          "SalesReconciliationMiddleware"
+        ],
+        "viewProviders": [
+          "sales_reconciliation_workbench_provider"
+        ]
+      }
+    },
+    "data-xpert": {
+      "types": [
+        "workbench-view",
+        "assistant-tool",
+        "business-app",
+        "assistant-template"
+      ],
+      "capabilities": [
+        "sales_reconciliation_workbench",
+        "sales_reconciliation_automation"
+      ],
+      "marketplace": {
+        "contents": [
+          {
+            "type": "app",
+            "name": "sales_reconciliation-app",
+            "displayName": {
+              "en_US": "Sales Reconciliation",
+              "zh_Hans": "销售对账"
+            },
+            "appConfig": {
+              "scope": "organization",
+              "assistantTemplateKey": "sales-reconciliation-assistant",
+              "workspace": {
+                "mode": "dedicated",
+                "name": {
+                  "en_US": "Sales Reconciliation Workspace",
+                  "zh_Hans": "销售对账工作空间"
+                },
+                "description": {
+                  "en_US": "Private workspace for invoice reconciliation maintainers, exception review and audited exports.",
+                  "zh_Hans": "由维护成员管理的销售发票对账私有工作空间，支持异常复核及审计导出。"
+                },
+                "sharing": "private"
+              },
+              "knowledgebases": [],
+              "modelRequirements": {
+                "primary": true,
+                "embedding": false,
+                "vision": false
+              },
+              "presentation": {
+                "tagline": {
+                  "en_US": "Reconcile SAP and Golden Tax invoices with traceable decisions",
+                  "zh_Hans": "逐票核对 SAP 与金税发票，让差异与处理决定可追溯"
+                },
+                "longDescription": {
+                  "en_US": "Import SAP invoices, Golden Tax details and customer/material master workbooks. Run background reconciliation, inspect invoice and customer summaries, review exceptions, version rules, seal batches and export Excel results with an audit trail.",
+                  "zh_Hans": "导入 SAP 发票、金税明细及客户和物料主数据工作簿，执行后台对账。通过发票明细、客户汇总、异常复核、规则配置和运行记录追踪差异，完成受控封账并导出带审计轨迹的 Excel 结果。"
+                },
+                "developer": "XpertAI Solutions",
+                "features": [
+                  {
+                    "key": "workbook-reconciliation",
+                    "title": {
+                      "en_US": "Workbook reconciliation",
+                      "zh_Hans": "工作簿对账"
+                    },
+                    "description": {
+                      "en_US": "Validate four source workbook types and reconcile invoices in managed background runs.",
+                      "zh_Hans": "校验四类源工作簿，通过托管后台任务执行逐票核对。"
+                    }
+                  },
+                  {
+                    "key": "exception-review",
+                    "title": {
+                      "en_US": "Evidence-based review",
+                      "zh_Hans": "异常证据复核"
+                    },
+                    "description": {
+                      "en_US": "Inspect amount, tax and master-data differences and record human review decisions.",
+                      "zh_Hans": "检查金额、税额及主数据差异，记录人工复核决定。"
+                    }
+                  },
+                  {
+                    "key": "rule-governance",
+                    "title": {
+                      "en_US": "Versioned rules and batches",
+                      "zh_Hans": "规则与批次版本"
+                    },
+                    "description": {
+                      "en_US": "Version rule changes and block sealing while high-risk issues remain unresolved.",
+                      "zh_Hans": "规则变更保留版本，存在未解决高风险问题时阻止封账。"
+                    }
+                  },
+                  {
+                    "key": "audited-export",
+                    "title": {
+                      "en_US": "Audited Excel exports",
+                      "zh_Hans": "审计导出"
+                    },
+                    "description": {
+                      "en_US": "Export invoice details, customer summaries, exception reviews and audit events.",
+                      "zh_Hans": "导出发票明细、客户汇总、异常复核和审计轨迹。"
+                    }
+                  }
+                ],
+                "useCases": [
+                  {
+                    "en_US": "Monthly sales invoice reconciliation",
+                    "zh_Hans": "月度销售发票对账"
+                  },
+                  {
+                    "en_US": "Amount and tax discrepancy review",
+                    "zh_Hans": "金额与税额差异复核"
+                  },
+                  {
+                    "en_US": "Period close and audit preparation",
+                    "zh_Hans": "期间封账与审计准备"
+                  }
+                ],
+                "dataScope": {
+                  "en_US": "The private application workspace is maintained by its owner and explicit members. Business users access the published Assistant through authorized organization groups. Batches and files remain subject to tenant, organization and Workspace Files access controls.",
+                  "zh_Hans": "应用私有工作空间由所有者和维护成员访问；业务用户通过获授权的组织用户组使用已发布助手。对账批次及文件仍受租户、组织和工作空间文件权限控制。"
+                },
+                "initializationSummary": {
+                  "en_US": "Create a private workspace in the organization and publish the Sales Reconciliation Assistant. An administrator then grants access to user groups before business users import workbooks.",
+                  "zh_Hans": "创建组织内的私有工作空间并发布销售对账助手。管理员分配用户组授权后，业务用户即可导入对账工作簿。"
+                },
+                "initializationSteps": [
+                  {
+                    "en_US": "Create the private application workspace",
+                    "zh_Hans": "创建应用私有工作空间"
+                  },
+                  {
+                    "en_US": "Install the Sales Reconciliation Assistant template",
+                    "zh_Hans": "安装销售对账助手模板"
+                  },
+                  {
+                    "en_US": "Publish the Assistant and open its workbench",
+                    "zh_Hans": "发布助手并打开对账工作台"
+                  }
+                ]
+              },
+              "entry": {
+                "type": "assistant-chat"
+              }
+            },
+            "projectTypes": [
+              {
+                "key": "reconciliation",
+                "title": {
+                  "en_US": "Sales reconciliation project",
+                  "zh_Hans": "销售对账项目"
+                },
+                "binding": {
+                  "kind": "entity",
+                  "providerKey": "sales_reconciliation_project_provider"
+                }
+              }
+            ],
+            "description": {
+              "en_US": "Auditable SAP and Golden Tax reconciliation, review, rule governance and Excel export.",
+              "zh_Hans": "SAP 与金税发票对账、异常复核、规则治理及审计导出。"
+            },
+            "icon": {
+              "type": "svg",
+              "value": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"none\" focusable=\"false\"><rect x=\"24\" y=\"24\" width=\"208\" height=\"208\" rx=\"44\" fill=\"#DFF3EF\"/><path d=\"M74 58h88l28 28v94c0 12.15-9.85 22-22 22H74c-12.15 0-22-9.85-22-22V80c0-12.15 9.85-22 22-22Z\" fill=\"#FFFFFF\" stroke=\"#0F766E\" stroke-width=\"14\" stroke-linejoin=\"round\"/><path d=\"M162 58v30h28\" stroke=\"#0F766E\" stroke-width=\"14\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M82 106h58M82 137h42\" stroke=\"#5AA89F\" stroke-width=\"13\" stroke-linecap=\"round\"/><circle cx=\"158\" cy=\"158\" r=\"38\" fill=\"#0F766E\"/><path d=\"m139 159 13 13 26-29\" stroke=\"#FFFFFF\" stroke-width=\"12\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+              "color": "#0f766e"
+            },
+            "operations": [
+              {
+                "name": "read-reconciliation",
+                "displayName": "Read reconciliation",
+                "description": "Read batches, invoice matches, summaries, runs and audit events.",
+                "access": "read"
+              },
+              {
+                "name": "run-reconciliation",
+                "displayName": "Run reconciliation",
+                "description": "Import scoped source files and execute managed reconciliation.",
+                "access": "write"
+              },
+              {
+                "name": "govern-reconciliation",
+                "displayName": "Govern reconciliation",
+                "description": "Review exceptions, version rules, seal batches and export results.",
+                "access": "admin"
+              }
+            ]
+          },
+          {
+            "type": "view",
+            "name": "sales_reconciliation-workbench",
+            "displayName": "Sales Reconciliation Workbench",
+            "description": "Six-module finance workbench for overview, invoices, customers, exceptions, rules and runs."
+          },
+          {
+            "type": "tool",
+            "name": "SalesReconciliationMiddleware",
+            "displayName": "Sales Reconciliation Agent Tools",
+            "description": "Strict, auditable tools for the complete sales reconciliation workflow.",
+            "operations": [
+              {
+                "name": "sales_reconciliation_get_current_project",
+                "description": "Execute get current project.",
+                "access": "read"
+              },
+              {
+                "name": "sales_reconciliation_attach_source",
+                "description": "Execute attach source.",
+                "access": "write"
+              },
+              {
+                "name": "sales_reconciliation_validate_sources",
+                "description": "Execute validate sources.",
+                "access": "write"
+              },
+              {
+                "name": "sales_reconciliation_start_run",
+                "description": "Execute start run.",
+                "access": "write"
+              },
+              {
+                "name": "sales_reconciliation_get_run_status",
+                "description": "Execute get run status.",
+                "access": "read"
+              },
+              {
+                "name": "sales_reconciliation_get_summary",
+                "description": "Execute get summary.",
+                "access": "read"
+              },
+              {
+                "name": "sales_reconciliation_list_invoices",
+                "description": "Execute list invoices.",
+                "access": "read"
+              },
+              {
+                "name": "sales_reconciliation_list_exceptions",
+                "description": "Execute list exceptions.",
+                "access": "read"
+              },
+              {
+                "name": "sales_reconciliation_save_invoice_drafts",
+                "description": "Execute save invoice drafts.",
+                "access": "write"
+              },
+              {
+                "name": "sales_reconciliation_submit_exception_review",
+                "description": "Execute submit exception review.",
+                "access": "write"
+              },
+              {
+                "name": "sales_reconciliation_upsert_rule",
+                "description": "Execute upsert rule.",
+                "access": "write"
+              },
+              {
+                "name": "sales_reconciliation_seal_batch",
+                "description": "Execute seal batch.",
+                "access": "write"
+              },
+              {
+                "name": "sales_reconciliation_export_batch",
+                "description": "Execute export batch.",
+                "access": "write"
+              }
+            ]
+          }
+        ],
+        "category": "finance"
+      },
+      "runtime": {
+        "middlewareProviders": [
+          "SalesReconciliationMiddleware"
+        ],
+        "viewProviders": [
+          "sales_reconciliation_workbench_provider"
+        ]
+      }
+    }
+  }
+}

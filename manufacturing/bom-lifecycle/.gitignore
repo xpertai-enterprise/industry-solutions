@@ -1,0 +1,7 @@
+tmp
+design-qa.md
+/outputs/
+/src/lib/remote-components/bom-*/app.js
+/src/lib/remote-components/bom-*/app.css
+/src/lib/remote-components/*/preview.js
+/src/lib/remote-components/*/preview.css

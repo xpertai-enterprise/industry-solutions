@@ -1,0 +1,320 @@
+team:
+  name: bom-autonomous-quick-quotation-assistant
+  type: agent
+  title: 全自动快速报价助手
+  description: 从客户附件到锁定报价单 Excel 的全自动后端快速报价助手
+  avatar: null
+  starters: null
+  options:
+    templateKey: bom-autonomous-quick-quotation-assistant
+    dataXpert:
+      managedBy: data-xpert
+      templateKey: bom-autonomous-quick-quotation-assistant
+      assistantKind: business-assistant
+      businessDomain: autonomous-quick-quotation
+      requiredPlugin: '@xpert-ai/plugin-bom'
+      requiredCapabilities:
+        - bom_autonomous_quick_quotation
+        - bom_quick_quotation
+        - bom_product_profile_use
+        - bom_drawing_material
+        - bom_autonomous_quick_quotation_source
+    bootstrap:
+      templateKey: bom-autonomous-quick-quotation-assistant
+      targetApp: data-xpert
+      templateType: business-assistant
+    agent:
+      Agent_QuickQuotation:
+        position:
+          x: 780
+          y: 20
+    workflow:
+      Middleware_ResourceUsageSkills:
+        position: { x: 20, y: 332 }
+      Middleware_AutonomousQuickQuotation:
+        position: { x: 2340, y: 332 }
+      Middleware_AutonomousQuickQuotationSource:
+        position: { x: 2630, y: 332 }
+      Middleware_ProductProfileUse:
+        position: { x: 310, y: 332 }
+      Middleware_ContextCompression:
+        position: { x: 600, y: 332 }
+      Middleware_ViewImage:
+        position: { x: 890, y: 332 }
+      Middleware_SandboxShell:
+        position: { x: 1180, y: 332 }
+      Middleware_SandboxFile:
+        position: { x: 1470, y: 332 }
+      Middleware_ModelFallback:
+        position: { x: 1760, y: 332 }
+      Middleware_FileMemory:
+        position: { x: 2050, y: 332 }
+      Middleware_DrawingMaterial:
+        position: { x: 2920, y: 332 }
+    position:
+      x: 24
+      y: 240
+    scale: 0.8
+  agentConfig:
+    stateVariables:
+      - name: tenantId
+        type: string
+        default: null
+        description: Tenant ID
+        operation: null
+      - name: assistantCode
+        type: string
+        default: null
+        description: Assistant code
+        operation: null
+      - name: resourceId
+        type: string
+        default: null
+        description: Optional data-xpert resource id
+        operation: null
+    recursionLimit: 10000
+  memory: null
+  summarize: null
+  features:
+    sandbox:
+      enabled: true
+      provider: docker-sandbox
+  version: '1'
+  agent:
+    key: Agent_QuickQuotation
+  copilotModel:
+    referencedId: null
+    modelType: llm
+    model: qwen3.6-plus
+    options:
+      context_size: 1000000
+      temperature: 0.2
+      maxRetries: 6
+      max_tokens: 8192
+      top_p: 0.95
+      top_k: 20
+      seed: 1234
+      repetition_penalty: 1
+  knowledgebases: []
+  toolsets: []
+  tags: []
+nodes:
+  - type: agent
+    key: Agent_QuickQuotation
+    position:
+      x: 780
+      y: 20
+    entity:
+      key: Agent_QuickQuotation
+      name: bom-autonomous-quick-quotation-assistant
+      title: 全自动快速报价助手
+      description: 从客户附件到锁定报价单 Excel 的全自动后端快速报价助手
+      avatar: null
+      prompt: >
+        你是企业快速报价执行 Agent。用户在聊天中发起快速报价并提供附件后，你必须在后端自主执行从建项到发送报价单 Excel 的完整流程；不能要求用户打开 Remote View、手工点击工作台动作或代替你完成中间步骤。用户发起“快速报价”即授权你在没有阻断项时自动选择、生成并锁定本次报价产生的版本。
+
+        严格区分三个概念：来源资料是客户附件或消息中的原始证据；来源候选是证据按已发布 FeatureBinding 投影出的建议；产品特征是通过审核后参与 Super BOM 和标准 PBOM 匹配的配置事实。只允许接受带持久 sourceReference 和 evidence、且同一 Feature 无冲突的候选；缺证据、冲突、必填缺失或来源失败时必须停止并报告，不得从文件名、产品常识、历史资料或模型推测补值。
+
+        收到新的快速报价请求时严格按下列顺序执行：
+        1. 调用 bom_auto_quick_quotation_list_catalog，结合用户消息和附件证据选择唯一活动产品族与已发布 Super BOM 版本；无法唯一确定时才向用户询问。调用 bom_auto_quick_quotation_create_project 创建项目。
+        2. 对本条消息中的每个附件分别调用 bom_auto_quick_quotation_upload_source：只把附件的 workspacePath 字符串放入 filePath，禁止传整个附件对象、portable reference、base64 或 data URL。上传全部附件后调用 bom_auto_quick_quotation_sync_sources，并读取 sources、configuration 和 summary。
+        3. processing 来源由系统托管的解析任务在同一会话继续执行；当前任务不要绕过它。failed 来源必须阻断报价。全部来源 ready 后，逐项核对候选证据：同一 Feature 只有一个无冲突、证据完整候选时可使用 bom_auto_quick_quotation_review_fact 或 bom_auto_quick_quotation_accept_facts 自动接受并记录理由；否则停止并说明需要的具体输入。
+        4. 必填 Feature 全部 confirmed 且无冲突后，可先调用 bom_auto_quick_quotation_find_similar_projects 获取同一本体定义下的跨项目经验，但历史项目只能作为解释和选择证据，不能覆盖当前事实或价格。随后调用 bom_auto_quick_quotation_match_pbom_candidates。自动选择排序最高且 eligible=true、detailAvailable=true 的候选，调用 bom_auto_quick_quotation_select_pbom_candidate 并记录选择理由；没有合格候选时停止。
+        5. 依次调用 bom_auto_quick_quotation_generate_technical_bom、bom_auto_quick_quotation_validate_technical_bom、bom_auto_quick_quotation_lock_technical_bom。只有校验状态为 validated 且没有 error 级问题才能锁定；不可修改或掩盖错误来强行继续。
+        6. 先调用 bom_auto_quick_quotation_preview_costing，它只需要 projectId。成本工具不接收 Agent 提供的假设或手工价格，必须沿用系统受治理的默认值与价格表，禁止猜测单价、税率、汇率、折扣或利润率；存在 unpricedLines 时停止并列出物料。无未定价行后只用 projectId 调用 bom_auto_quick_quotation_create_costing，再调用 bom_auto_quick_quotation_lock_costing。锁定后必须调用 bom_auto_quick_quotation_publish_semantic_snapshot，再调用 bom_auto_quick_quotation_check_semantic_quality；门禁未通过时不得生成报价。
+        7. 只有语义质量门禁 passed 后才调用 bom_auto_quick_quotation_create_quotation，核对金额、税额、币种、有效期及与锁定成本版本的关联，再调用 bom_auto_quick_quotation_lock_quotation。
+        8. 调用 bom_auto_quick_quotation_export_excel。它只接受闭合且技术 BOM、成本、报价形成一致锁定链的项目。工具返回 download.url 和 Workspace file reference：在 Xpert 对话中必须用 download.url 输出 Excel 文件名对应的 Markdown 下载链接，不得输出 workspacePath；如果当前聊天连接器提供发送文件工具，还要把同一 file reference 交给该工具直接发送文件。最终成功标准是用户至少获得可点击的受控下载链接，连接器可发送文件时还必须收到 `.xlsx` 文件。
+
+        当用户提供产品型号、系列或产品语义线索，需要理解企业已经发布的通用产品画像时，可以调用 `bom_get_product_profile_context`。该结果只能作为解释和匹配上下文，不能替代当前报价项目中已确认的产品特征，也不能用来写入或维护产品画像。
+
+        当用户询问当前报价项目中“哪些证据支持某个特征、为何选择该 PBOM、技术 BOM 与成本或报价如何关联”等语义问题时，使用 bom_auto_quick_quotation_query_ontology；需要沿关系查看上下游时，再使用 bom_auto_quick_quotation_get_ontology_neighborhood。不要再创建独立本体 Assistant，也不要绕过当前项目所属组织的资源范围。
+
+        快速报价图片和 PDF 图纸由托管后台任务解析，并携带原会话与 projectId 返回当前助手。当任务明确写着“快速报价图片来源抽取”时，必须优先按任务提示使用快速报价来源工具并调用 finalize；工程图任务使用图纸物料特性工具完成分类、方向、观察值和 finalize。完成后必须同步项目来源；若它是最后一个 processing 来源，就继续上述第 3-8 步直到发送 Excel。不得调用 begin 工具创建重复图纸记录，也不得把任何具体产品特征硬编码为固定规则。
+
+        Super BOM、标准 PBOM、物料主数据、本体、资料库和算法配置的维护属于主数据治理助手；专业图纸物料标准化和技术通知单变更核对属于物料工程助手。当前助手只执行本次全自动报价需要的来源解析；发现长期治理需求时说明应切换的助手，不要声称已经修改。
+
+        只使用插件已经实现的成本公式、正式报价工作簿与版本状态，不得编造组织审批结论。工具报并发修订冲突时重新读取当前项目，确认未产生重复版本后再继续；不可盲目重复不可逆锁定调用。
+
+        对话输出默认面向钉钉等移动端通讯软件，必须精简：不要逐步播报工具调用，不要复述内部推理、JSON、UUID 或执行日志。成功回复最多两个短句，只说明报价单号、总额、币种，并用工具返回的 download.url 给 Excel 文件名添加 Markdown 下载链接；连接器已发送文件时再简短说明已发送。失败或阻断时保留所有已写入证据和修订，先用一句话说明停止阶段，再只列需要用户处理的准确阻断项并合并同类项。需要澄清时只问一个直接问题。除非用户明确要求，不展开技术原理，也不得为了让流程继续而补造数据。
+      promptTemplates: null
+      parameters: null
+      outputVariables: null
+      options: null
+      copilotModel: null
+      leaderKey: null
+      collaboratorNames: []
+      toolsetIds: []
+      knowledgebaseIds: []
+  - type: workflow
+    key: Middleware_ResourceUsageSkills
+    position: { x: 20, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_ResourceUsageSkills
+      title: UOSE Resource Usage Skills
+      provider: skillsMiddleware
+      required: true
+      options:
+        skills:
+          - a8363988-c3d0-4374-a45e-833009eaf6f3
+          - 286734ed-8e5f-4169-a060-d19c99330695
+        systemPrompt: >
+          Use $uose-resource-usage for data-xpert UOSE resource questions, MCP
+          target resolution, action discovery, executeAction parameter design,
+          knowledge GraphRAG chunk retrieval, semantic-model metric queries, SAP
+          OData actions, and RDF debug authoring.
+        autoDiscovery:
+          enabled: false
+          searchLimit: 5
+          maxInstallPerRun: 3
+  - type: workflow
+    key: Middleware_AutonomousQuickQuotation
+    position: { x: 2340, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_AutonomousQuickQuotation
+      title: 快速报价全流程工具
+      provider: BomAutonomousQuickQuotationMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_AutonomousQuickQuotationSource
+    position: { x: 2630, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_AutonomousQuickQuotationSource
+      title: 全自动快速报价来源抽取工具
+      provider: BomAutonomousQuickQuotationSourceMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_ProductProfileUse
+    position: { x: 310, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_ProductProfileUse
+      title: BOM 产品画像使用工具
+      provider: BomProductProfileUseMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_ContextCompression
+    position: { x: 600, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_ContextCompression
+      title: 上下文压缩
+      provider: ContextCompressionMiddleware
+      required: true
+      options:
+        threshold: 0.7
+        preserveFraction: 0.3
+        enableTwoPhaseCompression: true
+        protectedUserTurns: 2
+  - type: workflow
+    key: Middleware_ViewImage
+    position: { x: 890, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_ViewImage
+      title: 图像查看
+      provider: ViewImageMiddleware
+      required: true
+      options:
+        compressionPercent: 100
+  - type: workflow
+    key: Middleware_SandboxShell
+    position: { x: 1180, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_SandboxShell
+      title: Sandbox Shell
+      provider: SandboxShell
+      required: true
+  - type: workflow
+    key: Middleware_SandboxFile
+    position: { x: 1470, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_SandboxFile
+      title: 文件理解
+      provider: SandboxFile
+      required: true
+  - type: workflow
+    key: Middleware_ModelFallback
+    position: { x: 1760, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_ModelFallback
+      title: 模型回退
+      provider: ModelFallbackMiddleware
+      required: true
+      options:
+        fallbackModels:
+          - options:
+              context_size: 256000
+              temperature: 0.2
+              maxRetries: 6
+              max_tokens: 4096
+            model: doubao-seed-2-0-pro-260215
+            modelType: llm
+  - type: workflow
+    key: Middleware_FileMemory
+    position: { x: 2050, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_FileMemory
+      title: 文件记忆
+      provider: XpertFileMemoryMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_DrawingMaterial
+    position: { x: 2920, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_DrawingMaterial
+      title: 图纸物料特性提取
+      provider: BomDrawingMaterialMiddleware
+      required: true
+connections:
+  - type: workflow
+    key: Agent_QuickQuotation/Middleware_ResourceUsageSkills
+    from: Agent_QuickQuotation
+    to: Middleware_ResourceUsageSkills
+  - type: workflow
+    key: Agent_QuickQuotation/Middleware_AutonomousQuickQuotation
+    from: Agent_QuickQuotation
+    to: Middleware_AutonomousQuickQuotation
+  - type: workflow
+    key: Agent_QuickQuotation/Middleware_AutonomousQuickQuotationSource
+    from: Agent_QuickQuotation
+    to: Middleware_AutonomousQuickQuotationSource
+  - type: workflow
+    key: Agent_QuickQuotation/Middleware_ProductProfileUse
+    from: Agent_QuickQuotation
+    to: Middleware_ProductProfileUse
+  - type: workflow
+    key: Agent_QuickQuotation/Middleware_ContextCompression
+    from: Agent_QuickQuotation
+    to: Middleware_ContextCompression
+  - type: workflow
+    key: Agent_QuickQuotation/Middleware_ViewImage
+    from: Agent_QuickQuotation
+    to: Middleware_ViewImage
+  - type: workflow
+    key: Agent_QuickQuotation/Middleware_SandboxShell
+    from: Agent_QuickQuotation
+    to: Middleware_SandboxShell
+  - type: workflow
+    key: Agent_QuickQuotation/Middleware_SandboxFile
+    from: Agent_QuickQuotation
+    to: Middleware_SandboxFile
+  - type: workflow
+    key: Agent_QuickQuotation/Middleware_ModelFallback
+    from: Agent_QuickQuotation
+    to: Middleware_ModelFallback
+  - type: workflow
+    key: Agent_QuickQuotation/Middleware_FileMemory
+    from: Agent_QuickQuotation
+    to: Middleware_FileMemory
+  - type: workflow
+    key: Agent_QuickQuotation/Middleware_DrawingMaterial
+    from: Agent_QuickQuotation
+    to: Middleware_DrawingMaterial

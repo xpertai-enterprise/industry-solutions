@@ -1,0 +1,33 @@
+import { applyPlanPatch, planReviewSaveFeedback } from './studio-plan-patch'
+import type { LiveStudioData } from './LiveDocumentBomStudio'
+
+const data = {
+  snapshot: { case: { id: 'case', revision: 3 }, products: [{ id: 'product', revision: 4, outcome: 'blocked', bomChangePlanId: 'old-plan', operations: [{ id: 'old' }], blockers: [{ en_US: 'old', zh_Hans: 'old' }], proposedTree: [], previewOmitted: [] }] },
+  response: { runtime: { caseRevision: 3, products: [{ id: 'product', revision: 4, phase: 'matched', artifacts: { plan: 'old-plan' }, planReviews: [] }] } }
+} as unknown as LiveStudioData
+
+it('applies a saved change plan without requiring another studio load', () => {
+  const response = { data: { receipt: { revision: 5, caseRevision: 4, productLineId: 'product', planPatch: { planId: 'new-plan', phase: 'plan_draft', blockers: ['feature_change_unresolved:power'], operations: [{ id: 'power' }], proposedTree: [{ key: 'root' }], previewOmitted: [], review: { featureKey: 'power', id: 'review' } } } } }
+  const patched = applyPlanPatch(data, response)
+  expect(patched?.snapshot?.products[0]).toMatchObject({ revision: 5, bomChangePlanId: 'new-plan', outcome: 'blocked', operations: [{ id: 'power' }] })
+  expect(patched?.snapshot?.case.revision).toBe(4)
+  expect(patched?.response.runtime?.products[0]).toMatchObject({ revision: 5, phase: 'plan_draft', artifacts: { plan: 'new-plan' }, planReviews: [{ featureKey: 'power' }] })
+})
+
+it('applies every reference decision from one batched save', () => {
+  const patched = applyPlanPatch(data, { data: { receipt: { revision: 6, caseRevision: 5, productLineId: 'product', planPatch: { planId: 'batch-plan', phase: 'plan_draft', blockers: [], operations: [], proposedTree: [], previewOmitted: [], reviews: [{ featureKey: 'cool_method' }, { featureKey: 'freq' }] } } } })
+  expect(patched?.response.runtime?.products[0].planReviews).toEqual([{ featureKey: 'cool_method' }, { featureKey: 'freq' }])
+  expect(patched?.snapshot?.products[0]).toMatchObject({ revision: 6, outcome: 'pending', blockers: [] })
+})
+
+it('keeps the full reload path when the receipt has no plan patch', () => {
+  expect(applyPlanPatch(data, { data: { receipt: { revision: 5, caseRevision: 4, productLineId: 'product' } } })).toBeUndefined()
+})
+
+it('reports a saved decision independently from remaining unit checks and effective changes', () => {
+  const response = (blockers: string[], operations: { id: string; featureKey?: string }[] = []) => ({ data: { receipt: { revision: 5, caseRevision: 4, productLineId: 'product', planPatch: { planId: 'plan', phase: 'plan_draft', blockers, operations, proposedTree: [], previewOmitted: [] } } } })
+  expect(planReviewSaveFeedback(response(['reference_unit_mismatch:power']), 'power')).toEqual({ level: 'warning', message: 'planSavedUnitReview' })
+  expect(planReviewSaveFeedback(response(['reference_feature_unknown:power']), 'power')?.message).toBe('planSavedReview')
+  expect(planReviewSaveFeedback(response(['reference_unit_mismatch:other']), 'power')?.message).toBe('planSavedNoChange')
+  expect(planReviewSaveFeedback(response([], [{ id: 'review:power:structure' }]), 'power')?.message).toBe('planSaved')
+})

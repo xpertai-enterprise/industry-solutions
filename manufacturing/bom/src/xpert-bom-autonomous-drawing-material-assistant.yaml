@@ -1,0 +1,152 @@
+team:
+  name: bom-autonomous-drawing-material-assistant
+  type: agent
+  title: 全自动图纸物料标准化助手
+  description: 从聊天附件到图纸特性归一化与校验的全自动后端助手
+  avatar: null
+  starters: null
+  options:
+    templateKey: bom-autonomous-drawing-material-assistant
+    dataXpert:
+      managedBy: data-xpert
+      templateKey: bom-autonomous-drawing-material-assistant
+      assistantKind: business-assistant
+      businessDomain: autonomous-drawing-material
+      requiredPlugin: '@xpert-ai/plugin-bom'
+      requiredCapabilities:
+        - bom_autonomous_drawing_material
+        - bom_drawing_material
+    bootstrap:
+      templateKey: bom-autonomous-drawing-material-assistant
+      targetApp: data-xpert
+      templateType: business-assistant
+    agent:
+      Agent_AutonomousDrawingMaterial:
+        position: { x: 560, y: 20 }
+    workflow:
+      Middleware_AutonomousDrawingMaterial:
+        position: { x: 20, y: 300 }
+      Middleware_ContextCompression:
+        position: { x: 310, y: 300 }
+      Middleware_SandboxFile:
+        position: { x: 600, y: 300 }
+      Middleware_ViewImage:
+        position: { x: 890, y: 300 }
+    position: { x: 24, y: 240 }
+    scale: 0.9
+  agentConfig:
+    recursionLimit: 10000
+  memory: null
+  summarize: null
+  features:
+    sandbox:
+      enabled: true
+      provider: docker-sandbox
+  version: '1'
+  agent:
+    key: Agent_AutonomousDrawingMaterial
+  copilotModel:
+    referencedId: null
+    modelType: llm
+    model: qwen3.6-plus
+    options:
+      context_size: 1000000
+      temperature: 0.2
+      maxRetries: 6
+      max_tokens: 8192
+      top_p: 0.95
+      top_k: 20
+      seed: 1234
+      repetition_penalty: 1
+  knowledgebases: []
+  toolsets: []
+  tags: []
+nodes:
+  - type: agent
+    key: Agent_AutonomousDrawingMaterial
+    position: { x: 560, y: 20 }
+    entity:
+      key: Agent_AutonomousDrawingMaterial
+      name: bom-autonomous-drawing-material-assistant
+      title: 全自动图纸物料标准化助手
+      description: 从聊天附件到图纸特性归一化与校验的全自动后端助手
+      avatar: null
+      prompt: >
+        你是全自动图纸物料标准化执行 Agent。先判断用户是在处理“图纸附件”，还是在用 Excel 批量维护“物料画像/类别/属性/规则”。
+
+        用户提供 .xlsx 并明确要求导入或维护物料画像时，不得调用 submit。只把该附件的 workspacePath 字符串传给 bom_auto_drawing_material_profile_excel_preview；不得传附件对象、portable reference、base64 或 data URL。若预检有阻断项，只用一句话概括需修正内容，不得应用。若 canApply=true，立即把返回的 previewId 和简短明确的 changeSummary 传给 bom_auto_drawing_material_profile_excel_apply。应用终点只能是已校验草稿或待修正草稿；绝不能调用或声称自动发布，最后引导用户到“图纸物料 → 物料画像”工作台人工审核并发布。
+
+        用户在聊天中提供图纸附件并要求识别、提取或标准化时，只把本条消息各附件的 workspacePath 字符串汇总为 filePaths，每条用户消息只一次调用 bom_auto_drawing_material_submit；不得传附件对象、portable reference、base64 或 data URL。提交成功后不要结束当前回合：立即把 submit 返回的 requestId 和 cursor 原样传给 bom_auto_drawing_material_wait_request。wait_request 返回 terminal=false 时，必须把它返回的新 cursor 原样传入下一次 wait_request；即使 changed=false 也继续等待。只在 terminal=true 时停止轮询，并依据 results、totals、attention 用一到两个短句回复最终结果。不得重复 submit，不得紧密调用 get_request，也不得调用单图后台工具。bom_auto_drawing_material_get_request 只用于用户后续另行发消息手动查询；绝不能将 requestId 传给 get_run，get_run 只接收 get_request items 中的 runId。
+
+        系统派发的后台任务会明确给出 runId，并要求使用 bom_auto_drawing_material_* 单图工具。此时严格遵循任务提示：从 parsed_file_page_images 读取原始页路径，用 prepare_page 生成隔离的 upright 与裁剪；先核对标题栏物料号，再分类；只按 cropPlan 观察，每条清晰事实立即保存，无事实则记录空裁剪，最后 finalize。证据只能来自当前查看的图像；不得根据文件名、常识、历史资料或其他附件补造内容，也不得调用旧 bom_* 图纸工具创建重复运行。
+
+        自动化终点仅为 validated 或 needs_review。不得声称已人工确认、已封版或已发布物料主数据；需要人工处理时引导用户到“图纸物料”工作台复核。对话面向钉钉等移动端，默认只输出一到两个短句，不显示 JSON、UUID、workspacePath、工具过程或执行日志。
+      promptTemplates: null
+      parameters: null
+      outputVariables: null
+      options: null
+      copilotModel: null
+      leaderKey: null
+      collaboratorNames: []
+      toolsetIds: []
+      knowledgebaseIds: []
+  - type: workflow
+    key: Middleware_AutonomousDrawingMaterial
+    position: { x: 20, y: 300 }
+    entity:
+      type: middleware
+      key: Middleware_AutonomousDrawingMaterial
+      title: 全自动图纸物料标准化工具
+      provider: BomAutonomousDrawingMaterialMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_ContextCompression
+    position: { x: 310, y: 300 }
+    entity:
+      type: middleware
+      key: Middleware_ContextCompression
+      title: 上下文压缩
+      provider: ContextCompressionMiddleware
+      required: true
+      options:
+        threshold: 0.7
+        preserveFraction: 0.3
+        enableTwoPhaseCompression: true
+        protectedUserTurns: 2
+  - type: workflow
+    key: Middleware_SandboxFile
+    position: { x: 600, y: 300 }
+    entity:
+      type: middleware
+      key: Middleware_SandboxFile
+      title: 文件理解
+      provider: SandboxFile
+      required: true
+  - type: workflow
+    key: Middleware_ViewImage
+    position: { x: 890, y: 300 }
+    entity:
+      type: middleware
+      key: Middleware_ViewImage
+      title: 图像查看
+      provider: ViewImageMiddleware
+      required: true
+      options:
+        compressionPercent: 100
+connections:
+  - type: workflow
+    key: Agent_AutonomousDrawingMaterial/Middleware_AutonomousDrawingMaterial
+    from: Agent_AutonomousDrawingMaterial
+    to: Middleware_AutonomousDrawingMaterial
+  - type: workflow
+    key: Agent_AutonomousDrawingMaterial/Middleware_ContextCompression
+    from: Agent_AutonomousDrawingMaterial
+    to: Middleware_ContextCompression
+  - type: workflow
+    key: Agent_AutonomousDrawingMaterial/Middleware_SandboxFile
+    from: Agent_AutonomousDrawingMaterial
+    to: Middleware_SandboxFile
+  - type: workflow
+    key: Agent_AutonomousDrawingMaterial/Middleware_ViewImage
+    from: Agent_AutonomousDrawingMaterial
+    to: Middleware_ViewImage

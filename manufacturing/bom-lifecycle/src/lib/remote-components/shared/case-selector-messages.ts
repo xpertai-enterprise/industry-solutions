@@ -1,0 +1,35 @@
+export const caseSelectorMessages = {
+  'app.updated': { zh_Hans: '最后更新', en_US: 'Updated' },
+  'actions.selectCase': { zh_Hans: '选择 Case', en_US: 'Select Case' },
+  'actions.selectFlowAndCase': { zh_Hans: '选择流程模板和 Case', en_US: 'Select flow template and Case' },
+  'actions.selectFlowFirst': { zh_Hans: '先选择流程模板，再选择最近更新的 Case。', en_US: 'Choose a flow template first, then choose a recently updated Case.' },
+  'actions.selectFlowTemplate': { zh_Hans: '流程模板', en_US: 'Flow template' },
+  'actions.casesInTemplate': { zh_Hans: '此流程下的 Case', en_US: 'Cases in this flow' },
+  'actions.templateCaseCount': { zh_Hans: '{count} 个 Case', en_US: '{count} Cases' },
+  'actions.searchCase': { zh_Hans: '搜索 Case 编号或名称', en_US: 'Search Case number or title' },
+  'state.noCasesForTemplate': { zh_Hans: '此流程模板下暂无 Case。', en_US: 'No Case is available in this flow template.' },
+  'caseStatus.active': { zh_Hans: '处理中', en_US: 'In progress' },
+  'caseStatus.completed': { zh_Hans: '已完成', en_US: 'Completed' },
+  'caseStage.sources': { zh_Hans: '待添加资料', en_US: 'Awaiting sources' },
+  'caseStage.products': { zh_Hans: '资料解析与产品识别', en_US: 'Source parsing and product identification' },
+  'caseStage.product_confirmation': { zh_Hans: '待确认产品清单', en_US: 'Product list awaiting confirmation' },
+  'caseStage.features': { zh_Hans: '特征处理中', en_US: 'Feature processing' },
+  'caseStage.matching': { zh_Hans: 'BOM 匹配', en_US: 'BOM matching' },
+  'caseStage.changes': { zh_Hans: '变更审核', en_US: 'Change review' },
+  'caseStage.bom': { zh_Hans: '待生成技术 BOM', en_US: 'Technical BOM pending' },
+  'caseStage.validation': { zh_Hans: '技术 BOM 编辑与校验', en_US: 'Technical BOM editing and validation' },
+  'caseStage.locking': { zh_Hans: '待锁定技术 BOM', en_US: 'Technical BOM awaiting lock' },
+  'caseStage.completed': { zh_Hans: '全部产品已完成', en_US: 'All products completed' },
+  'caseProgress.products': { zh_Hans: '已完成 {completed}/{total} 个产品', en_US: '{completed}/{total} products completed' },
+  'caseStatus.draft': { zh_Hans: '草稿', en_US: 'Draft' },
+  'caseStatus.reviewing': { zh_Hans: '复核中', en_US: 'In review' },
+  'caseStatus.validated': { zh_Hans: '已校验', en_US: 'Validated' },
+  'caseStatus.locked': { zh_Hans: '已锁定', en_US: 'Locked' },
+  'caseStatus.superseded': { zh_Hans: '已替代', en_US: 'Superseded' },
+  'caseStatus.failed': { zh_Hans: '失败', en_US: 'Failed' },
+  'caseStatus.unknown': { zh_Hans: '未知状态', en_US: 'Unknown' },
+} as const
+export interface CaseSelectorI18n {
+  t: (key: keyof typeof caseSelectorMessages, values?: Record<string, string | number>) => string
+  formatDate: (value: string | Date, options?: Intl.DateTimeFormatOptions) => string
+}

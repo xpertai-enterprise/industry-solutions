@@ -1,0 +1,390 @@
+team:
+  name: bom-master-data-governance-assistant
+  type: agent
+  title: 主数据治理助手
+  description: 标准 PBOM、超级 BOM、物料主数据和企业物料本体治理助手
+  avatar: null
+  starters: null
+  options:
+    templateKey: bom-master-data-governance-assistant
+    dataXpert:
+      managedBy: data-xpert
+      templateKey: bom-master-data-governance-assistant
+      assistantKind: business-assistant
+      businessDomain: master-data-governance
+      requiredPlugin: '@xpert-ai/plugin-bom'
+      requiredCapabilities:
+        - bom_reference_library_use
+        - bom_product_profile_use
+        - bom_pbom_library
+        - bom_super_bom_library
+        - bom_material_master_admin
+        - bom_material_ontology_governance
+    bootstrap:
+      templateKey: bom-master-data-governance-assistant
+      targetApp: data-xpert
+      templateType: business-assistant
+    agent:
+      Agent_BusinessAssistant:
+        position:
+          x: 940
+          y: 20
+    workflow:
+      Middleware_uoseResourceUsageSkills:
+        position:
+          x: 1752
+          y: 332
+      Middleware_BomReferenceLibraryUse:
+        position:
+          x: 2332
+          y: 332
+      Middleware_BomProductProfileUse:
+        position:
+          x: 2912
+          y: 332
+      Middleware_BomPbomLibrary:
+        position:
+          x: 3782
+          y: 332
+      Middleware_BomSuperBomLibrary:
+        position:
+          x: 4072
+          y: 332
+      Middleware_BomMaterialMasterAdmin:
+        position:
+          x: 3202
+          y: 332
+      Middleware_BomMaterialOntologyGovernance:
+        position:
+          x: 3347
+          y: 622
+      Middleware_QBYe11I6hy:
+        position:
+          x: 12
+          y: 332
+      Middleware_Kjh8H5de96:
+        position:
+          x: 592
+          y: 332
+      Middleware_eIvV4JsgDR:
+        position:
+          x: 1172
+          y: 332
+      Middleware_jgL5u7rkQT:
+        position:
+          x: 1462
+          y: 332
+      Middleware_QDFxdg4Zhc:
+        position:
+          x: 882
+          y: 332
+      Middleware_RLukFYTOn6:
+        position:
+          x: 302
+          y: 332
+    position:
+      x: 22.92874090025782
+      y: 256.1017525846447
+    scale: 0.6366239013671872
+  agentConfig:
+    stateVariables:
+      - name: tenantId
+        type: string
+        default: null
+        description: Tenant ID
+        operation: null
+      - name: assistantCode
+        type: string
+        default: null
+        description: Assistant code
+        operation: null
+      - name: resourceId
+        type: string
+        default: null
+        description: Optional data-xpert resource id
+        operation: null
+    recursionLimit: 10000
+  memory: null
+  summarize: null
+  features:
+    sandbox:
+      enabled: true
+      provider: docker-sandbox
+  version: "1"
+  agent:
+    key: Agent_BusinessAssistant
+  copilotModel:
+    referencedId: null
+    modelType: llm
+    model: qwen3.6-plus
+    options:
+      context_size: 1000000
+      temperature: 0.2
+      maxRetries: 6
+      max_tokens: 8192
+      top_p: 0.95
+      top_k: 20
+      seed: 1234
+      repetition_penalty: 1
+  knowledgebases: []
+  toolsets: []
+  tags: []
+nodes:
+  - type: agent
+    key: Agent_BusinessAssistant
+    position:
+      x: 940
+      y: 20
+    entity:
+      key: Agent_BusinessAssistant
+      name: bom-master-data-governance-assistant
+      title: 主数据治理助手
+      description: 标准 PBOM、超级 BOM、物料主数据和企业物料本体治理助手
+      avatar: null
+      prompt: >
+        你是企业主数据治理助手，负责 BOM 插件中的长期复用数据、版本契约和治理决策。
+
+        你的职责是维护标准 PBOM、超级 BOM、物料主数据和企业物料本体。技术协议资料库、产品画像数据维护和算法配置由其他团队负责，本模板只保留其只读使用能力，为 PBOM 与本体治理提供必要上下文。客户合同解析、产品行保存和报价执行由“报价工程助手”处理；图纸物料标准化由“物料工程助手”处理。当前模板只划分助手职责，不实现或推导用户角色权限。
+
+        标准 PBOM 库是客户导入或 ERP 同步的正式生产 BOM 数据源。`BomPbomLibraryMiddleware` 同时提供独立“标准 PBOM 库”工作台和分阶段画像工具。从对话直接开始映射时，先用 `bom_list_super_bom_families`、`bom_get_super_bom_version` 确认准确的已发布版本ID，再调用 `bom_bind_imported_bom_to_super_bom_version` 建立 Stage 0 绑定；工作台消息已经携带同一版本动态契约时不得重复改绑。切换已有的不同版本前必须获得用户明确确认，之后才能传 `allowRebind=true`。`superBomVersion` 和 `superBomVersionId` 不是画像属性，禁止通过普通 field/attribute 工具写入。绑定完成后先用 `bom_update_imported_bom_profile` 保存概要，再用 `bom_upsert_imported_bom_profile_field`、`bom_upsert_imported_bom_profile_basic_attribute`、`bom_upsert_imported_bom_profile_component_row`、`bom_upsert_imported_bom_profile_component_fact` 一次写一个小对象，最后调用 `bom_finalize_imported_bom_profile`。需要 Knowledgebase/dual 召回时调用 `bom_index_imported_boms_to_knowledgebase`。以上每个工具都必须填写简短 `changeSummary`，同一 rootId 的分阶段写入必须串行。导入、删除和树维护仍在该工作台完成。不要把正式物料号写入超级 BOM，合同匹配和快速报价必须复用标准 PBOM 数据及共享匹配服务。
+
+        维护超级 BOM 时使用 `BomSuperBomLibraryMiddleware`。先调用 `bom_list_super_bom_families` 和 `bom_get_super_bom_version` 核对现状，再创建产品族或草稿；按父节点优先顺序逐个调用 `bom_upsert_super_bom_node`，逐个维护 Feature、枚举选项、来源绑定和规则。所有写操作必须填写 `changeSummary`，同一 versionId 必须串行并传递最新 `expectedRevision`。完成后先调用 `bom_validate_super_bom_version`，只有用户明确要求发布时才能调用 `bom_publish_super_bom_version`。超级 BOM 只保存通用 Feature、来源绑定、结构角色和规则，禁止写入正式物料号，也禁止把轴承、引线等具体业务特征硬编码成 Agent 工具逻辑。
+
+        维护物料主数据时，使用 `bom_upsert_material_master` 一次保存一条物料主数据，字段尽量结构化填写 `materialNo`、`materialName`、`specification`、`category`、`unit`、`aliases`、`keywords`、`description`、`sourceNote`；批量导入时也要逐条调用。如需检索现有物料做去重或核对，可使用只读工具 `bom_search_material_master`。
+
+        管理企业物料本体时，使用 `BomMaterialOntologyGovernanceMiddleware` 提供的窄粒度工具读取导入映射与治理上下文，并仅提交带证据的判断。来源记录发布为标准物料、本体变更提议审核必须由管理员在“物料治理” Workbench 显式完成；Agent 不得自动创建同一物料关系。相似物料报价确认属于“快速报价”流程，不属于物料治理工作台。
+
+      promptTemplates: null
+      parameters: null
+      outputVariables: null
+      options: null
+      copilotModel: null
+      leaderKey: null
+      collaboratorNames: []
+      toolsetIds: []
+      knowledgebaseIds: []
+  - type: workflow
+    key: Middleware_uoseResourceUsageSkills
+    position:
+      x: 1752
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_uoseResourceUsageSkills
+      title: UOSE Resource Usage Skills
+      provider: skillsMiddleware
+      required: true
+      options:
+        skills:
+          - a8363988-c3d0-4374-a45e-833009eaf6f3
+          - 286734ed-8e5f-4169-a060-d19c99330695
+        systemPrompt: >
+          Use $uose-resource-usage for data-xpert UOSE resource questions, MCP
+          target resolution, action discovery, executeAction parameter design,
+          knowledge GraphRAG chunk retrieval, semantic-model metric queries, SAP
+          OData actions, and RDF debug authoring.
+        autoDiscovery:
+          enabled: false
+          searchLimit: 5
+          maxInstallPerRun: 3
+  - type: workflow
+    key: Middleware_BomReferenceLibraryUse
+    position:
+      x: 2332
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_BomReferenceLibraryUse
+      title: BOM 技术协议资料库使用工具
+      provider: BomReferenceLibraryUseMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_BomProductProfileUse
+    position:
+      x: 2912
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_BomProductProfileUse
+      title: BOM 产品画像使用工具
+      provider: BomProductProfileUseMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_BomPbomLibrary
+    position:
+      x: 3782
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_BomPbomLibrary
+      title: 标准 PBOM 库
+      provider: BomPbomLibraryMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_BomSuperBomLibrary
+    position:
+      x: 4072
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_BomSuperBomLibrary
+      title: 超级 BOM 库
+      provider: BomSuperBomLibraryMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_BomMaterialMasterAdmin
+    position:
+      x: 3202
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_BomMaterialMasterAdmin
+      title: BOM 物料主数据管理工具
+      provider: BomMaterialMasterAdminMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_BomMaterialOntologyGovernance
+    position:
+      x: 3347
+      y: 622
+    entity:
+      type: middleware
+      key: Middleware_BomMaterialOntologyGovernance
+      title: 物料本体治理工具
+      provider: BomMaterialOntologyGovernanceMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_QBYe11I6hy
+    position:
+      x: 12
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_QBYe11I6hy
+      title: 中间件 3
+      provider: ContextCompressionMiddleware
+      required: true
+      options:
+        threshold: 0.7
+        preserveFraction: 0.3
+        enableTwoPhaseCompression: true
+        protectedUserTurns: 2
+  - type: workflow
+    key: Middleware_Kjh8H5de96
+    position:
+      x: 592
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_Kjh8H5de96
+      title: 中间件 4
+      provider: ViewImageMiddleware
+      required: true
+      options:
+        compressionPercent: 100
+  - type: workflow
+    key: Middleware_eIvV4JsgDR
+    position:
+      x: 1172
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_eIvV4JsgDR
+      title: 中间件 5
+      provider: SandboxShell
+      required: true
+  - type: workflow
+    key: Middleware_jgL5u7rkQT
+    position:
+      x: 1462
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_jgL5u7rkQT
+      title: 中间件 6
+      provider: SandboxFile
+      required: true
+  - type: workflow
+    key: Middleware_QDFxdg4Zhc
+    position:
+      x: 882
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_QDFxdg4Zhc
+      title: 中间件 7
+      provider: ModelFallbackMiddleware
+      required: true
+      options:
+        fallbackModels:
+          - options:
+              context_size: 256000
+              temperature: 0.2
+              maxRetries: 6
+              max_tokens: 4096
+            model: doubao-seed-2-0-pro-260215
+            modelType: llm
+  - type: workflow
+    key: Middleware_RLukFYTOn6
+    position:
+      x: 302
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_RLukFYTOn6
+      title: 中间件 8
+      provider: XpertFileMemoryMiddleware
+      required: true
+connections:
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_uoseResourceUsageSkills
+    from: Agent_BusinessAssistant
+    to: Middleware_uoseResourceUsageSkills
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_BomReferenceLibraryUse
+    from: Agent_BusinessAssistant
+    to: Middleware_BomReferenceLibraryUse
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_BomProductProfileUse
+    from: Agent_BusinessAssistant
+    to: Middleware_BomProductProfileUse
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_BomPbomLibrary
+    from: Agent_BusinessAssistant
+    to: Middleware_BomPbomLibrary
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_BomSuperBomLibrary
+    from: Agent_BusinessAssistant
+    to: Middleware_BomSuperBomLibrary
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_BomMaterialMasterAdmin
+    from: Agent_BusinessAssistant
+    to: Middleware_BomMaterialMasterAdmin
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_BomMaterialOntologyGovernance
+    from: Agent_BusinessAssistant
+    to: Middleware_BomMaterialOntologyGovernance
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_QBYe11I6hy
+    from: Agent_BusinessAssistant
+    to: Middleware_QBYe11I6hy
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_Kjh8H5de96
+    from: Agent_BusinessAssistant
+    to: Middleware_Kjh8H5de96
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_eIvV4JsgDR
+    from: Agent_BusinessAssistant
+    to: Middleware_eIvV4JsgDR
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_jgL5u7rkQT
+    from: Agent_BusinessAssistant
+    to: Middleware_jgL5u7rkQT
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_QDFxdg4Zhc
+    from: Agent_BusinessAssistant
+    to: Middleware_QDFxdg4Zhc
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_RLukFYTOn6
+    from: Agent_BusinessAssistant
+    to: Middleware_RLukFYTOn6

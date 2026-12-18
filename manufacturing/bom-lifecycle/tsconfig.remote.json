@@ -1,0 +1,62 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strictNullChecks": true,
+    "noEmit": true,
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "react",
+      "react-dom"
+    ],
+    "paths": {
+      "@xpert-ai/shadcn-ui/theme": [
+        "packages/shadcn-ui/dist/theme.d.ts"
+      ],
+      "@univerjs/core/lib/facade": [
+        "node_modules/@univerjs/core/lib/types/facade/index.d.ts"
+      ]
+    }
+  },
+  "include": [
+    "src/lib/remote-components/bom-node-workbench/src/**/*.tsx",
+    "src/lib/remote-components/bom-material-catalog/src/**/*.tsx",
+    "src/lib/remote-components/bom-material-catalog/src/**/*.ts",
+    "src/lib/remote-components/bom-lifecycle-flow/src/**/*.ts",
+    "src/lib/remote-components/bom-lifecycle-flow/src/**/*.tsx",
+    "src/lib/remote-components/bom-lifecycle-document-center/src/**/*.ts",
+    "src/lib/remote-components/bom-lifecycle-document-center/src/**/*.tsx",
+    "src/lib/remote-components/bom-lifecycle-application-management/src/**/*.ts",
+    "src/lib/remote-components/bom-lifecycle-application-management/src/**/*.tsx",
+    "src/lib/remote-components/bom-ontology-sync/src/**/*.ts",
+    "src/lib/remote-components/bom-ontology-sync/src/**/*.tsx",
+    "src/lib/remote-components/bom-super-bom/src/**/*.ts",
+    "src/lib/remote-components/bom-super-bom/src/**/*.tsx",
+    "src/lib/remote-components/bom-pbom-library/src/**/*.ts",
+    "src/lib/remote-components/bom-pbom-library/src/**/*.tsx",
+    "src/lib/remote-components/bom-material-price-list/src/**/*.ts",
+    "src/lib/remote-components/bom-material-price-list/src/**/*.tsx",
+    "src/lib/remote-components/bom-quotation-workbench/src/**/*.ts",
+    "src/lib/remote-components/bom-quotation-workbench/src/**/*.tsx",
+    "src/lib/remote-components/bom-contract-workbench/src/**/*.ts",
+    "src/lib/remote-components/bom-contract-workbench/src/**/*.tsx",
+    "src/lib/remote-components/bom-production-workbench/src/**/*.ts",
+    "src/lib/remote-components/bom-production-workbench/src/**/*.tsx",
+    "src/lib/remote-components/fulfillment-workbench/**/*.ts",
+    "src/lib/remote-components/fulfillment-workbench/**/*.tsx",
+    "src/lib/remote-components/runtime-shims/**/*.ts",
+    "src/lib/remote-components/document-bom-studio/**/*.tsx",
+    "src/lib/remote-components/document-bom-studio/**/*.d.ts",
+    "src/lib/remote-components/studio/**/*.tsx",
+    "src/lib/remote-components/bom-contract-bom-studio/src/**/*.tsx",
+    "src/lib/remote-components/bom-sales-order-bom-studio/src/**/*.tsx",
+    "src/lib/remote-components/bom-component-substitution-policy/src/**/*.ts",
+    "src/lib/remote-components/bom-component-substitution-policy/src/**/*.tsx"
+  ]
+}

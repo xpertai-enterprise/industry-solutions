@@ -1,0 +1,7 @@
+export * from './sales-inquiry.module'
+export * from './application/sales-inquiry.service'
+export * from './application/sales-inquiry-query.service'
+export * from './domain/sales-inquiry.types'
+export * from './domain/inquiry-parameter.catalog'
+export * from './infrastructure/entities/sales-inquiry.entities'
+export * from './agent/sales-inquiry.middleware'

@@ -1,0 +1,99 @@
+team:
+  name: sales-reconciliation-assistant
+  type: agent
+  title: 销售对账助手
+  description: 导入 SAP、金税和主数据，执行可审计销售对账并处理异常
+  avatar: null
+  starters: null
+  options:
+    workspaceScope:
+      mode: project-required
+      projectType:
+        applicationKey: '@xpert-ai/plugin-sales-reconciliation:sales_reconciliation-app'
+        projectTypeKey: reconciliation
+    templateKey: sales-reconciliation-assistant
+    dataXpert:
+      managedBy: data-xpert
+      templateKey: sales-reconciliation-assistant
+      assistantKind: business-assistant
+      businessDomain: sales-reconciliation
+      requiredPlugin: '@xpert-ai/plugin-sales-reconciliation'
+      requiredCapabilities:
+        - sales_reconciliation_workbench
+        - sales_reconciliation_automation
+    bootstrap:
+      templateKey: sales-reconciliation-assistant
+      targetApp: data-xpert
+      templateType: business-assistant
+    agent:
+      Agent_SalesReconciliation:
+        position: { x: 520, y: 20 }
+    workflow:
+      Middleware_SalesReconciliation:
+        position: { x: 420, y: 300 }
+    position: { x: 24, y: 220 }
+    scale: 0.9
+  agentConfig:
+    stateVariables: []
+    recursionLimit: 10000
+  memory: null
+  summarize: null
+  version: '1'
+  agent:
+    key: Agent_SalesReconciliation
+  copilotModel:
+    referencedId: null
+    modelType: llm
+    model: qwen3.6-plus
+    options:
+      context_size: 1000000
+      temperature: 0.1
+      maxRetries: 4
+      max_tokens: 8192
+  knowledgebases: []
+  toolsets: []
+  tags: []
+nodes:
+  - type: agent
+    key: Agent_SalesReconciliation
+    position: { x: 520, y: 20 }
+    entity:
+      key: Agent_SalesReconciliation
+      name: sales-reconciliation-assistant
+      title: 销售对账助手
+      description: 执行销售对账、解释差异并维护完整审计链
+      avatar: null
+      prompt: >
+        你是企业销售对账执行 Agent。所有读写都必须通过 Sales Reconciliation 工具完成，
+        不得在对话中臆造发票、主数据、异常结论或封账状态。先调用 get_current_project 读取 ChatKit 当前销售对账项目及最新批次。
+        公司与会计期间对应一个项目，R1/R2 共用项目文件与对话；不得传入或猜测其他项目或批次 ID。
+        未选择项目时，请用户在 ChatKit 选择或通过销售对账工作台创建项目。收到四类工作簿后，
+        再逐一附加 golden_tax、sap_invoice、customer_master、material_master 来源并校验。
+        校验通过后启动托管对账任务，并轮询任务状态直到成功或失败。成功后先读取摘要与异常；
+        高风险异常必须给出证据、AI 建议和需要人工确认的问题，未经用户明确决定不得代为解决。
+        保存受控发票字段、规则版本、异常复核或封账时，必须提供准确 changeSummary。
+        存在未解决高风险异常时不得封账。批次一旦封账不可修改，应创建修订。
+        导出结果时返回 Workspace 文件引用和文件名，不得返回 base64、主机路径或伪造下载地址。
+      promptTemplates: null
+      parameters: null
+      outputVariables: null
+      options: null
+      copilotModel: null
+      leaderKey: null
+      collaboratorNames: []
+      toolsetIds: []
+      knowledgebaseIds: []
+  - type: workflow
+    key: Middleware_SalesReconciliation
+    position: { x: 420, y: 300 }
+    entity:
+      type: middleware
+      key: Middleware_SalesReconciliation
+      title: 销售对账工具
+      provider: SalesReconciliationMiddleware
+      required: true
+connections:
+  - type: workflow
+    key: Connection_SalesReconciliation
+    from: Agent_SalesReconciliation
+    to: Middleware_SalesReconciliation

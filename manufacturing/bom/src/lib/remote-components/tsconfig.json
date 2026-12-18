@@ -1,0 +1,48 @@
+{
+  "extends": "../../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "allowJs": false,
+    "checkJs": false,
+    "declaration": false,
+    "emitDecoratorMetadata": false,
+    "experimentalDecorators": false,
+    "lib": ["DOM", "ES2020"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react",
+    "jsxFactory": "h",
+    "jsxFragmentFactory": "React.Fragment",
+    "noEmit": true,
+    "noImplicitAny": false,
+    "noImplicitReturns": false,
+    "noPropertyAccessFromIndexSignature": false,
+    "skipLibCheck": true,
+    "strict": false,
+    "strictNullChecks": false,
+    "target": "ES2020",
+    "types": []
+  },
+  "include": [
+    "*/src/**/*.ts",
+    "*/src/**/*.tsx",
+    "runtime-shims/**/*.ts",
+    "sandbox-memory-storage.ts",
+    "types/**/*.d.ts"
+  ],
+  "exclude": [
+    "drawing-material/src/**/*.ts",
+    "drawing-material/src/**/*.tsx",
+    "material-price-list/src/**/*.ts",
+    "material-price-list/src/**/*.tsx",
+    "material-governance/src/**/*.ts",
+    "material-governance/src/**/*.tsx",
+    "ontology-management/src/**/*.ts",
+    "ontology-management/src/**/*.tsx",
+    "pbom-library/src/**/*.ts",
+    "pbom-library/src/**/*.tsx",
+    "quick-quotation/src/**/*.ts",
+    "quick-quotation/src/**/*.tsx",
+    "super-bom-library/src/**/*.ts",
+    "super-bom-library/src/**/*.tsx"
+  ]
+}

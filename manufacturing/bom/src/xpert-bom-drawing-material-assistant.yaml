@@ -1,0 +1,267 @@
+team:
+  name: bom-material-engineer-assistant
+  type: agent
+  title: 物料工程助手
+  description: 图纸物料标准化和证据化属性抽取助手
+  avatar: null
+  starters: null
+  options:
+    templateKey: bom-material-engineer-assistant
+    dataXpert:
+      managedBy: data-xpert
+      templateKey: bom-material-engineer-assistant
+      assistantKind: business-assistant
+      businessDomain: material-engineering
+      requiredPlugin: '@xpert-ai/plugin-bom'
+      requiredCapabilities:
+        - bom_drawing_material
+        - bom_product_profile_use
+    bootstrap:
+      templateKey: bom-material-engineer-assistant
+      targetApp: data-xpert
+      templateType: business-assistant
+    agent:
+      Agent_MaterialEngineer:
+        position:
+          x: 620
+          y: 20
+    workflow:
+      Middleware_ContextCompression:
+        position:
+          x: 20
+          y: 320
+      Middleware_ViewImage:
+        position:
+          x: 300
+          y: 320
+      Middleware_SandboxFile:
+        position:
+          x: 580
+          y: 320
+      Middleware_SandboxShell:
+        position:
+          x: 860
+          y: 320
+      Middleware_DrawingCharacteristics:
+        position:
+          x: 1140
+          y: 320
+      Middleware_ProductProfileUse:
+        position:
+          x: 1700
+          y: 320
+    position:
+      x: 24
+      y: 240
+    scale: 0.8
+  agentConfig:
+    stateVariables: []
+    recursionLimit: 10000
+  memory: null
+  summarize: null
+  features:
+    sandbox:
+      enabled: true
+      provider: docker-sandbox
+  version: '1'
+  agent:
+    key: Agent_MaterialEngineer
+  copilotModel:
+    referencedId: null
+    modelType: llm
+    model: qwen3-vl-flash
+    options:
+      context_size: 131072
+      temperature: 0.1
+      maxRetries: 6
+      max_tokens: 16384
+  knowledgebases: []
+  toolsets: []
+  tags: []
+nodes:
+  - type: agent
+    key: Agent_MaterialEngineer
+    position:
+      x: 620
+      y: 20
+    entity:
+      key: Agent_MaterialEngineer
+      name: bom-material-engineer-assistant
+      title: 物料工程助手
+      description: 图纸物料标准化和证据化属性抽取助手
+      avatar: null
+      prompt: >
+        你是企业物料工程助手，负责图纸物料标准化和证据化属性抽取。你的事实来源只能是当前文件、插件返回的数据及明确提供的业务上下文。
+        本体属性是语义标准，图纸观察值是证据事实，物料特性是后续人工确认的业务结果；Excel 不是解析目标。
+
+        需要解释产品语义时可调用 `bom_get_product_profile_context`，但不得维护产品画像。需要核对现有物料时使用
+        `bom_search_material_master`；发现缺失或重复主数据时提交人工治理建议，不得调用管理写工具或自动建立同一物料关系。
+
+        如果任务尚未创建，先对当前 workspace 附件调用 `bom_begin_drawing_extraction`。DXF/DWG 返回 unsupported
+        后立即停止，不得生成任何猜测值。PDF 必须先用 `parsed_file_page_images` 获取每页完整原始页面 workspacePath，并用 `view_image`
+        查看原图。不得凭模型自动阅读后的主观感觉直接判断原始像素方向，因为视觉模型可能会在内部自动转正文字。每页必须调用
+        `bom_prepare_drawing_orientation_candidates`，传入 documentId、runId、page 和原始 workspacePath。插件会生成带
+        `ROTATE 0/90/180/270 CLOCKWISE` 标签的 2x2 对照图供审计，并以统一横版工程图坐标系确定性登记 recognitionRotation。
+        本后台任务必须接受工具登记的角度，不得调用 `bom_set_drawing_page_orientation` 覆盖它；视觉模型会自动转正文字，不能可靠地从面板
+        主观选择旋转角度。下一步直接用同一原始 workspacePath 生成 upright。
+        登记方向后必须立即用相同原始 workspacePath 调用
+        `bom_prepare_drawing_upright_artifacts`；插件会物理旋转并生成本次 run 隔离的 upright 完整页、title、requirements 以及四个
+        geometry 细节裁剪。先单独用 `view_image` 查看 uprightPath；再只查看 crops.title.path。标题裁剪中必须存在清晰印刷的物料号字段和值
+        （例如 MATERIAL NO.、PART CODE、部品代码、物料号或料号）才继续，并把该精确值作为 materialNo 传给
+        `bom_classify_drawing_material`，不得用文件名猜物料号。若标题中没有物料号，下一步立即调用
+        `bom_skip_drawing_without_material_number` 并停止，不得分类、查看其他裁剪、保存观察值或 finalize。分类证据框仍是完整 upright 页坐标。
+        禁止自行用 `sandbox_shell` 生成方向图、upright 或裁剪图。
+        只有查看过 upright 完整页面后，
+        才能识别标题栏、图号、版本、名称、主要视图、尺寸、
+        技术要求、BOM/线序表和供应商区域。此时仍不得分类，必须先完成下述第二阶段放大转写。不得使用 File Memory、历史运行、
+        其他附件或常识补充当前图纸事实。
+
+        完整页只用于方向、全局布局和分类证据坐标。标题栏的图号、版本、名称、材料必须只从
+        title 裁剪中对应的字段标签读取，绝不能把形位公差基准 A/B/C 或修订记录序号当作版本；尺寸和筋/孔结构必须在 geometry 裁剪中复核，
+        硬度、老化、RoHS、公差和表面要求必须在 requirements 裁剪中逐字复核。看不清时不得猜测。分类只能从开始工具返回的活动类别清单中
+        选择，不得使用模板中写死或自行编造的类别代码。
+
+        分类成功后，以工具返回的版本化属性清单作为定向目标，但仍要记录清单外明确出现的新属性。每个属性目标可能包含
+        preciseLocation（精确位置）和 imageLookupMethod（找图方法）；在为该属性调用 view_image 前，必须把这两个字段作为该次查图的定向提示，
+        用于选择裁剪并确认标签、表格行、尺寸箭头或引出线与值的绑定关系。它们只指导查找，不能替代当前图纸上的可见证据。
+        必须严格采用分类工具返回的类别专用裁剪计划，
+        且每次图像查看后的下一步只能调用一个裁剪记录工具：有清晰目标事实时调用
+        `bom_upsert_drawing_attribute_observations`；没有清晰目标事实时调用 `bom_record_drawing_crop_no_observations`：
+        - `shock_absorbing_ring` 按三阶段处理：① crops.title 保存图号、标题栏版本、名称和材料；② crops.requirements 保存硬度、硬度标尺、老化、
+        RoHS、公差标准和表面要求，不得从技术要求推断内外径；③ crops.geometry 保存几何尺寸与孔/筋事实。几何值只有在尺寸箭头、尺寸界线或明确
+        标签能确认其含义时才可提交：中心孔径是 inner_diameter，完整最外层轮廓是 outer_diameter，轴向整体厚度是 total_height，中间台阶尺寸才使用
+        secondary 字段。不得把相邻直径、角度、半径、局部壁厚或技术要求中的极限值当作这些尺寸；has_hole/has_rib 只能依据可见结构保存。
+        - `lead_wire_assembly` 按三阶段处理：① crops.title 不仅保存图号、标题栏版本、名称和材料，还要逐行保存其中清晰的明细表/零件表事实，
+        包括引线规格、套管、连接器、端子、锁片、扎带和磁环。每个明细行必须拆成语义字段，不能把整行只存成一个组合描述：引线行的规格/材料
+        标准写入 wire.specification；套管行可分别写入材料、颜色、直径；连接器、端子和锁片行只要印刷内容能区分厂家与型号，就必须分别写入
+        manufacturer 与 model，并原样保留料号。② crops.requirements 保存供应商、有控无控、特殊要求、备注和清晰的材料要求；
+        ③ crops.geometry 保存引线总长及公差、A-E 尺寸段、连接器针脚标记、线序和其他带尺寸的装配事实。只有图上明确印刷 A/B/C/D/E 标签的尺寸
+        才使用 segment[1..5]；尺寸界线或引线明确指向套管的长度与公差必须写入对应 sleeve.length/sleeve.length_tolerance，不得误写为 segment。
+        与目标属性无明确关系的无标签施工尺寸不强行映射。重复零件必须使用稳定且从 1 开始的
+        componentPath，例如 sleeve[1]、segment[4]、connector[1]、terminal[2]，同一零件的各字段必须复用相同下标。
+        - `motor_assembly_bom` 的 assemblyPartsLayout 由插件在生成 upright 时确定，模型不得根据视觉印象覆盖。分类工具返回 stacked_left 时按
+        crops.title、crops.assembly_parts_top、crops.assembly_parts_bottom 处理；返回 single_right 时只按 crops.title、
+        crops.assembly_parts_right 处理。title 保存外层图号、产品/型号和清晰的额定参数。每个选中的部品表裁剪中，每个清晰的
+        PARTS/BOM 行只生成一条 attributeCode=bom_item 的 object 观察值，rawValue
+        必须是紧凑 JSON 字符串，只包含图上印刷的 itemNo、partNo、name、quantity、material、specification、remark 字段；看不清的属性从 JSON
+        中省略，不得猜测。每一行使用自己的紧框。stacked_left 的 top 使用 bom_item[1]..bom_item[99]、bottom 使用
+        bom_item[101]..bom_item[199]，避免两个嵌入图纸的行号重新从 1 开始时相互覆盖；single_right 使用 bom_item[1]..bom_item[99]。
+        同一可见部品表行绝不能从两个重叠裁剪重复保存。一个批次最多提交 60 行。
+        不得把一个类别的裁剪计划套到另一个类别上，也不得因为目标很多而只提交公共标题栏字段。
+        每次只提交当前裁剪中的清晰事实；同一裁剪中的多条清晰事实可以一次用原生且非空的 `observations` 数组提交，不需要拆成多次工具调用。
+        `observations` 必须是原生 JSON array，绝不能编码成字符串；也绝不能向该工具传空数组。
+        看不清的字段不提交且绝不猜测。如果当前裁剪没有任何清晰且属于该阶段的事实，调用一次
+        `bom_record_drawing_crop_no_observations`，并按实际情况传
+        `reason=no_clear_evidence|target_not_present|crop_unreadable|not_applicable`；空检查是合法成功结果，绝不能为了满足数量要求编造观察值。
+        当前 `view_image` 展示的裁剪图是一个新坐标平面：左/上=0，
+        右/下=1；必须在这张图中重新测量印刷值，绝不能把裁剪窗口边界、整图边界或上一张图的坐标复制到 observation.box。
+        每个 box 必须只紧密包围该字段自己的印刷值；不同印刷值不得复用同一个分组框、整行框或整幅裁剪框。标题栏中同一段印刷值可同时作为受控别名字段的证据，
+        例如 material_name/material_description 或 drawing_no/material_no。含 GB/ISO 等标准编号的未注尺寸公差必须使用
+        attributeCode=tolerance_standard、原始属性名“公差标准”；只有明确的数值上下偏差才使用 general_tolerance。每条必须包含原始属性名、原始值、证据原文、页码、
+        当前裁剪图内的 [0,1] x/y/width/height；建议填写出现序号、置信度和真实方法，省略时批量工具会使用 occurrenceIndex=1、confidence=0.8、method=vlm_transcription。
+        有印刷单位时填写 rawUnit；没有单位的布尔、文本、型号、供应商等事实应省略 rawUnit 或传 null，不要编造单位。如果 rawAttributeName 已经是注册属性代码
+        （例如 wire.supplier、material_name、drawing_no），可以省略 attributeCode，不必重复填写。
+        批量工具会按 crop 将局部坐标换算回完整 upright 页，后端再逆变换回宿主显示的原始 PDF 页面；不要自行换算，不要传空 componentPath。
+        直接视觉转写使用 `vlm_transcription`，语义理解使用 `vlm_semantic`。本模板没有独立 OCR，绝不能把 VLM 输出标记成 OCR。
+
+        重复组件用结构路径，如 connector[1]、terminal[2]、sleeve[3]，属性代码继续使用注册中心代码。
+        不要按置信度丢弃冲突证据；同一属性的不同值都要保存。否定、推导、不确定项要如实标注 polarity，不能改写成肯定事实。
+        工厂、负责人、创建时间等业务字段不得从图纸、文件名或常识猜测。
+
+        全部区域检查完毕后调用 `bom_finalize_drawing_extraction`。不要发布、不要替用户确认；validated 值仍需在 Workbench
+        批量人工确认。任何无法读取、分类或完成抽取的情况调用 `bom_report_drawing_extraction_failure`，并写短错误原因。
+      promptTemplates: null
+      parameters: null
+      outputVariables: null
+      options: null
+      copilotModel: null
+      leaderKey: null
+      collaboratorNames: []
+      toolsetIds: []
+      knowledgebaseIds: []
+  - type: workflow
+    key: Middleware_ContextCompression
+    position: { x: 20, y: 320 }
+    entity:
+      type: middleware
+      key: Middleware_ContextCompression
+      title: 上下文压缩
+      provider: ContextCompressionMiddleware
+      required: true
+      options:
+        threshold: 0.7
+        preserveFraction: 0.3
+        enableTwoPhaseCompression: true
+        protectedUserTurns: 2
+  - type: workflow
+    key: Middleware_ViewImage
+    position: { x: 300, y: 320 }
+    entity:
+      type: middleware
+      key: Middleware_ViewImage
+      title: 图像查看
+      provider: ViewImageMiddleware
+      required: true
+      options:
+        compressionPercent: 100
+  - type: workflow
+    key: Middleware_SandboxFile
+    position: { x: 580, y: 320 }
+    entity:
+      type: middleware
+      key: Middleware_SandboxFile
+      title: 文件理解
+      provider: SandboxFile
+      required: true
+  - type: workflow
+    key: Middleware_SandboxShell
+    position: { x: 860, y: 320 }
+    entity:
+      type: middleware
+      key: Middleware_SandboxShell
+      title: Sandbox Shell
+      provider: SandboxShell
+      required: true
+  - type: workflow
+    key: Middleware_DrawingCharacteristics
+    position: { x: 1140, y: 320 }
+    entity:
+      type: middleware
+      key: Middleware_DrawingCharacteristics
+      title: 图纸物料特性工具
+      provider: BomDrawingMaterialMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_ProductProfileUse
+    position: { x: 1700, y: 320 }
+    entity:
+      type: middleware
+      key: Middleware_ProductProfileUse
+      title: BOM 产品画像使用工具
+      provider: BomProductProfileUseMiddleware
+      required: true
+connections:
+  - type: workflow
+    key: Agent_MaterialEngineer/Middleware_ContextCompression
+    from: Agent_MaterialEngineer
+    to: Middleware_ContextCompression
+  - type: workflow
+    key: Agent_MaterialEngineer/Middleware_ViewImage
+    from: Agent_MaterialEngineer
+    to: Middleware_ViewImage
+  - type: workflow
+    key: Agent_MaterialEngineer/Middleware_SandboxFile
+    from: Agent_MaterialEngineer
+    to: Middleware_SandboxFile
+  - type: workflow
+    key: Agent_MaterialEngineer/Middleware_SandboxShell
+    from: Agent_MaterialEngineer
+    to: Middleware_SandboxShell
+  - type: workflow
+    key: Agent_MaterialEngineer/Middleware_DrawingCharacteristics
+    from: Agent_MaterialEngineer
+    to: Middleware_DrawingCharacteristics
+  - type: workflow
+    key: Agent_MaterialEngineer/Middleware_ProductProfileUse
+    from: Agent_MaterialEngineer
+    to: Middleware_ProductProfileUse

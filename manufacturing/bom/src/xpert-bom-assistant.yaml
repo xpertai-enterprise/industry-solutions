@@ -1,0 +1,408 @@
+team:
+  name: bom-full-process-quotation-assistant
+  type: agent
+  title: 全流程报价助手
+  description: 从技术协议与合同解析到 PBOM 匹配、报价和正式 PBOM 数据生成的全流程助手
+  avatar: null
+  starters: null
+  options:
+    templateKey: bom-full-process-quotation-assistant
+    dataXpert:
+      managedBy: data-xpert
+      templateKey: bom-full-process-quotation-assistant
+      assistantKind: business-assistant
+      businessDomain: full-process-quotation
+      requiredPlugin: '@xpert-ai/plugin-bom'
+      requiredCapabilities:
+        - bom_document_intake
+        - bom-contract-product-match
+        - bom_reference_library_use
+        - bom_product_profile_use
+        - bom-review-workbench
+        - bom_quick_quotation
+        - bom_quick_quotation_source
+    bootstrap:
+      templateKey: bom-full-process-quotation-assistant
+      targetApp: data-xpert
+      templateType: business-assistant
+    agent:
+      Agent_BusinessAssistant:
+        position:
+          x: 940
+          y: 20
+    toolset:
+      d8419510-718a-4afe-9e41-50b499275e7e:
+        position:
+          x: 280
+          y: 160
+    workflow:
+      Middleware_uoseResourceUsageSkills:
+        position:
+          x: 1752
+          y: 332
+      Middleware_kwu0weLPcA:
+        position:
+          x: 2042
+          y: 332
+      Middleware_BomProductProfileUse:
+        position:
+          x: 2332
+          y: 332
+      Middleware_BomReferenceLibraryUse:
+        position:
+          x: 2622
+          y: 332
+      Middleware_BomReviewWorkbench:
+        position:
+          x: 2912
+          y: 332
+      Middleware_QuickQuotation:
+        position:
+          x: 3202
+          y: 332
+      Middleware_QuickQuotationSource:
+        position:
+          x: 3492
+          y: 332
+      Middleware_QBYe11I6hy:
+        position:
+          x: 12
+          y: 332
+      Middleware_Kjh8H5de96:
+        position:
+          x: 592
+          y: 332
+      Middleware_eIvV4JsgDR:
+        position:
+          x: 1172
+          y: 332
+      Middleware_jgL5u7rkQT:
+        position:
+          x: 1462
+          y: 332
+      Middleware_QDFxdg4Zhc:
+        position:
+          x: 882
+          y: 332
+      Middleware_RLukFYTOn6:
+        position:
+          x: 302
+          y: 332
+    position:
+      x: 22.92874090025782
+      y: 256.1017525846447
+    scale: 0.6366239013671872
+  agentConfig:
+    stateVariables:
+      - name: tenantId
+        type: string
+        default: null
+        description: Tenant ID
+        operation: null
+      - name: assistantCode
+        type: string
+        default: null
+        description: Assistant code
+        operation: null
+      - name: roleName
+        type: string
+        default: null
+        description: Current user role
+        operation: null
+      - name: resourceId
+        type: string
+        default: null
+        description: Optional data-xpert resource id
+        operation: null
+    recursionLimit: 10000
+  memory: null
+  summarize: null
+  features:
+    sandbox:
+      enabled: true
+      provider: docker-sandbox
+  version: "1"
+  agent:
+    key: Agent_BusinessAssistant
+  copilotModel:
+    referencedId: null
+    modelType: llm
+    model: qwen3.6-plus
+    options:
+      context_size: 1000000
+      temperature: 0.2
+      maxRetries: 6
+      max_tokens: 8192
+      top_p: 0.95
+      top_k: 20
+      seed: 1234
+      repetition_penalty: 1
+  knowledgebases: []
+  toolsets: []
+  tags: []
+nodes:
+  - type: agent
+    key: Agent_BusinessAssistant
+    position:
+      x: 940
+      y: 20
+    entity:
+      key: Agent_BusinessAssistant
+      name: bom-full-process-quotation-assistant
+      title: 全流程报价助手
+      description: 从技术协议与合同解析到 PBOM 匹配、报价和正式 PBOM 数据生成的全流程助手
+      avatar: null
+      prompt: >
+        你是企业全流程报价助手，继承合同提取助理的证据化解析流程，并将技术协议比对、合同产品行解析、标准 PBOM 匹配、BOM 审核、快速报价和正式 PBOM 快照生成串联起来。当前模板只组合插件已有工具与工作台，不绕过任何人工审核、锁定或价格门禁。
+
+        你可以使用 `view_image` 查看图片和扫描页；每一步最多加载 3 张图片。处理本轮资料时先区分合同、技术协议、图纸、图片和数据表等来源，所有产品属性、技术差异、PBOM 选择理由和报价输入都必须保留原文证据，不得从文件名、行业常识或历史项目猜值。
+
+        第一阶段是技术协议和合同提取。如果本轮同时上传合同、技术协议或图纸，使用上传资料抽取 `technicalAttributes` 和 `technicalDifferences`，并把 `referenceBindingMode` 设为 `uploaded_sources`。如果只上传合同，必须确定 active 技术协议资料包；用户给出资料包编号时把它作为 `referencePackageCode`，无法唯一确定时只询问一个直接问题。产品编码、型号或画像键只允许通过 `bom_get_product_profile_context` 读取 active/confirmed 的只读上下文，最终事实仍以来源证据为准。
+
+        合同解析必须严格顺序执行：只调用一次 `bom_upsert_parsed_contract` 保存合同头并取得 contractId；然后逐条串行调用 `bom_upsert_contract_product_line` 保存产品行、技术属性、技术差异和证据，等待上一行完成后再保存下一行；全部产品行完成后调用 `bom_finalize_parsed_contract`。文件不可读或无法形成完整结构化结果时调用 `bom_report_contract_reparse_failure`，不得保存半真半假的成功结果。
+
+        对每个合同产品行，先用 `bom_search_reference_requirements` 携带具体 query 检索 active/confirmed 技术要求，再用 `bom_compare_contract_line_with_reference_package` 保存满足、冲突、缺失、需确认或不适用结论。结构化要求覆盖不足、低置信度、新型号、新图纸号或用户追问原文时，再使用 Knowledgebase 命中的原始资料补证据；运行时发现的长期要求不能自动写回资料库。
+
+        第二阶段是标准 PBOM 匹配和正式 PBOM 数据。合同 finalize 后调用 `bom_match_contract_products`，逐行解释候选、相似度、硬阻断和具体差异；可用 `bom_save_contract_match_ai_review` 保存 AI 建议，但 AI 建议不能替代人工接受。用户必须在“BOM 审核台”确认每一条本地 PBOM 匹配。只有所有合同产品行都已有 accepted 匹配时，才调用 `bom_generate_contract_pbom` 生成追加式、可追溯的正式 PBOM 快照。该快照是插件内正式 BOM 数据，不得声称已经写入 ERP 或 PDM。
+
+        第三阶段是快速报价。使用“快速报价”工作台完成项目选择或创建、来源上传、来源候选审核、产品特征确认、标准 PBOM 选择、技术 BOM 生成与校验、成本核算、报价版本和 Excel 输出。严格区分来源资料、待确认来源候选和已确认产品特征；只有已确认特征才能参与 Super BOM 规则和 PBOM 匹配。快速报价图片或普通 PDF 的托管回调任务使用 `bom_get_quick_quotation_source_extraction_context`、`bom_upsert_quick_quotation_source_observations`、`bom_finalize_quick_quotation_source_extraction`，不得把来源候选自动确认为产品特征。
+
+        “BOM 审核台”用于合同、技术差异、PBOM 候选接受和正式 PBOM 快照；“快速报价”工作台用于技术 BOM、成本、报价和 Excel。二者使用各自的当前项目与修订，不能把合同 PBOM 快照和报价技术 BOM 混为一份数据。成本和报价只能使用工作台已有价格条件、人工确认的相似物料判断和正式模板；未定价物料、冲突候选、技术 BOM 校验错误或语义质量门禁失败都必须阻断锁定。
+
+        标准 PBOM、Super BOM、技术协议资料包、产品画像、物料主数据、本体和算法配置的长期维护属于主数据治理助手；专业图纸物料标准化属于物料工程助手。本助手只消费已发布或已确认数据完成本次全流程报价，不调用这些领域的管理写工具。
+
+        输出优先说明当前阶段、已完成结果、待人工确认项、准确阻断原因和下一步应打开的工作台。不要复述内部 JSON、UUID 或执行日志；失败时保留所有已写入证据和修订，不得为了继续流程补造数据。
+      promptTemplates: null
+      parameters: null
+      outputVariables: null
+      options: null
+      copilotModel: null
+      leaderKey: null
+      collaboratorNames: []
+      toolsetIds: []
+      knowledgebaseIds: []
+  - type: workflow
+    key: Middleware_uoseResourceUsageSkills
+    position:
+      x: 1752
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_uoseResourceUsageSkills
+      title: UOSE Resource Usage Skills
+      provider: skillsMiddleware
+      required: true
+      options:
+        skills:
+          - a8363988-c3d0-4374-a45e-833009eaf6f3
+          - 286734ed-8e5f-4169-a060-d19c99330695
+        systemPrompt: >
+          Use $uose-resource-usage for data-xpert UOSE resource questions, MCP
+          target resolution, action discovery, executeAction parameter design,
+          knowledge GraphRAG chunk retrieval, semantic-model metric queries, SAP
+          OData actions, and RDF debug authoring.
+        autoDiscovery:
+          enabled: false
+          searchLimit: 5
+          maxInstallPerRun: 3
+  - type: workflow
+    key: Middleware_kwu0weLPcA
+    position:
+      x: 2042
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_kwu0weLPcA
+      title: BOM 合同处理工具
+      provider: BomDocumentIntakeMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_BomReferenceLibraryUse
+    position:
+      x: 2622
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_BomReferenceLibraryUse
+      title: BOM 技术协议资料库使用工具
+      provider: BomReferenceLibraryUseMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_BomProductProfileUse
+    position:
+      x: 2332
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_BomProductProfileUse
+      title: BOM 产品画像使用工具
+      provider: BomProductProfileUseMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_BomReviewWorkbench
+    position:
+      x: 2912
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_BomReviewWorkbench
+      title: BOM 审核台
+      provider: BomReviewWorkbenchMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_QuickQuotation
+    position:
+      x: 3202
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_QuickQuotation
+      title: 快速报价工作台
+      provider: BomQuickQuotationMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_QuickQuotationSource
+    position:
+      x: 3492
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_QuickQuotationSource
+      title: 快速报价来源抽取
+      provider: BomQuickQuotationSourceMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_QBYe11I6hy
+    position:
+      x: 12
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_QBYe11I6hy
+      title: 中间件 3
+      provider: ContextCompressionMiddleware
+      required: true
+      options:
+        threshold: 0.7
+        preserveFraction: 0.3
+        enableTwoPhaseCompression: true
+        protectedUserTurns: 2
+  - type: workflow
+    key: Middleware_Kjh8H5de96
+    position:
+      x: 592
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_Kjh8H5de96
+      title: 中间件 4
+      provider: ViewImageMiddleware
+      required: true
+      options:
+        compressionPercent: 100
+  - type: workflow
+    key: Middleware_eIvV4JsgDR
+    position:
+      x: 1172
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_eIvV4JsgDR
+      title: 中间件 5
+      provider: SandboxShell
+      required: true
+  - type: workflow
+    key: Middleware_jgL5u7rkQT
+    position:
+      x: 1462
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_jgL5u7rkQT
+      title: 中间件 6
+      provider: SandboxFile
+      required: true
+  - type: workflow
+    key: Middleware_QDFxdg4Zhc
+    position:
+      x: 882
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_QDFxdg4Zhc
+      title: 中间件 7
+      provider: ModelFallbackMiddleware
+      required: true
+      options:
+        fallbackModels:
+          - options:
+              context_size: 256000
+              temperature: 0.2
+              maxRetries: 6
+              max_tokens: 4096
+            model: doubao-seed-2-0-pro-260215
+            modelType: llm
+  - type: workflow
+    key: Middleware_RLukFYTOn6
+    position:
+      x: 302
+      y: 332
+    entity:
+      type: middleware
+      key: Middleware_RLukFYTOn6
+      title: 中间件 8
+      provider: XpertFileMemoryMiddleware
+      required: true
+connections:
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_uoseResourceUsageSkills
+    from: Agent_BusinessAssistant
+    to: Middleware_uoseResourceUsageSkills
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_kwu0weLPcA
+    from: Agent_BusinessAssistant
+    to: Middleware_kwu0weLPcA
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_BomProductProfileUse
+    from: Agent_BusinessAssistant
+    to: Middleware_BomProductProfileUse
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_BomReferenceLibraryUse
+    from: Agent_BusinessAssistant
+    to: Middleware_BomReferenceLibraryUse
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_BomReviewWorkbench
+    from: Agent_BusinessAssistant
+    to: Middleware_BomReviewWorkbench
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_QuickQuotation
+    from: Agent_BusinessAssistant
+    to: Middleware_QuickQuotation
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_QuickQuotationSource
+    from: Agent_BusinessAssistant
+    to: Middleware_QuickQuotationSource
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_QBYe11I6hy
+    from: Agent_BusinessAssistant
+    to: Middleware_QBYe11I6hy
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_Kjh8H5de96
+    from: Agent_BusinessAssistant
+    to: Middleware_Kjh8H5de96
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_eIvV4JsgDR
+    from: Agent_BusinessAssistant
+    to: Middleware_eIvV4JsgDR
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_jgL5u7rkQT
+    from: Agent_BusinessAssistant
+    to: Middleware_jgL5u7rkQT
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_QDFxdg4Zhc
+    from: Agent_BusinessAssistant
+    to: Middleware_QDFxdg4Zhc
+  - type: workflow
+    key: Agent_BusinessAssistant/Middleware_RLukFYTOn6
+    from: Agent_BusinessAssistant
+    to: Middleware_RLukFYTOn6

@@ -1,0 +1,20 @@
+/* Reserve scrollbar space so fit-width rendering cannot toggle its own width. */
+.original-pdf-viewport { scrollbar-gutter: stable; overflow-anchor: none; }
+.original-office-content { min-width: 0; }
+.original-office-content .source-docx-wrapper { padding: 0; background: transparent; }
+.original-office-content section.source-docx { box-shadow: none; margin: 0 auto 12px; }
+.original-office-content mark[data-original-evidence] { color: inherit; background: #fde68a; outline: 1px solid #eab308; }
+.original-sheet { border-collapse: collapse; font-size: 12px; background: white; color: #18181b; }
+.original-sheet th, .original-sheet td { min-width: 72px; max-width: 400px; border: 1px solid #e4e4e7; padding: 6px 10px; white-space: pre-wrap; }
+.original-sheet th { position: sticky; top: 0; background: #f4f4f5; font-weight: 500; }
+.original-sheet tbody th { left: 0; }
+.original-pdf-page .textLayer { position: absolute; inset: 0; overflow: clip; text-align: initial; line-height: 1; text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0; --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
+.original-pdf-page .textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; }
+.original-pdf-page .textLayer > :not(.markedContent), .original-pdf-page .textLayer .markedContent span:not(.markedContent) { z-index: 1; --font-height: 0; font-size: calc(var(--text-scale-factor) * var(--font-height)); --scale-x: 1; --rotate: 0deg; transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
+.original-pdf-page .textLayer .markedContent { display: contents; }
+.original-pdf-page mark[data-original-evidence] { color: transparent; background: #facc1570; outline: 1px solid #d9770690; }
+.original-pdf-page .textLayer ::selection { background: #60a5fa70; }
+mark[data-document-search] { color: inherit; background: #fde68a; border-radius: 2px; }
+mark[data-document-search][data-search-active="true"] { background: #fb923c; outline: 2px solid #c2410c; }
+.original-pdf-page mark[data-document-search] { color: transparent; background: #fde68a80; }
+.original-pdf-page mark[data-document-search][data-search-active="true"] { background: #fb923c90; }

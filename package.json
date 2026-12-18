@@ -1,0 +1,18 @@
+{
+  "name": "@xpert-ai/solutions-workspace",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Xpert enterprise solutions monorepo",
+  "packageManager": "pnpm@10.24.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "projects": "pnpm -r --depth -1 list",
+    "build": "pnpm -r --if-present run build",
+    "typecheck": "pnpm -r --if-present run typecheck",
+    "test": "pnpm -r --if-present run test",
+    "verify": "pnpm -r --if-present run verify",
+    "remote-view:preview": "node tools/remote-view-preview/cli.mjs"
+  }
+}

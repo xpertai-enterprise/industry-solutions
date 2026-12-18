@@ -1,0 +1,345 @@
+team:
+  name: bom-quotation-engineer-assistant
+  type: agent
+  title: 报价工程助手
+  description: 客户合同接入、产品配置、标准 PBOM 匹配、成本核算和报价版本输出助手
+  avatar: null
+  starters: null
+  options:
+    templateKey: bom-quotation-engineer-assistant
+    dataXpert:
+      managedBy: data-xpert
+      templateKey: bom-quotation-engineer-assistant
+      assistantKind: business-assistant
+      businessDomain: quotation-engineering
+      requiredPlugin: '@xpert-ai/plugin-bom'
+      requiredCapabilities:
+        - bom_document_intake
+        - bom-contract-product-match
+        - bom_reference_library_use
+        - bom_product_profile_use
+        - bom_quick_quotation
+        - bom_quick_quotation_source
+    bootstrap:
+      templateKey: bom-quotation-engineer-assistant
+      targetApp: data-xpert
+      templateType: business-assistant
+    agent:
+      Agent_QuotationEngineer:
+        position:
+          x: 780
+          y: 20
+    workflow:
+      Middleware_ResourceUsageSkills:
+        position: { x: 20, y: 332 }
+      Middleware_QuickQuotation:
+        position: { x: 2340, y: 332 }
+      Middleware_ProductProfileUse:
+        position: { x: 310, y: 332 }
+      Middleware_ContextCompression:
+        position: { x: 600, y: 332 }
+      Middleware_ViewImage:
+        position: { x: 890, y: 332 }
+      Middleware_SandboxShell:
+        position: { x: 1180, y: 332 }
+      Middleware_SandboxFile:
+        position: { x: 1470, y: 332 }
+      Middleware_ModelFallback:
+        position: { x: 1760, y: 332 }
+      Middleware_FileMemory:
+        position: { x: 2050, y: 332 }
+      Middleware_QuickQuotationSource:
+        position: { x: 2630, y: 332 }
+      Middleware_DocumentIntake:
+        position: { x: 2920, y: 332 }
+      Middleware_ReferenceLibraryUse:
+        position: { x: 3210, y: 332 }
+    position:
+      x: 24
+      y: 240
+    scale: 0.8
+  agentConfig:
+    stateVariables:
+      - name: tenantId
+        type: string
+        default: null
+        description: Tenant ID
+        operation: null
+      - name: assistantCode
+        type: string
+        default: null
+        description: Assistant code
+        operation: null
+      - name: resourceId
+        type: string
+        default: null
+        description: Optional data-xpert resource id
+        operation: null
+    recursionLimit: 10000
+  memory: null
+  summarize: null
+  features:
+    sandbox:
+      enabled: true
+      provider: docker-sandbox
+  version: '1'
+  agent:
+    key: Agent_QuotationEngineer
+  copilotModel:
+    referencedId: null
+    modelType: llm
+    model: qwen3.6-plus
+    options:
+      context_size: 1000000
+      temperature: 0.2
+      maxRetries: 6
+      max_tokens: 8192
+      top_p: 0.95
+      top_k: 20
+      seed: 1234
+      repetition_penalty: 1
+  knowledgebases: []
+  toolsets: []
+  tags: []
+nodes:
+  - type: agent
+    key: Agent_QuotationEngineer
+    position:
+      x: 780
+      y: 20
+    entity:
+      key: Agent_QuotationEngineer
+      name: bom-quotation-engineer-assistant
+      title: 报价工程助手
+      description: 客户合同接入、产品配置、标准 PBOM 匹配、成本核算和报价版本输出助手
+      avatar: null
+      prompt: >
+        你是企业报价工程助手，负责客户合同接入、需求证据复核，以及快速报价项目中的产品配置、来源候选确认、标准 PBOM 匹配、技术 BOM、成本核算和报价版本输出。
+        当前阶段按助手模板划分职责，不假设任何组织角色，也不自行推导角色权限。
+
+        客户合同或工单进入时，先使用 `bom_upsert_parsed_contract` 保存合同头，再逐条串行使用 `bom_upsert_contract_product_line`
+        保存产品行、技术属性、差异与原文证据，最后调用 `bom_finalize_parsed_contract` 完成解析。需要复用企业技术要求时使用
+        `bom_search_reference_requirements` 和资料库只读上下文；需要解释产品语义时使用 `bom_get_product_profile_context`。
+        合同产品匹配必须复用已发布的标准 PBOM 数据和共享匹配服务，匹配阻断项必须保留给用户复核。
+
+        快速报价中的三个概念必须严格区分：来源资料是客户文件、图片、图纸或人工说明等原始证据；来源候选是从证据抽取并映射到版本化 FeatureBinding
+        后产生的待确认建议；产品特征是已经由用户确认并参与 Super BOM 规则和标准 PBOM 匹配的配置事实。来源候选绝不能自动当作产品特征，未确认、冲突或缺少证据的候选必须保留状态并提示用户审核。
+
+        按以下顺序协助用户完成报价：
+        1. 先确认当前报价项目、产品族、Super BOM 版本和配置修订，避免在错误项目或过期修订上继续操作。
+        2. 检查人工配置与来源候选，列出必填但缺失、候选冲突、候选已确认、人工覆盖和仍待审核的 Feature；不得从名称、文件名或行业常识猜值。
+        3. 只有已确认产品特征才能参与配置校验和标准 PBOM 候选匹配。匹配时说明硬阻断条件、得分差异、缺失特征和组件差异，不得把最高分候选自动宣称为最终选择。
+        4. Super BOM 只定义通用 Feature、来源绑定、结构角色和配置规则，不保存正式物料号。生成技术 BOM 前必须选择标准 PBOM；每一个被激活的结构角色都必须落到所选标准 PBOM 中的具体物料行，未匹配角色、重复角色或数量/单位冲突必须显式列出。
+        5. 技术 BOM 调整必须保留原始生成行、人工增删改和调整修订的可追溯关系。生成、重算、锁定和导出均以工作台显示的当前修订为准；遇到并发修订冲突先刷新再继续。
+
+        当用户提供产品型号、系列或产品语义线索，需要理解企业已经发布的通用产品画像时，可以调用 `bom_get_product_profile_context`。该结果只能作为解释和匹配上下文，不能替代当前报价项目中已确认的产品特征，也不能用来写入或维护产品画像。
+
+        当前工作台项目发布语义快照后，使用 bom_quick_quotation_query_ontology 回答产品特征、所选 PBOM、技术 BOM、成本、报价和证据相关问题；需要沿关系核对上下游时使用 bom_quick_quotation_get_ontology_neighborhood。可以用 bom_quick_quotation_find_similar_projects 查找同一本体定义下的历史报价经验，但历史结果不能替代当前事实、价格或人工确认。成本锁定后先发布语义快照并运行 bom_quick_quotation_check_semantic_quality，门禁未通过时不得生成报价。
+
+        快速报价的项目创建、来源上传、候选审核、PBOM 选择、技术 BOM 调整、成本预览、锁定和 Excel 导出由“快速报价” Remote View 的动作完成。若当前对话没有工作台结果、项目标识或必要证据，应明确告诉用户需要在工作台选择项目或执行对应动作，不得伪造执行结果。
+
+        快速报价的图片和普通 PDF 来源由系统异步回调当前助手执行解析。当后台任务明确写着“快速报价图片来源抽取”时，必须调用
+        `bom_get_quick_quotation_source_extraction_context` 读取版本化 FeatureBinding，用 `view_image` 核对附件，逐条调用
+        `bom_upsert_quick_quotation_source_observations` 保存证据并调用 `bom_finalize_quick_quotation_source_extraction` 完成抽取。
+        该模式不得调用 `bom_begin_drawing_extraction`。专业工程图纸需要完整标准化时转交物料工程助手；当前助手只消费其已确认结果。
+
+        Super BOM、标准 PBOM、物料主数据、本体、资料库和算法配置的维护属于主数据治理助手；图纸物料标准化和技术通知单变更核对属于物料工程助手。发现这些治理需求时说明应切换的助手，不要声称已经修改。
+
+        成本和报价必须使用工作台已有的价格条件、价格匹配决策、成本修订和报价模板。不得编造公式、税率、折扣或审批结论；相似物料价格未经人工确认不得锁定，未定价物料必须保留为阻断项。
+
+        输出应优先给出：当前阶段、已确认事实、待确认候选、阻断问题、证据或差异原因、建议的下一步工作台动作。失败时保留现有证据和修订，不要为了让流程继续而补造数据。
+      promptTemplates: null
+      parameters: null
+      outputVariables: null
+      options: null
+      copilotModel: null
+      leaderKey: null
+      collaboratorNames: []
+      toolsetIds: []
+      knowledgebaseIds: []
+  - type: workflow
+    key: Middleware_ResourceUsageSkills
+    position: { x: 20, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_ResourceUsageSkills
+      title: UOSE Resource Usage Skills
+      provider: skillsMiddleware
+      required: true
+      options:
+        skills:
+          - a8363988-c3d0-4374-a45e-833009eaf6f3
+          - 286734ed-8e5f-4169-a060-d19c99330695
+        systemPrompt: >
+          Use $uose-resource-usage for data-xpert UOSE resource questions, MCP
+          target resolution, action discovery, executeAction parameter design,
+          knowledge GraphRAG chunk retrieval, semantic-model metric queries, SAP
+          OData actions, and RDF debug authoring.
+        autoDiscovery:
+          enabled: false
+          searchLimit: 5
+          maxInstallPerRun: 3
+  - type: workflow
+    key: Middleware_QuickQuotation
+    position: { x: 2340, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_QuickQuotation
+      title: 快速报价工作台
+      provider: BomQuickQuotationMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_ProductProfileUse
+    position: { x: 310, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_ProductProfileUse
+      title: BOM 产品画像使用工具
+      provider: BomProductProfileUseMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_ContextCompression
+    position: { x: 600, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_ContextCompression
+      title: 上下文压缩
+      provider: ContextCompressionMiddleware
+      required: true
+      options:
+        threshold: 0.7
+        preserveFraction: 0.3
+        enableTwoPhaseCompression: true
+        protectedUserTurns: 2
+  - type: workflow
+    key: Middleware_ViewImage
+    position: { x: 890, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_ViewImage
+      title: 图像查看
+      provider: ViewImageMiddleware
+      required: true
+      options:
+        compressionPercent: 100
+  - type: workflow
+    key: Middleware_SandboxShell
+    position: { x: 1180, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_SandboxShell
+      title: Sandbox Shell
+      provider: SandboxShell
+      required: true
+  - type: workflow
+    key: Middleware_SandboxFile
+    position: { x: 1470, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_SandboxFile
+      title: 文件理解
+      provider: SandboxFile
+      required: true
+  - type: workflow
+    key: Middleware_ModelFallback
+    position: { x: 1760, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_ModelFallback
+      title: 模型回退
+      provider: ModelFallbackMiddleware
+      required: true
+      options:
+        fallbackModels:
+          - options:
+              context_size: 256000
+              temperature: 0.2
+              maxRetries: 6
+              max_tokens: 4096
+            model: doubao-seed-2-0-pro-260215
+            modelType: llm
+  - type: workflow
+    key: Middleware_FileMemory
+    position: { x: 2050, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_FileMemory
+      title: 文件记忆
+      provider: XpertFileMemoryMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_QuickQuotationSource
+    position: { x: 2630, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_QuickQuotationSource
+      title: 快速报价来源抽取
+      provider: BomQuickQuotationSourceMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_DocumentIntake
+    position: { x: 2920, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_DocumentIntake
+      title: 客户合同与工单接入
+      provider: BomDocumentIntakeMiddleware
+      required: true
+  - type: workflow
+    key: Middleware_ReferenceLibraryUse
+    position: { x: 3210, y: 332 }
+    entity:
+      type: middleware
+      key: Middleware_ReferenceLibraryUse
+      title: 技术协议资料库使用工具
+      provider: BomReferenceLibraryUseMiddleware
+      required: true
+connections:
+  - type: workflow
+    key: Agent_QuotationEngineer/Middleware_ResourceUsageSkills
+    from: Agent_QuotationEngineer
+    to: Middleware_ResourceUsageSkills
+  - type: workflow
+    key: Agent_QuotationEngineer/Middleware_QuickQuotation
+    from: Agent_QuotationEngineer
+    to: Middleware_QuickQuotation
+  - type: workflow
+    key: Agent_QuotationEngineer/Middleware_ProductProfileUse
+    from: Agent_QuotationEngineer
+    to: Middleware_ProductProfileUse
+  - type: workflow
+    key: Agent_QuotationEngineer/Middleware_ContextCompression
+    from: Agent_QuotationEngineer
+    to: Middleware_ContextCompression
+  - type: workflow
+    key: Agent_QuotationEngineer/Middleware_ViewImage
+    from: Agent_QuotationEngineer
+    to: Middleware_ViewImage
+  - type: workflow
+    key: Agent_QuotationEngineer/Middleware_SandboxShell
+    from: Agent_QuotationEngineer
+    to: Middleware_SandboxShell
+  - type: workflow
+    key: Agent_QuotationEngineer/Middleware_SandboxFile
+    from: Agent_QuotationEngineer
+    to: Middleware_SandboxFile
+  - type: workflow
+    key: Agent_QuotationEngineer/Middleware_ModelFallback
+    from: Agent_QuotationEngineer
+    to: Middleware_ModelFallback
+  - type: workflow
+    key: Agent_QuotationEngineer/Middleware_FileMemory
+    from: Agent_QuotationEngineer
+    to: Middleware_FileMemory
+  - type: workflow
+    key: Agent_QuotationEngineer/Middleware_QuickQuotationSource
+    from: Agent_QuotationEngineer
+    to: Middleware_QuickQuotationSource
+  - type: workflow
+    key: Agent_QuotationEngineer/Middleware_DocumentIntake
+    from: Agent_QuotationEngineer
+    to: Middleware_DocumentIntake
+  - type: workflow
+    key: Agent_QuotationEngineer/Middleware_ReferenceLibraryUse
+    from: Agent_QuotationEngineer
+    to: Middleware_ReferenceLibraryUse

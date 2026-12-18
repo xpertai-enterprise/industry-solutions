@@ -1,0 +1,48 @@
+:root {
+  --sr-brand: var(--xui-color-primary, #0f766e);
+  --sr-brand-strong: color-mix(in oklab, var(--sr-brand) 82%, var(--sr-ink));
+  --sr-brand-soft: color-mix(in oklab, var(--sr-brand) 12%, var(--sr-panel));
+  --sr-on-brand: var(--xui-color-primary-foreground, #ffffff);
+  --sr-ink: var(--xui-color-foreground, #172033);
+  --sr-muted: var(--xui-color-muted-foreground, #667085);
+  --sr-line: color-mix(in oklab, var(--xui-color-border, #d9dee8) 92%, transparent);
+  --sr-line-strong: var(--xui-color-input, var(--xui-color-border, #d9dee8));
+  --sr-panel: var(--xui-color-card, var(--xui-color-background, #ffffff));
+  --sr-panel-ink: var(--xui-color-card-foreground, var(--sr-ink));
+  --sr-canvas: var(--xui-color-background, #f5f7fa);
+  --sr-surface: var(--xui-color-muted, color-mix(in oklab, var(--sr-ink) 5%, var(--sr-panel)));
+  --sr-hover: color-mix(in oklab, var(--sr-ink) 5%, transparent);
+  --sr-danger: var(--xui-color-destructive, #b42318);
+  --sr-danger-ink: color-mix(in oklab, var(--sr-danger) 78%, var(--sr-ink));
+  --sr-danger-soft: var(
+    --xui-color-destructive-background,
+    color-mix(in oklab, var(--sr-danger) 12%, var(--sr-panel))
+  );
+  --sr-danger-line: color-mix(in oklab, var(--sr-danger) 36%, var(--sr-line));
+  --sr-warning: var(--xui-color-warning, #b54708);
+  --sr-warning-ink: color-mix(in oklab, var(--sr-warning) 78%, var(--sr-ink));
+  --sr-warning-soft: color-mix(in oklab, var(--sr-warning) 13%, var(--sr-panel));
+  --sr-warning-line: color-mix(in oklab, var(--sr-warning) 36%, var(--sr-line));
+  --sr-success: var(--xui-color-success, #067647);
+  --sr-success-ink: color-mix(in oklab, var(--sr-success) 78%, var(--sr-ink));
+  --sr-success-soft: var(
+    --xui-color-success-background,
+    color-mix(in oklab, var(--sr-success) 12%, var(--sr-panel))
+  );
+  --sr-success-line: color-mix(in oklab, var(--sr-success) 36%, var(--sr-line));
+  --sr-info: var(--xui-color-info, var(--xui-color-accent, #2563eb));
+  --sr-info-ink: color-mix(in oklab, var(--sr-info) 76%, var(--sr-ink));
+  --sr-info-soft: color-mix(in oklab, var(--sr-info) 12%, var(--sr-panel));
+  --sr-info-line: color-mix(in oklab, var(--sr-info) 34%, var(--sr-line));
+  --sr-shadow: 0 8px 24px color-mix(in oklab, var(--sr-ink) 9%, transparent);
+  --sr-radius-sm: var(--xui-radius-sm, 6px);
+  --sr-radius-md: var(--xui-radius-md, 8px);
+  --sr-radius-lg: var(--xui-radius-lg, 10px);
+}
+
+:root[data-theme='dark'],
+:root.dark {
+  --sr-line: color-mix(in oklab, var(--xui-color-border, #30343b) 96%, transparent);
+  --sr-hover: color-mix(in oklab, var(--sr-ink) 8%, transparent);
+  --sr-shadow: 0 12px 34px color-mix(in oklab, #000000 42%, transparent);
+}

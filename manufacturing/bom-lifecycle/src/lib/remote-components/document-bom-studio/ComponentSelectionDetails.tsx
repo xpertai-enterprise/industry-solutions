@@ -1,0 +1,28 @@
+import { CandidateComparisonDialog } from './CandidateComparisonDialog'
+import type { StudioProduct } from '../../document-bom/contracts'
+import { GraphEvidenceDetails } from './GraphEvidenceDetails'
+import * as React from 'react'
+import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@xpert-ai/plugin-shadcn-ui'
+import { type ComponentChangeRecord } from '../../document-bom/runtime/component-change-contracts'
+import type { StudioI18n } from './i18n'
+
+export function ComponentSelectionDetails({ record, product, i18n, onCompare }: { onCompare?: () => void; record: ComponentChangeRecord; product: StudioProduct; i18n: StudioI18n }) {
+  const [comparisonOpen, setComparisonOpen] = React.useState(false)
+  if (record.schemaVersion !== 2) return <p className="text-xs text-muted-foreground">{i18n.t('selectionLegacy')}</p>
+  const decision = record.materialDecision
+  const status = (value?: string) => i18n.t(value === 'existing_material_available' ? 'selectionExisting' : value === 'new_code_required' ? 'selectionNewCode' : 'selectionVerify')
+  const checkLabel = (value: string) => i18n.t(value === 'matched' ? 'componentMatched' : value === 'different' ? 'componentDifferent' : 'componentUnknown')
+  return <div className="space-y-3 text-sm" data-testid="component-selection-evidence">
+    <p><span className="text-muted-foreground">{i18n.t('selectionStructure')}：</span>{i18n.t(({ add_component: 'componentAdd', replace_component: 'componentReplace', update_quantity: 'componentQuantity', reuse_component: 'componentReuse', remove_component: 'componentRemove' } as const)[record.type])}{record.structureDecision?.status === 'needs_verification' ? ` · ${i18n.t('selectionVerify')}` : ''}</p>
+    <p><span className="text-muted-foreground">{i18n.t('selectionMaterial')}：</span>{status(decision?.status)}</p>
+    <details><summary className="cursor-pointer font-medium">{i18n.t('selectionBasis')}</summary><div className="mt-2 overflow-x-auto"><p className="mb-2 break-words text-xs">{record.originalComponent?.name ?? '—'} [{record.originalComponent?.materialNo ?? '—'}] → {record.candidate?.name ?? '—'} [{record.candidate?.materialNo ?? '—'}]</p><Table><TableHeader><TableRow>{(['selectionParameter','selectionOriginal','selectionTarget','selectionCandidate'] as const).map(key => <TableHead key={key}>{i18n.t(key)}</TableHead>)}</TableRow></TableHeader><TableBody>{record.constraints?.map((c,index) => <TableRow key={`${c.key}:${index}`}><TableCell className="break-all">{c.key}<p className="text-xs text-muted-foreground">{c.sourceRef}</p></TableCell><TableCell>{display(record.originalComponent?.attributes[c.key])}</TableCell><TableCell>{c.operator} {display(c.value)} {c.unit}{c.tolerance !== undefined ? ` ± ${c.tolerance}` : ''}</TableCell><TableCell>{display(record.candidate?.attributes[c.key])} {checkLabel(record.candidate?.checks.find(check => check.key === c.key)?.status ?? 'unknown')}</TableCell></TableRow>)}</TableBody></Table></div></details>
+    {record.candidate?.materialIdentity && <p className="break-words text-xs">{i18n.t('selectionIdentity')}：{record.candidate.materialIdentity.namespace} / {record.candidate.materialIdentity.plant} / {record.candidate.materialNo} / {record.candidate.materialIdentity.version}</p>}
+    {record.structureSearch && <details data-testid="structure-search-evidence"><summary className="cursor-pointer font-medium">{i18n.t('selectionStructureRecall')}</summary><div className="mt-2 space-y-2 text-xs"><p>{i18n.t('selectionStructureScanned', { roots: record.structureSearch.roots, scanned: record.structureSearch.scanned, returned: record.structureSearch.returned })}</p><p>{i18n.t(record.structureSearch.complete ? 'selectionStructureComplete' : 'selectionStructureIncomplete')}</p>{record.structureSearch.warnings.map(w => <p key={w}>{w}</p>)}{record.candidate?.structureEvidence && <p>{i18n.t('selectionStructureScore', { score: record.candidate.structureEvidence.score })} · {record.candidate.structureEvidence.matched.join(', ')} · {record.candidate.structureEvidence.nodeKey}</p>}</div></details>}
+    {decision && <details><summary className="cursor-pointer font-medium">{i18n.t('selectionDiagnostics')}</summary><div className="mt-2 space-y-2 text-xs"><p>{i18n.t('selectionCoverage', { evaluated: decision.evaluated, total: decision.total })} · {i18n.t(decision.complete ? 'selectionComplete' : 'selectionIncomplete')}</p>{decision.coverage.map(c => <p key={c.snapshotId}>{c.namespace} / {c.plants.join(', ')} / {c.materialClasses.join(', ')} · {c.validUntil}</p>)}{decision.reasons.map(r => <p className="break-all" key={r}>{r}</p>)}</div></details>}
+    <Button variant="outline" size="sm" onClick={() => onCompare ? onCompare() : setComparisonOpen(true)}>{i18n.t('compareOpen')}</Button>
+    {!onCompare && <CandidateComparisonDialog open={comparisonOpen} onOpenChange={setComparisonOpen} query={{ caseId: product.caseId, productLineId: product.id, mode: 'component', searchId: record.searchId }} i18n={i18n}/>}
+    {record.ruleEvidence && <details><summary className="cursor-pointer font-medium">{i18n.t('selectionRules')}</summary><div className="mt-2 space-y-1 text-xs">{record.ruleEvidence.conflict && <p>{i18n.t('selectionRuleConflict')}</p>}{record.ruleEvidence.rules.map(r => <p key={r.id}>R{r.revision} → {r.targetMaterialNo} · {r.applicable ? i18n.t('componentMatched') : r.reasons.join(', ')}</p>)}</div></details>}
+    {record.graphSearch && <GraphEvidenceDetails graph={record.graphSearch} i18n={i18n}/>}
+  </div>
+}
+function display(value: unknown) { return value === undefined || value === null ? '—' : typeof value === 'string' ? value : JSON.stringify(value) }

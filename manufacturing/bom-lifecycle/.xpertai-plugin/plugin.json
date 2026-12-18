@@ -1,0 +1,8 @@
+{
+  "name": "@xpert-ai/plugin-bom-lifecycle",
+  "assets": {
+    "screenshots": [
+      "./assets/brand/bom-lifecycle-overview-zh-v1.png"
+    ]
+  }
+}

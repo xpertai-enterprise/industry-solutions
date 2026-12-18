@@ -1,0 +1,16 @@
+import { z } from 'zod/v3'
+import { featureGapSchema } from './contracts'
+
+const check = z.object({ releaseScope: z.enum(['unchanged_feature', 'extractor_diagnostic']).optional(), featureName: z.string().optional(), summary: z.object({ zh_Hans: z.string(), en_US: z.string() }).optional(), checkId: z.string(), title: z.string(), kind: z.string(), origin: z.string(), passed: z.boolean(), blocking: z.boolean(), details: z.string(), evidenceRefs: z.array(z.string()) })
+export const studioEvolutionSchema = z.object({
+  dispatches: z.array(z.object({ id: z.string(), productLineId: z.string(), gapIds: z.array(z.string()), status: z.enum(['pending', 'published', 'failed']), createdAt: z.string(), updatedAt: z.string(), error: z.string().nullable(), errorCode: z.string().nullable() })).optional(),
+  gaps: z.array(z.object({ id: z.string(), productLineId: z.string(), input: featureGapSchema, status: z.string(), featureMapping: z.object({ featureKey: z.string(), state: z.enum(['available', 'identified', 'confirmed']), qualified: z.boolean() }).optional(), adoptionProgress: z.enum(['needs_extraction', 'needs_review', 'confirmed']).optional(), mergedGapIds: z.array(z.string()).optional(), historical: z.boolean().optional(), advisory: z.boolean().optional(), optionalAbsence: z.boolean().optional(), supersededById: z.string().optional(), taskError: z.string().nullable(), taskStatus: z.string().nullable(), requestId: z.string().nullable(), resolutionReason: z.string().nullable(), ruleFeedbackSubmitted: z.boolean().optional(), retryCount: z.number().int().nonnegative().optional(), retryReason: z.string().nullable().optional() })),
+  requests: z.array(z.object({ executionConversation: z.object({ conversationId: z.string(), threadId: z.string(), executionId: z.string() }).optional(), statusError: z.string().optional(), id: z.string(), productLineId: z.string(), gapId: z.string(), attempt: z.number().int().nonnegative(), preparationExecutionId: z.string().nullable(), createdAt: z.string(), updatedAt: z.string(), baselineVersion: z.string(), baselineHash: z.string(), draftVersionId: z.string().nullable(),
+    candidateHash: z.string().nullable(), candidate: z.string().nullable(), proposal: featureGapSchema.nullable().optional(), generation: z.object({ copilotId: z.string(), model: z.string(), promptHash: z.string() }).nullable().optional(), platformChangeId: z.string().nullable(), status: z.string(), failureReasons: z.array(z.string()),
+    evaluation: z.object({ runId: z.string(), passed: z.boolean(), datasetVersion: z.string(), datasetHash: z.string(), checks: z.array(check), readiness: z.array(z.object({ key: z.string(), status: z.enum(['passed', 'blocked', 'unknown']), reasons: z.array(z.string()) })) }).nullable(),
+    approval: z.object({ approvalId: z.string(), decision: z.string(), actorId: z.string(), reason: z.string(), decidedAt: z.string() }).nullable(),
+    receipt: z.object({ receiptId: z.string(), resource: z.object({ resourceId: z.string(), version: z.string(), hash: z.string() }), completedAt: z.string() }).nullable()
+  })),
+  adoptions: z.array(z.object({ id: z.string(), productLineId: z.string(), requestId: z.string(), versionId: z.string(), versionHash: z.string(), adoptedAt: z.string() }))
+}).strict()
+export type StudioEvolution = z.infer<typeof studioEvolutionSchema>

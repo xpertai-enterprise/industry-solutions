@@ -1,0 +1,534 @@
+/*
+ * Dense studio shell
+ *
+ * Kept separate from the feature styles so the desktop workspace density and
+ * responsive shell can evolve without coupling to business-view components.
+ */
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+}
+
+.sr-app {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--sr-canvas);
+}
+
+.sr-header {
+  flex: 0 0 auto;
+  grid-template-columns: minmax(210px, .8fr) minmax(340px, 1.35fr) auto;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 12px;
+  background: var(--sr-panel);
+  backdrop-filter: none;
+}
+
+.sr-brand {
+  gap: 8px;
+}
+
+.sr-brand > span {
+  width: 32px;
+  height: 32px;
+  border-radius: 0;
+  color: inherit;
+  background: none;
+  box-shadow: none;
+}
+
+.sr-brand svg {
+  display: block;
+  width: 32px;
+  height: 32px;
+}
+
+.sr-brand h1 {
+  letter-spacing: -.01em;
+}
+
+.sr-brand p {
+  margin-top: 1px;
+}
+
+.sr-header-context {
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.sr-batch-select {
+  width: 190px;
+}
+
+.sr-period strong {
+  max-width: 210px;
+}.sr-header-actions {
+  gap: 4px;
+}
+
+.sr-nav {
+  flex: 0 0 auto;
+  top: 52px;
+  gap: 1px;
+  min-height: 36px;
+  padding: 0 12px;
+}
+
+.sr-nav > button:not([data-slot]) {
+  height: 36px;
+  gap: 5px;
+  padding: 0 9px;
+}
+
+.sr-nav > button:not([data-slot])::after {
+  right: 9px;
+  left: 9px;
+}
+
+.sr-content {
+  min-height: 0;
+  flex: 1;
+  padding: 8px 10px 12px;
+  overflow: auto;
+}
+
+.sr-stack {
+  gap: 8px;
+}
+
+[data-slot="card"] {
+  border-radius: 7px;
+  box-shadow: none;
+}
+
+.sr-card-header {
+  gap: 10px;
+  padding: 10px 12px 8px;
+}.sr-kpi-grid {
+  gap: 8px;
+}
+
+.sr-overview {
+  gap: 8px;
+}
+
+.sr-overview .sr-kpi-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.sr-overview-card {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.sr-kpi [data-slot="card-content"] {
+  gap: 10px;
+  min-height: 72px;
+  align-items: center;
+  padding: 9px 10px;
+}
+
+.sr-kpi-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+}
+
+.sr-kpi-icon svg {
+  width: 16px;
+}
+
+.sr-kpi strong {
+  font-size: clamp(16px, 1.35vw, 20px);
+}
+
+.sr-kpi p {
+  overflow: hidden;
+  max-width: 100%;
+  margin-top: 2px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sr-overview-grid {
+  display: grid;
+  min-height: 0;
+  grid-template-areas:
+    "progress priority"
+    "sources activity";
+  grid-template-columns: minmax(0, 1.55fr) minmax(280px, .8fr);
+  gap: 8px;
+  align-items: stretch;
+}
+
+.sr-overview-progress {
+  grid-area: progress;
+}
+
+.sr-overview-priority {
+  grid-area: priority;
+}
+
+.sr-overview-sources {
+  grid-area: sources;
+}
+
+.sr-overview-activity {
+  grid-area: activity;
+}
+
+.sr-overview-card .sr-card-header {
+  min-height: 48px;
+  padding: 8px 10px 7px;
+}
+
+.sr-overview-card > [data-slot="card-content"] {
+  min-width: 0;
+  padding: 8px 10px 10px;
+}
+
+.sr-overview-progress-content {
+  display: flex;
+  min-height: 125px;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.sr-overview-progress .sr-progress-line strong {
+  font-size: 24px;
+}
+
+.sr-overview-progress .sr-stage-row {
+  margin-top: 14px;
+}
+
+.sr-overview-header-actions {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.sr-overview-sources .sr-source-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sr-overview-sources .sr-source-item {
+  min-width: 0;
+  gap: 7px;
+  padding: 7px 8px;
+  border-radius: 6px;
+}
+
+.sr-overview-sources .sr-source-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+
+.sr-overview-priority .sr-exception-cards {
+  gap: 0;
+  padding-block: 2px 5px;
+}
+
+.sr-overview-priority .sr-exception-row {
+  gap: 7px;
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--sr-line);
+  border-radius: 0;
+}
+
+.sr-overview-priority .sr-exception-row:last-child {
+  border-bottom: 0;
+}
+
+.sr-overview-activity .sr-timeline {
+  gap: 8px;
+  padding-top: 6px;
+}
+
+.sr-overview-activity .sr-timeline strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sr-two-columns,
+.sr-exception-layout,
+.sr-rule-layout {
+  gap: 8px;
+}
+
+.sr-content-details {
+  display: flex;
+  min-height: 0;
+  padding: 7px 8px 8px;
+  overflow: hidden;
+}
+
+.sr-details-studio {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex: 1;
+}
+
+.sr-studio-card {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.sr-studio-commandbar {
+  min-height: 46px;
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--sr-line);
+}
+
+.sr-studio-heading {
+  min-width: 0;
+}
+
+.sr-studio-heading p {
+  overflow: hidden;
+  margin: 1px 0 0;
+  color: var(--sr-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sr-studio-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 7px !important;
+}
+
+.sr-studio-filterbar {
+  flex: 0 0 auto;
+  gap: 6px;
+  margin: 0 0 7px;
+}
+
+.sr-studio-filterbar .sr-search {
+  min-width: 180px;
+}
+
+.sr-studio-filterbar .sr-filter-select {
+  width: 132px;
+}
+
+.sr-studio-workspace {
+  height: 100%;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 248px;
+  gap: 7px;
+  overflow: hidden;
+}
+
+.sr-studio-workspace.sr-inspector-collapsed {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.sr-studio-workspace .sr-univer-shell {
+  height: 100%;
+  min-height: 0;
+  border-radius: 6px;
+}
+
+.sr-studio-inspector {
+  min-height: 0;
+  gap: 7px;
+  padding: 9px;
+  overflow-y: auto;
+  border-radius: 6px;
+  background: var(--sr-panel);
+}
+
+.sr-inspector-heading {
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--sr-line);
+}
+
+.sr-studio-inspector p {
+  margin-top: 2px;
+}
+
+.sr-studio-inspector [data-slot="label"] {
+  margin-top: 1px;
+}
+
+.sr-studio-inspector [data-slot="input"],
+.sr-studio-inspector [data-slot="select-trigger"] {
+  height: var(--xui-control-height-sm, 1.875rem);
+}
+
+.sr-studio-inspector .sr-selected-summary {
+  padding: 7px;
+  border: 1px solid var(--sr-line);
+  border-radius: 5px;
+  background: var(--sr-canvas);
+}
+
+.sr-studio-inspector .sr-selected-summary span {
+  max-width: 122px;
+}
+
+@media (max-width: 1120px) {
+  .sr-header {
+    grid-template-columns: minmax(190px, .72fr) minmax(300px, 1fr) auto;
+  }
+
+  .sr-header-context {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .sr-period strong {
+    max-width: 150px;
+  }
+
+  .sr-nav {
+    top: 52px;
+  }
+
+  .sr-studio-workspace {
+    grid-template-columns: minmax(0, 1fr) 220px;
+  }
+
+  .sr-studio-inspector {
+    display: flex;
+    grid-template-columns: none;
+  }
+
+  .sr-studio-inspector > div:first-child,
+  .sr-studio-inspector > button,
+  .sr-studio-inspector > .sr-selected-summary {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 900px) {
+  .sr-header {
+    grid-template-areas:
+      "brand actions"
+      "context context";
+    grid-template-columns: minmax(190px, 1fr) auto;
+  }
+
+  .sr-brand {
+    grid-area: brand;
+  }
+
+  .sr-header-context {
+    grid-area: context;
+  }
+
+  .sr-header-actions {
+    grid-area: actions;
+  }
+
+  .sr-nav {
+    top: 90px;
+  }
+
+  .sr-studio-card {
+    height: 100%;
+  }
+}
+
+@media (max-width: 760px) {
+  .sr-header {
+    position: static;
+    display: flex;
+    padding: 8px 10px;
+  }
+
+  .sr-brand p {
+    display: none;
+  }
+
+  .sr-nav {
+    top: 0;
+  }
+
+  .sr-content {
+    padding-inline: 8px;
+  }
+
+  .sr-content-details {
+    display: block;
+    overflow: auto;
+  }
+
+  .sr-overview .sr-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sr-overview-grid {
+    grid-template-areas:
+      "progress"
+      "priority"
+      "sources"
+      "activity";
+    grid-template-columns: 1fr;
+  }
+
+  .sr-overview-sources .sr-source-list {
+    grid-template-columns: 1fr;
+  }
+
+  .sr-details-studio {
+    height: auto;
+  }
+
+  .sr-studio-card {
+    height: auto;
+    min-height: 0;
+  }
+
+  .sr-studio-commandbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .sr-studio-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .sr-studio-workspace .sr-univer-shell {
+    height: 500px;
+  }
+
+  .sr-studio-inspector {
+    max-height: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .sr-overview .sr-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}

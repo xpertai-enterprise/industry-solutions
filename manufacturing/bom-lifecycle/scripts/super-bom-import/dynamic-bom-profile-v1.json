@@ -1,0 +1,1460 @@
+{
+  "profileId": "dynamic-bom-two-line-tsv@1",
+  "encoding": "utf-16le",
+  "headerPhysicalLines": [
+    4,
+    5
+  ],
+  "dataStartLine": 7,
+  "linesPerRecord": 2,
+  "mainWidth": 127,
+  "tailMaximumWidth": 18,
+  "headers": {
+    "main": [
+      "",
+      "头层物料",
+      "",
+      "层次",
+      "",
+      "路线",
+      "路径",
+      "",
+      "项目类别",
+      "",
+      "父项物料",
+      "",
+      "",
+      "父项描述",
+      "",
+      "",
+      "",
+      "",
+      "BOM项目号",
+      "组件",
+      "子项描述",
+      "组件单台数量",
+      "组件计量单位",
+      "工厂",
+      "特殊采购类型",
+      "特殊采购工厂",
+      "销售订单号",
+      "销售订单行号",
+      "工作令号",
+      "物料类型",
+      "生产处理时间",
+      "计划交货时间",
+      "采购类型",
+      "生产仓储地点",
+      "外部采购仓储地点",
+      "生产管理员",
+      "订单交货时间",
+      "订单用量",
+      "最小批量",
+      "MRP 控制者",
+      "采购组",
+      "安全库存",
+      "策略组",
+      "策略组",
+      "更改通知单号",
+      "",
+      "",
+      "更改通知单号1",
+      "",
+      "",
+      "",
+      "产品型号",
+      "",
+      "机座号",
+      "",
+      "功率KW",
+      "",
+      "马力",
+      "极数",
+      "",
+      "电压等级",
+      "",
+      "频率Hz",
+      "",
+      "防爆等级",
+      "",
+      "工艺",
+      "",
+      "BOM",
+      "环境条件",
+      "",
+      "订单台份",
+      "",
+      "海拔高度",
+      "",
+      "防护等级",
+      "",
+      "冷却方式",
+      "",
+      "安装方式",
+      "",
+      "绝缘等级（热分级）",
+      "",
+      "旋转方向",
+      "",
+      "工作制",
+      "",
+      "传动方式",
+      "",
+      "轴承类型",
+      "",
+      "进排油",
+      "",
+      "主接线盒位置及方向",
+      "",
+      "主接线盒出线方式",
+      "",
+      "定子测温",
+      "",
+      "轴承测温",
+      "",
+      "接线盒测温出线口",
+      "",
+      "接线盒加热出线口",
+      "",
+      "通知单号",
+      "换气吹扫装置",
+      "漏水监控仪",
+      "测温仪表",
+      "",
+      "测振仪表",
+      "",
+      "底漆",
+      "",
+      "主接线盒出线口数量",
+      "加热器（带）",
+      "",
+      "排水装置",
+      "特征",
+      "",
+      "装压尺寸",
+      "BOM类别",
+      "",
+      "计划类型",
+      "物料类型",
+      "独立/集中"
+    ],
+    "tail": [
+      "ABC 标识",
+      "",
+      "价格控制",
+      "",
+      "价格确定",
+      "",
+      "",
+      "销售视图",
+      "",
+      "采购视图",
+      "",
+      "MRP视图",
+      "仓储视图",
+      "",
+      "会计视图",
+      "质量视图",
+      "WM视图",
+      "工厂删除标记"
+    ]
+  },
+  "fields": [
+    {
+      "key": "main_002",
+      "label": "头层物料",
+      "segment": "main",
+      "headerColumn": 2,
+      "sourceColumns": [
+        2
+      ],
+      "cardinality": "scalar",
+      "kind": "structure_attribute",
+      "ownerKind": "bom_occurrence",
+      "categoryKey": "structure",
+      "valueType": "string"
+    },
+    {
+      "key": "main_004",
+      "label": "层次",
+      "segment": "main",
+      "headerColumn": 4,
+      "sourceColumns": [
+        4
+      ],
+      "cardinality": "scalar",
+      "kind": "structure_attribute",
+      "ownerKind": "bom_occurrence",
+      "categoryKey": "structure",
+      "valueType": "string"
+    },
+    {
+      "key": "main_006",
+      "label": "路线",
+      "segment": "main",
+      "headerColumn": 6,
+      "sourceColumns": [
+        6
+      ],
+      "cardinality": "scalar",
+      "kind": "structure_attribute",
+      "ownerKind": "bom_occurrence",
+      "categoryKey": "structure",
+      "valueType": "string"
+    },
+    {
+      "key": "main_007",
+      "label": "路径",
+      "segment": "main",
+      "headerColumn": 7,
+      "sourceColumns": [
+        7
+      ],
+      "cardinality": "scalar",
+      "kind": "structure_attribute",
+      "ownerKind": "bom_occurrence",
+      "categoryKey": "structure",
+      "valueType": "string"
+    },
+    {
+      "key": "main_009",
+      "label": "项目类别",
+      "segment": "main",
+      "headerColumn": 9,
+      "sourceColumns": [
+        9
+      ],
+      "cardinality": "scalar",
+      "kind": "structure_attribute",
+      "ownerKind": "bom_occurrence",
+      "categoryKey": "structure",
+      "valueType": "string"
+    },
+    {
+      "key": "main_011",
+      "label": "父项物料",
+      "segment": "main",
+      "headerColumn": 11,
+      "sourceColumns": [
+        11
+      ],
+      "cardinality": "scalar",
+      "kind": "structure_attribute",
+      "ownerKind": "bom_occurrence",
+      "categoryKey": "structure",
+      "valueType": "string"
+    },
+    {
+      "key": "main_014",
+      "label": "父项描述",
+      "segment": "main",
+      "headerColumn": 14,
+      "sourceColumns": [
+        14
+      ],
+      "cardinality": "scalar",
+      "kind": "description_feature",
+      "ownerKind": "parent_or_root_context",
+      "categoryKey": "source_specification",
+      "valueType": "string",
+      "featureKey": "parent_specification_text"
+    },
+    {
+      "key": "main_019",
+      "label": "BOM项目号",
+      "segment": "main",
+      "headerColumn": 19,
+      "sourceColumns": [
+        19
+      ],
+      "cardinality": "scalar",
+      "kind": "structure_attribute",
+      "ownerKind": "bom_occurrence",
+      "categoryKey": "structure",
+      "valueType": "string"
+    },
+    {
+      "key": "main_020",
+      "label": "组件",
+      "segment": "main",
+      "headerColumn": 20,
+      "sourceColumns": [
+        20
+      ],
+      "cardinality": "scalar",
+      "kind": "structure_attribute",
+      "ownerKind": "bom_occurrence",
+      "categoryKey": "structure",
+      "valueType": "string"
+    },
+    {
+      "key": "main_021",
+      "label": "子项描述",
+      "segment": "main",
+      "headerColumn": 21,
+      "sourceColumns": [
+        21
+      ],
+      "cardinality": "scalar",
+      "kind": "description_feature",
+      "ownerKind": "material_context",
+      "categoryKey": "source_specification",
+      "valueType": "string",
+      "featureKey": "component_specification_text"
+    },
+    {
+      "key": "main_022",
+      "label": "组件单台数量",
+      "segment": "main",
+      "headerColumn": 22,
+      "sourceColumns": [
+        22
+      ],
+      "cardinality": "scalar",
+      "kind": "structure_attribute",
+      "ownerKind": "bom_occurrence",
+      "categoryKey": "structure",
+      "valueType": "string"
+    },
+    {
+      "key": "main_023",
+      "label": "组件计量单位",
+      "segment": "main",
+      "headerColumn": 23,
+      "sourceColumns": [
+        23
+      ],
+      "cardinality": "scalar",
+      "kind": "structure_attribute",
+      "ownerKind": "bom_occurrence",
+      "categoryKey": "structure",
+      "valueType": "string"
+    },
+    {
+      "key": "main_024",
+      "label": "工厂",
+      "segment": "main",
+      "headerColumn": 24,
+      "sourceColumns": [
+        24
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "main_025",
+      "label": "特殊采购类型",
+      "segment": "main",
+      "headerColumn": 25,
+      "sourceColumns": [
+        25
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "main_026",
+      "label": "特殊采购工厂",
+      "segment": "main",
+      "headerColumn": 26,
+      "sourceColumns": [
+        26
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "main_027",
+      "label": "销售订单号",
+      "segment": "main",
+      "headerColumn": 27,
+      "sourceColumns": [
+        27
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "source_context",
+      "categoryKey": "business_context",
+      "valueType": "string"
+    },
+    {
+      "key": "main_028",
+      "label": "销售订单行号",
+      "segment": "main",
+      "headerColumn": 28,
+      "sourceColumns": [
+        28
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "source_context",
+      "categoryKey": "business_context",
+      "valueType": "string"
+    },
+    {
+      "key": "main_029",
+      "label": "工作令号",
+      "segment": "main",
+      "headerColumn": 29,
+      "sourceColumns": [
+        29
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "source_context",
+      "categoryKey": "business_context",
+      "valueType": "string"
+    },
+    {
+      "key": "main_030",
+      "label": "物料类型",
+      "segment": "main",
+      "headerColumn": 30,
+      "sourceColumns": [
+        30
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "main_031",
+      "label": "生产处理时间",
+      "segment": "main",
+      "headerColumn": 31,
+      "sourceColumns": [
+        31
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "main_032",
+      "label": "计划交货时间",
+      "segment": "main",
+      "headerColumn": 32,
+      "sourceColumns": [
+        32
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "main_033",
+      "label": "采购类型",
+      "segment": "main",
+      "headerColumn": 33,
+      "sourceColumns": [
+        33
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "main_034",
+      "label": "生产仓储地点",
+      "segment": "main",
+      "headerColumn": 34,
+      "sourceColumns": [
+        34
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "main_035",
+      "label": "外部采购仓储地点",
+      "segment": "main",
+      "headerColumn": 35,
+      "sourceColumns": [
+        35
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "main_036",
+      "label": "生产管理员",
+      "segment": "main",
+      "headerColumn": 36,
+      "sourceColumns": [
+        36
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "main_037",
+      "label": "订单交货时间",
+      "segment": "main",
+      "headerColumn": 37,
+      "sourceColumns": [
+        37
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "source_context",
+      "categoryKey": "business_context",
+      "valueType": "string"
+    },
+    {
+      "key": "main_038",
+      "label": "订单用量",
+      "segment": "main",
+      "headerColumn": 38,
+      "sourceColumns": [
+        38
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "source_context",
+      "categoryKey": "business_context",
+      "valueType": "string"
+    },
+    {
+      "key": "main_039",
+      "label": "最小批量",
+      "segment": "main",
+      "headerColumn": 39,
+      "sourceColumns": [
+        39
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "main_040",
+      "label": "MRP 控制者",
+      "segment": "main",
+      "headerColumn": 40,
+      "sourceColumns": [
+        40
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "main_041",
+      "label": "采购组",
+      "segment": "main",
+      "headerColumn": 41,
+      "sourceColumns": [
+        41
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "main_042",
+      "label": "安全库存",
+      "segment": "main",
+      "headerColumn": 42,
+      "sourceColumns": [
+        42
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "main_043",
+      "label": "策略组",
+      "segment": "main",
+      "headerColumn": 43,
+      "sourceColumns": [
+        43
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "main_044",
+      "label": "策略组",
+      "segment": "main",
+      "headerColumn": 44,
+      "sourceColumns": [
+        44
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "main_045",
+      "label": "更改通知单号",
+      "segment": "main",
+      "headerColumn": 45,
+      "sourceColumns": [
+        46,
+        47,
+        48
+      ],
+      "cardinality": "fragments",
+      "kind": "source_attribute",
+      "ownerKind": "source_context",
+      "categoryKey": "business_context",
+      "valueType": "string"
+    },
+    {
+      "key": "main_048",
+      "label": "更改通知单号1",
+      "segment": "main",
+      "headerColumn": 48,
+      "sourceColumns": [
+        49,
+        50,
+        51,
+        52
+      ],
+      "cardinality": "fragments",
+      "kind": "source_attribute",
+      "ownerKind": "source_context",
+      "categoryKey": "business_context",
+      "valueType": "string"
+    },
+    {
+      "key": "main_052",
+      "label": "产品型号",
+      "segment": "main",
+      "headerColumn": 52,
+      "sourceColumns": [
+        53
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "identity",
+      "valueType": "string",
+      "featureKey": "product_model"
+    },
+    {
+      "key": "main_054",
+      "label": "机座号",
+      "segment": "main",
+      "headerColumn": 54,
+      "sourceColumns": [
+        55
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "identity",
+      "valueType": "string",
+      "featureKey": "frame_size"
+    },
+    {
+      "key": "main_056",
+      "label": "功率KW",
+      "segment": "main",
+      "headerColumn": 56,
+      "sourceColumns": [
+        57
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "electrical_performance",
+      "valueType": "number",
+      "featureKey": "rated_power",
+      "unit": "kW"
+    },
+    {
+      "key": "main_058",
+      "label": "马力",
+      "segment": "main",
+      "headerColumn": 58,
+      "sourceColumns": [
+        59
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "electrical_performance",
+      "valueType": "number",
+      "featureKey": "horsepower"
+    },
+    {
+      "key": "main_059",
+      "label": "极数",
+      "segment": "main",
+      "headerColumn": 59,
+      "sourceColumns": [
+        60
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "electrical_performance",
+      "valueType": "number",
+      "featureKey": "pole_count"
+    },
+    {
+      "key": "main_061",
+      "label": "电压等级",
+      "segment": "main",
+      "headerColumn": 61,
+      "sourceColumns": [
+        62
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "electrical_performance",
+      "valueType": "string",
+      "featureKey": "rated_voltage"
+    },
+    {
+      "key": "main_063",
+      "label": "频率Hz",
+      "segment": "main",
+      "headerColumn": 63,
+      "sourceColumns": [
+        64
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "electrical_performance",
+      "valueType": "number",
+      "featureKey": "frequency",
+      "unit": "Hz"
+    },
+    {
+      "key": "main_065",
+      "label": "防爆等级",
+      "segment": "main",
+      "headerColumn": 65,
+      "sourceColumns": [
+        66
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "environment_protection",
+      "valueType": "string",
+      "featureKey": "explosion_protection"
+    },
+    {
+      "key": "main_067",
+      "label": "工艺",
+      "segment": "main",
+      "headerColumn": 67,
+      "sourceColumns": [
+        68
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "main_069",
+      "label": "BOM",
+      "segment": "main",
+      "headerColumn": 69,
+      "sourceColumns": [
+        70
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "main_070",
+      "label": "环境条件",
+      "segment": "main",
+      "headerColumn": 70,
+      "sourceColumns": [
+        71
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "environment_protection",
+      "valueType": "string",
+      "featureKey": "environment"
+    },
+    {
+      "key": "main_072",
+      "label": "订单台份",
+      "segment": "main",
+      "headerColumn": 72,
+      "sourceColumns": [
+        73
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "source_context",
+      "categoryKey": "business_context",
+      "valueType": "string"
+    },
+    {
+      "key": "main_074",
+      "label": "海拔高度",
+      "segment": "main",
+      "headerColumn": 74,
+      "sourceColumns": [
+        75
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "environment_protection",
+      "valueType": "string",
+      "featureKey": "altitude"
+    },
+    {
+      "key": "main_076",
+      "label": "防护等级",
+      "segment": "main",
+      "headerColumn": 76,
+      "sourceColumns": [
+        77
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "environment_protection",
+      "valueType": "string",
+      "featureKey": "ingress_protection"
+    },
+    {
+      "key": "main_078",
+      "label": "冷却方式",
+      "segment": "main",
+      "headerColumn": 78,
+      "sourceColumns": [
+        79
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "mechanical_interface",
+      "valueType": "string",
+      "featureKey": "cooling_method"
+    },
+    {
+      "key": "main_080",
+      "label": "安装方式",
+      "segment": "main",
+      "headerColumn": 80,
+      "sourceColumns": [
+        81
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "mechanical_interface",
+      "valueType": "string",
+      "featureKey": "mounting_method"
+    },
+    {
+      "key": "main_082",
+      "label": "绝缘等级（热分级）",
+      "segment": "main",
+      "headerColumn": 82,
+      "sourceColumns": [
+        83
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "environment_protection",
+      "valueType": "string",
+      "featureKey": "insulation_class"
+    },
+    {
+      "key": "main_084",
+      "label": "旋转方向",
+      "segment": "main",
+      "headerColumn": 84,
+      "sourceColumns": [
+        85
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "mechanical_interface",
+      "valueType": "string",
+      "featureKey": "rotation_direction"
+    },
+    {
+      "key": "main_086",
+      "label": "工作制",
+      "segment": "main",
+      "headerColumn": 86,
+      "sourceColumns": [
+        87
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "mechanical_interface",
+      "valueType": "string",
+      "featureKey": "duty"
+    },
+    {
+      "key": "main_088",
+      "label": "传动方式",
+      "segment": "main",
+      "headerColumn": 88,
+      "sourceColumns": [
+        89
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "mechanical_interface",
+      "valueType": "string",
+      "featureKey": "transmission_method"
+    },
+    {
+      "key": "main_090",
+      "label": "轴承类型",
+      "segment": "main",
+      "headerColumn": 90,
+      "sourceColumns": [
+        91
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "mechanical_interface",
+      "valueType": "string",
+      "featureKey": "bearing_type"
+    },
+    {
+      "key": "main_092",
+      "label": "进排油",
+      "segment": "main",
+      "headerColumn": 92,
+      "sourceColumns": [
+        93
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "mechanical_interface",
+      "valueType": "string",
+      "featureKey": "oil_filling_draining"
+    },
+    {
+      "key": "main_094",
+      "label": "主接线盒位置及方向",
+      "segment": "main",
+      "headerColumn": 94,
+      "sourceColumns": [
+        95
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "mechanical_interface",
+      "valueType": "string",
+      "featureKey": "terminal_box_position"
+    },
+    {
+      "key": "main_096",
+      "label": "主接线盒出线方式",
+      "segment": "main",
+      "headerColumn": 96,
+      "sourceColumns": [
+        97
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "mechanical_interface",
+      "valueType": "string",
+      "featureKey": "terminal_box_outlet"
+    },
+    {
+      "key": "main_098",
+      "label": "定子测温",
+      "segment": "main",
+      "headerColumn": 98,
+      "sourceColumns": [
+        99
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "accessories_instrumentation",
+      "valueType": "string",
+      "featureKey": "stator_temperature_monitoring"
+    },
+    {
+      "key": "main_100",
+      "label": "轴承测温",
+      "segment": "main",
+      "headerColumn": 100,
+      "sourceColumns": [
+        101
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "accessories_instrumentation",
+      "valueType": "string",
+      "featureKey": "bearing_temperature_monitoring"
+    },
+    {
+      "key": "main_102",
+      "label": "接线盒测温出线口",
+      "segment": "main",
+      "headerColumn": 102,
+      "sourceColumns": [
+        103
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "accessories_instrumentation",
+      "valueType": "string",
+      "featureKey": "temperature_outlet"
+    },
+    {
+      "key": "main_104",
+      "label": "接线盒加热出线口",
+      "segment": "main",
+      "headerColumn": 104,
+      "sourceColumns": [
+        105
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "accessories_instrumentation",
+      "valueType": "string",
+      "featureKey": "heater_outlet"
+    },
+    {
+      "key": "main_106",
+      "label": "通知单号",
+      "segment": "main",
+      "headerColumn": 106,
+      "sourceColumns": [
+        107
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "source_context",
+      "categoryKey": "business_context",
+      "valueType": "string"
+    },
+    {
+      "key": "main_107",
+      "label": "换气吹扫装置",
+      "segment": "main",
+      "headerColumn": 107,
+      "sourceColumns": [
+        108
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "accessories_instrumentation",
+      "valueType": "string",
+      "featureKey": "ventilation_purge"
+    },
+    {
+      "key": "main_108",
+      "label": "漏水监控仪",
+      "segment": "main",
+      "headerColumn": 108,
+      "sourceColumns": [
+        109
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "accessories_instrumentation",
+      "valueType": "string",
+      "featureKey": "leakage_monitor"
+    },
+    {
+      "key": "main_109",
+      "label": "测温仪表",
+      "segment": "main",
+      "headerColumn": 109,
+      "sourceColumns": [
+        110
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "accessories_instrumentation",
+      "valueType": "string",
+      "featureKey": "temperature_instrument"
+    },
+    {
+      "key": "main_111",
+      "label": "测振仪表",
+      "segment": "main",
+      "headerColumn": 111,
+      "sourceColumns": [
+        112
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "accessories_instrumentation",
+      "valueType": "string",
+      "featureKey": "vibration_instrument"
+    },
+    {
+      "key": "main_113",
+      "label": "底漆",
+      "segment": "main",
+      "headerColumn": 113,
+      "sourceColumns": [
+        114
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "surface_process",
+      "valueType": "string",
+      "featureKey": "primer"
+    },
+    {
+      "key": "main_115",
+      "label": "主接线盒出线口数量",
+      "segment": "main",
+      "headerColumn": 115,
+      "sourceColumns": [
+        116
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "accessories_instrumentation",
+      "valueType": "number",
+      "featureKey": "terminal_outlet_count"
+    },
+    {
+      "key": "main_116",
+      "label": "加热器（带）",
+      "segment": "main",
+      "headerColumn": 116,
+      "sourceColumns": [
+        117
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "accessories_instrumentation",
+      "valueType": "string",
+      "featureKey": "heater"
+    },
+    {
+      "key": "main_118",
+      "label": "排水装置",
+      "segment": "main",
+      "headerColumn": 118,
+      "sourceColumns": [
+        119
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "accessories_instrumentation",
+      "valueType": "string",
+      "featureKey": "drainage"
+    },
+    {
+      "key": "main_119",
+      "label": "特征",
+      "segment": "main",
+      "headerColumn": 119,
+      "sourceColumns": [
+        120
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "source_specification",
+      "valueType": "string",
+      "featureKey": "configuration_summary_text"
+    },
+    {
+      "key": "main_121",
+      "label": "装压尺寸",
+      "segment": "main",
+      "headerColumn": 121,
+      "sourceColumns": [
+        122
+      ],
+      "cardinality": "scalar",
+      "kind": "engineering_feature",
+      "ownerKind": "root",
+      "categoryKey": "mechanical_interface",
+      "valueType": "string",
+      "featureKey": "pressing_dimension"
+    },
+    {
+      "key": "main_122",
+      "label": "BOM类别",
+      "segment": "main",
+      "headerColumn": 122,
+      "sourceColumns": [
+        123
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "main_124",
+      "label": "计划类型",
+      "segment": "main",
+      "headerColumn": 124,
+      "sourceColumns": [
+        125
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "main_125",
+      "label": "物料类型",
+      "segment": "main",
+      "headerColumn": 125,
+      "sourceColumns": [
+        126
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "main_126",
+      "label": "独立/集中",
+      "segment": "main",
+      "headerColumn": 126,
+      "sourceColumns": [
+        127
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "tail_001",
+      "label": "ABC 标识",
+      "segment": "tail",
+      "headerColumn": 1,
+      "sourceColumns": [
+        1
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "tail_003",
+      "label": "价格控制",
+      "segment": "tail",
+      "headerColumn": 3,
+      "sourceColumns": [
+        3
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "tail_005",
+      "label": "价格确定",
+      "segment": "tail",
+      "headerColumn": 5,
+      "sourceColumns": [
+        5
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "tail_008",
+      "label": "销售视图",
+      "segment": "tail",
+      "headerColumn": 8,
+      "sourceColumns": [
+        8
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "tail_010",
+      "label": "采购视图",
+      "segment": "tail",
+      "headerColumn": 10,
+      "sourceColumns": [
+        10
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "tail_012",
+      "label": "MRP视图",
+      "segment": "tail",
+      "headerColumn": 12,
+      "sourceColumns": [
+        12
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "tail_013",
+      "label": "仓储视图",
+      "segment": "tail",
+      "headerColumn": 13,
+      "sourceColumns": [
+        13
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "tail_015",
+      "label": "会计视图",
+      "segment": "tail",
+      "headerColumn": 15,
+      "sourceColumns": [
+        15
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "tail_016",
+      "label": "质量视图",
+      "segment": "tail",
+      "headerColumn": 16,
+      "sourceColumns": [
+        16
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "tail_017",
+      "label": "WM视图",
+      "segment": "tail",
+      "headerColumn": 17,
+      "sourceColumns": [
+        17
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    },
+    {
+      "key": "tail_018",
+      "label": "工厂删除标记",
+      "segment": "tail",
+      "headerColumn": 18,
+      "sourceColumns": [
+        18
+      ],
+      "cardinality": "scalar",
+      "kind": "source_attribute",
+      "ownerKind": "material_plant_context",
+      "categoryKey": "planning_governance",
+      "valueType": "string"
+    }
+  ],
+  "offsetRule": {
+    "mainHeaderFromColumn": 45,
+    "dataOffset": 1
+  },
+  "noticeFragmentsPolicy": "preserve_order_and_empty_slots",
+  "blankPolicy": "missing_not_false_not_zero"
+}

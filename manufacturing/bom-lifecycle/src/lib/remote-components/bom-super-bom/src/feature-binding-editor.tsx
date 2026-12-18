@@ -1,6 +1,8 @@
 import { resolvedFeatures } from './model-editor'
 import * as React from 'react'
+import { Add01Icon, ArrowRight01Icon, Delete02Icon, PencilIcon } from '@hugeicons/core-free-icons'
 import {
+  Icon,
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
   Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter,
@@ -8,7 +10,6 @@ import {
   SelectTrigger, SelectValue, Table, TableBody, TableCell, TableHead, TableHeader,
   TableRow
 } from '@xpert-ai/plugin-shadcn-ui'
-import { ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import { objectArray, stringValue, type JsonObject } from '../../bom-lifecycle-flow/src/bridge'
 import {
   featureBindingAliases, groupFeatureBindings, groupFeatureBindingSources,
@@ -61,7 +62,7 @@ export function FeatureBindingEditor({ model, editable, onChange, onOpenDrawingR
       </div>
       <div className="flex items-center gap-2">
         <Badge variant="outline">{items.length} 个字段映射</Badge>
-        {editable && <Button size="sm" onClick={() => setEditor({ mode: 'create', featureKey: features.length === 1 ? stringValue(features[0]['key']) : undefined })}><Plus className="size-4"/>新增规则</Button>}
+        {editable && <Button size="sm" onClick={() => setEditor({ mode: 'create', featureKey: features.length === 1 ? stringValue(features[0]['key']) : undefined })}><Icon icon={Add01Icon} className="size-4"/>新增规则</Button>}
       </div>
     </div>
     {items.length ? <div className="overflow-x-auto">
@@ -104,24 +105,24 @@ export function FeatureBindingEditor({ model, editable, onChange, onOpenDrawingR
                       event.stopPropagation()
                       setEditor({ mode: 'edit', featureKey: featureGroup.featureKey, sourceKind, appendAlias: true })
                     }}
-                  ><Plus className="size-4"/>添加别名</Button>}
+                  ><Icon icon={Add01Icon} className="size-4"/>添加别名</Button>}
                 </div>
               </TableCell>
               <TableCell>{drawing
-                ? <span className="inline-flex items-center gap-1 text-sm text-primary">{drawingRuleStatus(firstBinding.item)}<ChevronRight className="size-4"/></span>
+                ? <span className="inline-flex items-center gap-1 text-sm text-primary">{drawingRuleStatus(firstBinding.item)}<Icon icon={ArrowRight01Icon} className="size-4"/></span>
                 : <span className="text-sm text-muted-foreground">按字段名提取 · {aliases.length} 个别名</span>}
               </TableCell>
               <TableCell onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
                 <div className="flex justify-end gap-1">
                   {drawing
                     ? <Button size="sm" variant="outline" onClick={openDrawing}>{editable ? '配置图纸规则' : '查看图纸规则'}</Button>
-                    : editable && <Button size="sm" variant="outline" onClick={() => setEditor({ mode: 'edit', featureKey: featureGroup.featureKey, sourceKind })}><Pencil className="size-4"/>编辑别名</Button>}
+                    : editable && <Button size="sm" variant="outline" onClick={() => setEditor({ mode: 'edit', featureKey: featureGroup.featureKey, sourceKind })}><Icon icon={PencilIcon} className="size-4"/>编辑别名</Button>}
                   {editable && <Button
                     size="icon-sm"
                     variant="ghost"
                     aria-label={`删除${featureName}的${sourceKindLabel(sourceKind)}提取规则`}
                     onClick={() => setDeleteTarget({ featureKey: featureGroup.featureKey, featureName, sourceKind, aliases })}
-                  ><Trash2 className="size-4"/></Button>}
+                  ><Icon icon={Delete02Icon} className="size-4"/></Button>}
                 </div>
               </TableCell>
             </TableRow>
@@ -225,11 +226,11 @@ function FieldAliasDialog({ editor, items, features, onOpenChange, onSave }: {
           : <div className="rounded-lg border">
             <div className="flex items-center justify-between border-b px-3 py-2">
               <div><strong className="text-sm">字段别名</strong><p className="text-xs text-muted-foreground">填写资料中可能出现的列名、标题或属性名。</p></div>
-              <Button size="sm" variant="outline" onClick={() => setAliases((current) => [...current, aliasRow('')])}><Plus className="size-4"/>添加别名</Button>
+              <Button size="sm" variant="outline" onClick={() => setAliases((current) => [...current, aliasRow('')])}><Icon icon={Add01Icon} className="size-4"/>添加别名</Button>
             </div>
             <div className="grid gap-2 p-3">{aliases.map((alias, index) => <div key={alias.id} className="grid grid-cols-[1fr_auto] gap-2">
               <Input aria-label={`字段别名 ${index + 1}`} value={alias.value} onChange={(event) => setAliases((current) => current.map((item) => item.id === alias.id ? { ...item, value: event.target.value } : item))} placeholder="例如：额定功率、功率(kW)"/>
-              <Button size="icon-sm" variant="ghost" aria-label={`删除字段别名 ${index + 1}`} onClick={() => setAliases((current) => current.filter((item) => item.id !== alias.id))}><Trash2 className="size-4"/></Button>
+              <Button size="icon-sm" variant="ghost" aria-label={`删除字段别名 ${index + 1}`} onClick={() => setAliases((current) => current.filter((item) => item.id !== alias.id))}><Icon icon={Delete02Icon} className="size-4"/></Button>
             </div>)}</div>
           </div>}
       </div>

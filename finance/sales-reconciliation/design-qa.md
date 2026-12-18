@@ -21,7 +21,7 @@
 - Fonts and typography: host font tokens and compact control typography are retained; headings, helper text, sheet headers, and inspector labels preserve the existing hierarchy without new wrapping or clipping.
 - Spacing and layout rhythm: the previous large card gaps and unused lower region are removed. The card now has `0px` internal gap and `0px` vertical padding; the app, content, card, workspace, workbook, and inspector form a continuous full-height flex chain.
 - Colors and visual tokens: existing host-derived surface, border, foreground, muted, semantic-status, and focus tokens remain unchanged in the new layout.
-- Image and asset fidelity: no new raster assets, substitute glyphs, handcrafted SVGs, or placeholder imagery were introduced. Existing Lucide panel icons remain sharp and consistent with the command bar.
+- The panel uses Hugeicons rendered by the shared UI `Icon` component.
 - Copy and content: the product-facing spreadsheet and inspector copy remain intact, and no `UniverJS` branding is visible. The new control uses explicit `收起检查器` / `显示检查器` labels and exposes its state with `aria-expanded`.
 - Responsive and interaction state: at the normal app viewport the workbook expands from 740px to 967px when the inspector is collapsed, a 227px gain, and returns to 740px when restored. At the reference viewport the workbook is 903 × 1290px with the inspector open.
 - Console errors checked: 0.
@@ -86,7 +86,7 @@ The focused comparison confirms that the invoice grid is no longer capped to a f
 - Density: KPI cards are 82px high, source readiness is a two-column grid, and the content area has 0px vertical overflow. The complete overview is visible without scrolling.
 - Fonts and typography: host font tokens and compact type scales preserve the intended studio hierarchy without clipping or unintended wrapping.
 - Colors and visual tokens: foreground, muted text, border, surface, focus, and status colors continue to derive from host-compatible theme variables and remain legible in light and dark themes.
-- Image and icon fidelity: no raster placeholders, substitute glyphs, or custom SVGs were introduced. Existing Lucide icons remain consistent with the Workbench command language.
+- Workbench command icons use the shared UI `Icon` component with `@hugeicons/core-free-icons`.
 - Copy and content: labels now match the documented business semantics. Batch state, exception counts, source filenames, row counts, validation states, and recent activities are derived from the current application state.
 - Console errors checked: 0.
 

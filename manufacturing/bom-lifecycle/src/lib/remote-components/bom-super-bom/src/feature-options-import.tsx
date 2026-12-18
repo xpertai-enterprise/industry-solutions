@@ -1,6 +1,6 @@
 import * as React from 'react'
-import { Button } from '@xpert-ai/plugin-shadcn-ui'
-import { Download, Upload } from 'lucide-react'
+import { Download01Icon, Upload01Icon } from '@hugeicons/core-free-icons'
+import { Icon, Button } from '@xpert-ai/plugin-shadcn-ui'
 import type { JsonObject } from '../../bom-lifecycle-flow/src/bridge'
 import type { TreeI18n } from './tree-i18n'
 import { featureValuesTemplate, importFeatureValues } from './feature-options'
@@ -17,8 +17,8 @@ export function FeatureOptionsImport({ model, editable, onChange, guard, onError
       const url = URL.createObjectURL(new Blob([JSON.stringify(featureValuesTemplate(model), null, 2)], { type: 'application/json' }))
       const link = document.createElement('a'); link.href = url; link.download = t('valuesFile'); link.click()
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-    }}><Download size={16}/>{t('valuesTemplate')}</Button>
-    {editable && <Button size="sm" className="h-8" variant="outline" disabled={busy} onClick={() => guard(() => input.current?.click())}><Upload size={16}/>{t('importValues')}</Button>}
+    }}><Icon icon={Download01Icon} size={16}/>{t('valuesTemplate')}</Button>
+    {editable && <Button size="sm" className="h-8" variant="outline" disabled={busy} onClick={() => guard(() => input.current?.click())}><Icon icon={Upload01Icon} size={16}/>{t('importValues')}</Button>}
     <input ref={input} hidden type="file" accept=".json,application/json" onChange={async event => {
       const file = event.target.files?.[0]; event.target.value = ''; if (!file) return
       setBusy(true); onError('')

@@ -10,7 +10,9 @@ import {
 } from 'echarts/components'
 import { init, use, type ECharts, type EChartsCoreOption } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
+import { BarChartIcon, Table01Icon } from '@hugeicons/core-free-icons'
 import {
+  Icon,
   Button,
   Card,
   CardContent,
@@ -23,7 +25,6 @@ import {
   TableHeader,
   TableRow
 } from '@xpert-ai/plugin-shadcn-ui'
-import { BarChart3, Table2 } from 'lucide-react'
 import { numberValue, stringValue, type JsonObject } from '../../bom-lifecycle-flow/src/bridge'
 import { createI18n } from './i18n'
 
@@ -94,8 +95,8 @@ export function ChartPanel({
         {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
       </div>
       <div className="flex shrink-0 rounded-md border bg-muted/30 p-0.5" role="group" aria-label={`${title} ${i18n.t('displayMode')}`}>
-        <Button size="sm" variant={view === 'chart' ? 'default' : 'ghost'} className="h-7 px-2" aria-pressed={view === 'chart'} onClick={() => setView('chart')}><BarChart3 className="size-3.5"/><span className="sr-only sm:not-sr-only">{i18n.t('chart')}</span></Button>
-        <Button size="sm" variant={view === 'table' ? 'default' : 'ghost'} className="h-7 px-2" aria-pressed={view === 'table'} onClick={() => setView('table')}><Table2 className="size-3.5"/><span className="sr-only sm:not-sr-only">{i18n.t('table')}</span></Button>
+        <Button size="sm" variant={view === 'chart' ? 'default' : 'ghost'} className="h-7 px-2" aria-pressed={view === 'chart'} onClick={() => setView('chart')}><Icon icon={BarChartIcon} className="size-3.5"/><span className="sr-only sm:not-sr-only">{i18n.t('chart')}</span></Button>
+        <Button size="sm" variant={view === 'table' ? 'default' : 'ghost'} className="h-7 px-2" aria-pressed={view === 'table'} onClick={() => setView('table')}><Icon icon={Table01Icon} className="size-3.5"/><span className="sr-only sm:not-sr-only">{i18n.t('table')}</span></Button>
       </div>
     </CardHeader>
     <CardContent>

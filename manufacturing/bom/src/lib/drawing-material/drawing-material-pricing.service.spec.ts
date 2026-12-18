@@ -5,7 +5,7 @@ jest.mock('@xpert-ai/plugin-sdk', () => ({
 }))
 
 import * as XLSX from 'xlsx'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import {
   buildMaterialPriceImportTemplate,
@@ -66,8 +66,11 @@ describe('DrawingMaterialPricingService helpers', () => {
     ])
   })
 
-  it('parses all rows from the customer acceptance price workbook', () => {
-    const file = readFileSync(resolve(__dirname, '../../../test/物料/物料价格导入-客户测试数据.xlsx'))
+  // The public distribution excludes Office fixtures. Keep the full assertion when available.
+  const workbookPath = resolve(__dirname, '../../../test/物料/物料价格导入-客户测试数据.xlsx')
+  const testWithWorkbook = existsSync(workbookPath) ? it : it.skip
+  testWithWorkbook('parses all rows from the customer acceptance price workbook', () => {
+    const file = readFileSync(workbookPath)
     const rows = parseMaterialPriceWorkbook(file)
 
     expect(rows).toHaveLength(179)

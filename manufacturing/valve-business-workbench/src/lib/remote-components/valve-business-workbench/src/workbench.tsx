@@ -1,4 +1,20 @@
 import {
+  Alert02Icon,
+  BoxIcon,
+  CircleDotIcon,
+  ClipboardListIcon,
+  FileTextIcon,
+  GitBranchIcon,
+  HistoryIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+  RefreshCwIcon,
+  Search01Icon,
+  Upload01Icon,
+  WandSparklesIcon,
+  Wrench01Icon
+} from '@hugeicons/core-free-icons'
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -7,29 +23,15 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertTriangle,
   Badge,
-  Bot,
-  Box,
   Button,
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-  CircleDot,
-  ClipboardList,
-  FileText,
-  GitBranch,
-  History,
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-  PanelLeftClose,
-  PanelLeftOpen,
-  RefreshCw,
+  Input,
   ScrollArea,
-  Search,
   Select,
   SelectContent,
   SelectItem,
@@ -45,10 +47,8 @@ import {
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-  Upload,
-  WandSparkles,
-  Wrench,
-  cn
+  cn,
+  Icon
 } from '@xpert-ai/shadcn-ui'
 import { executeAction, invokeClientCommand, notify, requestData, syncAssistantContext } from './bridge'
 import { TEXT, fieldLabel, resolveLocale } from './i18n'
@@ -345,7 +345,7 @@ export function ValveWorkbench({ context }: { context: HostContext }) {
         <header className="flex h-12 min-h-12 items-center gap-2 border-b bg-background px-2">
           <div className="flex min-w-max items-center gap-2 px-1">
             <div className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground">
-              <Wrench aria-hidden className="size-4" />
+              <Icon icon={Wrench01Icon} aria-hidden className="size-4" />
             </div>
             <div className="hidden min-w-0 leading-tight xl:block">
               <strong className="block text-sm font-semibold">{t.title}</strong>
@@ -358,7 +358,7 @@ export function ValveWorkbench({ context }: { context: HostContext }) {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Badge variant="secondary" className="hidden max-w-48 gap-1 truncate text-[10px] lg:inline-flex">
-                    <CircleDot aria-hidden className="size-3 text-primary" />
+                    <Icon icon={CircleDotIcon} aria-hidden className="size-3 text-primary" />
                     {t.ontologyReady} · {ontologyStatus.semanticVersion}
                   </Badge>
                 </TooltipTrigger>
@@ -372,7 +372,7 @@ export function ValveWorkbench({ context }: { context: HostContext }) {
                 disabled={busy || ontologyStatus.state === 'publishing' || ontologyStatus.state === 'unconfigured'}
                 onClick={() => setOntologyConfirmOpen(true)}
               >
-                <Upload aria-hidden />
+                <Icon icon={Upload01Icon} aria-hidden />
                 {ontologyStatus.definitionId ? t.updateOntology : t.initializeOntology}
               </Button>
             )
@@ -411,17 +411,17 @@ export function ValveWorkbench({ context }: { context: HostContext }) {
               submitObjectSearch()
             }}
           >
-            <InputGroup className="h-7">
-              <InputGroupAddon><Search aria-hidden className="size-3.5" /></InputGroupAddon>
-              <InputGroupInput
+            <div className="relative flex h-7 items-center">
+              <Icon icon={Search01Icon} aria-hidden className="pointer-events-none absolute left-2 size-3.5" />
+              <Input
                 ref={searchInputRef}
                 aria-label={t.searchLabel}
                 value={searchDraft}
                 onChange={(event) => setSearchDraft(event.target.value)}
                 placeholder={t.search}
-                className="text-xs"
+                className="h-7 pl-7 text-xs"
               />
-            </InputGroup>
+            </div>
           </form>
           {schema ? (
             <Tooltip>
@@ -445,7 +445,7 @@ export function ValveWorkbench({ context }: { context: HostContext }) {
                 disabled={busy || !resourceId}
                 onClick={submitObjectSearch}
               >
-                <Search aria-hidden className="size-3.5" />
+                <Icon icon={Search01Icon} aria-hidden className="size-3.5" />
               </Button>
             </TooltipTrigger>
             <TooltipContent>{t.searchAction}</TooltipContent>
@@ -465,7 +465,7 @@ export function ValveWorkbench({ context }: { context: HostContext }) {
             <div className={cn('flex h-10 min-h-10 items-center border-b', objectPanelOpen ? 'justify-between px-2' : 'justify-center')}>
               {objectPanelOpen ? (
                 <div className="flex min-w-0 items-center gap-2">
-                  <GitBranch aria-hidden className="size-4 text-muted-foreground" />
+                  <Icon icon={GitBranchIcon} aria-hidden className="size-4 text-muted-foreground" />
                   <strong className="truncate text-xs font-semibold">{t.objectNavigator}</strong>
                   <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{objects.length}</Badge>
                 </div>
@@ -479,7 +479,7 @@ export function ValveWorkbench({ context }: { context: HostContext }) {
                     aria-label={objectPanelOpen ? t.collapsePanel : t.expandPanel}
                     onClick={() => setObjectPanelOpen((open) => !open)}
                   >
-                    {objectPanelOpen ? <PanelLeftClose aria-hidden /> : <PanelLeftOpen aria-hidden />}
+                    {objectPanelOpen ? <Icon icon={PanelLeftCloseIcon} aria-hidden /> : <Icon icon={PanelLeftOpenIcon} aria-hidden />}
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="right">{objectPanelOpen ? t.collapsePanel : t.expandPanel}</TooltipContent>
@@ -506,7 +506,7 @@ export function ValveWorkbench({ context }: { context: HostContext }) {
                         onClick={() => void selectObject(object)}
                       >
                         <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
-                          <Wrench aria-hidden className="size-3.5" />
+                          <Icon icon={Wrench01Icon} aria-hidden className="size-3.5" />
                         </span>
                         {objectPanelOpen ? (
                           <span className="grid min-w-0 flex-1 gap-0.5">
@@ -528,7 +528,7 @@ export function ValveWorkbench({ context }: { context: HostContext }) {
                   </Tooltip>
                 ))}
                 {!busy && !objects.length && objectPanelOpen ? (
-                  <EmptyState icon={<Box aria-hidden />} label={t.noObjects} compact />
+                  <EmptyState icon={<Icon icon={BoxIcon} aria-hidden />} label={t.noObjects} compact />
                 ) : null}
               </div>
             </ScrollArea>
@@ -537,7 +537,7 @@ export function ValveWorkbench({ context }: { context: HostContext }) {
           <section className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-muted/20">
             {notice ? (
               <div role="alert" className="flex min-h-9 items-center gap-2 border-b border-destructive/30 bg-destructive/10 px-3 text-xs text-destructive">
-                <AlertTriangle aria-hidden className="size-4" />
+                <Icon icon={Alert02Icon} aria-hidden className="size-4" />
                 <span className="truncate">{notice}</span>
               </div>
             ) : null}
@@ -552,14 +552,14 @@ export function ValveWorkbench({ context }: { context: HostContext }) {
                         disabled={busy || ontologyStatus.state === 'publishing' || ontologyStatus.state === 'unconfigured'}
                         onClick={() => setOntologyConfirmOpen(true)}
                       >
-                        <Upload aria-hidden />
+                        <Icon icon={Upload01Icon} aria-hidden />
                         {ontologyStatus.definitionId ? t.updateOntology : t.initializeOntology}
                       </Button>
                     }
                   >
                     <div className="grid gap-4 rounded-lg border border-dashed bg-background p-5">
                       <div className="flex items-start gap-3">
-                        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Wrench aria-hidden className="size-5" /></span>
+                        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon icon={Wrench01Icon} aria-hidden className="size-5" /></span>
                         <div className="grid gap-1">
                           <strong className="text-sm">{t.ontologyUnavailable}</strong>
                           <span className="text-xs text-muted-foreground">{t.ontologyContents}</span>
@@ -576,13 +576,13 @@ export function ValveWorkbench({ context }: { context: HostContext }) {
               </div>
             ) : !object360 ? (
               <div className="grid min-h-0 flex-1 place-items-center p-6">
-                <EmptyState icon={<Wrench aria-hidden />} label={t.selectObject} />
+                <EmptyState icon={<Icon icon={Wrench01Icon} aria-hidden />} label={t.selectObject} />
               </div>
             ) : (
               <>
                 <div className="flex min-h-14 items-center gap-3 border-b bg-background px-3 py-2">
                   <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
-                    <Wrench aria-hidden className="size-4" />
+                    <Icon icon={Wrench01Icon} aria-hidden className="size-4" />
                   </div>
                   <div className="grid min-w-0 flex-1 gap-0.5">
                     <strong className="truncate text-sm font-semibold">{object360.entity.label}</strong>
@@ -592,7 +592,7 @@ export function ValveWorkbench({ context }: { context: HostContext }) {
                   </div>
                   <Badge variant="outline" className="hidden sm:inline-flex">{relationCount} {t.relationCount}</Badge>
                   <Button size="sm" onClick={() => void askAssistant()}>
-                    <WandSparkles aria-hidden />
+                    <Icon icon={WandSparklesIcon} aria-hidden />
                     {t.analyze}
                   </Button>
                 </div>
@@ -600,13 +600,13 @@ export function ValveWorkbench({ context }: { context: HostContext }) {
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 flex-1 flex-col overflow-hidden">
                   <div className="min-h-10 overflow-x-auto border-b bg-background px-2">
                     <TabsList className="h-10 min-w-max justify-start rounded-none bg-transparent p-0">
-                      <TabsTrigger value="overview" className="h-8"><CircleDot aria-hidden />{t.overview}</TabsTrigger>
-                      <TabsTrigger value="relations" className="h-8"><GitBranch aria-hidden />{t.relations}</TabsTrigger>
-                      <TabsTrigger value="evidence" className="h-8"><FileText aria-hidden />{t.evidence}</TabsTrigger>
-                      <TabsTrigger value="constraints" className="h-8"><AlertTriangle aria-hidden />{t.constraints}</TabsTrigger>
-                      <TabsTrigger value="actions" className="h-8"><Wrench aria-hidden />{t.actions}</TabsTrigger>
-                      <TabsTrigger value="proposals" className="h-8"><ClipboardList aria-hidden />{t.proposals}</TabsTrigger>
-                      <TabsTrigger value="audit" className="h-8"><History aria-hidden />{t.audit}</TabsTrigger>
+                      <TabsTrigger value="overview" className="h-8"><Icon icon={CircleDotIcon} aria-hidden />{t.overview}</TabsTrigger>
+                      <TabsTrigger value="relations" className="h-8"><Icon icon={GitBranchIcon} aria-hidden />{t.relations}</TabsTrigger>
+                      <TabsTrigger value="evidence" className="h-8"><Icon icon={FileTextIcon} aria-hidden />{t.evidence}</TabsTrigger>
+                      <TabsTrigger value="constraints" className="h-8"><Icon icon={Alert02Icon} aria-hidden />{t.constraints}</TabsTrigger>
+                      <TabsTrigger value="actions" className="h-8"><Icon icon={Wrench01Icon} aria-hidden />{t.actions}</TabsTrigger>
+                      <TabsTrigger value="proposals" className="h-8"><Icon icon={ClipboardListIcon} aria-hidden />{t.proposals}</TabsTrigger>
+                      <TabsTrigger value="audit" className="h-8"><Icon icon={HistoryIcon} aria-hidden />{t.audit}</TabsTrigger>
                     </TabsList>
                   </div>
                   <ScrollArea data-valve-scroll className="min-h-0 flex-1">
@@ -670,7 +670,7 @@ export function ValveWorkbench({ context }: { context: HostContext }) {
                   void initializeOntology()
                 }}
               >
-                {busy ? <RefreshCw aria-hidden className="animate-spin" /> : <Upload aria-hidden />}
+                {busy ? <Icon icon={RefreshCwIcon} aria-hidden className="animate-spin" /> : <Icon icon={Upload01Icon} aria-hidden />}
                 {t.initializeNow}
               </AlertDialogAction>
             </AlertDialogFooter>
@@ -737,14 +737,14 @@ export function ValveWorkbench({ context }: { context: HostContext }) {
                   void commitTransition()
                 }}
               >
-                {busy ? <RefreshCw aria-hidden className="animate-spin" /> : null}
+                {busy ? <Icon icon={RefreshCwIcon} aria-hidden className="animate-spin" /> : null}
                 {t.continue}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
 
-        {busy ? <div className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-2 rounded-lg border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md"><RefreshCw aria-hidden className="size-3.5 animate-spin" />{t.loading}</div> : null}
+        {busy ? <div className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-2 rounded-lg border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md"><Icon icon={RefreshCwIcon} aria-hidden className="size-3.5 animate-spin" />{t.loading}</div> : null}
       </main>
     </TooltipProvider>
   )
@@ -793,7 +793,7 @@ function ObjectListItem({ object }: { object: Object360['relatedObjects'][number
 }
 
 function ActionCenter({ items, t, onCreate }: { items: ActionDescriptor[]; t: Copy; onCreate: (action: ActionDescriptor) => void }) {
-  if (!items.length) return <EmptyState icon={<Wrench aria-hidden />} label={t.noData} />
+  if (!items.length) return <EmptyState icon={<Icon icon={Wrench01Icon} aria-hidden />} label={t.noData} />
   return (
     <div className="grid gap-3">
       <div className="flex items-center justify-between gap-3 rounded-lg border bg-background px-3 py-2">
@@ -805,7 +805,7 @@ function ActionCenter({ items, t, onCreate }: { items: ActionDescriptor[]; t: Co
       </div>
       <div className="grid gap-3 xl:grid-cols-2">
         {items.map((action) => (
-          <Card key={action.code} size="sm" className="gap-0 overflow-hidden">
+          <Card key={action.code} className="gap-0 overflow-hidden py-3">
             <CardHeader className="border-b">
               <div className="flex flex-wrap items-center gap-1.5">
                 <Badge variant={action.riskLevel === 'HIGH' || action.riskLevel === 'CRITICAL' ? 'destructive' : 'secondary'}>
@@ -837,7 +837,7 @@ function ActionCenter({ items, t, onCreate }: { items: ActionDescriptor[]; t: Co
                   {action.available ? t.adapterReady : t.unavailable}
                 </span>
                 <Button size="sm" disabled={!action.available} onClick={() => onCreate(action)}>
-                  <ClipboardList aria-hidden />
+                  <Icon icon={ClipboardListIcon} aria-hidden />
                   {t.createDemoProposal}
                 </Button>
               </div>
@@ -861,7 +861,7 @@ function CompactList({ title, items, destructive = false }: { title: string; ite
 }
 
 function Relations({ object, empty }: { object: Object360; empty: string }) {
-  if (!object.relationGroups.length) return <EmptyState icon={<GitBranch aria-hidden />} label={empty} />
+  if (!object.relationGroups.length) return <EmptyState icon={<Icon icon={GitBranchIcon} aria-hidden />} label={empty} />
   return (
     <div className="grid gap-3">
       {object.relationGroups.map((group) => (
@@ -881,13 +881,13 @@ function Relations({ object, empty }: { object: Object360; empty: string }) {
 }
 
 function Constraints({ object, title, empty }: { object: Object360; title: string; empty: string }) {
-  if (!object.constraints.length) return <EmptyState icon={<AlertTriangle aria-hidden />} label={empty} />
+  if (!object.constraints.length) return <EmptyState icon={<Icon icon={Alert02Icon} aria-hidden />} label={empty} />
   return (
     <Section title={title}>
       <div className="divide-y overflow-hidden rounded-lg border">
         {object.constraints.map((item) => (
           <article key={item.code} className="flex gap-3 bg-background px-3 py-3">
-            <AlertTriangle aria-hidden className={cn('mt-0.5 size-4 shrink-0', item.severity === 'error' ? 'text-destructive' : 'text-[var(--warning)]')} />
+            <Icon icon={Alert02Icon} aria-hidden className={cn('mt-0.5 size-4 shrink-0', item.severity === 'error' ? 'text-destructive' : 'text-[var(--warning)]')} />
             <div className="grid min-w-0 gap-1">
               <div className="flex items-center gap-2"><strong className="text-xs">{item.code}</strong><Badge variant={item.severity === 'error' ? 'destructive' : 'secondary'}>{item.severity}</Badge></div>
               <p className="m-0 text-xs text-muted-foreground">{item.summary}</p>
@@ -907,11 +907,11 @@ function Proposals({ items, t, locale, onAudit, onTransition }: {
   onAudit: (proposal: Proposal) => void
   onTransition: (proposal: Proposal, action: string, status: ProposalStatus) => void
 }) {
-  if (!items.length) return <EmptyState icon={<ClipboardList aria-hidden />} label={t.noData} />
+  if (!items.length) return <EmptyState icon={<Icon icon={ClipboardListIcon} aria-hidden />} label={t.noData} />
   return (
     <div className="grid gap-3">
       {items.map((proposal) => (
-        <Card key={proposal.id} size="sm">
+        <Card key={proposal.id} className="gap-3 py-3">
           <CardHeader className="border-b">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant={proposal.status === 'pending_review' ? 'destructive' : 'secondary'}>{t[proposal.status]}</Badge>
@@ -939,7 +939,7 @@ function Proposals({ items, t, locale, onAudit, onTransition }: {
               </div>
             ) : null}
             <div className="flex flex-wrap justify-end gap-1">
-              <Button variant="ghost" size="sm" onClick={() => onAudit(proposal)}><History aria-hidden />{t.audit}</Button>
+              <Button variant="ghost" size="sm" onClick={() => onAudit(proposal)}><Icon icon={HistoryIcon} aria-hidden />{t.audit}</Button>
               {proposal.status === 'pending_review' ? (
                 <>
                   <Button size="sm" onClick={() => onTransition(proposal, 'approve_proposal', 'approved')}>{t.approve}</Button>
@@ -948,7 +948,7 @@ function Proposals({ items, t, locale, onAudit, onTransition }: {
               ) : null}
               {proposal.status === 'approved' ? (
                 <Button size="sm" onClick={() => onTransition(proposal, 'execute_demo_action', 'completed')}>
-                  <WandSparkles aria-hidden />{t.executeDemo}
+                  <Icon icon={WandSparklesIcon} aria-hidden />{t.executeDemo}
                 </Button>
               ) : null}
             </div>
@@ -960,7 +960,7 @@ function Proposals({ items, t, locale, onAudit, onTransition }: {
 }
 
 function Audit({ items, title, empty }: { items: AuditEvent[]; title: string; empty: string }) {
-  if (!items.length) return <EmptyState icon={<History aria-hidden />} label={empty} />
+  if (!items.length) return <EmptyState icon={<Icon icon={HistoryIcon} aria-hidden />} label={empty} />
   return (
     <Section title={title}>
       <div className="relative divide-y pl-5 before:absolute before:bottom-3 before:left-[6px] before:top-3 before:w-px before:bg-border">
@@ -985,7 +985,7 @@ function Audit({ items, title, empty }: { items: AuditEvent[]; title: string; em
 function FieldValueDisplay({ value, locale, empty }: { value: Record<string, unknown>; locale: SupportedLocale; empty: string }) {
   return Object.keys(value).length
     ? <KeyValueGrid value={value} locale={locale} />
-    : <EmptyState icon={<FileText aria-hidden />} label={empty} compact />
+    : <EmptyState icon={<Icon icon={FileTextIcon} aria-hidden />} label={empty} compact />
 }
 
 function EmptyState({ icon, label, compact = false }: { icon: React.ReactNode; label: string; compact?: boolean }) {

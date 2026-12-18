@@ -33,6 +33,7 @@ const { default: plugin } = require(join(distRoot, 'index.js'))
 const manifest = {
   name: plugin.meta.name,
   version: plugin.meta.version,
+  level: plugin.meta.level,
   artifactNamespace: plugin.meta.artifactNamespace,
   description: plugin.meta.description,
   author: plugin.meta.author,

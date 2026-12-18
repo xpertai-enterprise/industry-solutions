@@ -5,11 +5,20 @@ import { CONTRACT_PACKAGE_ICON, PRODUCTION_RELEASE_ICON } from '../../ui/module-
 import * as React from 'react'
 import { StudioSplitPane as ResizableWorkbenchSplit } from '../studio/StudioSplitPane'
 import {
+  ClipboardCheckIcon,
+  FileCheckIcon,
+  FileTextIcon,
+  Loading02Icon,
+  RefreshCwIcon,
+  SendIcon,
+  ShieldAlertIcon
+} from '@hugeicons/core-free-icons'
+import {
+  Icon,
   Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
   Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
   Tabs, TabsContent, TabsList, TabsTrigger, Textarea
 } from '@xpert-ai/plugin-shadcn-ui'
-import { ClipboardCheck, Factory, FileCheck2, FileSignature, FileText, LoaderCircle, RefreshCw, Send, ShieldAlert } from 'lucide-react'
 import { numberValue, objectArray, objectValue, remoteBridge, stringValue, type JsonObject } from '../bom-lifecycle-flow/src/bridge'
 import { createFulfillmentI18n, normalizeFulfillmentLocale, type FulfillmentLocale } from './i18n'
 import { WordDocumentPreview, type PreviewDocument } from './WordDocumentPreview'
@@ -17,8 +26,8 @@ import { WordDocumentPreview, type PreviewDocument } from './WordDocumentPreview
 export type FulfillmentKind = 'contract' | 'production'
 
 const CONFIG = {
-  contract: { title: '合同包工作台', subtitle: '从锁定报价、需求基线和技术 BOM 形成受控合同正文与技术附件。', icon: FileSignature, artifact: 'contract', prefix: 'CT' },
-  production: { title: '报产工作台', subtitle: '从已签合同和锁定技术 BOM 形成报产发布包，并登记 ERP/MES 回执。', icon: Factory, artifact: 'production', prefix: 'PR' }
+  contract: { title: '合同包工作台', subtitle: '从锁定报价、需求基线和技术 BOM 形成受控合同正文与技术附件。', artifact: 'contract', prefix: 'CT' },
+  production: { title: '报产工作台', subtitle: '从已签合同和锁定技术 BOM 形成报产发布包，并登记 ERP/MES 回执。', artifact: 'production', prefix: 'PR' }
 } as const
 
 type ContractTemplateOption = { code: string; name: string; file: string; description: string }
@@ -37,7 +46,6 @@ type DraftSaveState = 'local' | 'dirty' | 'saving' | 'saved' | 'error'
 
 export function FulfillmentWorkbench({ kind }: { kind: FulfillmentKind }) {
   const config = CONFIG[kind]
-  const Icon = config.icon
   const [ready, setReady] = React.useState(false)
   const [entryVersion, setEntryVersion] = React.useState(0)
   const [locale, setLocale] = React.useState<FulfillmentLocale>('zh-Hans')
@@ -177,7 +185,7 @@ export function FulfillmentWorkbench({ kind }: { kind: FulfillmentKind }) {
     return () => window.clearTimeout(timer)
   }, [artifact, caseId, contractDraft, draftVersion, kind, productionDraft])
 
-  if (!ready) return <div className="grid min-h-[760px] place-items-center bg-background text-muted-foreground"><LoaderCircle className="size-6 animate-spin"/></div>
+  if (!ready) return <div className="grid min-h-[760px] place-items-center bg-background text-muted-foreground"><Icon icon={Loading02Icon} className="size-6 animate-spin"/></div>
   return <main className="min-h-screen bg-background text-foreground" data-testid={`${kind}-workbench-view`}>
     <header className="grid items-center gap-4 border-b px-5 py-3 lg:grid-cols-[minmax(320px,1fr)_minmax(560px,auto)]">{pipelineReturnParameters(caseId)['pipelineProjectId'] && <PipelineReturnButton caseId={caseId} locale={locale} />}
       <div className="flex min-w-0 gap-3"><ModuleIdentityIcon icon={kind === 'contract' ? CONTRACT_PACKAGE_ICON : PRODUCTION_RELEASE_ICON} className="size-11 shrink-0" /><div className="min-w-0"><h1 className="truncate text-2xl font-semibold">{config.title}</h1><p className="mt-1 truncate text-sm text-muted-foreground">{config.subtitle}</p></div></div>
@@ -185,12 +193,12 @@ export function FulfillmentWorkbench({ kind }: { kind: FulfillmentKind }) {
         <Select disabled={!!pipelineReturnParameters(caseId)['pipelineProjectId']} value={caseId} onValueChange={(value) => { setCaseId(value); void loadWorkbench(value) }}><SelectTrigger className="min-w-[280px] flex-1 lg:max-w-[520px]"><SelectValue placeholder="选择 BOM Case"/></SelectTrigger><SelectContent>{cases.map((item) => <SelectItem key={stringValue(item['id'])} value={stringValue(item['id'])}>{stringValue(item['caseNo'])} · {stringValue(item['title'])}</SelectItem>)}</SelectContent></Select>
         <Badge variant="outline" className="h-9 shrink-0 px-3">Case R{numberValue(caseData?.['revision']) || 0}</Badge>
         <Badge variant={artifactStatus(artifact) === 'locked' || artifactStatus(artifact) === 'signed' || artifactStatus(artifact) === 'accepted' ? 'default' : 'outline'} className="h-9 shrink-0 px-3">{artifactStatus(artifact) || '尚未创建'}</Badge>
-        <Button variant="outline" disabled={Boolean(busy)} onClick={() => void load()}><RefreshCw className="size-4" aria-hidden="true"/>刷新</Button>
+        <Button variant="outline" disabled={Boolean(busy)} onClick={() => void load()}><Icon icon={RefreshCwIcon} className="size-4" aria-hidden="true"/>刷新</Button>
       </div>
     </header>
     {!caseId ? <Empty/> : <div className="p-4 md:px-5 md:py-4">
       <ResizableWorkbenchSplit ariaLabel={i18n.t('layout.resizePreview')} resetTitle={i18n.t('layout.resetPreviewWidth')} left={<section className="fulfillment-split-left min-w-0"><div className="mb-2 flex justify-end"><ArtifactSaveStatus editable={editable} state={draftSaveState} message={saveMessage} error={draftSaveError}/></div>{kind === 'contract' ? <ContractPanel data={data} draft={contractDraft} editable={editable} onChange={updateContractDraft}/> : <ProductionPanel data={data} draft={productionDraft} editable={editable} onChange={updateProductionDraft}/>}</section>} right={<WordDocumentPreview artifactExists={Boolean(artifactKey)} documentKey={artifactKey} draftVersion={draftVersion} sourceVersion={persistedDraftVersion} refreshVersion={previewRefreshVersion} locale={locale} requestDocument={requestPreviewDocument}/>}/>
-      <div className="sticky bottom-0 z-20 mt-4 flex flex-wrap items-center justify-between gap-3 border-t bg-background/95 py-3 backdrop-blur" data-testid="fulfillment-bottom-bar"><div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2"><GateMetrics kind={kind} data={data}/><span className="hidden items-center text-xs text-muted-foreground 2xl:inline-flex"><ShieldAlert className="mr-1.5 size-3.5" aria-hidden="true"/>Agent 建议须经人工门禁确认</span></div><div className="flex gap-2"><Button disabled={!prepareAllowed(kind, gates) || Boolean(busy)} onClick={() => void prepare()}><FileCheck2 className="size-4" aria-hidden="true"/>{artifact ? '新建受控修订' : '生成受控版本'}</Button><Button variant="outline" disabled={!receiptAllowed(kind, gates) || draftSaveState !== 'saved' || Boolean(busy)} onClick={() => setReceiptOpen(true)}><Send className="size-4" aria-hidden="true"/>{kind === 'contract' ? '登记签署回执' : '登记 ERP/MES 回执'}</Button></div></div>
+      <div className="sticky bottom-0 z-20 mt-4 flex flex-wrap items-center justify-between gap-3 border-t bg-background/95 py-3 backdrop-blur" data-testid="fulfillment-bottom-bar"><div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2"><GateMetrics kind={kind} data={data}/><span className="hidden items-center text-xs text-muted-foreground 2xl:inline-flex"><Icon icon={ShieldAlertIcon} className="mr-1.5 size-3.5" aria-hidden="true"/>Agent 建议须经人工门禁确认</span></div><div className="flex gap-2"><Button disabled={!prepareAllowed(kind, gates) || Boolean(busy)} onClick={() => void prepare()}><Icon icon={FileCheckIcon} className="size-4" aria-hidden="true"/>{artifact ? '新建受控修订' : '生成受控版本'}</Button><Button variant="outline" disabled={!receiptAllowed(kind, gates) || draftSaveState !== 'saved' || Boolean(busy)} onClick={() => setReceiptOpen(true)}><Icon icon={SendIcon} className="size-4" aria-hidden="true"/>{kind === 'contract' ? '登记签署回执' : '登记 ERP/MES 回执'}</Button></div></div>
     </div>}
     <ReceiptDialog open={receiptOpen} kind={kind} value={externalId} onValue={setExternalId} onOpen={setReceiptOpen} onConfirm={() => void confirmReceipt()}/>
   </main>
@@ -204,17 +212,17 @@ function ProductionPanel({ data, draft, editable, onChange }: { data?: JsonObjec
 function ArtifactSaveStatus({ editable, state, message: saveMessage, error: saveError, testId = 'artifact-save-status' }: { editable: boolean; state: DraftSaveState; message: string; error: string; testId?: string }) {
   const stateClass = state === 'error' ? 'bg-destructive' : state === 'saved' ? 'bg-emerald-500' : state === 'saving' ? 'bg-amber-500' : 'bg-muted-foreground'
   return <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" data-testid={testId} title={saveError || saveMessage}>
-    {state === 'saving' && editable ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true"/> : <span className={`size-2 rounded-full ${stateClass}`} aria-hidden="true"/>}
+    {state === 'saving' && editable ? <Icon icon={Loading02Icon} className="size-3.5 animate-spin" aria-hidden="true"/> : <span className={`size-2 rounded-full ${stateClass}`} aria-hidden="true"/>}
     {saveMessage}
   </span>
 }
 function DocumentTable({ rows }: { rows: JsonObject[] }) { return <Card><CardContent className="p-0"><Table><TableHeader><TableRow><TableHead>序号</TableHead><TableHead>编码</TableHead><TableHead>名称</TableHead><TableHead>规格</TableHead><TableHead>数量</TableHead><TableHead>单位</TableHead><TableHead className="text-right">金额</TableHead></TableRow></TableHeader><TableBody>{rows.map((row, index) => <TableRow key={stringValue(row['id']) || index}><TableCell>{numberValue(row['position']) || index + 1}</TableCell><TableCell className="font-mono text-xs">{stringValue(row['itemCode']) || '—'}</TableCell><TableCell>{stringValue(row['description']) || '—'}</TableCell><TableCell className="max-w-[360px] whitespace-normal">{stringValue(row['specification']) || '—'}</TableCell><TableCell>{numberValue(row['quantity'])}</TableCell><TableCell>{stringValue(row['unit'])}</TableCell><TableCell className="text-right">{money(row['lineAmount'])}</TableCell></TableRow>)}</TableBody></Table></CardContent></Card> }
 function RequirementTable({ rows }: { rows: JsonObject[] }) { return <Card><CardContent className="p-0"><Table><TableHeader><TableRow><TableHead>需求项</TableHead><TableHead>分类</TableHead><TableHead>锁定值</TableHead><TableHead>风险</TableHead><TableHead>证据</TableHead></TableRow></TableHeader><TableBody>{rows.map((row) => <TableRow key={stringValue(row['id'])}><TableCell className="font-mono text-xs">{stringValue(row['requirementKey'])}</TableCell><TableCell>{stringValue(row['category'])}</TableCell><TableCell>{renderValue(row['normalizedValue'], stringValue(row['unit']))}</TableCell><TableCell><Badge variant={['high','critical'].includes(stringValue(row['riskLevel'])) ? 'destructive' : 'outline'}>{stringValue(row['riskLevel'])}</Badge></TableCell><TableCell>{objectArray(row['evidence']).length} 条</TableCell></TableRow>)}</TableBody></Table></CardContent></Card> }
 function TracePanel({ data }: { data?: JsonObject }) { const caseData = objectValue(data?.['case']); const quote = objectValue(data?.['quotation']); const bom = objectValue(data?.['technicalBom']); const contract = objectValue(data?.['contract']); const production = objectValue(data?.['production']); return <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-5"><Fact label="Case" value={`${stringValue(caseData?.['caseNo'])} · R${numberValue(caseData?.['revision'])}`}/><Fact label="报价" value={quote ? `QT-R${numberValue(quote['revision'])}` : '—'}/><Fact label="技术 BOM" value={bom ? `TBOM-R${numberValue(bom['revision'])}` : '—'}/><Fact label="合同包" value={contract ? `CT-R${numberValue(contract['revision'])}` : '—'}/><Fact label="报产回执" value={stringValue(production?.['externalProductionId']) || '—'}/></div> }
-function ReceiptDialog({ open, kind, value, onValue, onOpen, onConfirm }: { open: boolean; kind: FulfillmentKind; value: string; onValue: (value: string) => void; onOpen: (open: boolean) => void; onConfirm: () => void }) { return <Dialog open={open} onOpenChange={onOpen}><DialogContent><DialogHeader><DialogTitle>{kind === 'contract' ? '登记合同签署回执' : '登记 ERP/MES 报产回执'}</DialogTitle><DialogDescription>{kind === 'contract' ? '该动作仅登记真实签署结果，系统不会代替任何一方签字或盖章。' : '该动作登记外部系统已接收报产单的真实单号；后续可替换为 ERP/MES 回调。'}</DialogDescription></DialogHeader><Field label={kind === 'contract' ? '正式合同编号' : 'ERP/MES 报产单号'}><Input value={value} onChange={(event) => onValue(event.target.value)} placeholder={kind === 'contract' ? '例如 CASE-001/CONTRACT-001' : '例如 ERP-PR-001'}/></Field><DialogFooter><Button variant="outline" onClick={() => onOpen(false)}>取消</Button><Button disabled={!value.trim()} onClick={onConfirm}><ClipboardCheck className="size-4"/>确认登记</Button></DialogFooter></DialogContent></Dialog> }
+function ReceiptDialog({ open, kind, value, onValue, onOpen, onConfirm }: { open: boolean; kind: FulfillmentKind; value: string; onValue: (value: string) => void; onOpen: (open: boolean) => void; onConfirm: () => void }) { return <Dialog open={open} onOpenChange={onOpen}><DialogContent><DialogHeader><DialogTitle>{kind === 'contract' ? '登记合同签署回执' : '登记 ERP/MES 报产回执'}</DialogTitle><DialogDescription>{kind === 'contract' ? '该动作仅登记真实签署结果，系统不会代替任何一方签字或盖章。' : '该动作登记外部系统已接收报产单的真实单号；后续可替换为 ERP/MES 回调。'}</DialogDescription></DialogHeader><Field label={kind === 'contract' ? '正式合同编号' : 'ERP/MES 报产单号'}><Input value={value} onChange={(event) => onValue(event.target.value)} placeholder={kind === 'contract' ? '例如 CASE-001/CONTRACT-001' : '例如 ERP-PR-001'}/></Field><DialogFooter><Button variant="outline" onClick={() => onOpen(false)}>取消</Button><Button disabled={!value.trim()} onClick={onConfirm}><Icon icon={ClipboardCheckIcon} className="size-4"/>确认登记</Button></DialogFooter></DialogContent></Dialog> }
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <div className="grid gap-1.5"><label className="text-sm font-medium leading-none">{label}</label>{children}</div> }
 function Fact({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) { return <div className="rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">{label}</p><p className={`mt-1 truncate text-sm ${strong ? 'font-semibold text-primary' : 'font-medium'}`}>{value}</p></div> }
-function Empty() { return <div className="grid min-h-[640px] place-items-center text-muted-foreground"><div className="text-center"><FileText className="mx-auto mb-2 size-8"/><p>请选择一个 BOM Case</p></div></div> }
+function Empty() { return <div className="grid min-h-[640px] place-items-center text-muted-foreground"><div className="text-center"><Icon icon={FileTextIcon} className="mx-auto mb-2 size-8"/><p>请选择一个 BOM Case</p></div></div> }
 function hydrateDrafts(data: JsonObject | undefined): HydratedDrafts {
   const caseData = objectValue(data?.['case'])
   const quotation = objectValue(data?.['quotation'])

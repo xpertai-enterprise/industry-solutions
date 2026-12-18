@@ -1,5 +1,13 @@
 import * as React from 'react'
 import {
+  CheckmarkCircle02Icon,
+  DatabaseIcon,
+  ExternalLinkIcon,
+  Loading02Icon,
+  ShieldCheckIcon
+} from '@hugeicons/core-free-icons'
+import {
+  Icon,
   Badge,
   Button,
   Dialog,
@@ -14,7 +22,6 @@ import {
   SelectTrigger,
   SelectValue
 } from '@xpert-ai/plugin-shadcn-ui'
-import { CheckCircle2, Database, ExternalLink, LoaderCircle, ShieldCheck } from 'lucide-react'
 import { objectArray, objectValue, stringValue, type JsonObject } from '../bridge'
 import type { I18n } from '../i18n'
 
@@ -58,13 +65,13 @@ export function MasterDataContextDialog({ open, overview, binding, openingSuperB
   return <Dialog open={open} onOpenChange={(next) => !binding && onOpenChange(next)}>
     <DialogContent className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl" data-testid="master-data-context-dialog">
       <DialogHeader className="shrink-0 px-4 pb-3 pt-4 pr-12">
-        <DialogTitle className="flex items-center gap-2"><Database className="size-5" />{i18n.t('masterData.title')}</DialogTitle>
+        <DialogTitle className="flex items-center gap-2"><Icon icon={DatabaseIcon} className="size-5" />{i18n.t('masterData.title')}</DialogTitle>
         <DialogDescription>{i18n.t('masterData.description')}</DialogDescription>
       </DialogHeader>
       <div className="min-h-0 w-full flex-1 overflow-y-auto"><div className="px-4 pb-4 pt-1">{context ? <div className="space-y-4 py-2">
         <div className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-4">
-          <div className="flex items-center gap-3"><span className="grid size-9 place-items-center rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"><ShieldCheck className="size-5" /></span><div><strong className="block text-sm">{i18n.t('masterData.frozen')}</strong><span className="text-xs text-muted-foreground">{i18n.t('masterData.immutableHint')}</span></div></div>
-          <Badge variant="outline" className="border-emerald-500/30 text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="mr-1 size-3" />R{String(context['revision'] ?? 1)}</Badge>
+          <div className="flex items-center gap-3"><span className="grid size-9 place-items-center rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"><Icon icon={ShieldCheckIcon} className="size-5" /></span><div><strong className="block text-sm">{i18n.t('masterData.frozen')}</strong><span className="text-xs text-muted-foreground">{i18n.t('masterData.immutableHint')}</span></div></div>
+          <Badge variant="outline" className="border-emerald-500/30 text-emerald-700 dark:text-emerald-300"><Icon icon={CheckmarkCircle02Icon} className="mr-1 size-3" />R{String(context['revision'] ?? 1)}</Badge>
         </div>
         <div className={`grid gap-3 ${ontology ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
           <ContextCard
@@ -96,7 +103,7 @@ export function MasterDataContextDialog({ open, overview, binding, openingSuperB
       </div></div>
       <DialogFooter className="shrink-0 border-t p-4">
         <Button variant="outline" onClick={() => onOpenChange(false)} disabled={binding}>{i18n.t('actions.close')}</Button>
-        {!context && <Button onClick={() => void submit()} disabled={!canBind || !versionId || binding} data-testid="bind-master-data-context">{binding && <LoaderCircle className="size-4 animate-spin" />}{i18n.t('masterData.freeze')}</Button>}
+        {!context && <Button onClick={() => void submit()} disabled={!canBind || !versionId || binding} data-testid="bind-master-data-context">{binding && <Icon icon={Loading02Icon} className="size-4 animate-spin" />}{i18n.t('masterData.freeze')}</Button>}
       </DialogFooter>
     </DialogContent>
   </Dialog>
@@ -127,7 +134,7 @@ function ContextCard({ label, value, meta, actionLabel, actionAriaLabel, actionP
       onClick={onOpen}
     >
       {actionLabel}
-      {actionPending ? <LoaderCircle className="size-3.5 animate-spin" /> : <ExternalLink className="size-3.5" />}
+      {actionPending ? <Icon icon={Loading02Icon} className="size-3.5 animate-spin" /> : <Icon icon={ExternalLinkIcon} className="size-3.5" />}
     </Button>}
   </div>
 }

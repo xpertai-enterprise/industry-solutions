@@ -1,27 +1,28 @@
 import * as React from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  AlertTriangle,
-  Bot,
-  CheckCircle2,
-  Database,
-  Download,
-  FileSpreadsheet,
-  GitBranch,
-  Info,
-  Link2,
-  ListTree,
-  PanelLeftClose,
-  PanelLeftOpen,
-  PencilLine,
-  Plus,
-  RefreshCw,
-  Search,
-  Tags,
-  Trash2,
-  Upload
-} from 'lucide-react'
+  Add01Icon,
+  Alert02Icon,
+  BotIcon,
+  CheckmarkCircle02Icon,
+  DatabaseIcon,
+  Delete02Icon,
+  Download01Icon,
+  FileSpreadsheetIcon,
+  GitBranchIcon,
+  InfoIcon,
+  Link02Icon,
+  ListTreeIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+  PencilLineIcon,
+  RefreshCwIcon,
+  Search01Icon,
+  TagsIcon,
+  Upload01Icon
+} from '@hugeicons/core-free-icons'
 import {
+  Icon,
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -456,22 +457,22 @@ function App() {
   return <TooltipProvider><div className="flex h-full min-h-0 flex-col bg-background text-foreground">
     <div className="flex min-h-12 shrink-0 items-center gap-2 border-b px-3 whitespace-nowrap">
       <div className="mr-2 min-w-0"><strong className="block truncate text-sm">{t.title}</strong><span className="block max-w-[520px] truncate text-xs text-muted-foreground">{t.description}</span></div>
-      <div className="relative ml-auto w-64"><Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground"/><Input className="pl-8" value={rootSearch} onChange={(event) => setRootSearch(event.target.value)} placeholder={t.search} aria-label={t.search}/></div>
-      <TextAction label={t.downloadTemplate} variant="outline" size="sm" disabled={busy} onClick={() => void downloadTemplate()}>{busyAction === 'download_material_excel_template' ? <RefreshCw className="size-4 animate-spin"/> : <Download className="size-4"/>}{t.downloadTemplate}</TextAction>
-      <TextAction label={t.import} size="sm" onClick={() => { setError(''); setImportFile(undefined); setImportPreview(undefined); setImportOpen(true) }} disabled={busy}><Upload className="size-4"/>{t.import}</TextAction>
+      <div className="relative ml-auto w-64"><Icon icon={Search01Icon} className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground"/><Input className="pl-8" value={rootSearch} onChange={(event) => setRootSearch(event.target.value)} placeholder={t.search} aria-label={t.search}/></div>
+      <TextAction label={t.downloadTemplate} variant="outline" size="sm" disabled={busy} onClick={() => void downloadTemplate()}>{busyAction === 'download_material_excel_template' ? <Icon icon={RefreshCwIcon} className="size-4 animate-spin"/> : <Icon icon={Download01Icon} className="size-4"/>}{t.downloadTemplate}</TextAction>
+      <TextAction label={t.import} size="sm" onClick={() => { setError(''); setImportFile(undefined); setImportPreview(undefined); setImportOpen(true) }} disabled={busy}><Icon icon={Upload01Icon} className="size-4"/>{t.import}</TextAction>
       <IconAction label={t.index} disabled={busy || !selectedRootId} onClick={() => {
         if (!knowledgebaseIds[0]) { setError(t.noKnowledgebase); return }
         void run('index_imported_boms_to_knowledgebase', { knowledgebaseId: knowledgebaseIds[0], rootIds: [selectedRootId] })
-      }}><Database className="size-4"/></IconAction>
-      <IconAction label={t.refresh} disabled={busy} onClick={() => void run('refresh')}><RefreshCw className={`size-4 ${busy ? 'animate-spin' : ''}`}/></IconAction>
+      }}><Icon icon={DatabaseIcon} className="size-4"/></IconAction>
+      <IconAction label={t.refresh} disabled={busy} onClick={() => void run('refresh')}><Icon icon={RefreshCwIcon} className={`size-4 ${busy ? 'animate-spin' : ''}`}/></IconAction>
     </div>
-    {error && <div className="mx-3 mt-2 flex shrink-0 items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert"><AlertTriangle className="size-4"/>{error}</div>}
+    {error && <div className="mx-3 mt-2 flex shrink-0 items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert"><Icon icon={Alert02Icon} className="size-4"/>{error}</div>}
     <div className={`grid min-h-0 flex-1 transition-[grid-template-columns] duration-200 ${sidebarCollapsed ? 'grid-cols-[56px_minmax(0,1fr)]' : 'grid-cols-[320px_minmax(0,1fr)]'}`}>
       <aside className="flex min-h-0 min-w-0 flex-col overflow-hidden border-r bg-card/30">
         <div className={`flex h-11 shrink-0 items-center border-b ${sidebarCollapsed ? 'justify-center px-1' : 'gap-2 px-3'}`}>
           {!sidebarCollapsed && <><strong className="min-w-0 flex-1 truncate text-sm">{t.libraryList}</strong><Badge variant="secondary" className="shrink-0">{visibleRoots.length}</Badge></>}
           <IconAction label={sidebarCollapsed ? t.expandList : t.collapseList} onClick={toggleSidebar}>
-            {sidebarCollapsed ? <PanelLeftOpen className="size-4"/> : <PanelLeftClose className="size-4"/>}
+            {sidebarCollapsed ? <Icon icon={PanelLeftOpenIcon} className="size-4"/> : <Icon icon={PanelLeftCloseIcon} className="size-4"/>}
           </IconAction>
         </div>
         <ScrollArea className="min-h-0 flex-1"><div className={sidebarCollapsed ? 'p-1' : 'p-2'}>
@@ -490,7 +491,7 @@ function App() {
             onClick={selectRoot}
             className="pbom-root-icon mx-auto mb-1 text-foreground hover:text-foreground"
             data-selected={id === selectedRootId}
-          ><FileSpreadsheet className="size-4"/></Button></TooltipTrigger><TooltipContent side="right" className="max-w-sm">{rootLabel}</TooltipContent></Tooltip>
+          ><Icon icon={FileSpreadsheetIcon} className="size-4"/></Button></TooltipTrigger><TooltipContent side="right" className="max-w-sm">{rootLabel}</TooltipContent></Tooltip>
           return <div key={id} className="pbom-root-item mb-1 flex min-w-0 items-stretch overflow-hidden rounded-md border border-transparent transition-colors" data-selected={id === selectedRootId}>
             <Tooltip><TooltipTrigger asChild><Button
               type="button"
@@ -500,7 +501,7 @@ function App() {
               onClick={selectRoot}
               className="h-auto w-0 min-w-0 flex-1 flex-col items-stretch justify-start overflow-hidden whitespace-normal rounded-md px-3 py-2 text-left font-normal text-foreground hover:bg-transparent hover:text-foreground"
             >
-              <span className="flex w-full min-w-0 items-center gap-2"><FileSpreadsheet className="size-4 shrink-0"/><strong className="min-w-0 flex-1 truncate text-sm">{stringValue(root['itemNumber']) || stringValue(root['name']) || '—'}</strong><Badge className="shrink-0" variant="outline">{stringValue(root['version']) || '—'}</Badge></span>
+              <span className="flex w-full min-w-0 items-center gap-2"><Icon icon={FileSpreadsheetIcon} className="size-4 shrink-0"/><strong className="min-w-0 flex-1 truncate text-sm">{stringValue(root['itemNumber']) || stringValue(root['name']) || '—'}</strong><Badge className="shrink-0" variant="outline">{stringValue(root['version']) || '—'}</Badge></span>
               <span className="mt-1 block w-full min-w-0 truncate text-xs text-muted-foreground">{stringValue(root['chineseDescription']) || stringValue(root['name']) || '—'}</span>
               <span className="mt-1 flex w-full min-w-0 items-center gap-2 text-[11px] text-muted-foreground"><span className="min-w-0 flex-1 truncate">{stringValue(root['sourceFileName']) || 'ERP'}</span><AiStatusBadge status={aiStatus} locale={locale}/><span className="shrink-0">{dateText(root['importedAt'], locale)}</span></span>
             </Button></TooltipTrigger><TooltipContent className="max-w-sm break-words">{rootLabel}</TooltipContent></Tooltip>
@@ -511,11 +512,11 @@ function App() {
         <Tabs value={detailSection} onValueChange={(value) => setDetailSection(value as DetailSection)} className="flex min-h-0 flex-1 flex-col gap-0">
           <div className="flex h-11 shrink-0 items-center border-b px-3">
             <TabsList variant="line" className="h-10 min-w-0 flex-1 justify-start bg-transparent p-0">
-              <TabsTrigger value="structure" className="shrink-0 gap-1.5 rounded-none px-4"><ListTree className="size-4"/>{t.structure}<Badge variant="secondary" className="ml-1">{items.length}</Badge></TabsTrigger>
-              <TabsTrigger value="profile" className="shrink-0 gap-1.5 rounded-none px-4"><Tags className="size-4"/>{t.productProfile}<Badge variant="secondary" className="ml-1">{basicAttributes.length}</Badge></TabsTrigger>
-              <TabsTrigger value="quickQuotationConfig" className="shrink-0 gap-1.5 rounded-none px-4"><Link2 className="size-4"/>{t.quickQuotationConfig}</TabsTrigger>
+              <TabsTrigger value="structure" className="shrink-0 gap-1.5 rounded-none px-4"><Icon icon={ListTreeIcon} className="size-4"/>{t.structure}<Badge variant="secondary" className="ml-1">{items.length}</Badge></TabsTrigger>
+              <TabsTrigger value="profile" className="shrink-0 gap-1.5 rounded-none px-4"><Icon icon={TagsIcon} className="size-4"/>{t.productProfile}<Badge variant="secondary" className="ml-1">{basicAttributes.length}</Badge></TabsTrigger>
+              <TabsTrigger value="quickQuotationConfig" className="shrink-0 gap-1.5 rounded-none px-4"><Icon icon={Link02Icon} className="size-4"/>{t.quickQuotationConfig}</TabsTrigger>
             </TabsList>
-            <div className="ml-2 shrink-0"><IconAction label={t.delete} disabled={busy || !selectedRootId} destructive onClick={() => setDeleteOpen(true)}><Trash2 className="size-4"/></IconAction></div>
+            <div className="ml-2 shrink-0"><IconAction label={t.delete} disabled={busy || !selectedRootId} destructive onClick={() => setDeleteOpen(true)}><Icon icon={Delete02Icon} className="size-4"/></IconAction></div>
           </div>
           <TabsContent value="structure" className="m-0 min-h-0 flex-1 overflow-hidden"><div className="flex h-full min-h-0 flex-col"><PbomTable items={items.map(toPbomTableItem)} labels={{
             structureLevel: t.level,
@@ -584,7 +585,7 @@ function App() {
 
 function QuickQuotationConfigurationView({ root, profile, locale }: { root?: JsonObject; profile?: JsonObject; locale: Locale }) {
   const t = createRemoteI18n(COPY, locale).messages
-  if (!root) return <DetailEmpty icon={<FileSpreadsheet className="size-8"/>} title={t.noRootSelected}/>
+  if (!root) return <DetailEmpty icon={<Icon icon={FileSpreadsheetIcon} className="size-8"/>} title={t.noRootSelected}/>
   const attributes = arrayObjects(profile?.['basicAttributes'])
   const roleMappings = arrayObjects(profile?.['componentRows']).filter((row) => stringValue(row['roleKey']))
   const contract = objectValue(profile?.['superBomContract'])
@@ -599,18 +600,18 @@ function QuickQuotationConfigurationView({ root, profile, locale }: { root?: Jso
     <div className="mx-auto max-w-5xl space-y-4 p-4">
       <section className="rounded-lg border bg-card">
         <div className="flex flex-wrap items-start gap-3 border-b p-4">
-          <div className={`grid size-9 shrink-0 place-content-center rounded-md ${canParticipate ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning-foreground'}`}>{canParticipate ? <CheckCircle2 className="size-5"/> : <AlertTriangle className="size-5"/>}</div>
+          <div className={`grid size-9 shrink-0 place-content-center rounded-md ${canParticipate ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning-foreground'}`}>{canParticipate ? <Icon icon={CheckmarkCircle02Icon} className="size-5"/> : <Icon icon={Alert02Icon} className="size-5"/>}</div>
           <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><strong className="text-sm">{t.configurationOverview}</strong><Badge variant="outline">{t.staticReadiness}</Badge><Badge variant={canParticipate ? 'default' : 'secondary'}>{canParticipate ? t.canParticipate : t.configurationIncomplete}</Badge></div><p className="mt-1 text-xs leading-5 text-muted-foreground">{t.configurationDescription}</p><p className="mt-1 text-xs font-medium">{t.targetSuperBom}: {stringValue(target?.['label']) || '—'}</p></div>
         </div>
         <div className="grid gap-3 p-4 md:grid-cols-2">
-          <ReadinessSummary icon={<Tags className="size-4"/>} title={t.productProfileConfiguration} count={attributes.length} description={t.matchingAttributePurpose} ready={attributesConfigured} readyLabel={t.configured} missingLabel={t.notConfigured}/>
-          <ReadinessSummary icon={<GitBranch className="size-4"/>} title={t.structureRoleConfiguration} count={roleMappings.length} description={t.roleMappingPurpose} ready={rolesMapped} readyLabel={t.mapped} missingLabel={t.notMapped}/>
+          <ReadinessSummary icon={<Icon icon={TagsIcon} className="size-4"/>} title={t.productProfileConfiguration} count={attributes.length} description={t.matchingAttributePurpose} ready={attributesConfigured} readyLabel={t.configured} missingLabel={t.notConfigured}/>
+          <ReadinessSummary icon={<Icon icon={GitBranchIcon} className="size-4"/>} title={t.structureRoleConfiguration} count={roleMappings.length} description={t.roleMappingPurpose} ready={rolesMapped} readyLabel={t.mapped} missingLabel={t.notMapped}/>
           {!canParticipate && (missingFeatureKeys.length > 0 || missingRoleKeys.length > 0) && <div className="rounded-md border border-warning/40 bg-warning/10 p-3 text-xs leading-5 md:col-span-2">
             {missingFeatureKeys.length > 0 && <div><strong>{t.missingFeatures}:</strong> <span className="font-mono">{missingFeatureKeys.join(', ')}</span></div>}
             {missingRoleKeys.length > 0 && <div><strong>{t.missingRoles}:</strong> <span className="font-mono">{missingRoleKeys.join(', ')}</span></div>}
           </div>}
           <div className="flex items-start gap-3 rounded-md border bg-muted/30 p-3 md:col-span-2" role="note">
-            <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground"/>
+            <Icon icon={InfoIcon} className="mt-0.5 size-4 shrink-0 text-muted-foreground"/>
             <div><strong className="block text-xs">{t.runtimeNotRun}</strong><p className="mt-1 text-xs leading-5 text-muted-foreground">{t.runtimeResultLocation}</p></div>
           </div>
         </div>
@@ -639,14 +640,14 @@ function QuickQuotationConfigurationView({ root, profile, locale }: { root?: Jso
 function ReadinessSummary({ icon, title, count, description, ready, readyLabel, missingLabel }: { icon: React.ReactNode; title: string; count: number; description: string; ready: boolean; readyLabel: string; missingLabel: string }) {
   return <div className="flex min-w-0 items-start gap-3 rounded-md border bg-background p-3">
     <div className={`grid size-8 shrink-0 place-content-center rounded-md ${ready ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'}`}>{icon}</div>
-    <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><strong className="text-xs">{title}</strong><Badge variant="secondary">{count}</Badge><Badge variant="outline" className="ml-auto gap-1">{ready ? <CheckCircle2 className="size-3"/> : <AlertTriangle className="size-3"/>}{ready ? readyLabel : missingLabel}</Badge></div><p className="mt-1 text-xs leading-5 text-muted-foreground">{description}</p></div>
+    <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><strong className="text-xs">{title}</strong><Badge variant="secondary">{count}</Badge><Badge variant="outline" className="ml-auto gap-1">{ready ? <Icon icon={CheckmarkCircle02Icon} className="size-3"/> : <Icon icon={Alert02Icon} className="size-3"/>}{ready ? readyLabel : missingLabel}</Badge></div><p className="mt-1 text-xs leading-5 text-muted-foreground">{description}</p></div>
   </div>
 }
 
 function RelationshipTableSection({ title, count, readyLabel, missingLabel, ready, children }: { title: string; count: number; readyLabel: string; missingLabel: string; ready: boolean; children: React.ReactNode }) {
   return <section className="overflow-hidden rounded-lg border bg-card">
     <div className="flex min-h-11 items-center gap-2 border-b px-3"><strong className="text-sm">{title}</strong><Badge variant="secondary">{count}</Badge><Badge variant="outline" className="ml-auto">{ready ? readyLabel : missingLabel}</Badge></div>
-    {ready ? <div className="overflow-auto">{children}</div> : <div className="flex items-start gap-2 p-4 text-sm text-muted-foreground"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning-foreground"/><span>{missingLabel}</span></div>}
+    {ready ? <div className="overflow-auto">{children}</div> : <div className="flex items-start gap-2 p-4 text-sm text-muted-foreground"><Icon icon={Alert02Icon} className="mt-0.5 size-4 shrink-0 text-warning-foreground"/><span>{missingLabel}</span></div>}
   </section>
 }
 
@@ -702,8 +703,8 @@ function UnderstandingTargetDialog({ open, locale, targets, value, busy, onOpenC
         const versionId = stringValue(target['versionId'])
         return <SelectItem key={versionId} value={versionId}>{stringValue(target['label']) || versionId}</SelectItem>
       })}</SelectContent>
-    </Select></div> : <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm"><AlertTriangle className="mt-0.5 size-4 shrink-0"/><span>{t.noPublishedTarget}</span></div>}
-    <DialogFooter><Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>{t.cancel}</Button><Button className="gap-2" disabled={busy || !value || targets.length === 0} onClick={onConfirm}>{busy ? <RefreshCw className="size-4 animate-spin"/> : <Bot className="size-4"/>}{t.startMapping}</Button></DialogFooter>
+    </Select></div> : <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm"><Icon icon={Alert02Icon} className="mt-0.5 size-4 shrink-0"/><span>{t.noPublishedTarget}</span></div>}
+    <DialogFooter><Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>{t.cancel}</Button><Button className="gap-2" disabled={busy || !value || targets.length === 0} onClick={onConfirm}>{busy ? <Icon icon={RefreshCwIcon} className="size-4 animate-spin"/> : <Icon icon={BotIcon} className="size-4"/>}{t.startMapping}</Button></DialogFooter>
   </DialogContent></Dialog>
 }
 
@@ -768,7 +769,7 @@ function ProductProfileMaintenanceDialog({ open, root, locale, busy, busyAction,
     </DialogHeader>
     <div className="min-h-0 flex-1 space-y-5 overflow-x-hidden overflow-y-auto px-4 py-4 sm:px-6">
       <section className="grid min-w-0 grid-cols-[36px_minmax(0,1fr)] gap-3 rounded-lg border bg-muted/20 p-3">
-        <div className="grid size-9 place-content-center rounded-md border bg-background text-muted-foreground"><FileSpreadsheet className="size-4"/></div>
+        <div className="grid size-9 place-content-center rounded-md border bg-background text-muted-foreground"><Icon icon={FileSpreadsheetIcon} className="size-4"/></div>
         <div className="min-w-0">
           <span className="block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{t.currentPbom}</span>
           <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2"><strong className="min-w-0 truncate text-sm">{rootItemNumber || '—'}</strong><Badge variant="outline" className="shrink-0">{rootVersion || '—'}</Badge></div>
@@ -782,7 +783,7 @@ function ProductProfileMaintenanceDialog({ open, root, locale, busy, busyAction,
       </section>
 
       <section className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2"><Label>{t.basicAttributes}</Label><Badge variant="secondary">{completeAttributes.length}</Badge><Button type="button" size="sm" variant="outline" className="ml-auto gap-1.5" disabled={busy} onClick={() => setAttributes((current) => [...current, createAttribute()])}><Plus className="size-4"/>{t.addAttribute}</Button></div>
+        <div className="flex flex-wrap items-center gap-2"><Label>{t.basicAttributes}</Label><Badge variant="secondary">{completeAttributes.length}</Badge><Button type="button" size="sm" variant="outline" className="ml-auto gap-1.5" disabled={busy} onClick={() => setAttributes((current) => [...current, createAttribute()])}><Icon icon={Add01Icon} className="size-4"/>{t.addAttribute}</Button></div>
         <div className="space-y-3">
           {attributes.map((attribute, index) => {
             const hasAnyValue = Boolean(attribute.label.trim() || attribute.key.trim() || attribute.value.trim() || attribute.unit.trim())
@@ -790,7 +791,7 @@ function ProductProfileMaintenanceDialog({ open, root, locale, busy, busyAction,
             const valueInvalid = hasAnyValue && !attribute.value.trim()
             const keyDuplicated = Boolean(attribute.key.trim()) && normalizedKeys.filter((key) => key === attribute.key.trim().toLowerCase()).length > 1
             return <article key={attribute.id} className="min-w-0 overflow-hidden rounded-lg border bg-card">
-              <div className="flex min-h-10 items-center gap-2 border-b bg-muted/20 px-3"><strong className="text-xs">{t.attribute} {index + 1}</strong><Badge variant="outline" className="text-[10px]">{t.required}</Badge><div className="ml-auto"><IconAction label={`${t.delete} ${index + 1}`} disabled={busy || attributes.length === 1} onClick={() => setAttributes((current) => current.filter((item) => item.id !== attribute.id))}><Trash2 className="size-4"/></IconAction></div></div>
+              <div className="flex min-h-10 items-center gap-2 border-b bg-muted/20 px-3"><strong className="text-xs">{t.attribute} {index + 1}</strong><Badge variant="outline" className="text-[10px]">{t.required}</Badge><div className="ml-auto"><IconAction label={`${t.delete} ${index + 1}`} disabled={busy || attributes.length === 1} onClick={() => setAttributes((current) => current.filter((item) => item.id !== attribute.id))}><Icon icon={Delete02Icon} className="size-4"/></IconAction></div></div>
               <div className="grid min-w-0 grid-cols-1 gap-3 p-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,.9fr)_minmax(0,.9fr)_minmax(0,1.25fr)_minmax(88px,.55fr)]">
                 <div className="min-w-0 space-y-1.5"><Label htmlFor={`pbom-attribute-label-${attribute.id}`} className="text-xs">{t.attributeLabel} <span className="font-normal text-muted-foreground">· {t.optional}</span></Label><Input id={`pbom-attribute-label-${attribute.id}`} className="min-w-0" value={attribute.label} onChange={(event) => updateAttribute(attribute.id, 'label', event.target.value)} placeholder={t.attributeLabel} disabled={busy}/></div>
                 <div className="min-w-0 space-y-1.5"><Label htmlFor={`pbom-attribute-key-${attribute.id}`} className="text-xs">{t.attributeKey} <span className="text-destructive">*</span></Label><Input id={`pbom-attribute-key-${attribute.id}`} aria-invalid={keyInvalid || keyDuplicated} className="min-w-0 font-mono" value={attribute.key} onChange={(event) => updateAttribute(attribute.id, 'key', event.target.value)} placeholder={t.attributeKeyPlaceholder} disabled={busy}/></div>
@@ -811,7 +812,7 @@ function ProductProfileMaintenanceDialog({ open, root, locale, busy, busyAction,
       unit: attribute.unit.trim() || undefined,
       source: 'manual',
       status: 'confirmed'
-    })))}>{isSaving ? <RefreshCw className="size-4 animate-spin"/> : <PencilLine className="size-4"/>}{isSaving ? t.savingProfile : t.saveProfile}</Button></DialogFooter>
+    })))}>{isSaving ? <Icon icon={RefreshCwIcon} className="size-4 animate-spin"/> : <Icon icon={PencilLineIcon} className="size-4"/>}{isSaving ? t.savingProfile : t.saveProfile}</Button></DialogFooter>
   </DialogContent></Dialog>
 }
 
@@ -847,15 +848,15 @@ function ImportDialog({
   const warnings = arrayStrings(preview?.['warnings'])
   const rows = flattenPreviewTree(arrayObjects(preview?.['treePreview'])).slice(0, 50)
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="flex max-h-[88vh] max-w-5xl flex-col overflow-hidden"><DialogHeader><DialogTitle>{t.importTitle}</DialogTitle><DialogDescription>{t.importDescription}</DialogDescription></DialogHeader>
-    <div className="flex shrink-0 items-end gap-2"><div className="min-w-0 flex-1 space-y-2"><Label htmlFor="standard-pbom-workbook">{t.workbook}</Label><Input id="standard-pbom-workbook" type="file" accept=".xlsx,.xls" disabled={busy} onChange={(event) => onFileChange(event.target.files?.[0])}/></div><TextAction label={busyAction === 'preview_material_excel' ? t.previewing : t.previewImport} variant="outline" disabled={busy || !file} onClick={() => void onPreview()}>{busyAction === 'preview_material_excel' ? <RefreshCw className="size-4 animate-spin"/> : <FileSpreadsheet className="size-4"/>}{busyAction === 'preview_material_excel' ? t.previewing : t.previewImport}</TextAction></div>
-    {error && <div className="flex shrink-0 items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert"><AlertTriangle className="mt-0.5 size-4 shrink-0"/><span>{error}</span></div>}
+    <div className="flex shrink-0 items-end gap-2"><div className="min-w-0 flex-1 space-y-2"><Label htmlFor="standard-pbom-workbook">{t.workbook}</Label><Input id="standard-pbom-workbook" type="file" accept=".xlsx,.xls" disabled={busy} onChange={(event) => onFileChange(event.target.files?.[0])}/></div><TextAction label={busyAction === 'preview_material_excel' ? t.previewing : t.previewImport} variant="outline" disabled={busy || !file} onClick={() => void onPreview()}>{busyAction === 'preview_material_excel' ? <Icon icon={RefreshCwIcon} className="size-4 animate-spin"/> : <Icon icon={FileSpreadsheetIcon} className="size-4"/>}{busyAction === 'preview_material_excel' ? t.previewing : t.previewImport}</TextAction></div>
+    {error && <div className="flex shrink-0 items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert"><Icon icon={Alert02Icon} className="mt-0.5 size-4 shrink-0"/><span>{error}</span></div>}
     {preview && <div className="min-h-0 flex-1 space-y-3 overflow-auto rounded-md border p-3">
-      <div className="flex flex-wrap items-center gap-2"><strong className="text-sm">{t.previewSummary}</strong><Badge variant="secondary">{t.worksheet}: {stringValue(preview['worksheetName']) || '—'}</Badge><Badge variant="secondary">{t.rowCount}: {numberValue(preview['rowCount'])}</Badge><Badge variant="outline">{t.rootMaterial}: {[stringValue(root?.['itemNumber']), stringValue(root?.['name'])].filter(Boolean).join(' · ') || '—'}</Badge>{duplicate?.['exists'] === true && <Badge variant="destructive">{t.duplicateDetected} · {numberValue(duplicate['replacedItemCount'])}</Badge>}{preview['canCommit'] === true && <Badge className="gap-1"><CheckCircle2 className="size-3"/>{t.confirmImport}</Badge>}</div>
+      <div className="flex flex-wrap items-center gap-2"><strong className="text-sm">{t.previewSummary}</strong><Badge variant="secondary">{t.worksheet}: {stringValue(preview['worksheetName']) || '—'}</Badge><Badge variant="secondary">{t.rowCount}: {numberValue(preview['rowCount'])}</Badge><Badge variant="outline">{t.rootMaterial}: {[stringValue(root?.['itemNumber']), stringValue(root?.['name'])].filter(Boolean).join(' · ') || '—'}</Badge>{duplicate?.['exists'] === true && <Badge variant="destructive">{t.duplicateDetected} · {numberValue(duplicate['replacedItemCount'])}</Badge>}{preview['canCommit'] === true && <Badge className="gap-1"><Icon icon={CheckmarkCircle02Icon} className="size-3"/>{t.confirmImport}</Badge>}</div>
       {errors.length > 0 && <div className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-sm text-destructive"><strong>{t.errors}</strong><ul className="mt-1 list-disc pl-5">{errors.map((message, index) => <li key={`${message}:${index}`}>{message}</li>)}</ul></div>}
       {warnings.length > 0 && <div className="rounded-md border border-warning/40 bg-warning/10 p-2 text-sm"><strong>{t.warnings}</strong><ul className="mt-1 list-disc pl-5">{warnings.map((message, index) => <li key={`${message}:${index}`}>{message}</li>)}</ul></div>}
       <div><div className="mb-2 text-sm font-medium">{t.treePreview}</div><div className="max-h-80 overflow-auto rounded-md border"><Table variant="sm"><TableHeader className="sticky top-0 z-10 bg-background"><TableRow><TableHead className="whitespace-nowrap">{t.level}</TableHead><TableHead className="whitespace-nowrap">{t.itemNo}</TableHead><TableHead className="whitespace-nowrap">{t.name}</TableHead><TableHead className="whitespace-nowrap">{t.quantity}</TableHead><TableHead className="whitespace-nowrap">{t.unit}</TableHead><TableHead className="whitespace-nowrap">{t.version}</TableHead></TableRow></TableHeader><TableBody>{rows.map((item, index) => { const description = stringValue(item['chineseDescription']) || stringValue(item['name']) || '—'; return <TableRow key={`${numberValue(item['rowIndex'])}:${index}`}><TableCell className="whitespace-nowrap tabular-nums">{numberValue(item['structureLevel'])}</TableCell><TableCell className="whitespace-nowrap font-mono"><span style={{ paddingLeft: `${Math.max(0, numberValue(item['structureLevel']) - 1) * 12}px` }}>{stringValue(item['itemNumber']) || '—'}</span></TableCell><TableCell className="max-w-96 whitespace-nowrap"><Tooltip><TooltipTrigger asChild><span className="block truncate">{description}</span></TooltipTrigger><TooltipContent className="max-w-md">{description}</TooltipContent></Tooltip></TableCell><TableCell className="whitespace-nowrap">{stringValue(item['quantity']) || '—'}</TableCell><TableCell className="whitespace-nowrap">{stringValue(item['unit']) || '—'}</TableCell><TableCell className="whitespace-nowrap">{stringValue(item['version']) || '—'}</TableCell></TableRow> })}</TableBody></Table></div></div>
     </div>}
-    <DialogFooter className="shrink-0"><TextAction label={t.cancel} variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>{t.cancel}</TextAction><TextAction label={busyAction === 'commit_material_excel' ? t.importing : t.confirmImport} disabled={busy || !file || preview?.['canCommit'] !== true} onClick={() => void onImport()}>{busyAction === 'commit_material_excel' ? <RefreshCw className="size-4 animate-spin"/> : <Upload className="size-4"/>}{busyAction === 'commit_material_excel' ? t.importing : t.confirmImport}</TextAction></DialogFooter>
+    <DialogFooter className="shrink-0"><TextAction label={t.cancel} variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>{t.cancel}</TextAction><TextAction label={busyAction === 'commit_material_excel' ? t.importing : t.confirmImport} disabled={busy || !file || preview?.['canCommit'] !== true} onClick={() => void onImport()}>{busyAction === 'commit_material_excel' ? <Icon icon={RefreshCwIcon} className="size-4 animate-spin"/> : <Icon icon={Upload01Icon} className="size-4"/>}{busyAction === 'commit_material_excel' ? t.importing : t.confirmImport}</TextAction></DialogFooter>
   </DialogContent></Dialog>
 }
 

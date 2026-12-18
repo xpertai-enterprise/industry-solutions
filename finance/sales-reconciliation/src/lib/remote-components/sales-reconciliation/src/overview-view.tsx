@@ -1,13 +1,13 @@
 import * as React from 'react'
 import {
-  AlertTriangle,
-  ArrowRight,
-  CheckCircle2,
-  FileSpreadsheet,
-  ShieldCheck,
-  TrendingUp
-} from 'lucide-react'
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@xpert-ai/shadcn-ui'
+  Alert02Icon,
+  ArrowRight02Icon,
+  CheckmarkCircle02Icon,
+  FileSpreadsheetIcon,
+  ShieldCheckIcon,
+  TrendingUpIcon
+} from '@hugeicons/core-free-icons'
+import { Icon, Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@xpert-ai/shadcn-ui'
 import { booleanValue, numberValue, stringValue } from './bridge'
 import type { Batch, ExecutionReference, ExceptionCase, JsonObject, Locale, Run, Totals } from './types'
 import { ExecutionDot, ExecutionList } from './execution-records'
@@ -40,10 +40,10 @@ export function OverviewView(props: {
   return (
     <div className="sr-stack sr-overview">
       <section className="sr-kpi-grid" aria-label={zh ? '对账指标' : 'Reconciliation KPIs'}>
-        <Kpi icon={<FileSpreadsheet />} label={zh ? 'SAP 含税销售额' : 'SAP gross sales'} value={money(props.totals.sapGross, props.locale)} hint={`${props.totals.invoiceCount} ${zh ? '张发票' : 'invoices'}`} />
-        <Kpi icon={<ShieldCheck />} label={zh ? '金税含税销售额' : 'Golden Tax gross sales'} value={money(props.totals.goldenGross, props.locale)} hint={goldenRowCount ? `${goldenRowCount} ${zh ? '行明细' : 'rows'}` : (zh ? '已导入金税明细' : 'Golden Tax imported')} />
-        <Kpi icon={<AlertTriangle />} tone={Math.abs(props.totals.differenceGross) > 0.01 ? 'danger' : 'success'} label={zh ? '待核差异' : 'Unreconciled difference'} value={money(props.totals.differenceGross, props.locale)} hint={zh ? `${props.totals.exceptionCount} 项待处理 · ${props.totals.blockingCount} 项阻断` : `${props.totals.exceptionCount} open · ${props.totals.blockingCount} blocking`} />
-        <Kpi icon={<TrendingUp />} tone="success" label={zh ? '自动匹配率' : 'Automatic match rate'} value={`${completion}%`} hint={`${props.totals.matchedCount} / ${props.totals.invoiceCount} ${zh ? '张' : 'invoices'}`} />
+        <Kpi icon={<Icon icon={FileSpreadsheetIcon} />} label={zh ? 'SAP 含税销售额' : 'SAP gross sales'} value={money(props.totals.sapGross, props.locale)} hint={`${props.totals.invoiceCount} ${zh ? '张发票' : 'invoices'}`} />
+        <Kpi icon={<Icon icon={ShieldCheckIcon} />} label={zh ? '金税含税销售额' : 'Golden Tax gross sales'} value={money(props.totals.goldenGross, props.locale)} hint={goldenRowCount ? `${goldenRowCount} ${zh ? '行明细' : 'rows'}` : (zh ? '已导入金税明细' : 'Golden Tax imported')} />
+        <Kpi icon={<Icon icon={Alert02Icon} />} tone={Math.abs(props.totals.differenceGross) > 0.01 ? 'danger' : 'success'} label={zh ? '待核差异' : 'Unreconciled difference'} value={money(props.totals.differenceGross, props.locale)} hint={zh ? `${props.totals.exceptionCount} 项待处理 · ${props.totals.blockingCount} 项阻断` : `${props.totals.exceptionCount} open · ${props.totals.blockingCount} blocking`} />
+        <Kpi icon={<Icon icon={TrendingUpIcon} />} tone="success" label={zh ? '自动匹配率' : 'Automatic match rate'} value={`${completion}%`} hint={`${props.totals.matchedCount} / ${props.totals.invoiceCount} ${zh ? '张' : 'invoices'}`} />
       </section>
 
       <section className="sr-overview-grid" aria-label={zh ? '月结总览' : 'Period close overview'}>
@@ -84,7 +84,7 @@ export function OverviewView(props: {
               <button key={item.id} className="sr-exception-row" onClick={() => props.onOpenException(item.id)}>
                 <SeverityBadge severity={item.severity} locale={props.locale} />
                 <span><strong>{item.title}</strong><small>{item.reason}</small></span>
-                <ArrowRight />
+                <Icon icon={ArrowRight02Icon} />
               </button>
             )) : <div className="sr-quiet">{zh ? '暂无待处理异常' : 'No open exceptions'}</div>}
           </CardContent>
@@ -107,7 +107,7 @@ export function OverviewView(props: {
               const ready = booleanValue(readiness['ready'])
               return (
                 <div key={key} className="sr-source-item">
-                  <span className={ready ? 'sr-source-icon ready' : 'sr-source-icon'}>{ready ? <CheckCircle2 /> : <FileSpreadsheet />}</span>
+                  <span className={ready ? 'sr-source-icon ready' : 'sr-source-icon'}>{ready ? <Icon icon={CheckmarkCircle02Icon} /> : <Icon icon={FileSpreadsheetIcon} />}</span>
                   <div>
                     <strong>{zh ? zhName : en}</strong>
                     <small>{stringValue(readiness['fileName']) || (ready ? (zh ? '已就绪' : 'Ready') : (zh ? '待导入' : 'Not imported'))}</small>

@@ -1,5 +1,5 @@
-import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Separator } from '@xpert-ai/plugin-shadcn-ui'
-import { ArrowDownRight, Bot, LoaderCircle, Sparkles } from 'lucide-react'
+import { ArrowDownRight01Icon, BotIcon, Loading02Icon, SparklesIcon } from '@hugeicons/core-free-icons'
+import { Icon, Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Separator } from '@xpert-ai/plugin-shadcn-ui'
 import type { I18n, MessageKey } from '../i18n'
 import type { FlowNode } from '../model'
 import { isImplementedWorkspace } from '../features/WorkspaceRouter'
@@ -62,13 +62,13 @@ export function NodeDetailDialog({ node, i18n, runningAgent, canRunNodeAgent, av
         </div>
         <Separator />
         <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-muted-foreground">
-          <div className="flex gap-2"><Bot className="mt-0.5 size-4 shrink-0 text-primary" /><span>{node.executionMode === 'system' ? i18n.t('dialog.systemBoundary') : <>{i18n.t('dialog.agentBoundary')} {node.fallbackPolicy === 'human' ? i18n.t('dialog.humanFallback') : ''}</>}</span></div>
+          <div className="flex gap-2"><Icon icon={BotIcon} className="mt-0.5 size-4 shrink-0 text-primary" /><span>{node.executionMode === 'system' ? i18n.t('dialog.systemBoundary') : <>{i18n.t('dialog.agentBoundary')} {node.fallbackPolicy === 'human' ? i18n.t('dialog.humanFallback') : ''}</>}</span></div>
         </div>
       </div>
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>{i18n.t('actions.close')}</Button>
-        {node.executable && node.executionMode === 'agent_assisted' && <Button variant="secondary" disabled={!canRunAgent || runningAgent} title={!canRunNodeAgent ? i18n.t('actions.notAvailable') : undefined} onClick={() => onRunAgent(node)} data-testid="run-flow-node-agent">{runningAgent ? <LoaderCircle className="size-4 animate-spin" /> : <Sparkles className="size-4" />}{runningAgent ? i18n.t('actions.runningNodeAgent') : i18n.t('actions.runNodeAgent')}</Button>}
-        {node.kind === 'task' && <Button disabled={!available} title={!hasWorkspaceFeature ? i18n.t('actions.notAvailable') : undefined} onClick={() => externallyImplemented ? onOpenExternal(node.workspaceKey) : implemented && onOpenWorkspace(node.workspaceKey)}>{available ? i18n.t('actions.openStep') : hasWorkspaceFeature ? i18n.t('dialog.futurePhase') : i18n.t('actions.notAvailable')}<ArrowDownRight className="size-4" /></Button>}
+        {node.executable && node.executionMode === 'agent_assisted' && <Button variant="secondary" disabled={!canRunAgent || runningAgent} title={!canRunNodeAgent ? i18n.t('actions.notAvailable') : undefined} onClick={() => onRunAgent(node)} data-testid="run-flow-node-agent">{runningAgent ? <Icon icon={Loading02Icon} className="size-4 animate-spin" /> : <Icon icon={SparklesIcon} className="size-4" />}{runningAgent ? i18n.t('actions.runningNodeAgent') : i18n.t('actions.runNodeAgent')}</Button>}
+        {node.kind === 'task' && <Button disabled={!available} title={!hasWorkspaceFeature ? i18n.t('actions.notAvailable') : undefined} onClick={() => externallyImplemented ? onOpenExternal(node.workspaceKey) : implemented && onOpenWorkspace(node.workspaceKey)}>{available ? i18n.t('actions.openStep') : hasWorkspaceFeature ? i18n.t('dialog.futurePhase') : i18n.t('actions.notAvailable')}<Icon icon={ArrowDownRight01Icon} className="size-4" /></Button>}
       </DialogFooter>
     </DialogContent>
   </Dialog>

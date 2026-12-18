@@ -1,0 +1,16 @@
+@import '@xpert-ai/shadcn-ui/styles.css';
+@source '../**/*.tsx';
+
+html, body, #root { height: 100%; min-width: 0; margin: 0; }
+body { background: var(--background); color: var(--foreground); font: 14px/1.5 var(--xui-font-family, system-ui, sans-serif); }
+:root { --studio-info: var(--primary); --studio-success: #138464; --studio-danger: var(--destructive); --studio-warning: #ac650a; }
+.studio-status[data-tone="success"] { color: var(--studio-success); }
+.studio-status[data-tone="warning"] { color: var(--studio-warning); }
+.studio-status[data-tone="danger"] { color: var(--studio-danger); }
+.document-center-shell { height: 100%; min-height: 0; overflow: hidden; }
+.document-center-grid, .quotation-workbook-canvas { flex: 1; min-height: 0; width: 100%; height: 100%; }
+.bom-cascade-columns { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+.bom-cascade-columns section { padding: .75rem; }
+.bom-cascade-options { display: grid; max-height: 18rem; overflow-y: auto; }
+.bom-cascade-options button { padding: .5rem; text-align: left; }
+.bom-cascade-options button:is(:hover,[aria-selected=true]) { background: var(--accent); }

@@ -1,14 +1,24 @@
 import * as React from 'react'
 import {
+  Cancel01Icon,
+  ExternalLinkIcon,
+  FileTextIcon,
+  InfoIcon,
+  ListFilterIcon,
+  LockKeyholeIcon,
+  MoreHorizontalIcon,
+  RotateCcwIcon,
+  ShieldAlertIcon,
+  SparklesIcon
+} from '@hugeicons/core-free-icons'
+import {
+  Icon,
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
   AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger, Badge, Button, Dialog, DialogContent, DropdownMenu,
   DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, HoverCard, HoverCardContent, HoverCardTrigger,
   DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Textarea, Tooltip, TooltipContent,
   TooltipProvider, TooltipTrigger, cn
 } from '@xpert-ai/plugin-shadcn-ui'
-import {
-  ExternalLink, FileText, Info, ListFilter, LockKeyhole, MoreHorizontal, RotateCcw, ShieldAlert, Sparkles, X
-} from 'lucide-react'
 import { numberValue, objectArray, objectValue, remoteBridge, stringValue, type JsonObject, type JsonValue } from '../../bridge'
 import type { MessageKey } from '../../i18n'
 import { StepWorkspaceShell } from '../../step-shell/StepWorkspaceShell'
@@ -317,13 +327,13 @@ export function RequirementBaselineWorkspace(props: StepWorkspaceProps) {
     overview={overview} i18n={i18n} refreshing={requirements.loading} onBack={props.onBack} onRefresh={() => void refresh()}
     actions={<>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild><Button type="button" size="icon-sm" variant="outline" aria-label={i18n.t('baseline.moreActions')}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
+        <DropdownMenuTrigger asChild><Button type="button" size="icon-sm" variant="outline" aria-label={i18n.t('baseline.moreActions')}><Icon icon={MoreHorizontalIcon} className="size-4" /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => setSourcesOpen(true)}><FileText className="size-4" />{i18n.t('baseline.caseDocuments')}</DropdownMenuItem>
-          {!baselineId ? <><DropdownMenuSeparator /><DropdownMenuItem disabled={busy !== ''} onSelect={() => void startBaseline()}><ListFilter className="size-4" />{i18n.t('baseline.create')}</DropdownMenuItem></> : null}
+          <DropdownMenuItem onSelect={() => setSourcesOpen(true)}><Icon icon={FileTextIcon} className="size-4" />{i18n.t('baseline.caseDocuments')}</DropdownMenuItem>
+          {!baselineId ? <><DropdownMenuSeparator /><DropdownMenuItem disabled={busy !== ''} onSelect={() => void startBaseline()}><Icon icon={ListFilterIcon} className="size-4" />{i18n.t('baseline.create')}</DropdownMenuItem></> : null}
         </DropdownMenuContent>
       </DropdownMenu>
-      <AlertDialog><AlertDialogTrigger asChild><Button size="sm" disabled={!canLock || busy !== ''}><LockKeyhole className="size-4" />{i18n.t('baseline.lock')}</Button></AlertDialogTrigger><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{i18n.t('baseline.lockTitle')}</AlertDialogTitle><AlertDialogDescription>{i18n.t('baseline.lockDescription')}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>{i18n.t('actions.cancel')}</AlertDialogCancel><AlertDialogAction onClick={() => void lockBaseline()}>{i18n.t('baseline.lock')}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+      <AlertDialog><AlertDialogTrigger asChild><Button size="sm" disabled={!canLock || busy !== ''}><Icon icon={LockKeyholeIcon} className="size-4" />{i18n.t('baseline.lock')}</Button></AlertDialogTrigger><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{i18n.t('baseline.lockTitle')}</AlertDialogTitle><AlertDialogDescription>{i18n.t('baseline.lockDescription')}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>{i18n.t('actions.cancel')}</AlertDialogCancel><AlertDialogAction onClick={() => void lockBaseline()}>{i18n.t('baseline.lock')}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
     </>}
   >
     {actionError && <section
@@ -331,13 +341,13 @@ export function RequirementBaselineWorkspace(props: StepWorkspaceProps) {
       role="alert"
       data-testid="requirement-action-error"
     >
-      <ShieldAlert className="mt-0.5 size-5 shrink-0" />
+      <Icon icon={ShieldAlertIcon} className="mt-0.5 size-5 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold">{i18n.t('workspace.actionFailed')}</p>
         <p className="mt-1 break-words text-sm text-foreground">{actionError}</p>
       </div>
       <Button type="button" size="icon" variant="ghost" className="size-8 shrink-0" aria-label={i18n.t('actions.close')} onClick={() => setActionError('')}>
-        <X className="size-4" />
+        <Icon icon={Cancel01Icon} className="size-4" />
       </Button>
     </section>}
 
@@ -378,7 +388,7 @@ export function RequirementBaselineWorkspace(props: StepWorkspaceProps) {
     />
 
     <Dialog open={editOpen} onOpenChange={setEditOpen}><DialogContent><DialogHeader><DialogTitle>{i18n.t('baseline.editValueTitle')}</DialogTitle><DialogDescription>{i18n.t('baseline.editValueDescription', { field: stringValue(detail?.['requirementKey']) })}</DialogDescription></DialogHeader><div className="space-y-3 py-1"><label className="space-y-1 text-sm"><span>{i18n.t('baseline.normalizedValue')}</span><Input value={normalized} onChange={(event) => setNormalized(event.target.value)} /></label><label className="space-y-1 text-sm"><span>{i18n.t('baseline.editComment')}</span><Textarea value={editComment} onChange={(event) => setEditComment(event.target.value)} placeholder={i18n.t('baseline.editCommentPlaceholder')} /></label></div><DialogFooter><Button variant="outline" onClick={() => setEditOpen(false)}>{i18n.t('actions.cancel')}</Button><Button disabled={busy !== '' || !normalized.trim()} onClick={() => void updateRequirementValue()}>{i18n.t('baseline.saveValue')}</Button></DialogFooter></DialogContent></Dialog>
-    <Dialog open={supplementOpen} onOpenChange={setSupplementOpen}><DialogContent><DialogHeader><DialogTitle>{i18n.t('baseline.targetedSupplementTitle')}</DialogTitle><DialogDescription>{i18n.t('baseline.targetedSupplementDescription')}</DialogDescription></DialogHeader><div className="space-y-4 py-1"><div className="rounded-lg border bg-muted/20 p-3"><p className="text-sm font-medium">{i18n.t('baseline.supplementTargetsSummary', { count: supplementTargets.length })}</p>{supplementTargets.length > 0 && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground" title={supplementTargets.join(', ')}>{supplementTargets.join(', ')}</p>}</div><label className="space-y-1.5 text-sm"><span>{i18n.t('baseline.supplementGuidance')}</span><Textarea rows={4} maxLength={2000} value={supplementGuidance} onChange={(event) => setSupplementGuidance(event.target.value)} placeholder={i18n.t('baseline.supplementGuidancePlaceholder')} /></label></div><DialogFooter><Button variant="outline" onClick={() => setSupplementOpen(false)}>{i18n.t('actions.cancel')}</Button><Button disabled={busy !== ''} onClick={() => void submitSupplement()}><Sparkles className="size-4" />{i18n.t('baseline.sendToAgent')}</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={supplementOpen} onOpenChange={setSupplementOpen}><DialogContent><DialogHeader><DialogTitle>{i18n.t('baseline.targetedSupplementTitle')}</DialogTitle><DialogDescription>{i18n.t('baseline.targetedSupplementDescription')}</DialogDescription></DialogHeader><div className="space-y-4 py-1"><div className="rounded-lg border bg-muted/20 p-3"><p className="text-sm font-medium">{i18n.t('baseline.supplementTargetsSummary', { count: supplementTargets.length })}</p>{supplementTargets.length > 0 && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground" title={supplementTargets.join(', ')}>{supplementTargets.join(', ')}</p>}</div><label className="space-y-1.5 text-sm"><span>{i18n.t('baseline.supplementGuidance')}</span><Textarea rows={4} maxLength={2000} value={supplementGuidance} onChange={(event) => setSupplementGuidance(event.target.value)} placeholder={i18n.t('baseline.supplementGuidancePlaceholder')} /></label></div><DialogFooter><Button variant="outline" onClick={() => setSupplementOpen(false)}>{i18n.t('actions.cancel')}</Button><Button disabled={busy !== ''} onClick={() => void submitSupplement()}><Icon icon={SparklesIcon} className="size-4" />{i18n.t('baseline.sendToAgent')}</Button></DialogFooter></DialogContent></Dialog>
   </StepWorkspaceShell>
 }
 
@@ -422,7 +432,7 @@ function BaselineContextStrip({
   const executionStatus = agentStatusLabel(stringValue(latestExecution?.['status']), i18n.t)
   return <section className="grid sm:grid-cols-3" data-testid="baseline-context-strip">
     <div className="flex min-h-20 min-w-0 items-center gap-3 border-b px-4 py-3 sm:border-b-0 sm:border-r">
-      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-blue-500/10 text-blue-700"><FileText className="size-4" /></span>
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-blue-500/10 text-blue-700"><Icon icon={FileTextIcon} className="size-4" /></span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold">{i18n.t('baseline.guideSources')}</p>
         <button type="button" className="mt-0.5 truncate text-left text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={onOpenSources} data-testid="requirement-case-documents-open">
@@ -431,7 +441,7 @@ function BaselineContextStrip({
       </div>
     </div>
     <div className="flex min-h-20 min-w-0 items-center gap-3 border-b px-4 py-3 sm:border-b-0 sm:border-r">
-      <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg', agentActive ? 'bg-amber-500/10 text-amber-700' : 'bg-emerald-500/10 text-emerald-700')}><Sparkles className={cn('size-4', agentActive && 'animate-pulse')} /></span>
+      <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg', agentActive ? 'bg-amber-500/10 text-amber-700' : 'bg-emerald-500/10 text-emerald-700')}><Icon icon={SparklesIcon} className={cn('size-4', agentActive && 'animate-pulse')} /></span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1">
           <p className="truncate text-sm font-semibold">{i18n.t('baseline.extractionProcess')}</p>
@@ -441,17 +451,17 @@ function BaselineContextStrip({
           {agentActive ? i18n.t('baseline.contextLatestRunning') : total ? i18n.t('baseline.contextLatestCompleted', { count: total }) : executionStatus}
         </p>
       </div>
-      {!baselineId ? <Button type="button" size="sm" variant="outline" disabled={busy !== ''} onClick={onStartBaseline}><ListFilter className="size-3.5" />{i18n.t('baseline.create')}</Button>
+      {!baselineId ? <Button type="button" size="sm" variant="outline" disabled={busy !== ''} onClick={onStartBaseline}><Icon icon={ListFilterIcon} className="size-3.5" />{i18n.t('baseline.create')}</Button>
         : agentActive && restartRunId ? <AlertDialog>
-          <AlertDialogTrigger asChild><Button type="button" size="sm" variant="outline" disabled={busy !== ''}><RotateCcw className="size-3.5" />{i18n.t('baseline.restartAgent')}</Button></AlertDialogTrigger>
+          <AlertDialogTrigger asChild><Button type="button" size="sm" variant="outline" disabled={busy !== ''}><Icon icon={RotateCcwIcon} className="size-3.5" />{i18n.t('baseline.restartAgent')}</Button></AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader><AlertDialogTitle>{i18n.t('baseline.restartAgentTitle')}</AlertDialogTitle><AlertDialogDescription>{i18n.t('baseline.restartAgentDescription')}</AlertDialogDescription></AlertDialogHeader>
             <AlertDialogFooter><AlertDialogCancel>{i18n.t('actions.cancel')}</AlertDialogCancel><AlertDialogAction onClick={onRestartExtraction}>{i18n.t('baseline.confirmRestartAgent')}</AlertDialogAction></AlertDialogFooter>
           </AlertDialogContent>
-        </AlertDialog> : <Button type="button" size="sm" variant="outline" disabled={busy !== '' || locked || sourceCount === 0} onClick={onRunExtraction}><Sparkles className="size-3.5" />{busy === 'run_inquiry_agent' ? i18n.t('workspace.processing') : canContinueExtraction ? i18n.t('baseline.reextract') : i18n.t('baseline.runAgent')}</Button>}
+        </AlertDialog> : <Button type="button" size="sm" variant="outline" disabled={busy !== '' || locked || sourceCount === 0} onClick={onRunExtraction}><Icon icon={SparklesIcon} className="size-3.5" />{busy === 'run_inquiry_agent' ? i18n.t('workspace.processing') : canContinueExtraction ? i18n.t('baseline.reextract') : i18n.t('baseline.runAgent')}</Button>}
     </div>
     <div className="flex min-h-20 min-w-0 items-center gap-3 px-4 py-3">
-      <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg', locked ? 'bg-emerald-500/10 text-emerald-700' : 'bg-muted text-muted-foreground')}><LockKeyhole className="size-4" /></span>
+      <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg', locked ? 'bg-emerald-500/10 text-emerald-700' : 'bg-muted text-muted-foreground')}><Icon icon={LockKeyholeIcon} className="size-4" /></span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold">{i18n.t('baseline.baselineState')}</p>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">{locked ? i18n.t('baseline.lockedStatus') : i18n.t('baseline.unlockedStatus')}</p>
@@ -472,7 +482,7 @@ function ExtractionDetailsHoverCard({ i18n, extraction, executions, onOpenExecut
   const coverage = Math.max(0, Math.min(1, numberValue(diagnostics?.['fieldCoverage'])))
   const status = stringValue(run?.['status'])
   return <HoverCard openDelay={140} closeDelay={120}>
-    <HoverCardTrigger asChild><Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" aria-label={i18n.t('baseline.moreInformation')} data-testid="requirement-extraction-more-information"><Info className="size-3.5" />{i18n.t('baseline.moreInformation')}</Button></HoverCardTrigger>
+    <HoverCardTrigger asChild><Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" aria-label={i18n.t('baseline.moreInformation')} data-testid="requirement-extraction-more-information"><Icon icon={InfoIcon} className="size-3.5" />{i18n.t('baseline.moreInformation')}</Button></HoverCardTrigger>
     <HoverCardContent align="start" className="w-[380px] space-y-3 p-4" data-testid="requirement-extraction-details">
       <div className="flex items-center justify-between gap-3">
         <div><p className="text-sm font-semibold">{i18n.t('baseline.contractTitle')}</p><p className="mt-1 text-xs text-muted-foreground">{i18n.t('baseline.contractDescription')}</p></div>
@@ -513,14 +523,14 @@ function CaseSourceDocumentsDialog({ i18n, open, onOpenChange, sources, total, l
         {sources.map((source) => {
           const status = stringValue(source['platformStatus']) || stringValue(source['status'])
           return <div key={stringValue(source['id'])} className="flex items-center gap-3 border-b p-3 last:border-b-0">
-            <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"><FileText className="size-4" /></span>
+            <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"><Icon icon={FileTextIcon} className="size-4" /></span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium" title={stringValue(source['name'])}>{stringValue(source['name']) || i18n.t('baseline.drawerUnknownSource')}</p>
               <p className="mt-0.5 truncate text-xs text-muted-foreground">{sourceTypeLabel(stringValue(source['sourceType']), i18n)} · {stringValue(source['knowledgeDocumentId']) || stringValue(source['id'])}</p>
             </div>
             <StatusBadge {...documentStatusPresentation(status, i18n)} />
             <Button type="button" size="sm" variant="outline" className="shrink-0" onClick={() => onOpenDocument(source)}>
-              <ExternalLink className="size-3.5" />{i18n.t('baseline.openKnowledgeDocument')}
+              <Icon icon={ExternalLinkIcon} className="size-3.5" />{i18n.t('baseline.openKnowledgeDocument')}
             </Button>
           </div>
         })}

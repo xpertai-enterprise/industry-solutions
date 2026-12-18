@@ -12,10 +12,10 @@
     "baseUrl": ".",
     "paths": {
       "@xpert-ai/shadcn-ui": [
-        "../../../packages/shadcn-ui/dist/index.d.ts"
+        "../../packages/shadcn-ui/dist/index.d.ts"
       ],
       "@xpert-ai/shadcn-ui/theme": [
-        "../../../packages/shadcn-ui/dist/theme.d.ts"
+        "../../packages/shadcn-ui/dist/theme.d.ts"
       ]
     }
   },

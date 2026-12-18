@@ -1,0 +1,26 @@
+.flow-scroll { overflow: auto; cursor: grab; max-height: 75dvh; }
+.flow-scroll.is-dragging { cursor: grabbing; user-select: none; }
+.flow-grid {
+  --role-width: 186px; --stage-width: 264px; --logic-width: 180px; --terminal-width: 130px;
+  position: relative; display: grid; width: max-content; min-width: 100%; isolation: isolate;
+}
+.flow-connections { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.flow-connection path { fill: none; stroke: var(--muted-foreground); stroke-width: 1.5; }
+.flow-connection-label rect { fill: var(--card); }
+.flow-connection-label text { fill: var(--foreground); font-size: 11px; text-anchor: middle; }
+.stage-cell, .stage-corner, .lane-label, .lane-cell { padding: 12px; border: 1px solid var(--border); border-width: 0 1px 1px 0; }
+.stage-cell, .stage-corner, .lane-label-main, .lane-title-row, .node-card-body, .lane-agent-executions { display: flex; align-items: center; gap: 8px; }
+.stage-cell, .stage-corner { background: var(--muted); position: sticky; top: 0; z-index: 3; font-weight: 600; }
+.lane-label, .stage-corner { position: sticky; left: 0; background: var(--card); z-index: 4; }
+.stage-corner { z-index: 5; }
+.lane-label { display: grid; align-content: center; gap: 6px; }
+.lane-select-target { position: absolute; inset: 0; cursor: pointer; width: 100%; }
+.lane-agent-executions { position: relative; flex-wrap: wrap; }
+.lane-cell { min-height: calc(132px * var(--flow-zoom)); display: grid; place-items: center; min-width: 0; }
+.lane-cell-selected, .lane-label-selected { background: var(--accent); }
+.node-card, .router-node, .terminal-node { z-index: 2; position: relative; max-width: 100%; font-size: 13px; }
+.node-card { border: 1px solid var(--border); border-radius: 10px; padding: 12px; width: 86%; background: var(--card); }
+.node-active, .node-done { border-color: var(--primary); }
+.node-blocked { border-color: var(--destructive); }
+.node-locked { color: var(--muted-foreground); }
+.router-anchor, .terminal-anchor { margin: auto; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); }

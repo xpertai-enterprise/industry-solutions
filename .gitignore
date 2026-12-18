@@ -9,3 +9,19 @@ test-results/
 artifacts
 .docs
 cases
+
+# Generated workbench bundles (several other apps maintain app.js as source).
+/finance/sales-reconciliation/src/lib/remote-components/*/app.js
+/finance/sales-reconciliation/src/lib/remote-components/*/app.css
+/manufacturing/bom/src/lib/remote-components/*/app.js
+/manufacturing/bom/src/lib/remote-components/*/app.css
+/manufacturing/factory-operations/src/lib/remote-components/*/app.js
+/manufacturing/factory-operations/src/lib/remote-components/*/app.css
+/manufacturing/material-identity-governance/src/lib/remote-components/*/app.js
+/manufacturing/material-identity-governance/src/lib/remote-components/*/app.css
+/manufacturing/valve-business-workbench/src/lib/remote-components/*/app.js
+/manufacturing/valve-business-workbench/src/lib/remote-components/*/app.css
+/sales/crm/src/lib/remote-components/*/app.js
+/sales/crm/src/lib/remote-components/*/app.css
+/manufacturing/bom/docs/material-ontology/generated/
+/manufacturing/bom/docs/quick-quotation/ontology/

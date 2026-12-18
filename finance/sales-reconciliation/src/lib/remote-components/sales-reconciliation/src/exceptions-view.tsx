@@ -1,6 +1,7 @@
 import * as React from 'react'
-import { Bot, Search, ShieldCheck } from 'lucide-react'
+import { BotIcon, Search01Icon, ShieldCheckIcon } from '@hugeicons/core-free-icons'
 import {
+  Icon,
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -75,7 +76,7 @@ export function ExceptionsView(props: {
       <Card className="sr-exception-list">
         <CardContent>
           <div className="sr-filter-row">
-            <div className="sr-search"><Search /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={zh ? '搜索异常' : 'Search cases'} /></div>
+            <div className="sr-search"><Icon icon={Search01Icon} /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={zh ? '搜索异常' : 'Search cases'} /></div>
             <Select value={severity} onValueChange={setSeverity}><SelectTrigger size="sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">{zh ? '全部风险' : 'All severity'}</SelectItem><SelectItem value="high">{zh ? '高风险' : 'High'}</SelectItem><SelectItem value="medium">{zh ? '中风险' : 'Medium'}</SelectItem><SelectItem value="low">{zh ? '低风险' : 'Low'}</SelectItem></SelectContent></Select>
             <Select value={status} onValueChange={setStatus}><SelectTrigger size="sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">{zh ? '全部状态' : 'All status'}</SelectItem><SelectItem value="open">{zh ? '待处理' : 'Open'}</SelectItem><SelectItem value="resolved">{zh ? '已解决' : 'Resolved'}</SelectItem></SelectContent></Select>
           </div>
@@ -109,7 +110,7 @@ export function ExceptionsView(props: {
                 </dl>
               </section>
               <section className="sr-ai-suggestion">
-                <Bot />
+                <Icon icon={BotIcon} />
                 <div><strong>{zh ? 'AI 处理建议' : 'AI suggestion'}</strong><p>{selected.aiSuggestion}</p></div>
               </section>
               <section className="sr-review-form">
@@ -127,7 +128,7 @@ export function ExceptionsView(props: {
                 <Input value={ownerId} onChange={(event) => setOwnerId(event.target.value)} disabled={selected.status === 'resolved'} placeholder={zh ? '可选，默认当前用户' : 'Optional; defaults to current user'} />
                 <Label>{zh ? '复核备注' : 'Review note'}</Label>
                 <Textarea value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} disabled={selected.status === 'resolved'} placeholder={zh ? '填写证据结论与处理依据' : 'Evidence-backed rationale'} />
-                {selected.status !== 'resolved' && <Button size="sm" disabled={!reviewNote.trim() || props.busy} onClick={() => setConfirmOpen(true)}><ShieldCheck />{zh ? '提交复核' : 'Submit review'}</Button>}
+                {selected.status !== 'resolved' && <Button size="sm" disabled={!reviewNote.trim() || props.busy} onClick={() => setConfirmOpen(true)}><Icon icon={ShieldCheckIcon} />{zh ? '提交复核' : 'Submit review'}</Button>}
               </section>
               <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
                 <AlertDialogContent>

@@ -1,5 +1,7 @@
 import * as React from 'react'
+import { Cancel01Icon, Delete02Icon, HelpCircleIcon, Settings02Icon } from '@hugeicons/core-free-icons'
 import {
+  Icon,
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -22,7 +24,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@xpert-ai/plugin-shadcn-ui'
-import { CircleHelp, Settings2, Trash2, X } from 'lucide-react'
 import { objectArray, objectValue, stringValue, type JsonObject } from '../../bom-lifecycle-flow/src/bridge'
 import { requirementCategoryLabel } from '../../../domain/super-bom-labels'
 import { superBomModelSchema } from '../../../domain/super-bom-model'
@@ -144,7 +145,7 @@ export function FeatureInspector({
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">{fresh ? t('addFeature') : stringValue(definition['name'])}</h2>
           <Button variant="ghost" size="icon-sm" aria-label={t('close')} onClick={onClose}>
-            <X size={18} />
+            <Icon icon={Cancel01Icon} size={18} />
           </Button>
         </div>
         <p className="mt-2 text-sm text-muted-foreground">{item.target.name}</p>
@@ -157,7 +158,7 @@ export function FeatureInspector({
         {related && <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <span className="min-w-0 break-words text-muted-foreground">{t('featureOrigin', { owner: ownerLabel(item.feature?.assignment || {}, model) })}</span>
           <TooltipProvider><Tooltip><TooltipTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label={t('associationHelp')}><CircleHelp size={15} /></Button>
+            <Button variant="ghost" size="icon-sm" aria-label={t('associationHelp')}><Icon icon={HelpCircleIcon} size={15} /></Button>
           </TooltipTrigger><TooltipContent className="max-w-64">{t(item.feature?.usage ? 'referenceHelp' : 'inheritedHelp')}</TooltipContent></Tooltip></TooltipProvider>
           {onEditOrigin && <Button variant="link" size="sm" className="h-auto whitespace-normal px-0 py-1" onClick={onEditOrigin}>{t('editOrigin')}</Button>}
         </div>}
@@ -209,7 +210,7 @@ export function FeatureInspector({
               </Select>
             </label>
             <Button variant="ghost" size="sm" className="justify-start" onClick={onCategories}>
-              <Settings2 size={15} />
+              <Icon icon={Settings02Icon} size={15} />
               {t('manageCategories')}
             </Button>
             <div className="border-t pt-4">
@@ -311,7 +312,7 @@ export function FeatureInspector({
             )}
             {editable && !fresh && (
               <Button variant="ghost" className="justify-start text-destructive" onClick={() => setRemove(true)}>
-                <Trash2 size={15} />
+                <Icon icon={Delete02Icon} size={15} />
                 {t('remove')}
               </Button>
             )}

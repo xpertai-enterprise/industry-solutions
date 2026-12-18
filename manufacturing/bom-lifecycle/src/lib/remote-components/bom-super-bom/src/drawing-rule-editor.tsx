@@ -1,13 +1,27 @@
 import * as React from 'react'
 import { WORKBENCH_ASSISTANT_CONVERSATION_TARGET, WORKBENCH_NAVIGATION_OPEN_COMMAND } from '@xpert-ai/contracts'
 import {
+  Alert02Icon,
+  ArrowLeft02Icon,
+  CheckmarkCircle02Icon,
+  ClipboardPasteIcon,
+  FileImageIcon,
+  FileQuestionMarkIcon,
+  FileTextIcon,
+  InfoIcon,
+  Loading02Icon,
+  PlayIcon,
+  SaveIcon,
+  SearchXIcon,
+  Upload01Icon,
+  ZoomInIcon,
+  ZoomOutIcon
+} from '@hugeicons/core-free-icons'
+import {
+  Icon,
   Badge, Button, Card, CardContent, Input, Select, SelectContent, SelectItem, cn,
   SelectTrigger, SelectValue, Textarea
 } from '@xpert-ai/plugin-shadcn-ui'
-import {
-  ArrowLeft, CheckCircle2, ClipboardPaste, FileImage, FileQuestion, FileText, Info, LoaderCircle,
-  Play, Save, SearchX, TriangleAlert, Upload, ZoomIn, ZoomOut
-} from 'lucide-react'
 import {
   objectValue, remoteBridge, stringValue, type JsonObject
 } from '../../bom-lifecycle-flow/src/bridge'
@@ -298,7 +312,7 @@ export function DrawingRuleEditor({ binding, feature, versionId, editable, onBac
   return <div className="grid gap-4" onPaste={pasteScreenshot}>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-3">
-        <Button variant="outline" onClick={onBack}><ArrowLeft className="size-4"/>返回提取规则</Button>
+        <Button variant="outline" onClick={onBack}><Icon icon={ArrowLeft02Icon} className="size-4"/>返回提取规则</Button>
         <div><div className="flex items-center gap-2"><h3 className="font-semibold">{featureName}</h3><Badge variant="outline">图纸</Badge></div><p className="text-xs text-muted-foreground">{featureKey} · 图纸取值规则</p></div>
       </div>
       {!editable && <Badge variant="secondary">只读</Badge>}
@@ -308,20 +322,20 @@ export function DrawingRuleEditor({ binding, feature, versionId, editable, onBac
       <Card className="overflow-hidden shadow-none">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b px-3 py-2">
           <div className="flex min-w-0 items-center gap-2">
-            {sourceFile?.mimeType === 'application/pdf' ? <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground"/> : <FileImage aria-hidden="true" className="size-4 shrink-0 text-muted-foreground"/>}
+            {sourceFile?.mimeType === 'application/pdf' ? <Icon icon={FileTextIcon} aria-hidden="true" className="size-4 shrink-0 text-muted-foreground"/> : <Icon icon={FileImageIcon} aria-hidden="true" className="size-4 shrink-0 text-muted-foreground"/>}
             <div className="min-w-0"><p className="truncate text-sm font-medium">{sourceFile?.name || '图纸资料'}</p><p className="text-xs text-muted-foreground">{sourceFile ? `${sourceFile.mimeType === 'application/pdf' ? 'PDF' : '图片'} · ${formatBytes(sourceFile.size)}${sourceFile.source === 'clipboard' ? ' · 粘贴截图' : ''}` : '请上传文件或粘贴截图'}</p></div>
           </div>
           {editable && <div className="flex gap-2">
             <input ref={fileInputRef} className="sr-only" type="file" accept={DRAWING_SOURCE_ACCEPT} onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadSource(file, 'upload') }}/>
-            <Button size="sm" variant="outline" disabled={uploading} onClick={() => fileInputRef.current?.click()}>{uploading ? <LoaderCircle className="size-4 animate-spin"/> : <Upload className="size-4"/>}{sourceFile ? '更换资料' : '上传资料'}</Button>
+            <Button size="sm" variant="outline" disabled={uploading} onClick={() => fileInputRef.current?.click()}>{uploading ? <Icon icon={Loading02Icon} className="size-4 animate-spin"/> : <Icon icon={Upload01Icon} className="size-4"/>}{sourceFile ? '更换资料' : '上传资料'}</Button>
           </div>}
         </div>
         {sourceFile && <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
           <span className="text-xs text-muted-foreground">{configured ? '已保存定位描述' : '请在右侧补充定位描述'}</span>
           <div className="flex items-center gap-1">
-            <Button disabled={!imagePreview || !previewUrl} size="icon-sm" variant="ghost" aria-label="缩小图纸" onClick={() => setZoom((value) => Math.max(50, value - 25))}><ZoomOut className="size-4"/></Button>
+            <Button disabled={!imagePreview || !previewUrl} size="icon-sm" variant="ghost" aria-label="缩小图纸" onClick={() => setZoom((value) => Math.max(50, value - 25))}><Icon icon={ZoomOutIcon} className="size-4"/></Button>
             <span className="min-w-12 text-center text-xs tabular-nums">{zoom}%</span>
-            <Button disabled={!imagePreview || !previewUrl} size="icon-sm" variant="ghost" aria-label="放大图纸" onClick={() => setZoom((value) => Math.min(200, value + 25))}><ZoomIn className="size-4"/></Button>
+            <Button disabled={!imagePreview || !previewUrl} size="icon-sm" variant="ghost" aria-label="放大图纸" onClick={() => setZoom((value) => Math.min(200, value + 25))}><Icon icon={ZoomInIcon} className="size-4"/></Button>
           </div>
         </div>}
         <CardContent
@@ -333,11 +347,11 @@ export function DrawingRuleEditor({ binding, feature, versionId, editable, onBac
           className="grid min-h-[500px] place-items-center overflow-auto bg-muted/20 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
           aria-label={sourceFile ? `图纸资料预览：${sourceFile.name}` : '上传或粘贴图纸资料'}
         >
-          {sourceFile ? previewBusy ? <div className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-5 animate-spin"/>正在加载图纸资料…</div> : previewUrl ? sourceFile.mimeType === 'application/pdf' ? <iframe className="h-[500px] w-full bg-background" src={previewUrl} title={`PDF 图纸：${sourceFile.name}`}/> : <img className="max-h-[720px] max-w-full object-contain transition-transform" src={previewUrl} alt={`图纸资料：${sourceFile.name}`} style={{ transform: `scale(${zoom / 100})` }}/> : <FileState title="图纸资料暂时无法预览" description={fileError || '请重新上传文件后再试。'}/> : <div role="status" className="mx-auto flex max-w-md flex-col items-center px-6 text-center">
-            <div className="grid size-12 place-items-center rounded-full border bg-background text-muted-foreground"><FileQuestion aria-hidden="true" className="size-6"/></div>
+          {sourceFile ? previewBusy ? <div className="flex items-center gap-2 text-sm text-muted-foreground"><Icon icon={Loading02Icon} className="size-5 animate-spin"/>正在加载图纸资料…</div> : previewUrl ? sourceFile.mimeType === 'application/pdf' ? <iframe className="h-[500px] w-full bg-background" src={previewUrl} title={`PDF 图纸：${sourceFile.name}`}/> : <img className="max-h-[720px] max-w-full object-contain transition-transform" src={previewUrl} alt={`图纸资料：${sourceFile.name}`} style={{ transform: `scale(${zoom / 100})` }}/> : <FileState title="图纸资料暂时无法预览" description={fileError || '请重新上传文件后再试。'}/> : <div role="status" className="mx-auto flex max-w-md flex-col items-center px-6 text-center">
+            <div className="grid size-12 place-items-center rounded-full border bg-background text-muted-foreground"><Icon icon={FileQuestionMarkIcon} aria-hidden="true" className="size-6"/></div>
             <p className="mt-4 text-sm font-medium">{editable ? '上传图纸资料' : '未提供图纸资料'}</p>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">{editable ? '支持 PNG、JPG、WebP、GIF 或 PDF，最大 25 MB；也可以把截图直接粘贴到此区域。' : '当前规则没有保存图片、PDF 或截图。请在草稿版本中补充。'}</p>
-            {editable && <div className="mt-4 flex flex-wrap justify-center gap-2"><Button onClick={() => fileInputRef.current?.click()}><Upload className="size-4"/>选择文件</Button><Button variant="outline" onClick={() => { pasteTargetRef.current?.focus(); remoteBridge.notify('info', '请按 ⌘V 或 Ctrl+V 粘贴截图') }}><ClipboardPaste className="size-4"/>粘贴截图</Button></div>}
+            {editable && <div className="mt-4 flex flex-wrap justify-center gap-2"><Button onClick={() => fileInputRef.current?.click()}><Icon icon={Upload01Icon} className="size-4"/>选择文件</Button><Button variant="outline" onClick={() => { pasteTargetRef.current?.focus(); remoteBridge.notify('info', '请按 ⌘V 或 Ctrl+V 粘贴截图') }}><Icon icon={ClipboardPasteIcon} className="size-4"/>粘贴截图</Button></div>}
             {editable && <p className="mt-3 text-xs text-muted-foreground">也可以把文件拖放到这里</p>}
           </div>}
         </CardContent>
@@ -362,9 +376,9 @@ export function DrawingRuleEditor({ binding, feature, versionId, editable, onBac
           <TrialResult state={trial} expectedValue={form.exampleValue} measurement={form.measurement} unit={form.unit || measurementUnit(form.measurement)}/>
           {error && <p className="text-sm text-destructive">{error}</p>}
           {!sourceFile && fileError && <p className="text-sm text-destructive">{fileError}</p>}
-          <div className="flex gap-2 rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground"><Info aria-hidden="true" className="mt-0.5 size-4 shrink-0"/><span>系统保存实际图纸文件引用和定位描述；不会生成或替换用户上传的图纸内容。</span></div>
+          <div className="flex gap-2 rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground"><Icon icon={InfoIcon} aria-hidden="true" className="mt-0.5 size-4 shrink-0"/><span>系统保存实际图纸文件引用和定位描述；不会生成或替换用户上传的图纸内容。</span></div>
         </div>
-        <div className="flex justify-end gap-2 border-t p-4"><Button variant="outline" disabled={trial?.phase === 'running' || uploading} onClick={() => void test()}>{trial?.phase === 'running' ? <LoaderCircle className="size-4 animate-spin"/> : <Play className="size-4"/>}{trial?.phase === 'running' ? '识别中…' : '试运行'}</Button><Button disabled={!editable || uploading} onClick={save}><Save className="size-4"/>保存取值规则</Button></div>
+        <div className="flex justify-end gap-2 border-t p-4"><Button variant="outline" disabled={trial?.phase === 'running' || uploading} onClick={() => void test()}>{trial?.phase === 'running' ? <Icon icon={Loading02Icon} className="size-4 animate-spin"/> : <Icon icon={PlayIcon} className="size-4"/>}{trial?.phase === 'running' ? '识别中…' : '试运行'}</Button><Button disabled={!editable || uploading} onClick={save}><Icon icon={SaveIcon} className="size-4"/>保存取值规则</Button></div>
       </div>
     </div>
   </div>
@@ -393,7 +407,7 @@ function RuleField({ label, children }: { label: string; children: React.ReactNo
 }
 
 function FileState({ title, description }: { title: string; description: string }) {
-  return <div role="status" className="mx-auto flex max-w-sm flex-col items-center px-6 text-center"><FileQuestion aria-hidden="true" className="size-8 text-muted-foreground"/><p className="mt-3 text-sm font-medium">{title}</p><p className="mt-1 text-xs text-muted-foreground">{description}</p></div>
+  return <div role="status" className="mx-auto flex max-w-sm flex-col items-center px-6 text-center"><Icon icon={FileQuestionMarkIcon} aria-hidden="true" className="size-8 text-muted-foreground"/><p className="mt-3 text-sm font-medium">{title}</p><p className="mt-1 text-xs text-muted-foreground">{description}</p></div>
 }
 
 function TrialExecutionHistory({ records, busy, error, onOpen }: {
@@ -409,7 +423,7 @@ function TrialExecutionHistory({ records, busy, error, onOpen }: {
         <p className="text-xs text-muted-foreground">每个圆点对应一次平台 Chat Task</p>
       </div>
       <div className="flex items-center gap-1" role="list" aria-label={`最近 ${records.length} 次试运行`}>
-        {busy && !records.length && <LoaderCircle className="size-4 animate-spin text-muted-foreground" aria-label="正在读取执行记录"/>}
+        {busy && !records.length && <Icon icon={Loading02Icon} className="size-4 animate-spin text-muted-foreground" aria-label="正在读取执行记录"/>}
         {!busy && !records.length && !error && <span className="text-xs text-muted-foreground">暂无记录</span>}
         {records.map((execution, index) => {
           const label = `第 ${index + 1} 次试运行，${executionStatusLabel(execution)}，${formatExecutionTime(execution.startedAt)}`
@@ -479,11 +493,11 @@ function TrialResult({ state, expectedValue, measurement, unit }: {
     <p className="mt-2 text-xs leading-5 text-muted-foreground">系统会读取当前实际图纸，独立定位目标并返回候选值、证据与置信度；不会保存规则或修改产品特征。</p>
   </div>
   if (state.phase === 'running') return <div role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3">
-    <div className="flex items-center gap-2 text-sm font-medium"><LoaderCircle className="size-4 animate-spin text-primary"/>正在识别图纸</div>
+    <div className="flex items-center gap-2 text-sm font-medium"><Icon icon={Loading02Icon} className="size-4 animate-spin text-primary"/>正在识别图纸</div>
     <p className="mt-2 text-xs leading-5 text-muted-foreground">正在按图纸范围、定位参照和目标位置寻找尺寸；复杂 PDF 可能需要稍候。</p>
   </div>
   if (state.phase === 'failed') return <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3">
-    <div className="flex items-center gap-2 text-sm font-medium text-destructive"><TriangleAlert className="size-4"/>试运行失败</div>
+    <div className="flex items-center gap-2 text-sm font-medium text-destructive"><Icon icon={Alert02Icon} className="size-4"/>试运行失败</div>
     <p className="mt-2 text-xs leading-5 text-muted-foreground">{state.message}</p>
   </div>
 
@@ -494,7 +508,7 @@ function TrialResult({ state, expectedValue, measurement, unit }: {
       ? Math.abs(expected - result.candidate.value) < 1e-9 ? '与预期结果一致' : `与预期结果 ${measurementPrefix(measurement)}${expectedValue} ${unit} 不一致`
       : ''
     return <div className="rounded-lg border border-primary/40 bg-primary/5 p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-sm font-medium"><CheckCircle2 className="size-4 text-primary"/>找到唯一候选</span><Confidence value={result.confidence}/></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-sm font-medium"><Icon icon={CheckmarkCircle02Icon} className="size-4 text-primary"/>找到唯一候选</span><Confidence value={result.confidence}/></div>
       <p className="mt-2 text-xl font-semibold text-primary">{measurementPrefix(measurement)}{formatNumber(result.candidate.value)} {result.candidate.unit}</p>
       {comparison && <p className={`mt-1 text-xs ${comparison.includes('不一致') ? 'text-amber-700' : 'text-primary'}`}>{comparison}</p>}
       <p className="mt-2 text-xs leading-5 text-muted-foreground">{result.message}</p>
@@ -503,13 +517,13 @@ function TrialResult({ state, expectedValue, measurement, unit }: {
     </div>
   }
   if (result.status === 'ambiguous') return <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
-    <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-sm font-medium text-amber-900"><TriangleAlert className="size-4"/>发现多个候选</span><Confidence value={result.confidence}/></div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-sm font-medium text-amber-900"><Icon icon={Alert02Icon} className="size-4"/>发现多个候选</span><Confidence value={result.confidence}/></div>
     <p className="mt-2 text-xs leading-5 text-amber-900/80">{result.message}</p>
     <div className="mt-2 flex flex-wrap gap-1.5">{result.alternatives.map((candidate, index) => <Badge key={`${candidate.value}-${candidate.unit}-${index}`} variant="outline">{measurementPrefix(measurement)}{formatNumber(candidate.value)} {candidate.unit}</Badge>)}</div>
     <EvidenceList items={result.evidence}/>
   </div>
   return <div className={`rounded-lg border p-3 ${result.status === 'failed' ? 'border-destructive/30 bg-destructive/5' : 'bg-muted/30'}`}>
-    <div className="flex items-center gap-2 text-sm font-medium">{result.status === 'failed' ? <TriangleAlert className="size-4 text-destructive"/> : <SearchX className="size-4 text-muted-foreground"/>}{result.status === 'failed' ? '识别失败' : '未找到目标值'}</div>
+    <div className="flex items-center gap-2 text-sm font-medium">{result.status === 'failed' ? <Icon icon={Alert02Icon} className="size-4 text-destructive"/> : <Icon icon={SearchXIcon} className="size-4 text-muted-foreground"/>}{result.status === 'failed' ? '识别失败' : '未找到目标值'}</div>
     <p className="mt-2 text-xs leading-5 text-muted-foreground">{result.message}</p>
     <EvidenceList items={result.evidence}/>
   </div>

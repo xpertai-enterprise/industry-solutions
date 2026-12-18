@@ -1,6 +1,12 @@
 import * as React from 'react'
-import { Button, Input } from '@xpert-ai/plugin-shadcn-ui'
-import { ChevronLeft, ChevronRight, LocateFixed, Minus, Plus } from 'lucide-react'
+import {
+  Add01Icon,
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
+  LocateFixedIcon,
+  MinusSignIcon
+} from '@hugeicons/core-free-icons'
+import { Icon, Button, Input } from '@xpert-ai/plugin-shadcn-ui'
 import { getDocument, PDFWorker, TextLayer, type PDFDocumentProxy, type PDFDocumentLoadingTask } from 'pdfjs-dist'
 import PdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?worker&inline'
 import { locatePreviewQuote } from '../../document-bom/original-evidence'
@@ -142,11 +148,11 @@ export function PdfSourcePreview({ blob, quote, originalPage, request, i18n, fil
   }, [pdf, pageNumber, width, zoom, quote, seek, request, search.query, search.active?.start, navigation])
   return <div className="flex min-h-0 flex-1 flex-col" data-testid="original-pdf-preview">
     <div className="flex shrink-0 flex-wrap items-center gap-1 border-b py-1"><div className="min-w-40 flex-1"><DocumentSearch search={search} i18n={i18n} loading={indexing} /></div>
-      <Button variant="ghost" size="icon" className="size-7" aria-label="上一页" disabled={!pdf || pageNumber <= 1} onClick={() => setPageNumber((number) => number - 1)}><ChevronLeft className="size-4" /></Button>
+      <Button variant="ghost" size="icon" className="size-7" aria-label="上一页" disabled={!pdf || pageNumber <= 1} onClick={() => setPageNumber((number) => number - 1)}><Icon icon={ArrowLeft01Icon} className="size-4" /></Button>
       <Input className="h-7 w-14 text-center text-xs" aria-label="PDF 页码" type="number" min={1} max={pdf?.numPages ?? 1} value={pageNumber} onChange={(event) => { const number = Number(event.target.value); if (pdf && Number.isInteger(number) && number >= 1 && number <= pdf.numPages) setPageNumber(number) }} /><span className="text-xs">/ {pdf?.numPages ?? '—'}</span>
-      <Button variant="ghost" size="icon" className="size-7" aria-label="下一页" disabled={!pdf || pageNumber >= pdf.numPages} onClick={() => setPageNumber((number) => number + 1)}><ChevronRight className="size-4" /></Button>
-      <Button variant="ghost" size="icon" className="ml-auto size-7" aria-label="缩小" disabled={zoom <= 50} onClick={() => setZoom((value) => value - 25)}><Minus className="size-3" /></Button><span className="text-xs">{zoom}%</span><Button variant="ghost" size="icon" className="size-7" aria-label="放大" disabled={zoom >= 200} onClick={() => setZoom((value) => value + 25)}><Plus className="size-3" /></Button>
-      {quote && <Button variant="ghost" size="icon" className="size-7" aria-label="重新定位证据" title="重新定位证据" onClick={() => { search.setQuery(''); const locations = [...textCache.current].map(([page, value]) => ({ page, ...locatePreviewQuote(value, quote) })).filter(location => location.matches.length); const location = locations.find(location => location.complete) ?? locations[0]; if (location) setPageNumber(location.page); setSeek((value) => value + 1) }}><LocateFixed className="size-4" /></Button>}
+      <Button variant="ghost" size="icon" className="size-7" aria-label="下一页" disabled={!pdf || pageNumber >= pdf.numPages} onClick={() => setPageNumber((number) => number + 1)}><Icon icon={ArrowRight01Icon} className="size-4" /></Button>
+      <Button variant="ghost" size="icon" className="ml-auto size-7" aria-label="缩小" disabled={zoom <= 50} onClick={() => setZoom((value) => value - 25)}><Icon icon={MinusSignIcon} className="size-3" /></Button><span className="text-xs">{zoom}%</span><Button variant="ghost" size="icon" className="size-7" aria-label="放大" disabled={zoom >= 200} onClick={() => setZoom((value) => value + 25)}><Icon icon={Add01Icon} className="size-3" /></Button>
+      {quote && <Button variant="ghost" size="icon" className="size-7" aria-label="重新定位证据" title="重新定位证据" onClick={() => { search.setQuery(''); const locations = [...textCache.current].map(([page, value]) => ({ page, ...locatePreviewQuote(value, quote) })).filter(location => location.matches.length); const location = locations.find(location => location.complete) ?? locations[0]; if (location) setPageNumber(location.page); setSeek((value) => value + 1) }}><Icon icon={LocateFixedIcon} className="size-4" /></Button>}
       {fileMeta}
     </div>
     {!indexing && search.query && !segments.some((segment) => segment.text.trim()) && <p role="status" className="p-2 text-xs text-muted-foreground">{i18n.t('noOriginalSearchText')}</p>}

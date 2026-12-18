@@ -1,6 +1,16 @@
 import * as React from 'react'
-import { Badge, Button, HoverCard, HoverCardContent, HoverCardTrigger, cn } from '@xpert-ai/plugin-shadcn-ui'
-import { Check, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, GitCompareArrows, Info, LoaderCircle, ShieldCheck } from 'lucide-react'
+import {
+  AlertCircleIcon,
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
+  CheckmarkCircle02Icon,
+  GitCompareArrowsIcon,
+  InfoIcon,
+  Loading02Icon,
+  ShieldCheckIcon,
+  Tick02Icon
+} from '@hugeicons/core-free-icons'
+import { Icon, Badge, Button, HoverCard, HoverCardContent, HoverCardTrigger, cn } from '@xpert-ai/plugin-shadcn-ui'
 import { numberValue, objectArray, objectValue, stringValue, type JsonObject } from '../../bridge'
 import type { StepWorkspaceProps } from '../../shared/contracts'
 
@@ -81,7 +91,7 @@ export function TechnicalNoticeBomReviewProgress({ interpretationStatus, match, 
 
   return <nav className="flex min-w-0 items-center gap-1 overflow-x-auto" aria-label={i18n.t('notice.composite.progress')}>
     {stages.map((stage, index) => <React.Fragment key={stage.index}>
-      {index ? <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60" aria-hidden="true" /> : null}
+      {index ? <Icon icon={ArrowRight01Icon} className="size-3.5 shrink-0 text-muted-foreground/60" aria-hidden="true" /> : null}
       <CompactStageItem {...stage} />
     </React.Fragment>)}
   </nav>
@@ -131,7 +141,7 @@ export function TechnicalNoticeBomReviewStage({
   return <section className="space-y-2 border-b bg-muted/[0.025] px-3 py-2" aria-label={i18n.t('notice.composite.currentAction')}>
     {extractionBlocked && !plan ? <div className="rounded-md border border-destructive/40 bg-destructive/[0.04] px-3 py-2.5" role="status">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-2 text-sm font-medium"><CircleAlert className="size-4 text-destructive" />{i18n.t('notice.composite.extractionBlockedTitle')}</p>
+        <p className="flex items-center gap-2 text-sm font-medium"><Icon icon={AlertCircleIcon} className="size-4 text-destructive" />{i18n.t('notice.composite.extractionBlockedTitle')}</p>
         <Badge variant="outline" className="border-destructive/40 text-destructive">{i18n.t('notice.composite.extractionBlockedBadge')}</Badge>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">{i18n.t('notice.composite.extractionBlockedDescription', { count: blockerCount })}</p>
@@ -140,23 +150,23 @@ export function TechnicalNoticeBomReviewStage({
 
     {interpretationReady && !plan ? <div className={cn('flex flex-wrap items-center justify-between gap-3 rounded-md border bg-background px-3 py-2.5', run && !selection && 'border-destructive/40')}>
       <div className="min-w-0">
-        <p className="flex items-center gap-2 text-sm font-medium">{run && !selection ? <CircleAlert className="size-4 text-destructive" /> : <GitCompareArrows className="size-4 text-primary" />}{i18n.t(run && !selection ? 'notice.composite.pbomAutoBlockedTitle' : 'notice.composite.prepareTitle')}</p>
+        <p className="flex items-center gap-2 text-sm font-medium">{run && !selection ? <Icon icon={AlertCircleIcon} className="size-4 text-destructive" /> : <Icon icon={GitCompareArrowsIcon} className="size-4 text-primary" />}{i18n.t(run && !selection ? 'notice.composite.pbomAutoBlockedTitle' : 'notice.composite.prepareTitle')}</p>
         <p className="mt-0.5 text-xs text-muted-foreground">{i18n.t(run && !selection ? 'notice.composite.pbomAutoBlockedDescription' : 'notice.composite.prepareDescription')}</p>
       </div>
-      <Badge variant="outline">{busy === 'ensure' ? <LoaderCircle className="size-3 animate-spin" /> : <GitCompareArrows className="size-3" />}{i18n.t('notice.composite.preparationPendingBadge')}</Badge>
+      <Badge variant="outline">{busy === 'ensure' ? <Icon icon={Loading02Icon} className="size-3 animate-spin" /> : <Icon icon={GitCompareArrowsIcon} className="size-3" />}{i18n.t('notice.composite.preparationPendingBadge')}</Badge>
     </div> : null}
 
     {planStatus === 'no_effective_change' ? <div className="rounded-md border border-emerald-500/35 bg-emerald-500/[0.06] px-3 py-2.5">
-      <p className="flex items-center gap-2 text-sm font-medium text-emerald-800"><ShieldCheck className="size-4" />{i18n.t('notice.composite.noEffectiveChangeTitle')}</p>
+      <p className="flex items-center gap-2 text-sm font-medium text-emerald-800"><Icon icon={ShieldCheckIcon} className="size-4" />{i18n.t('notice.composite.noEffectiveChangeTitle')}</p>
       <p className="mt-1 text-xs text-muted-foreground">{i18n.t('notice.composite.noEffectiveChangeDescription')}</p>
     </div> : null}
 
     {preparationDone && plan && !planDone ? <div className={cn('rounded-md border bg-background', conflictCount && 'border-destructive/40')}>
       <div className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5">
-        <div className="min-w-0"><p className="flex items-center gap-2 text-sm font-medium">{conflictCount ? <CircleAlert className="size-4 text-destructive" /> : <ShieldCheck className="size-4 text-primary" />}{i18n.t('notice.composite.planReviewTitle')}</p><p className="mt-0.5 text-xs text-muted-foreground">{i18n.t('notice.composite.planReviewDetailed', { operations: numberValue(plan['operationCount']), pending: pendingOperations.length, conflicts: conflictCount })}</p></div>
+        <div className="min-w-0"><p className="flex items-center gap-2 text-sm font-medium">{conflictCount ? <Icon icon={AlertCircleIcon} className="size-4 text-destructive" /> : <Icon icon={ShieldCheckIcon} className="size-4 text-primary" />}{i18n.t('notice.composite.planReviewTitle')}</p><p className="mt-0.5 text-xs text-muted-foreground">{i18n.t('notice.composite.planReviewDetailed', { operations: numberValue(plan['operationCount']), pending: pendingOperations.length, conflicts: conflictCount })}</p></div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" disabled={planStatus !== 'review_ready' || conflictCount > 0 || pendingOperations.length > 0 || busy !== ''} onClick={onConfirmPlan}>
-            {busy === 'confirm-plan' ? <LoaderCircle className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}{i18n.t('notice.composite.confirmPlan')}
+            {busy === 'confirm-plan' ? <Icon icon={Loading02Icon} className="size-4 animate-spin" /> : <Icon icon={CheckmarkCircle02Icon} className="size-4" />}{i18n.t('notice.composite.confirmPlan')}
           </Button>
         </div>
       </div>
@@ -164,7 +174,7 @@ export function TechnicalNoticeBomReviewStage({
 
     {plan && excludedClauses.length ? <div className="flex flex-wrap items-center justify-between gap-2 px-1 py-1 text-xs text-muted-foreground">
       <p>{i18n.t('notice.composite.nonBomSummary', { count: excludedClauses.length })}</p>
-      <Button type="button" variant="ghost" size="sm" onClick={onOpenNonBom}>{i18n.t('notice.composite.openNonBom')}<ChevronRight className="size-3.5" /></Button>
+      <Button type="button" variant="ghost" size="sm" onClick={onOpenNonBom}>{i18n.t('notice.composite.openNonBom')}<Icon icon={ArrowRight01Icon} className="size-3.5" /></Button>
     </div> : null}
 
     {plan && activeConflict ? <ConflictReview
@@ -212,7 +222,7 @@ function ConflictReview({ conflicts, activeIndex, clauses, referenceResolutions,
   return <div className="rounded-md border border-destructive/35 bg-background" data-testid="notice-active-conflict">
     <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
       <p className="text-sm font-medium">{i18n.t('notice.composite.exceptionsToHandle', { count: total })}</p>
-      <div className="flex items-center gap-1"><span className="mr-1 text-xs tabular-nums text-muted-foreground">{i18n.t('notice.composite.exceptionQueue', { current, total })}</span><Button type="button" variant="ghost" size="icon-sm" disabled={current <= 1} onClick={onPrevious} aria-label={i18n.t('notice.composite.previousException')}><ChevronLeft className="size-4" /></Button><Button type="button" variant="ghost" size="icon-sm" disabled={current >= total} onClick={onNext} aria-label={i18n.t('notice.composite.nextException')}><ChevronRight className="size-4" /></Button></div>
+      <div className="flex items-center gap-1"><span className="mr-1 text-xs tabular-nums text-muted-foreground">{i18n.t('notice.composite.exceptionQueue', { current, total })}</span><Button type="button" variant="ghost" size="icon-sm" disabled={current <= 1} onClick={onPrevious} aria-label={i18n.t('notice.composite.previousException')}><Icon icon={ArrowLeft01Icon} className="size-4" /></Button><Button type="button" variant="ghost" size="icon-sm" disabled={current >= total} onClick={onNext} aria-label={i18n.t('notice.composite.nextException')}><Icon icon={ArrowRight01Icon} className="size-4" /></Button></div>
     </div>
     <div className="grid min-h-0 lg:grid-cols-[minmax(280px,.9fr)_minmax(0,1.6fr)]">
       <div className="max-h-72 overflow-y-auto border-b p-1.5 lg:border-b-0 lg:border-r" role="list" aria-label={i18n.t('notice.composite.exceptionList')}>
@@ -408,9 +418,9 @@ function CompactStageItem({ index, title, detail, state, statusLabel, hoverConte
   hoverContent?: React.ReactNode
 }) {
   return <div className={cn('flex h-7 shrink-0 items-center gap-1 rounded-md px-1.5', state === 'active' && 'bg-primary/[0.06]', state === 'blocked' && 'bg-destructive/[0.06]')} aria-current={state === 'active' ? 'step' : undefined}>
-    <span className={cn('grid size-5 shrink-0 place-items-center rounded-full border text-[10px] font-semibold text-muted-foreground', state === 'completed' && 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700', state === 'active' && 'border-primary/40 bg-primary/10 text-primary', state === 'blocked' && 'border-destructive/40 bg-destructive/10 text-destructive')}>{state === 'completed' ? <Check className="size-3" /> : index}</span>
+    <span className={cn('grid size-5 shrink-0 place-items-center rounded-full border text-[10px] font-semibold text-muted-foreground', state === 'completed' && 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700', state === 'active' && 'border-primary/40 bg-primary/10 text-primary', state === 'blocked' && 'border-destructive/40 bg-destructive/10 text-destructive')}>{state === 'completed' ? <Icon icon={Tick02Icon} className="size-3" /> : index}</span>
     <span className="whitespace-nowrap text-xs font-medium">{title}</span>
-    <HoverCard openDelay={150} closeDelay={100}><HoverCardTrigger asChild><Button type="button" size="icon-sm" variant="ghost" className="size-5 shrink-0 text-muted-foreground" aria-label={detail}><Info className="size-3" /></Button></HoverCardTrigger><HoverCardContent side="bottom" className={cn('w-80', hoverContent && 'w-[440px] max-w-[calc(100vw-2rem)] p-0')}>{hoverContent ?? <p className="text-sm text-muted-foreground">{detail}</p>}</HoverCardContent></HoverCard>
+    <HoverCard openDelay={150} closeDelay={100}><HoverCardTrigger asChild><Button type="button" size="icon-sm" variant="ghost" className="size-5 shrink-0 text-muted-foreground" aria-label={detail}><Icon icon={InfoIcon} className="size-3" /></Button></HoverCardTrigger><HoverCardContent side="bottom" className={cn('w-80', hoverContent && 'w-[440px] max-w-[calc(100vw-2rem)] p-0')}>{hoverContent ?? <p className="text-sm text-muted-foreground">{detail}</p>}</HoverCardContent></HoverCard>
     <Badge variant="outline" className={cn('h-5 shrink-0 px-1.5 text-[10px]', state === 'completed' && 'border-emerald-500/35 text-emerald-700', state === 'blocked' && 'border-destructive/35 text-destructive')}>{statusLabel}</Badge>
   </div>
 }

@@ -1,7 +1,14 @@
 import { PagedSourceText } from './PagedSourceText'
 import * as React from 'react'
-import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, cn } from '@xpert-ai/plugin-shadcn-ui'
-import { ChevronLeft, ChevronRight, CircleAlert, FileText, LoaderCircle, LocateFixed } from 'lucide-react'
+import {
+  AlertCircleIcon,
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
+  FileTextIcon,
+  Loading02Icon,
+  LocateFixedIcon
+} from '@hugeicons/core-free-icons'
+import { Icon, Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, cn } from '@xpert-ai/plugin-shadcn-ui'
 import type { StudioEvidence, StudioSource } from '../../document-bom/contracts'
 import { resolveEvidenceLocation } from '../../document-bom/source-preview'
 import { sourceFailureReason, sourceParseState, type SourceParseState } from './source-parse-state'
@@ -13,7 +20,7 @@ import { SourceMarkdown } from './SourceMarkdown'
 function ParseStateNotice({ state, failureReason }: { state: Exclude<SourceParseState, 'ready'>; failureReason?: string }) {
   return <div role={state === 'failed' ? 'alert' : 'status'} className="min-h-0 flex-1 overflow-y-auto p-6" data-testid={state === 'parsing' ? 'source-preview-parsing' : 'source-preview-failed'}>
     <div className="mx-auto flex min-h-full w-full max-w-lg flex-col items-center justify-center gap-2 text-center">
-      {state === 'parsing' ? <LoaderCircle className="size-6 animate-spin text-muted-foreground" /> : <CircleAlert className="size-6 text-destructive" />}
+      {state === 'parsing' ? <Icon icon={Loading02Icon} className="size-6 animate-spin text-muted-foreground" /> : <Icon icon={AlertCircleIcon} className="size-6 text-destructive" />}
       <p className="text-sm font-medium">{state === 'parsing' ? '来源正在解析' : '来源解析失败'}</p>
       {state === 'failed' && <p className="w-full whitespace-pre-wrap text-sm text-destructive [overflow-wrap:anywhere]">{sourceFailureReason(failureReason)}</p>}
       <p className="text-xs leading-6 text-muted-foreground">{state === 'parsing' ? '解析完成后自动加载原文件与解析文本，无需手动刷新。' : '请根据失败原因检查知识库的模型或解析配置，再重试处理。'}</p>
@@ -75,10 +82,10 @@ function ExtractedSourcePreview({ sources, sourceId, evidence, request = 0, i18n
     <div className="shrink-0 space-y-2 border-b py-3">
 
       {source && <div className="flex flex-wrap items-center gap-1.5"><div className="min-w-40 flex-1"><DocumentSearch search={search} i18n={i18n} /></div>
-        <Button size="icon" variant="ghost" className="size-8 shrink-0" disabled={pageIndex <= 0} aria-label={i18n.t('previousPage')} onClick={() => selectPage(source.previewPages[pageIndex - 1].number)}><ChevronLeft className="size-4" /></Button>
+        <Button size="icon" variant="ghost" className="size-8 shrink-0" disabled={pageIndex <= 0} aria-label={i18n.t('previousPage')} onClick={() => selectPage(source.previewPages[pageIndex - 1].number)}><Icon icon={ArrowLeft01Icon} className="size-4" /></Button>
         <Select value={page ? String(page.number) : ''} onValueChange={(value) => selectPage(Number(value))}><SelectTrigger className="h-8 min-w-24 flex-1 text-xs" aria-label={i18n.t('documentPosition')}><SelectValue placeholder={i18n.t('pageMissing')} /></SelectTrigger><SelectContent>{source.previewPages.map((item) => <SelectItem value={String(item.number)} key={item.number}>{i18n.localize(item.label)}</SelectItem>)}</SelectContent></Select>
-        <Button size="icon" variant="ghost" className="size-8 shrink-0" disabled={pageIndex < 0 || pageIndex >= source.previewPages.length - 1} aria-label={i18n.t('nextPage')} onClick={() => selectPage(source.previewPages[pageIndex + 1].number)}><ChevronRight className="size-4" /></Button>
-        {target?.status === 'located' && <Button variant="outline" size="sm" className="h-8 shrink-0 px-2 text-xs" onClick={locate}><LocateFixed className="size-3.5" />{i18n.t('locateEvidence')}</Button>}
+        <Button size="icon" variant="ghost" className="size-8 shrink-0" disabled={pageIndex < 0 || pageIndex >= source.previewPages.length - 1} aria-label={i18n.t('nextPage')} onClick={() => selectPage(source.previewPages[pageIndex + 1].number)}><Icon icon={ArrowRight01Icon} className="size-4" /></Button>
+        {target?.status === 'located' && <Button variant="outline" size="sm" className="h-8 shrink-0 px-2 text-xs" onClick={locate}><Icon icon={LocateFixedIcon} className="size-3.5" />{i18n.t('locateEvidence')}</Button>}
       </div>}
       {evidence && <p role="status" aria-live="polite" className="text-xs text-muted-foreground">{targetHere ? i18n.t('evidenceLocated') : target?.status === 'located' ? i18n.t('returnToEvidence') : i18n.t('evidenceUnavailable')}</p>}
     </div>
@@ -113,7 +120,7 @@ export function SourceDocumentPreview({ sources, sourceId, evidence, request = 0
   const parseState = sourceParseState(source ? sourceStatuses?.[source.id] : undefined)
   return <div className="flex min-h-0 flex-1 flex-col" data-testid="source-preview">
     <div className="flex shrink-0 flex-wrap items-center gap-2 border-b py-2">
-      <Select value={source?.id ?? ''} onValueChange={(id) => { setSelected(id); setMode('original') }}><SelectTrigger aria-label={i18n.t('sourceFile')} className="h-8 min-w-0 flex-1 text-xs"><FileText className="size-4 shrink-0" /><SelectValue placeholder={i18n.t('sourceMissing')} /></SelectTrigger><SelectContent>{sources.map((item) => <SelectItem key={item.id} value={item.id}>{i18n.localize(item.name)}</SelectItem>)}</SelectContent></Select>
+      <Select value={source?.id ?? ''} onValueChange={(id) => { setSelected(id); setMode('original') }}><SelectTrigger aria-label={i18n.t('sourceFile')} className="h-8 min-w-0 flex-1 text-xs"><Icon icon={FileTextIcon} className="size-4 shrink-0" /><SelectValue placeholder={i18n.t('sourceMissing')} /></SelectTrigger><SelectContent>{sources.map((item) => <SelectItem key={item.id} value={item.id}>{i18n.localize(item.name)}</SelectItem>)}</SelectContent></Select>
       {native && <div className="flex shrink-0 rounded-md bg-muted p-0.5" role="group" aria-label="预览方式">{(['original', 'text'] as const).map((value) => <Button key={value} size="sm" variant="ghost" className={cn('h-7 px-2 text-xs', mode === value && 'bg-background shadow-sm')} aria-pressed={mode === value} onClick={() => setMode(value)}>{value === 'original' ? '原文件' : '解析文本'}</Button>)}</div>}
     </div>
     {evidence?.sourceId === source?.id && evidence?.location && <div role="status" className="shrink-0 border-b py-2 text-xs text-muted-foreground" data-evidence-location={evidence.location.mode}>

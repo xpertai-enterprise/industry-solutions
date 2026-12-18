@@ -1,6 +1,7 @@
 import * as React from 'react'
-import { Edit3, Plus, Search } from 'lucide-react'
+import { Add01Icon, Edit03Icon, Search01Icon } from '@hugeicons/core-free-icons'
 import {
+  Icon,
   Button,
   Card,
   CardContent,
@@ -60,8 +61,8 @@ export function RulesView(props: {
       <Card className="sr-rule-list">
         <CardContent>
           <div className="sr-filter-row">
-            <div className="sr-search"><Search /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={zh ? '搜索规则' : 'Search rules'} /></div>
-            <Button size="sm" onClick={() => setEditRule(null)}><Plus />{zh ? '新建规则' : 'New rule'}</Button>
+            <div className="sr-search"><Icon icon={Search01Icon} /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={zh ? '搜索规则' : 'Search rules'} /></div>
+            <Button size="sm" onClick={() => setEditRule(null)}><Icon icon={Add01Icon} />{zh ? '新建规则' : 'New rule'}</Button>
           </div>
           <div className="sr-rule-rows">
             {rows.map((rule) => (
@@ -99,7 +100,7 @@ export function RulesView(props: {
               </section>
               <div className="sr-rule-actions">
                 <div><Switch checked={selected.status === 'active'} disabled={props.busy} onCheckedChange={(checked) => void props.onToggle(selected, checked)} /><span>{selected.status === 'active' ? (zh ? '规则已启用' : 'Rule active') : (zh ? '规则未启用' : 'Rule inactive')}</span></div>
-                <Button variant="outline" size="sm" onClick={() => setEditRule(selected)}><Edit3 />{zh ? '创建新版本' : 'Create version'}</Button>
+                <Button variant="outline" size="sm" onClick={() => setEditRule(selected)}><Icon icon={Edit03Icon} />{zh ? '创建新版本' : 'Create version'}</Button>
               </div>
             </div>
           )}

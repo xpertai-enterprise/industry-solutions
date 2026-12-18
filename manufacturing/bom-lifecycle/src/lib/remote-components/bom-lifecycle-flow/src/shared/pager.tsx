@@ -1,6 +1,6 @@
 import * as React from 'react'
-import { Button } from '@xpert-ai/plugin-shadcn-ui'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowLeft01Icon, ArrowRight01Icon } from '@hugeicons/core-free-icons'
+import { Icon, Button } from '@xpert-ai/plugin-shadcn-ui'
 import type { I18n } from '../i18n'
 
 export function Pager({ page, pageSize, total, loading, i18n, onPrevious, onNext }: {
@@ -16,8 +16,8 @@ export function Pager({ page, pageSize, total, loading, i18n, onPrevious, onNext
   return <div className="flex items-center justify-between border-t px-3 py-2 text-xs text-muted-foreground">
     <span>{i18n.t('workspace.pagination', { page, pages, total })}</span>
     <div className="flex gap-1">
-      <Button size="icon" variant="ghost" aria-label={i18n.t('workspace.previous')} disabled={loading || page <= 1} onClick={onPrevious}><ChevronLeft className="size-4" /></Button>
-      <Button size="icon" variant="ghost" aria-label={i18n.t('workspace.next')} disabled={loading || page >= pages} onClick={onNext}><ChevronRight className="size-4" /></Button>
+      <Button size="icon" variant="ghost" aria-label={i18n.t('workspace.previous')} disabled={loading || page <= 1} onClick={onPrevious}><Icon icon={ArrowLeft01Icon} className="size-4" /></Button>
+      <Button size="icon" variant="ghost" aria-label={i18n.t('workspace.next')} disabled={loading || page >= pages} onClick={onNext}><Icon icon={ArrowRight01Icon} className="size-4" /></Button>
     </div>
   </div>
 }

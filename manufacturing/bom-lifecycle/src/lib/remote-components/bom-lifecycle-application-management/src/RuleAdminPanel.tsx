@@ -1,8 +1,8 @@
 import { RuleContent } from './RuleContent'
 import * as React from 'react'
-import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription,
+import { ArrowUpRight03Icon, Loading02Icon, RefreshCwIcon } from '@hugeicons/core-free-icons'
+import { Icon, AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription,
   AlertDialogFooter, AlertDialogCancel, Button, Badge, Textarea } from '@xpert-ai/plugin-shadcn-ui'
-import { ArrowUpRight, LoaderCircle, RefreshCw } from 'lucide-react'
 import { bomRuleStatusResultSchema, type BomRuleStatus } from '../../../evolution/bom-rule-admin.contracts'
 import { remoteBridge } from './bridge'
 import type { Locale } from './i18n'
@@ -48,18 +48,18 @@ export function RuleAdminPanel({ locale }: { locale: Locale }) {
   return <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" data-testid="rule-admin">
     <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b p-4">
       <div className="min-w-0"><h1 className="text-lg font-semibold">{t('title')}</h1><p className="mt-1 max-w-3xl text-sm text-muted-foreground">{t('subtitle')}</p></div>
-      <Button variant="outline" disabled={loading || busy} onClick={() => void load()}><RefreshCw className="size-4" />{t('check')}</Button>
+      <Button variant="outline" disabled={loading || busy} onClick={() => void load()}><Icon icon={RefreshCwIcon} className="size-4" />{t('check')}</Button>
     </header>
     <div className="min-h-0 flex-1 overflow-auto px-4">
       {error && !pending && <div role="alert" className="flex flex-wrap items-center gap-3 py-4 text-sm text-destructive">{error}<Button variant="outline" onClick={() => void load()}>{t('retry')}</Button></div>}
-      {loading ? <p role="status" className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />{t('loading')}</p> : items.map(item => <article key={item.targetId} className="min-w-0 border-b py-5 last:border-0" data-testid={item.targetId}>
+      {loading ? <p role="status" className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Icon icon={Loading02Icon} className="size-4 animate-spin" />{t('loading')}</p> : items.map(item => <article key={item.targetId} className="min-w-0 border-b py-5 last:border-0" data-testid={item.targetId}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="font-medium">{t(item.targetId)}</h2><Badge variant={item.status === 'blocked' ? 'destructive' : 'outline'}>{t(item.status === 'blocked' && item.preview.issues.includes('published_super_bom_incompatible') ? 'incompatible' : item.status)}</Badge></div>
             <p className="mt-2 text-sm text-muted-foreground">{t(`source.${item.targetId}`)}</p>
             <p className="mt-1 text-xs text-muted-foreground">{item.current ? `${t('version')} ${item.current.sequence} · ${new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.current.updatedAt))}` : t('noVersion')}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="ghost" size="sm" onClick={() => void openPlatform(item.targetId)}>{t('view')}<ArrowUpRight className="size-4" /></Button>
+            <Button variant="ghost" size="sm" onClick={() => void openPlatform(item.targetId)}>{t('view')}<Icon icon={ArrowUpRight03Icon} className="size-4" /></Button>
             {item.canManage && ['missing', 'update_available'].includes(item.status) && <Button size="sm" disabled={busy} onClick={() => { setError(''); setReason(''); setPending(item) }}>{t(item.current ? 'publish' : 'initialize')}</Button>}
           </div>
         </div>
@@ -82,7 +82,7 @@ export function RuleAdminPanel({ locale }: { locale: Locale }) {
         <label className="grid gap-2 text-sm">{t('reason')}<Textarea value={reason} maxLength={1000} disabled={busy} placeholder={t('reasonPlaceholder')} onChange={event => setReason(event.target.value)} /></label>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </div></div>
-        <AlertDialogFooter className="shrink-0 px-4 pb-4"><AlertDialogCancel disabled={busy}>{t('cancel')}</AlertDialogCancel><Button disabled={busy || reason.trim().length < 3} onClick={() => void publish()}>{busy && <LoaderCircle className="size-4 animate-spin" />}{t('confirm')}</Button></AlertDialogFooter>
+        <AlertDialogFooter className="shrink-0 px-4 pb-4"><AlertDialogCancel disabled={busy}>{t('cancel')}</AlertDialogCancel><Button disabled={busy || reason.trim().length < 3} onClick={() => void publish()}>{busy && <Icon icon={Loading02Icon} className="size-4 animate-spin" />}{t('confirm')}</Button></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   </section>

@@ -1,6 +1,6 @@
 import * as React from 'react'
-import { Badge, cn } from '@xpert-ai/plugin-shadcn-ui'
-import { CheckCircle2, CircleAlert, CircleDashed, LoaderCircle } from 'lucide-react'
+import { AlertCircleIcon, CheckmarkCircle02Icon, CircleDashedIcon, Loading02Icon } from '@hugeicons/core-free-icons'
+import { Icon, Badge, cn } from '@xpert-ai/plugin-shadcn-ui'
 import type { StepStatusTone } from './contracts'
 
 const TONE_CLASS: Record<StepStatusTone, string> = {
@@ -11,10 +11,10 @@ const TONE_CLASS: Record<StepStatusTone, string> = {
 }
 
 export function StatusBadge({ label, tone = 'neutral' }: { label: string; tone?: StepStatusTone }) {
-  const Icon = tone === 'success' ? CheckCircle2 : tone === 'warning' || tone === 'danger' ? CircleAlert : CircleDashed
-  return <Badge variant="outline" className={cn('gap-1 rounded-md font-medium', TONE_CLASS[tone])}><Icon className="size-3" />{label}</Badge>
+  const icon = tone === 'success' ? CheckmarkCircle02Icon : tone === 'warning' || tone === 'danger' ? AlertCircleIcon : CircleDashedIcon
+  return <Badge variant="outline" className={cn('gap-1 rounded-md font-medium', TONE_CLASS[tone])}><Icon icon={icon} className="size-3" />{label}</Badge>
 }
 
 export function LoadingBlock({ label }: { label: string }) {
-  return <div className="grid min-h-48 place-items-center text-sm text-muted-foreground"><span className="flex items-center gap-2"><LoaderCircle className="size-4 animate-spin" />{label}</span></div>
+  return <div className="grid min-h-48 place-items-center text-sm text-muted-foreground"><span className="flex items-center gap-2"><Icon icon={Loading02Icon} className="size-4 animate-spin" />{label}</span></div>
 }

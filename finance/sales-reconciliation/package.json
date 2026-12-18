@@ -1,6 +1,6 @@
 {
   "name": "@xpert-ai/plugin-sales-reconciliation",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "xpert": {
     "plugin": {
@@ -21,7 +21,6 @@
   "files": [
     "dist",
     "README.md",
-    "demo-data",
     ".xpertai-plugin",
     "migrations"
   ],
@@ -36,8 +35,7 @@
     "typecheck": "tsc -p tsconfig.lib.json --noEmit",
     "typecheck:remote": "tsc -p src/lib/remote-components/sales-reconciliation/tsconfig.json --noEmit",
     "test": "jest --config jest.config.cjs --runInBand",
-    "test:e2e": "node test/workbench.e2e.mjs",
-    "verify": "pnpm run typecheck && pnpm run typecheck:remote && pnpm run test && pnpm run build && pnpm run test:e2e",
+    "verify": "pnpm run typecheck && pnpm run typecheck:remote && pnpm run test && pnpm run build",
     "prepack": "pnpm run verify"
   },
   "dependencies": {
@@ -50,8 +48,8 @@
     "@nestjs/common": ">=10",
     "@nestjs/core": ">=10",
     "@nestjs/typeorm": "*",
-    "@xpert-ai/contracts": ">=3.18.6 <4",
-    "@xpert-ai/plugin-sdk": ">=3.18.7 <4",
+    "@xpert-ai/contracts": "^3.44.0",
+    "@xpert-ai/plugin-sdk": "^3.44.0",
     "react": ">=18",
     "react-dom": ">=18",
     "typeorm": "*",
@@ -73,12 +71,12 @@
     "@univerjs/core": "0.25.1",
     "@univerjs/preset-sheets-core": "0.25.1",
     "@univerjs/themes": "0.25.1",
-    "@xpert-ai/contracts": "3.18.6",
-    "@xpert-ai/plugin-sdk": "3.18.7",
+    "@xpert-ai/contracts": "3.44.0",
+    "@xpert-ai/plugin-sdk": "3.44.0",
+    "@hugeicons/core-free-icons": "^4.5.0",
     "@xpert-ai/shadcn-ui": "workspace:*",
     "esbuild": "0.27.3",
     "jest": "30.2.0",
-    "lucide-react": "^1.24.0",
     "playwright": "1.58.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

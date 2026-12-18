@@ -1,10 +1,18 @@
 import * as React from 'react'
 import {
+  Alert02Icon,
+  ArrowDown01Icon,
+  Link02Icon,
+  MoreHorizontalIcon,
+  SaveIcon,
+  Upload01Icon
+} from '@hugeicons/core-free-icons'
+import {
+  Icon,
   Badge, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuSeparator, DropdownMenuTrigger, Select, SelectContent,
   SelectItem, SelectTrigger, SelectValue
 } from '@xpert-ai/plugin-shadcn-ui'
-import { AlertTriangle, ChevronDown, Link2, MoreHorizontal, Save, Upload } from 'lucide-react'
 import { ModuleIdentityIcon } from '../../shared/module-identity-icon'
 import { PBOM_LIBRARY_ICON } from '../../../ui/module-icons'
 import { stringValue, type JsonObject } from '../../bom-lifecycle-flow/src/bridge'
@@ -43,7 +51,7 @@ export function PbomLibraryHeader({ i18n, section, documentImports, busy, onSect
     <div className="pbom-global-actions" role="group" aria-label={t('toolbar.global')}>
       <DropdownMenu><DropdownMenuTrigger asChild>
         <Button variant="outline" className="pbom-global-action" title={t('toolbar.import')} aria-label={t('toolbar.import')}>
-          <Upload className="size-4" aria-hidden="true"/><span className="pbom-global-action-label">{t('toolbar.import')}</span><ChevronDown className="pbom-global-action-label size-3.5" aria-hidden="true"/>
+          <Icon icon={Upload01Icon} className="size-4" aria-hidden="true"/><span className="pbom-global-action-label">{t('toolbar.import')}</span><Icon icon={ArrowDown01Icon} className="pbom-global-action-label size-3.5" aria-hidden="true"/>
         </Button>
       </DropdownMenuTrigger><DropdownMenuContent align="end">
         <DropdownMenuItem onClick={onImportPackage}>{t('toolbar.importPackage')}</DropdownMenuItem>
@@ -54,7 +62,7 @@ export function PbomLibraryHeader({ i18n, section, documentImports, busy, onSect
       {documentImports}
       <DropdownMenu><DropdownMenuTrigger asChild>
         <Button variant="ghost" className="pbom-global-action" title={t('toolbar.manage')} aria-label={t('toolbar.manage')}>
-          <MoreHorizontal className="size-4" aria-hidden="true"/><span className="pbom-global-action-label">{t('toolbar.manage')}</span>
+          <Icon icon={MoreHorizontalIcon} className="size-4" aria-hidden="true"/><span className="pbom-global-action-label">{t('toolbar.manage')}</span>
         </Button>
       </DropdownMenuTrigger><DropdownMenuContent align="end">
         <DropdownMenuItem disabled={busy} onClick={onSync}>{t('toolbar.sync')}</DropdownMenuItem>
@@ -98,8 +106,8 @@ export function PbomContentBar({ root, i18n, modelReady, tab, editing, busy, onS
     {root && <>
       <Badge variant="outline" className="pbom-current-status">{statusLabel}</Badge>
       <Button variant="ghost" className="pbom-model-link" disabled={!stringValue(root['superBomVersionId'])} title={`${t('toolbar.model')}：${model}${modelReady ? '' : ` · ${t('toolbar.checkModel')}`}`} aria-label={`${t('toolbar.model')}：${model}`} onClick={onModel}>
-        <Link2 className="size-4 shrink-0" aria-hidden="true"/><span className="truncate">{model}</span>
-        {!modelReady && <AlertTriangle className="size-3.5 shrink-0 text-amber-600" aria-label={t('toolbar.checkModel')}/>}
+        <Icon icon={Link02Icon} className="size-4 shrink-0" aria-hidden="true"/><span className="truncate">{model}</span>
+        {!modelReady && <Icon icon={Alert02Icon} className="size-3.5 shrink-0 text-amber-600" aria-label={t('toolbar.checkModel')}/>}
       </Button>
     </>}
     <nav className="pbom-bom-tabs" aria-label={t('toolbar.tabs')}>
@@ -113,11 +121,11 @@ export function PbomContentBar({ root, i18n, modelReady, tab, editing, busy, onS
     </div>
     <div className="pbom-current-actions" role="group" aria-label={t('toolbar.actions')}>
       <span className="inline-flex shrink-0" title={saveHint}><Button className="pbom-save-action" aria-label={saveLabel} aria-describedby={saveHintId} disabled={!root || !editing.count || editing.saving || tab !== 'features'} onClick={onSave}>
-        <Save className="size-4 shrink-0" aria-hidden="true"/><span className="pbom-save-label">{saveLabel}</span>
+        <Icon icon={SaveIcon} className="size-4 shrink-0" aria-hidden="true"/><span className="pbom-save-label">{saveLabel}</span>
         {editing.count > 0 && <span className="pbom-save-count" aria-label={t('toolbar.pending', { count: editing.count })}>{editing.count}</span>}
       </Button></span><span id={saveHintId} className="sr-only">{saveHint}</span>
       <DropdownMenu><DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="h-9 w-9 shrink-0" size="icon" disabled={!root} title={t('toolbar.actions')} aria-label={t('toolbar.actions')}><MoreHorizontal className="size-4" aria-hidden="true"/></Button>
+        <Button variant="ghost" className="h-9 w-9 shrink-0" size="icon" disabled={!root} title={t('toolbar.actions')} aria-label={t('toolbar.actions')}><Icon icon={MoreHorizontalIcon} className="size-4" aria-hidden="true"/></Button>
       </DropdownMenuTrigger><DropdownMenuContent align="end">
         <DropdownMenuItem disabled={busy} onClick={onRefresh}>{t('toolbar.refresh')}</DropdownMenuItem>
         <DropdownMenuItem disabled={busy} onClick={onExport}>{t('toolbar.export')}</DropdownMenuItem>

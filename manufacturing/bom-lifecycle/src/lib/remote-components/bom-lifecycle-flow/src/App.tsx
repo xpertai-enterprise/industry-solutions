@@ -6,10 +6,9 @@ import { createCaseAttempt } from '../../shared/case-creation-attempt'
 import { CaseProjectNotice } from '../../shared/CaseProjectNotice'
 import type { CaseProjectSelection } from '../../../domain/case-project'
 import * as React from 'react'
-import { Button, cn } from '@xpert-ai/plugin-shadcn-ui'
-import '@xpert-ai/plugin-shadcn-ui/style.css'
-import { CircleAlert, LoaderCircle, Plus, RefreshCw, Workflow } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
+import { Add01Icon, AlertCircleIcon, Loading02Icon, RefreshCwIcon, WorkflowIcon } from '@hugeicons/core-free-icons'
+import { Icon, type IconSvgElement, Button, cn } from '@xpert-ai/plugin-shadcn-ui'
+import '../../shared/workbench.css'
 import { ASSISTANT_CONTEXT_SET_COMMAND } from '@xpert-ai/contracts'
 import { configureDebug, debugLogger } from './debug'
 import { objectArray, objectValue, remoteBridge, stringValue, type JsonObject } from './bridge'
@@ -425,15 +424,15 @@ export function BomFlowApp({ workspaceOnly = false }: { workspaceOnly?: boolean 
   const previewTemplates = <DocumentBomFlowPreview locale={locale} initialTemplate={previewTemplate} initialProduct={previewProduct} />
   const masterDataDialog = <MasterDataContextDialog canBind={nodes.some(node => node.id === 'master-data-context' && node.accessLevel === 'manage') && availableActionKeys.has('bind_master_data_context')} open={masterDataOpen} overview={overview} binding={bindingMasterData} openingSuperBom={openingSuperBom} i18n={i18n} onOpenChange={setMasterDataOpen} onBind={bindMasterData} onOpenSuperBom={openSuperBomVersion} />
 
-  if (!ready || (loading && !flowData)) return <State icon={LoaderCircle} spin text={i18n.t('state.loading')} />
-  if (error) return <State icon={CircleAlert} text={i18n.t('state.error')}><Button variant="outline" onClick={() => void refresh()}><RefreshCw className="size-4" />{i18n.t('actions.refresh')}</Button></State>
+  if (!ready || (loading && !flowData)) return <State icon={Loading02Icon} spin text={i18n.t('state.loading')} />
+  if (error) return <State icon={AlertCircleIcon} text={i18n.t('state.error')}><Button variant="outline" onClick={() => void refresh()}><Icon icon={RefreshCwIcon} className="size-4" />{i18n.t('actions.refresh')}</Button></State>
   const canCreateCase = availableActionKeys.has('create_case')
   const masterDataNode = nodes.find((node) => node.id === 'master-data-context')
   const canManageMasterData = Boolean(masterDataNode?.accessLevel === 'manage')
     && availableActionKeys.has(overview?.['masterDataContext'] ? 'reassign_master_data_context' : 'bind_master_data_context')
   const canRunNodeAgent = availableActionKeys.has('run_flow_node_agent')
 
-  if (!workspaceOnly && !cases.length) return <><State icon={Workflow} text={i18n.t('state.empty')}><CaseProjectNotice selection={projectSelection} />{previewTemplates}<Button disabled={!canCreateCase} title={!canCreateCase ? i18n.t('actions.notAvailable') : undefined} onClick={() => setCreateCaseOpen(true)}><Plus className="size-4" />{i18n.t('actions.createScenario')}</Button></State>{createDialog}</>
+  if (!workspaceOnly && !cases.length) return <><State icon={WorkflowIcon} text={i18n.t('state.empty')}><CaseProjectNotice selection={projectSelection} />{previewTemplates}<Button disabled={!canCreateCase} title={!canCreateCase ? i18n.t('actions.notAvailable') : undefined} onClick={() => setCreateCaseOpen(true)}><Icon icon={Add01Icon} className="size-4" />{i18n.t('actions.createScenario')}</Button></State>{createDialog}</>
   if (activeWorkspaceId && overview) return <WorkspaceRouter nodeId={activeWorkspaceId} nodeKey={activeWorkspaceNodeKey} caseId={selectedCaseId} overview={overview} flow={flow} i18n={i18n} developmentMode={developmentMode} onBack={() => { if (workspaceOnly) { void returnToProjectPipeline(selectedCaseId).catch(() => remoteBridge.notify('error', i18n.t('state.error'))); return }; setActiveWorkspaceId(undefined); setActiveWorkspaceNodeKey('') }} onNavigate={navigateWorkspace} onNavigateNode={navigateFlowNode} onRefreshOverview={() => loadCase(selectedCaseId)} />
 
   if (workspaceOnly) return <main className="min-h-screen space-y-5 bg-background p-4 text-foreground" data-testid="bom-node-workbench">
@@ -465,7 +464,7 @@ function latestExecution(executions: AgentExecutionSummary[] | undefined) {
   return executions?.[executions.length - 1]
 }
 
-function State({ icon: Icon, text, spin = false, children }: { icon: LucideIcon; text: string; spin?: boolean; children?: React.ReactNode }) { return <div className="grid min-h-[760px] place-items-center bg-background"><div className="flex flex-col items-center gap-3 text-center text-muted-foreground"><Icon className={cn('size-7', spin && 'animate-spin')} /><p>{text}</p>{children}</div></div> }
+function State({ icon, text, spin = false, children }: { icon: IconSvgElement; text: string; spin?: boolean; children?: React.ReactNode }) { return <div className="grid min-h-[760px] place-items-center bg-background"><div className="flex flex-col items-center gap-3 text-center text-muted-foreground"><Icon icon={icon} className={cn('size-7', spin && 'animate-spin')} /><p>{text}</p>{children}</div></div> }
 
 function localizedOption(value: import('./bridge').JsonValue | undefined, locale: SupportedLocale) {
   if (typeof value === 'string') return value

@@ -1,6 +1,6 @@
 import * as React from 'react'
-import { Download, Lock, ShieldCheck } from 'lucide-react'
-import { Badge, Button, Card, CardContent } from '@xpert-ai/shadcn-ui'
+import { Download01Icon, LockIcon, ShieldCheckIcon } from '@hugeicons/core-free-icons'
+import { Icon, Badge, Button, Card, CardContent } from '@xpert-ai/shadcn-ui'
 import { QuickQuotationWorkbook, type QuickQuotationWorkbookModel } from './quick-quotation-workbook'
 import { createRemoteI18n, defineRemoteMessages, formatRemoteDate, type RemoteLocale } from '../../i18n'
 
@@ -68,16 +68,16 @@ export function QuotationStage({ mode, locale, data, busy, onLock, onDownload }:
   const locked = data.status === 'locked'
 
   if (!data.model) {
-    return <div className="qq-stage-empty"><ShieldCheck size={28}/><strong>{text.unavailable}</strong></div>
+    return <div className="qq-stage-empty"><Icon icon={ShieldCheckIcon} size={28}/><strong>{text.unavailable}</strong></div>
   }
 
   if (mode === 'locked' && !locked) {
     return <div className="qq-locked-pending">
       <Card>
         <CardContent className="qq-locked-pending-content">
-          <Lock size={28}/>
+          <Icon icon={LockIcon} size={28}/>
           <div><strong>{text.pendingTitle}</strong><p>{text.pendingDescription}</p></div>
-          <Button disabled={busy} onClick={onLock}><Lock size={15}/>{text.lock}</Button>
+          <Button disabled={busy} onClick={onLock}><Icon icon={LockIcon} size={15}/>{text.lock}</Button>
         </CardContent>
       </Card>
     </div>
@@ -85,7 +85,7 @@ export function QuotationStage({ mode, locale, data, busy, onLock, onDownload }:
 
   const manifest = mode === 'locked'
     ? <div className="qq-output-manifest">
-        <div className="qq-manifest-heading"><span className="qq-manifest-icon"><ShieldCheck size={18}/></span><div><strong>{text.lockedTitle}</strong><p>{text.lockedDescription}</p></div><Badge>{text.lockedBadge}</Badge></div>
+        <div className="qq-manifest-heading"><span className="qq-manifest-icon"><Icon icon={ShieldCheckIcon} size={18}/></span><div><strong>{text.lockedTitle}</strong><p>{text.lockedDescription}</p></div><Badge>{text.lockedBadge}</Badge></div>
         <div className="qq-manifest-grid">
           <ManifestValue label={text.quotationNo} value={data.model.quotationNo}/>
           <ManifestValue label={text.revision} value={`R${data.model.revisionNo}`}/>
@@ -93,11 +93,11 @@ export function QuotationStage({ mode, locale, data, busy, onLock, onDownload }:
           <ManifestValue label={text.total} value={formatMoney(data.model.summary.total, data.model.currency, locale)}/>
           <ManifestValue label={text.lockedAt} value={formatDateTime(data.lockedAt, locale)}/>
         </div>
-        <Button size="sm" disabled={busy} onClick={() => void onDownload()}><Download size={15}/>{text.download}</Button>
+        <Button size="sm" disabled={busy} onClick={() => void onDownload()}><Icon icon={Download01Icon} size={15}/>{text.download}</Button>
       </div>
     : <div className="qq-version-manifest">
-        <div className="qq-manifest-heading"><span className="qq-manifest-icon"><Lock size={18}/></span><div><strong>{text.versionTitle}</strong><p>{text.versionDescription}</p></div><Badge variant="secondary">{text.versionBadge}</Badge></div>
-        <Button size="sm" disabled={busy || locked} onClick={onLock}><Lock size={15}/>{text.lock}</Button>
+        <div className="qq-manifest-heading"><span className="qq-manifest-icon"><Icon icon={LockIcon} size={18}/></span><div><strong>{text.versionTitle}</strong><p>{text.versionDescription}</p></div><Badge variant="secondary">{text.versionBadge}</Badge></div>
+        <Button size="sm" disabled={busy || locked} onClick={onLock}><Icon icon={LockIcon} size={15}/>{text.lock}</Button>
       </div>
 
   return <div className="qq-quotation-stage" data-mode={mode}>

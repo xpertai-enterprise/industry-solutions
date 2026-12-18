@@ -1,6 +1,6 @@
 import * as React from 'react'
-import { Badge, Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@xpert-ai/plugin-shadcn-ui'
-import { ChevronLeft, ChevronRight, FileText } from 'lucide-react'
+import { ArrowLeft01Icon, ArrowRight01Icon, FileTextIcon } from '@hugeicons/core-free-icons'
+import { Icon, Badge, Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@xpert-ai/plugin-shadcn-ui'
 import {
   objectArray,
   objectValue,
@@ -111,7 +111,7 @@ export function FeatureSourceInspector({
     return (
       <div className="grid gap-4">
         <Button variant="ghost" className="justify-start" onClick={() => guard(()=>{setReview(undefined);onDirty(false)})}>
-          <ChevronLeft size={16} />
+          <Icon icon={ArrowLeft01Icon} size={16} />
           {t('return')}
         </Button>
         <DescriptionReviewEditor
@@ -182,7 +182,7 @@ export function FeatureSourceInspector({
       ) : (
         <>
           <div className="flex items-start gap-3 border-b pb-4">
-            <FileText className="mt-1 size-5 shrink-0 text-muted-foreground" />
+            <Icon icon={FileTextIcon} className="mt-1 size-5 shrink-0 text-muted-foreground" />
             <div className="min-w-0">
               <strong className="block break-words text-sm">{stringValue(dataset?.['sourceFileName'])}</strong>
               <p className="mt-1 break-all text-xs text-muted-foreground">
@@ -260,7 +260,7 @@ export function FeatureSourceInspector({
               disabled={page <= 1 || loading}
               onClick={() => guard(()=>{setPage(page-1);onDirty(false)})}
             >
-              <ChevronLeft size={16} />
+              <Icon icon={ArrowLeft01Icon} size={16} />
             </Button>
             <span className="text-xs text-muted-foreground">{t('page', { page, pages: Math.max(1, total), count: total })}</span>
             <Button
@@ -270,7 +270,7 @@ export function FeatureSourceInspector({
               disabled={page >= total || loading}
               onClick={() => guard(()=>{setPage(page+1);onDirty(false)})}
             >
-              <ChevronRight size={16} />
+              <Icon icon={ArrowRight01Icon} size={16} />
             </Button>
           </div>
         </>

@@ -14,14 +14,25 @@ import { resolvedFeatures } from './model-editor'
 import * as React from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  BoxesIcon,
+  CheckmarkCircle02Icon,
+  CopyPlusIcon,
+  Download01Icon,
+  FileSpreadsheetIcon,
+  Loading02Icon,
+  RefreshCwIcon,
+  SaveIcon,
+  Upload01Icon
+} from '@hugeicons/core-free-icons'
+import {
+  Icon,
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, Badge, Button, Card, CardContent,
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
   Input, ScrollArea, Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
   Tabs, TabsContent, TabsList, TabsTrigger, Textarea
 } from '@xpert-ai/plugin-shadcn-ui'
-import '@xpert-ai/plugin-shadcn-ui/style.css'
-import { Archive, Boxes, CheckCircle2, CopyPlus, Download, FileSpreadsheet, GitBranch, LoaderCircle, Pencil, Plus, RefreshCw, RotateCcw, Save, Trash2, Upload } from 'lucide-react'
+import '../../shared/workbench.css'
 import { numberValue, objectArray, objectValue, remoteBridge, stringValue, type JsonObject } from '../../bom-lifecycle-flow/src/bridge'
 import { DrawingRuleEditor } from './drawing-rule-editor'
 import { emptyModel, ModelSectionEditor, modelFromDetail, stableModel, type ModelSection } from './model-editor'
@@ -243,19 +254,19 @@ function App() {
         <div><div className="flex items-center gap-2"><ModuleIdentityIcon icon={SUPER_BOM_ICON} /><h1 className="text-2xl font-semibold tracking-tight">超级 BOM</h1></div><p className="mt-1 text-sm text-muted-foreground">{t('subtitle')}</p></div>
         <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
           <FamilyVersionSelector families={families} familyId={familyId} versionId={versionId} busy={busy} onSelect={selectContext} onFamily={manageFamily} onVersion={manageVersion}/>
-          <Button size="sm" className="h-8" variant="outline" onClick={() => guard(() => void loadLibrary(true), true)} disabled={busy}><RefreshCw className="size-4"/>刷新</Button>
-          <Button size="sm" className="h-8" variant="outline" title={dirty || panelDirty ? t('exportSaveFirst') : t('exportScope')} onClick={() => void downloadTemplate()} disabled={busy || !versionId || dirty || panelDirty}><Download className="size-4"/>{t('exportVersion')}</Button>
+          <Button size="sm" className="h-8" variant="outline" onClick={() => guard(() => void loadLibrary(true), true)} disabled={busy}><Icon icon={RefreshCwIcon} className="size-4"/>刷新</Button>
+          <Button size="sm" className="h-8" variant="outline" title={dirty || panelDirty ? t('exportSaveFirst') : t('exportScope')} onClick={() => void downloadTemplate()} disabled={busy || !versionId || dirty || panelDirty}><Icon icon={Download01Icon} className="size-4"/>{t('exportVersion')}</Button>
         </div>
       </header>
       {error && <div className="m-4 mb-0 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive md:mx-6">{error}</div>}
     </div>
-    {busy&&<p className="flex shrink-0 items-center gap-2 border-b px-6 py-2 text-xs text-muted-foreground"><LoaderCircle size={14} className="animate-spin"/>正在加载…</p>}
+    {busy&&<p className="flex shrink-0 items-center gap-2 border-b px-6 py-2 text-xs text-muted-foreground"><Icon icon={Loading02Icon} size={14} className="animate-spin"/>正在加载…</p>}
     <Tabs key={versionId} value={page} onValueChange={next => guardPanel(() => { setPage(next); setPanelDirty(false) })} className="bom-page-content">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-4 py-2 md:px-6" data-testid="super-bom-version-bar">
         <TabsList className="min-w-0"><TabsTrigger value="features">{tt('features')}</TabsTrigger><TabsTrigger value="derivations">{locale.startsWith('en') ? 'Feature rules' : '特征规则'}</TabsTrigger><TabsTrigger value="selection">{locale.startsWith('en') ? 'Component selection' : '组件选型'}</TabsTrigger><TabsTrigger value="terminology">{tt('title')}</TabsTrigger><TabsTrigger value="source">{t('importSource')}</TabsTrigger></TabsList>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {version&&<Status value={stringValue(version['status'])}/>}{dirty&&<Badge variant="outline">未保存</Badge>}
-          {editable?<><Button size="sm" className="h-8" variant="outline" disabled={busy||!dirty||panelDirty} onClick={()=>void saveModel()}><Save size={16}/>保存模型</Button>{publication.kind === 'ordinary' ? <Button size="sm" className="h-8" disabled={busy||dirty||panelDirty} onClick={()=>setConfirm('publish')}><CheckCircle2 size={16}/>发布</Button> : <Button size="sm" className="h-8" disabled={busy||dirty||panelDirty||publication.kind === 'unlinked'} onClick={()=>void openReview()}><CheckCircle2 size={16}/>{t('evolutionReview')}</Button>}</>:family&&<Button size="sm" className="h-8" variant="outline" onClick={()=>manageVersion('copy',family,version)} disabled={busy||!version}><CopyPlus size={16}/>新建修订</Button>}
+          {editable?<><Button size="sm" className="h-8" variant="outline" disabled={busy||!dirty||panelDirty} onClick={()=>void saveModel()}><Icon icon={SaveIcon} size={16}/>保存模型</Button>{publication.kind === 'ordinary' ? <Button size="sm" className="h-8" disabled={busy||dirty||panelDirty} onClick={()=>setConfirm('publish')}><Icon icon={CheckmarkCircle02Icon} size={16}/>发布</Button> : <Button size="sm" className="h-8" disabled={busy||dirty||panelDirty||publication.kind === 'unlinked'} onClick={()=>void openReview()}><Icon icon={CheckmarkCircle02Icon} size={16}/>{t('evolutionReview')}</Button>}</>:family&&<Button size="sm" className="h-8" variant="outline" onClick={()=>manageVersion('copy',family,version)} disabled={busy||!version}><Icon icon={CopyPlusIcon} size={16}/>新建修订</Button>}
         </div>
       </div>
       {editable && publication.kind !== 'ordinary' && <p className="border-b bg-muted/30 px-6 py-2 text-xs text-muted-foreground">{t(publication.kind === 'unlinked' ? 'evolutionUnlinked' : 'evolutionReviewHelp')}</p>}
@@ -269,7 +280,7 @@ function App() {
           <header className="flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-3 md:px-6" data-testid="super-bom-source-toolbar">
             <Button size="sm" className="h-8" variant={sourceTab==='data'?'secondary':'outline'} onClick={()=>setSourceTab('data')}>来源数据与复核</Button>
             <Button size="sm" className="h-8" variant={sourceTab==='evidence'?'secondary':'outline'} onClick={()=>setSourceTab('evidence')}>来源证据 · {objectArray(model['sourceEvidence']).length}</Button>
-            <Button size="sm" className="ml-auto h-8" onClick={()=>guard(() => void openImport(), true)} disabled={busy || Boolean(versionId && !editable)}><Upload size={16}/>{t('upload')}</Button>
+            <Button size="sm" className="ml-auto h-8" onClick={()=>guard(() => void openImport(), true)} disabled={busy || Boolean(versionId && !editable)}><Icon icon={Upload01Icon} size={16}/>{t('upload')}</Button>
           </header>
           <div className="min-h-0 flex-1 overflow-auto p-4 md:p-6">
             {sourceTab==='evidence'?<ModelSectionEditor section="sourceEvidence" model={model} editable={editable&&!busy} onChange={setModel}/>:detail?<><p className="mb-4 text-sm text-muted-foreground">查看实际 BOM 节点、取值和描述片段。完整导入与工程语义复核分别验收。</p><SourceDatasetBrowser versionId={versionId} revision={numberValue(objectValue(detail?.['version'])?.['revision'])} model={model} editable={editable&&!dirty&&!busy} onChanged={()=>loadLibrary(true)}/></>:<Empty text="上传超级 BOM 数据包，系统会自动准备首版草稿。"/>}
@@ -278,9 +289,9 @@ function App() {
       </TabsContent>
     </Tabs>
     <FamilyDialog codePlaceholder={t('familyCodePlaceholder')} mode={familyDialog} form={form} setForm={setForm} onClose={() => setFamilyDialog(undefined)} onSubmit={async () => { const ok = await act(familyDialog === 'edit' ? 'update_super_bom_family' : 'create_super_bom_family', familyDialog === 'edit' ? { familyId: stringValue(managedFamily?.['id']) || familyId, familyName: form.familyName, description: form.description } : { familyCode: form.familyCode, familyName: form.familyName, description: form.description }); if (ok) { setFamilyDialog(undefined); if (familyDialog === 'create') { setPage('source'); setSourceTab('data') } } }}/>
-    <Dialog open={importDialog} onOpenChange={setImportDialog}><DialogContent className="flex max-h-[85dvh] min-w-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-xl"><DialogHeader className="shrink-0 px-4 pb-3 pt-4 pr-12"><DialogTitle className="flex items-center gap-2"><FileSpreadsheet className="size-5"/>上传超级 BOM 数据</DialogTitle><DialogDescription>{t('packageImportHelp')}</DialogDescription></DialogHeader><div className="min-h-0 min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto"><div className="grid min-w-0 max-w-full gap-4 px-4 pb-4 pt-1">
+    <Dialog open={importDialog} onOpenChange={setImportDialog}><DialogContent className="flex max-h-[85dvh] min-w-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-xl"><DialogHeader className="shrink-0 px-4 pb-3 pt-4 pr-12"><DialogTitle className="flex items-center gap-2"><Icon icon={FileSpreadsheetIcon} className="size-5"/>上传超级 BOM 数据</DialogTitle><DialogDescription>{t('packageImportHelp')}</DialogDescription></DialogHeader><div className="min-h-0 min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto"><div className="grid min-w-0 max-w-full gap-4 px-4 pb-4 pt-1">
       <Field label="导入包"><Input type="file" accept=".sbom.zip,.zip" onChange={(event) => void inspectWorkbook(event.target.files?.[0])}/></Field>
-      {inspecting && <div className="flex items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin"/>正在校验字段、来源字节和结构…</div>}
+      {inspecting && <div className="flex items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm text-muted-foreground"><Icon icon={Loading02Icon} className="size-4 animate-spin"/>正在校验字段、来源字节和结构…</div>}
       {importInspection && <WorkbookInspection value={importInspection}/>}
       <div className="rounded-lg border bg-muted/30 p-3 text-sm" data-testid="super-bom-import-target">
         <p className="font-medium">{t('importTarget')}：{stringValue(family?.['name'])} · {stringValue(family?.['code'])} / {stringValue(version?.['version'])}</p>
@@ -290,7 +301,7 @@ function App() {
       {(dirty || panelDirty) && <p className="text-sm text-muted-foreground">{t('importSaveFirst')}</p>}
       {importError && <ImportErrorAlert message={importError} onDismiss={() => setImportError('')} i18n={i18n}/>}
       <p className="text-sm text-muted-foreground">来源数据完整性校验与工程语义复核分开显示。完成复核后可发布。</p>
-    </div></div><DialogFooter className="m-0 shrink-0 px-4 pb-4 pt-2"><Button variant="outline" onClick={() => setImportDialog(false)}>取消</Button><Button disabled={!importFile || !importInspection || inspecting || !versionId || !editable || dirty || panelDirty || busy} onClick={() => void importWorkbook()}>{busy && <LoaderCircle className="size-4 animate-spin"/>}上传并导入</Button></DialogFooter></DialogContent></Dialog>
+    </div></div><DialogFooter className="m-0 shrink-0 px-4 pb-4 pt-2"><Button variant="outline" onClick={() => setImportDialog(false)}>取消</Button><Button disabled={!importFile || !importInspection || inspecting || !versionId || !editable || dirty || panelDirty || busy} onClick={() => void importWorkbook()}>{busy && <Icon icon={Loading02Icon} className="size-4 animate-spin"/>}上传并导入</Button></DialogFooter></DialogContent></Dialog>
     <Dialog open={versionDialog} onOpenChange={setVersionDialog}>
       <DialogContent className="flex max-h-[85dvh] min-w-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
         <DialogHeader className="shrink-0 px-4 pb-3 pt-4 pr-12"><DialogTitle>{renumberVersion ? '调整版本号' : '新建超级 BOM 修订'}</DialogTitle><DialogDescription>{stringValue(managedFamily?.['name'])} · 版本号由系统分配。</DialogDescription></DialogHeader>
@@ -316,8 +327,8 @@ function Label({ children }: { children: React.ReactNode }) { return <label clas
 function Status({ value }: { value: string }) { const ok = value === 'active' || value === 'published'; return <Badge variant="outline" className={ok ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/20' : ''}>{statusText(value)}</Badge> }
 function statusText(value: string) { return ({ active: '启用', inactive: '停用', draft: '草稿', published: '已发布', superseded: '已被替代（冻结执行可用）', retired: '已退役' } as Record<string,string>)[value] ?? value }
 function WorkbookInspection({ value }: { value: JsonObject }) { const counts = objectValue(value['counts']); return <div className="rounded-lg border border-emerald-300/60 bg-emerald-50/70 p-3 text-sm dark:bg-emerald-950/20"><div className="flex items-center justify-between gap-3"><strong className="text-emerald-800 dark:text-emerald-300">已读取导入包说明</strong><Badge variant="outline">{stringValue(value['sourceFileName'])}</Badge></div><div className="mt-2 grid grid-cols-5 gap-2 text-center text-xs"><span>字段 <b>{numberValue(counts?.['sourceFields'])}</b></span><span>特征 <b>{numberValue(counts?.['featureDefinitions'])}</b></span><span>配置 <b>{numberValue(counts?.['configurations'])}</b></span><span>节点 <b>{numberValue(counts?.['nodes'])}</b></span><span>物料 <b>{numberValue(counts?.['componentMaterials'])}</b></span></div></div> }
-function Empty({ text }: { text: string }) { return <div className="grid min-h-[320px] place-items-center text-sm text-muted-foreground"><div className="text-center"><Boxes className="mx-auto mb-3 size-8"/><p>{text}</p></div></div> }
-function State({ text }: { text: string }) { return <div className="grid min-h-[720px] place-items-center bg-background text-muted-foreground"><div className="flex items-center gap-2"><LoaderCircle className="size-5 animate-spin"/>{text}</div></div> }
+function Empty({ text }: { text: string }) { return <div className="grid min-h-[320px] place-items-center text-sm text-muted-foreground"><div className="text-center"><Icon icon={BoxesIcon} className="mx-auto mb-3 size-8"/><p>{text}</p></div></div> }
+function State({ text }: { text: string }) { return <div className="grid min-h-[720px] place-items-center bg-background text-muted-foreground"><div className="flex items-center gap-2"><Icon icon={Loading02Icon} className="size-5 animate-spin"/>{text}</div></div> }
 function message(value: unknown) { return value instanceof Error ? value.message : '操作失败' }
 async function downloadWorkspaceFile(url: string, fileName: string) { let downloadUrl = url; let objectUrl = ''; try { const response = await fetch(url, { credentials: 'include' }); if (response.ok) { objectUrl = URL.createObjectURL(await response.blob()); downloadUrl = objectUrl } } catch { /* 顶层导航仍可携带宿主授权 cookie。 */ } const link = document.createElement('a'); link.href = downloadUrl; link.download = fileName; link.rel = 'noopener noreferrer'; link.target = '_blank'; document.body.appendChild(link); link.click(); link.remove(); if (objectUrl) window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1_000) }
 

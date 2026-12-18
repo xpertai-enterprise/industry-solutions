@@ -1,5 +1,16 @@
 import * as React from 'react'
 import {
+  Add01Icon,
+  ArrowDown01Icon,
+  ArrowRight01Icon,
+  FolderClosedIcon,
+  MoreHorizontalIcon,
+  PencilIcon,
+  Search01Icon,
+  SlidersHorizontalIcon
+} from '@hugeicons/core-free-icons'
+import {
+  Icon,
   Badge,
   Button,
   Checkbox,
@@ -26,17 +37,6 @@ import {
   TableHeader,
   TableRow,
 } from '@xpert-ai/plugin-shadcn-ui'
-import {
-  Boxes,
-  ChevronDown,
-  ChevronRight,
-  FolderClosed,
-  MoreHorizontal,
-  Pencil,
-  Plus,
-  Search,
-  SlidersHorizontal,
-} from 'lucide-react'
 import {
   objectArray,
   objectValue,
@@ -258,7 +258,7 @@ export function FeatureWorkspace({
   const toolbar = (<header className="bom-tree-toolbar" data-testid="super-bom-feature-toolbar">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <div className="relative min-w-48 max-w-md flex-1">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Icon icon={Search01Icon} size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <Input
               className="h-8 pl-9"
               aria-label={t('search')}
@@ -306,9 +306,9 @@ export function FeatureWorkspace({
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button size="sm" className="h-8" variant="outline">
-                  <Plus size={16} />
+                  <Icon icon={Add01Icon} size={16} />
                   {t('add')}
-                  <ChevronDown size={14} />
+                  <Icon icon={ArrowDown01Icon} size={14} />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -388,9 +388,9 @@ export function FeatureWorkspace({
                                 toggle(row.id)
                               }}
                             >
-                              {!filtered && closed.has(row.id) ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
+                              {!filtered && closed.has(row.id) ? <Icon icon={ArrowRight01Icon} size={16} /> : <Icon icon={ArrowDown01Icon} size={16} />}
                             </button>
-                            <FolderClosed size={17} className="shrink-0 text-muted-foreground" />
+                            <Icon icon={FolderClosedIcon} size={17} className="shrink-0 text-muted-foreground" />
                             <strong>{row.target.name}</strong>
                             <span className="ml-1 text-xs font-normal text-muted-foreground">
                               {new Set(allRows.filter(r => r.feature && r.parent === row.id).map(r => r.feature!.definition['key'])).size}
@@ -486,14 +486,14 @@ export function FeatureWorkspace({
                           aria-label={`${t('definition')} · ${stringValue(definition?.['name'])}`}
                           onClick={() => open(row)}
                         >
-                          <Pencil size={15} />
+                          <Icon icon={PencilIcon} size={15} />
                         </Button>
                       ) : (
                         editable && (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button variant="ghost" size="icon-sm" aria-label={`${t('actions')} · ${row.target.name}`}>
-                                <MoreHorizontal size={17} />
+                                <Icon icon={MoreHorizontalIcon} size={17} />
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
@@ -522,7 +522,7 @@ export function FeatureWorkspace({
           {!rows.length && <p className="p-12 text-center text-sm text-muted-foreground">{t('noRows')}</p>}
         </div>
         <footer className="bom-tree-footer">
-          <SlidersHorizontal size={14} />
+          <Icon icon={SlidersHorizontalIcon} size={14} />
           {t('summary', { objects: featureTreeRows(model, '', 'all', undefined, viewMode).filter((r) => !r.feature).length, features: definitions.length })}
         </footer>
       </section>

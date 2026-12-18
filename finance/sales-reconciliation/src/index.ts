@@ -88,7 +88,7 @@ const ConfigSchema = z.object({}).strict()
 const plugin: XpertPlugin<z.infer<typeof ConfigSchema>> = {
   meta: {
     name: SALES_RECONCILIATION_PLUGIN_NAME,
-    version: '0.1.0',
+    version: '0.1.1',
     artifactNamespace: SALES_RECONCILIATION_ARTIFACT_NAMESPACE,
     level: 'system',
     targetApps: ['xpert', 'data-xpert'],

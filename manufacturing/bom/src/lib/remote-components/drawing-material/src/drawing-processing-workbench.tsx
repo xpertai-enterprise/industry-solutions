@@ -1,19 +1,20 @@
 import * as React from 'react'
 import {
-  Check,
-  Download,
-  ExternalLink,
-  FileText,
-  ListChecks,
-  MessageSquareText,
-  Play,
-  Search,
-  SquareTerminal,
-  Trash2,
-  TriangleAlert,
-  type LucideIcon
-} from 'lucide-react'
+  Alert02Icon,
+  Delete02Icon,
+  Download01Icon,
+  ExternalLinkIcon,
+  FileTextIcon,
+  ListChecksIcon,
+  MessageSquareTextIcon,
+  PlayIcon,
+  Search01Icon,
+  SquareTerminalIcon,
+  Tick02Icon
+} from '@hugeicons/core-free-icons'
 import {
+  Icon,
+  type IconSvgElement,
   Badge,
   Button,
   Card,
@@ -995,7 +996,7 @@ function renderReviewValue(item: ProcessingObject, column: string, locale: Proce
       <div className="min-w-36 overflow-hidden whitespace-nowrap">
         <span className="flex max-w-[220px] items-center gap-1.5 overflow-hidden font-medium">
           <TruncatedText value={label ?? code} className="max-w-[190px]" />
-          <ExternalLink aria-hidden="true" className="size-3.5 shrink-0 opacity-65" />
+          <Icon icon={ExternalLinkIcon} aria-hidden="true" className="size-3.5 shrink-0 opacity-65" />
         </span>
         {label && label !== code && <TruncatedText value={code} className="mt-0.5 max-w-[220px] font-mono text-xs text-muted-foreground" />}
       </div>
@@ -1119,20 +1120,20 @@ function EmptyState({ icon, label, hint }: { icon: IconName; label: string; hint
 }
 
 function ProcessingIcon({ name, className }: { name: IconName; className?: string }): React.ReactElement {
-  const icons: Record<IconName, LucideIcon> = {
-    search: Search,
-    review: ListChecks,
-    issue: TriangleAlert,
-    execution: SquareTerminal,
-    file: FileText,
-    play: Play,
-    message: MessageSquareText,
-    download: Download,
-    check: Check,
-    trash: Trash2
+  const icons: Record<IconName, IconSvgElement> = {
+    search: Search01Icon,
+    review: ListChecksIcon,
+    issue: Alert02Icon,
+    execution: SquareTerminalIcon,
+    file: FileTextIcon,
+    play: PlayIcon,
+    message: MessageSquareTextIcon,
+    download: Download01Icon,
+    check: Tick02Icon,
+    trash: Delete02Icon
   }
-  const Icon = icons[name]
-  return <Icon aria-hidden="true" strokeWidth={1.8} className={cn('size-4 shrink-0', className)} />
+  const icon = icons[name]
+  return <Icon icon={icon} aria-hidden="true" strokeWidth={1.8} className={cn('size-4 shrink-0', className)} />
 }
 
 export function reviewColumns(table: ReviewTable, scope: ReviewScope): string[] {

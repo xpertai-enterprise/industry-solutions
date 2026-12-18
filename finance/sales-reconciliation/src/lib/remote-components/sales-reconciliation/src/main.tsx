@@ -1,22 +1,23 @@
 import * as React from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  AlertTriangle,
-  Archive,
-  Download,
-  FileSearch,
-  FileSpreadsheet,
-  History,
-  LayoutDashboard,
-  LoaderCircle,
-  Play,
-  Plus,
-  RefreshCw,
-  Settings2,
-  Upload,
-  Users
-} from 'lucide-react'
+  Add01Icon,
+  Alert02Icon,
+  ArchiveIcon,
+  Download01Icon,
+  FileSearchIcon,
+  FileSpreadsheetIcon,
+  HistoryIcon,
+  LayoutDashboardIcon,
+  Loading02Icon,
+  PlayIcon,
+  RefreshCwIcon,
+  Settings02Icon,
+  Upload01Icon,
+  UsersIcon
+} from '@hugeicons/core-free-icons'
 import {
+  Icon,
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -86,12 +87,12 @@ import type {
 import { EmptyState, StatusBadge } from './ui-helpers'
 
 const NAV_ITEMS: Array<{ key: ModuleKey; zh: string; en: string; icon: React.ReactNode }> = [
-  { key: 'overview', zh: '总览', en: 'Overview', icon: <LayoutDashboard /> },
-  { key: 'details', zh: '发票明细', en: 'Invoices', icon: <FileSpreadsheet /> },
-  { key: 'customers', zh: '客户汇总', en: 'Customers', icon: <Users /> },
-  { key: 'exceptions', zh: '异常复核', en: 'Exceptions', icon: <FileSearch /> },
-  { key: 'rules', zh: '规则配置', en: 'Rules', icon: <Settings2 /> },
-  { key: 'runs', zh: '运行记录', en: 'Runs', icon: <History /> }
+  { key: 'overview', zh: '总览', en: 'Overview', icon: <Icon icon={LayoutDashboardIcon} /> },
+  { key: 'details', zh: '发票明细', en: 'Invoices', icon: <Icon icon={FileSpreadsheetIcon} /> },
+  { key: 'customers', zh: '客户汇总', en: 'Customers', icon: <Icon icon={UsersIcon} /> },
+  { key: 'exceptions', zh: '异常复核', en: 'Exceptions', icon: <Icon icon={FileSearchIcon} /> },
+  { key: 'rules', zh: '规则配置', en: 'Rules', icon: <Icon icon={Settings02Icon} /> },
+  { key: 'runs', zh: '运行记录', en: 'Runs', icon: <Icon icon={HistoryIcon} /> }
 ]
 
 function App() {
@@ -324,7 +325,7 @@ function App() {
     setModule('exceptions')
   }
 
-  if (!ready) return <div className="sr-loading"><LoaderCircle /><span>Loading Workbench…</span></div>
+  if (!ready) return <div className="sr-loading"><Icon icon={Loading02Icon} /><span>Loading Workbench…</span></div>
 
   return (
     <TooltipProvider>
@@ -351,11 +352,11 @@ function App() {
             ) : <span>{zh ? '尚未创建批次' : 'No batch created'}</span>}
           </div>
           <div className="sr-header-actions">
-            <TooltipButton label={zh ? '刷新' : 'Refresh'} disabled={busy} onClick={() => void refreshAll(batchId)} icon={<RefreshCw />} />
-            <Button variant="outline" size="sm" onClick={() => setCreateOpen(true)}><Plus />{zh ? '新建' : 'New'}</Button>
-            <Button variant="outline" size="sm" disabled={!projectReady || !batch || batch.status === 'sealed'} onClick={() => setImportOpen(true)}><Upload />{zh ? '导入' : 'Import'}</Button>
-            <Button variant="outline" size="sm" disabled={!projectReady || !batch} onClick={() => setExportOpen(true)}><Download />{zh ? '导出' : 'Export'}</Button>
-            <Button size="sm" disabled={!projectReady || !batch || batch.status === 'sealed' || busy} onClick={() => void runAction('start_run', { batchId }, { message: zh ? '对账任务已进入队列' : 'Reconciliation queued' })}><Play />{zh ? '执行对账' : 'Run'}</Button>
+            <TooltipButton label={zh ? '刷新' : 'Refresh'} disabled={busy} onClick={() => void refreshAll(batchId)} icon={<Icon icon={RefreshCwIcon} />} />
+            <Button variant="outline" size="sm" onClick={() => setCreateOpen(true)}><Icon icon={Add01Icon} />{zh ? '新建' : 'New'}</Button>
+            <Button variant="outline" size="sm" disabled={!projectReady || !batch || batch.status === 'sealed'} onClick={() => setImportOpen(true)}><Icon icon={Upload01Icon} />{zh ? '导入' : 'Import'}</Button>
+            <Button variant="outline" size="sm" disabled={!projectReady || !batch} onClick={() => setExportOpen(true)}><Icon icon={Download01Icon} />{zh ? '导出' : 'Export'}</Button>
+            <Button size="sm" disabled={!projectReady || !batch || batch.status === 'sealed' || busy} onClick={() => void runAction('start_run', { batchId }, { message: zh ? '对账任务已进入队列' : 'Reconciliation queued' })}><Icon icon={PlayIcon} />{zh ? '执行对账' : 'Run'}</Button>
           </div>
         </header>
 
@@ -369,15 +370,15 @@ function App() {
           <span className="sr-nav-spacer" />
           {batch && <ExecutionList locale={locale} runs={runs} onOpen={(execution) => { void openExecutionRecord(execution) }} />}
           {batch?.status === 'sealed'
-            ? <Button variant="outline" size="sm" disabled={!projectReady} onClick={() => void createRevision()}><Archive />{zh ? '创建修订' : 'Create revision'}</Button>
-            : <Button variant="outline" size="sm" disabled={!projectReady || !batch || batch.status !== 'reviewing'} onClick={() => setSealOpen(true)}><Archive />{zh ? '封账' : 'Seal'}</Button>}
+            ? <Button variant="outline" size="sm" disabled={!projectReady} onClick={() => void createRevision()}><Icon icon={ArchiveIcon} />{zh ? '创建修订' : 'Create revision'}</Button>
+            : <Button variant="outline" size="sm" disabled={!projectReady || !batch || batch.status !== 'reviewing'} onClick={() => setSealOpen(true)}><Icon icon={ArchiveIcon} />{zh ? '封账' : 'Seal'}</Button>}
         </nav>
 
-        {(error || notice) && <div className={error ? 'sr-banner error' : 'sr-banner success'}>{error ? <AlertTriangle /> : <span>✓</span>}<p>{error || notice}</p><button onClick={() => { setError(''); setNotice('') }}>×</button></div>}
+        {(error || notice) && <div className={error ? 'sr-banner error' : 'sr-banner success'}>{error ? <Icon icon={Alert02Icon} /> : <span>✓</span>}<p>{error || notice}</p><button onClick={() => { setError(''); setNotice('') }}>×</button></div>}
 
         <section className={`sr-content sr-content-${module}`}>
           {!batch ? (
-            <Card><CardContent><EmptyState title={zh ? '创建第一个对账批次' : 'Create your first batch'} description={zh ? '确定公司与期间后，再导入四类 demo 或业务工作簿。' : 'Choose company and period, then import four source workbooks.'} /><Button className="sr-empty-action" size="sm" onClick={() => setCreateOpen(true)}><Plus />{zh ? '新建批次' : 'New batch'}</Button></CardContent></Card>
+            <Card><CardContent><EmptyState title={zh ? '创建第一个对账批次' : 'Create your first batch'} description={zh ? '确定公司与期间后，再导入四类 demo 或业务工作簿。' : 'Choose company and period, then import four source workbooks.'} /><Button className="sr-empty-action" size="sm" onClick={() => setCreateOpen(true)}><Icon icon={Add01Icon} />{zh ? '新建批次' : 'New batch'}</Button></CardContent></Card>
           ) : module === 'overview' && overview ? (
             <OverviewView locale={locale} batch={batch} totals={overview.totals} sourceReadiness={overview.sourceReadiness} exceptions={overview.priorityExceptions} audit={overview.recentAudit} runs={runs} onOpenExecution={(execution) => { void openExecutionRecord(execution) }} onOpenException={openException} onImport={() => { if (projectReady) setImportOpen(true); else setError(zh ? '请先关联销售对账项目。' : 'Link the reconciliation project first.') }} />
           ) : module === 'details' ? (

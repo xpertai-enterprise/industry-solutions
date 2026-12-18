@@ -1,6 +1,14 @@
 import * as React from 'react'
-import { Button, Input, Popover, PopoverContent, PopoverTrigger, cn } from '@xpert-ai/plugin-shadcn-ui'
-import { Check, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, Plus, Search } from 'lucide-react'
+import {
+  Add01Icon,
+  ArrowDown01Icon,
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
+  Loading02Icon,
+  Search01Icon,
+  Tick02Icon
+} from '@hugeicons/core-free-icons'
+import { Icon, Button, Input, Popover, PopoverContent, PopoverTrigger, cn } from '@xpert-ai/plugin-shadcn-ui'
 import { numberValue, objectArray, objectValue, remoteBridge, stringValue, type JsonObject } from '../../bom-lifecycle-flow/src/bridge'
 import type { createI18n } from './i18n'
 import { ScenarioCreationDialogs } from './ScenarioCreationDialogs'
@@ -36,7 +44,7 @@ export function CustomerScenarioCascader({ customerCode, selectedCase, disabled,
     <span className="sr-only" id="customer-scenario-label">{i18n.t('customerScenario')}</span>
     <Popover open={open} onOpenChange={(value) => { if (value) setBrowsedCustomer(customerCode); setOpen(value) }}>
       <PopoverTrigger asChild><Button variant="outline" size="sm" disabled={disabled} aria-labelledby="customer-scenario-label" className="h-8 w-full justify-between gap-2 px-2.5 py-0 text-left font-normal" title={`${customerCode} / ${caseLabel}`}>
-        <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs"><span className="max-w-28 truncate text-muted-foreground">{customerCode || i18n.t('selectCustomer')}</span><ChevronRight className="size-3 shrink-0 text-muted-foreground" aria-hidden /><span className="min-w-0 flex-1 truncate">{caseLabel || i18n.t('selectCase')}</span></span><ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+        <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs"><span className="max-w-28 truncate text-muted-foreground">{customerCode || i18n.t('selectCustomer')}</span><Icon icon={ArrowRight01Icon} className="size-3 shrink-0 text-muted-foreground" aria-hidden /><span className="min-w-0 flex-1 truncate">{caseLabel || i18n.t('selectCase')}</span></span><Icon icon={ArrowDown01Icon} className="size-3.5 shrink-0 text-muted-foreground" />
       </Button></PopoverTrigger>
       <PopoverContent align="end" className="w-[min(600px,calc(100vw-32px))] p-0" aria-label={i18n.t('customerScenario')}>
         {open && <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] divide-x">
@@ -77,16 +85,16 @@ function OptionColumn({ table, customerCode, selectedId, onSelect, onCreate, i18
   }, [customerCode, isCustomer, page, retry, search, table])
   const label = i18n.t(isCustomer ? 'customer' : 'case')
   return <section className="flex min-w-0 flex-col" aria-label={label}>
-    <div className="border-b p-2"><div className="mb-2 flex min-h-7 flex-wrap items-center justify-between gap-1"><p className="text-xs font-medium">{label}</p>{onCreate && <Button variant="ghost" size="sm" className="h-7 gap-1 px-1.5 text-xs" disabled={!isCustomer && !customerCode} onClick={onCreate}><Plus className="size-3.5" aria-hidden />{i18n.t(isCustomer ? 'createCustomer' : 'createScenario')}</Button>}</div><div className="relative"><Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input aria-label={i18n.t(isCustomer ? 'searchCustomers' : 'searchScenarios')} placeholder={i18n.t(isCustomer ? 'searchCustomers' : 'searchScenarios')} value={search} disabled={!isCustomer && !customerCode} onChange={(event) => { setSearch(event.target.value); setPage(1) }} className="h-7 pl-7 text-xs" /></div></div>
+    <div className="border-b p-2"><div className="mb-2 flex min-h-7 flex-wrap items-center justify-between gap-1"><p className="text-xs font-medium">{label}</p>{onCreate && <Button variant="ghost" size="sm" className="h-7 gap-1 px-1.5 text-xs" disabled={!isCustomer && !customerCode} onClick={onCreate}><Icon icon={Add01Icon} className="size-3.5" aria-hidden />{i18n.t(isCustomer ? 'createCustomer' : 'createScenario')}</Button>}</div><div className="relative"><Icon icon={Search01Icon} className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input aria-label={i18n.t(isCustomer ? 'searchCustomers' : 'searchScenarios')} placeholder={i18n.t(isCustomer ? 'searchCustomers' : 'searchScenarios')} value={search} disabled={!isCustomer && !customerCode} onChange={(event) => { setSearch(event.target.value); setPage(1) }} className="h-7 pl-7 text-xs" /></div></div>
     <div className="h-64 overflow-auto p-1" aria-busy={loading}>
-      {loading ? <div role="status" className="flex items-center gap-2 p-3 text-xs text-muted-foreground"><LoaderCircle className="size-3.5 animate-spin" />{i18n.t('loadingOptions')}</div> : error ? <div role="alert" className="p-3 text-xs"><p>{i18n.t('optionsFailed')}</p><Button variant="outline" size="sm" className="mt-2" onClick={() => setRetry((value) => value + 1)}>{i18n.t('retryOptions')}</Button></div> : !result.items.length ? <div className="p-3 text-xs text-muted-foreground"><p>{i18n.t(!isCustomer && !customerCode ? 'selectCustomer' : 'noOptions')}</p>{onCreate && (isCustomer || customerCode) && <Button variant="outline" size="sm" className="mt-3 gap-1 text-xs" onClick={onCreate}><Plus className="size-3.5" aria-hidden />{i18n.t(isCustomer ? 'createCustomer' : 'createScenario')}</Button>}</div> : result.items.map((item) => {
+      {loading ? <div role="status" className="flex items-center gap-2 p-3 text-xs text-muted-foreground"><Icon icon={Loading02Icon} className="size-3.5 animate-spin" />{i18n.t('loadingOptions')}</div> : error ? <div role="alert" className="p-3 text-xs"><p>{i18n.t('optionsFailed')}</p><Button variant="outline" size="sm" className="mt-2" onClick={() => setRetry((value) => value + 1)}>{i18n.t('retryOptions')}</Button></div> : !result.items.length ? <div className="p-3 text-xs text-muted-foreground"><p>{i18n.t(!isCustomer && !customerCode ? 'selectCustomer' : 'noOptions')}</p>{onCreate && (isCustomer || customerCode) && <Button variant="outline" size="sm" className="mt-3 gap-1 text-xs" onClick={onCreate}><Icon icon={Add01Icon} className="size-3.5" aria-hidden />{i18n.t(isCustomer ? 'createCustomer' : 'createScenario')}</Button>}</div> : result.items.map((item) => {
       const id = stringValue(item[isCustomer ? 'customerCode' : 'id'])
       const selected = id === selectedId
       const name = isCustomer ? id : stringValue(item['caseNo'])
       return <button type="button" key={id} aria-pressed={selected} onClick={() => onSelect(item)} className={cn('flex w-full items-center gap-2 rounded px-2 py-2 text-left text-xs hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', selected && 'bg-accent font-medium')}>
-        <span className="min-w-0 flex-1"><span className="block truncate" title={name}>{name}</span><span className="mt-0.5 block truncate text-[10px] text-muted-foreground" title={stringValue(item['title'])}>{isCustomer ? i18n.t('caseCount', { count: numberValue(item['caseCount']) }) : stringValue(item['title'])}</span></span>{isCustomer ? <ChevronRight className="size-3 shrink-0" /> : selected ? <Check className="size-3 shrink-0" /> : null}
+        <span className="min-w-0 flex-1"><span className="block truncate" title={name}>{name}</span><span className="mt-0.5 block truncate text-[10px] text-muted-foreground" title={stringValue(item['title'])}>{isCustomer ? i18n.t('caseCount', { count: numberValue(item['caseCount']) }) : stringValue(item['title'])}</span></span>{isCustomer ? <Icon icon={ArrowRight01Icon} className="size-3 shrink-0" /> : selected ? <Icon icon={Tick02Icon} className="size-3 shrink-0" /> : null}
       </button>
     })}</div>
-    <div className="flex items-center justify-between border-t p-1 text-[10px] text-muted-foreground"><Button variant="ghost" size="icon" className="size-6" disabled={loading || page === 1} aria-label={i18n.t('previousPage')} onClick={() => setPage((value) => value - 1)}><ChevronLeft className="size-3" /></Button><span>{page}</span><Button variant="ghost" size="icon" className="size-6" disabled={loading || !result.hasMore} aria-label={i18n.t('nextPage')} onClick={() => setPage((value) => value + 1)}><ChevronRight className="size-3" /></Button></div>
+    <div className="flex items-center justify-between border-t p-1 text-[10px] text-muted-foreground"><Button variant="ghost" size="icon" className="size-6" disabled={loading || page === 1} aria-label={i18n.t('previousPage')} onClick={() => setPage((value) => value - 1)}><Icon icon={ArrowLeft01Icon} className="size-3" /></Button><span>{page}</span><Button variant="ghost" size="icon" className="size-6" disabled={loading || !result.hasMore} aria-label={i18n.t('nextPage')} onClick={() => setPage((value) => value + 1)}><Icon icon={ArrowRight01Icon} className="size-3" /></Button></div>
   </section>
 }

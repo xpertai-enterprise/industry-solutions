@@ -48,21 +48,9 @@ node design/verify-case.mjs
 
 ### 完整插件和离线页面
 
-完整构建使用 Xpert 的 ResourceCard Action Gateway。截至本次验证，npm 发布的 `@xpert-ai/plugin-sdk` 与 `@xpert-ai/contracts` 3.43.0、3.43.1 尚不能提供所需接口。请按 [Xpert](https://github.com/xpert-ai/xpert) 对应版本的构建说明准备含该功能的源码构建，确保两个包均已生成 `dist`。版本号本身不足以证明支持该协议。若缺少该源码版本，可先运行上面的独立核算测试。
-
-从当前插件目录执行。把 `XPERT_ROOT` 设为你自己的 Xpert 源码根目录。此步骤仅替换插件安装目录中的两个依赖链接，保持源仓库、锁文件和其他插件不变。重新安装依赖后请复查这两个链接。
+构建使用 npm 发布的 `@xpert-ai/plugin-sdk` 和 `@xpert-ai/contracts` 3.44.0。宿主必须提供 ResourceCard Action Gateway，证据卡片支持刷新、引用和发起复核。
 
 ```sh
-(
-  set -eu
-  : "${XPERT_ROOT:?Set XPERT_ROOT to your built Xpert checkout}"
-  for package in contracts plugin-sdk; do
-    src="$(cd "$XPERT_ROOT/packages/$package/dist" && pwd)"
-    link="node_modules/@xpert-ai/$package"
-    test -f "$src/package.json" && test -L "$link" || exit 1
-    ln -sfn "$src" "$link"
-  done
-)
 corepack pnpm typecheck
 corepack pnpm build
 corepack pnpm test

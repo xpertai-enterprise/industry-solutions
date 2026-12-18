@@ -2,8 +2,8 @@ import { ModuleIdentityIcon } from '../shared/module-identity-icon'
 import { DOCUMENT_STUDIO_ICONS } from '../../ui/module-icons'
 import { DocumentCaseStatus } from './DocumentCaseStatus'
 import * as React from 'react'
-import { Badge, Button, Tabs, TabsList, TabsTrigger } from '@xpert-ai/plugin-shadcn-ui'
-import { ArrowLeft, FileStack, RefreshCw } from 'lucide-react'
+import { ArrowLeft02Icon, RefreshCwIcon } from '@hugeicons/core-free-icons'
+import { Icon, Badge, Button, Tabs, TabsList, TabsTrigger } from '@xpert-ai/plugin-shadcn-ui'
 import { StudioSplitPane } from '../studio/StudioSplitPane'
 import type { StudioSnapshot } from '../../document-bom/contracts'
 import type { StudioI18n } from './i18n'
@@ -23,8 +23,8 @@ export function StudioShell({ snapshot, i18n, selection, actions, editor, previe
         {actions}
         <DocumentCaseStatus snapshot={snapshot} i18n={i18n} />
         <span className="text-xs text-muted-foreground">R{snapshot.case.revision}</span>
-        <Button variant="ghost" size="icon" className="size-8" title={i18n.t('refresh')} aria-label={i18n.t('refresh')} onClick={onRefresh}><RefreshCw className="size-4" /></Button>
-        <Button variant="ghost" size="icon" className="size-8" title={i18n.t('back')} aria-label={i18n.t('back')} onClick={onBack}><ArrowLeft className="size-4" /></Button>
+        <Button variant="ghost" size="icon" className="size-8" title={i18n.t('refresh')} aria-label={i18n.t('refresh')} onClick={onRefresh}><Icon icon={RefreshCwIcon} className="size-4" /></Button>
+        <Button variant="ghost" size="icon" className="size-8" title={i18n.t('back')} aria-label={i18n.t('back')} onClick={onBack}><Icon icon={ArrowLeft02Icon} className="size-4" /></Button>
       </div>
     </header>
     <div className="studio-body flex min-h-0 flex-1 flex-col px-5 pb-4 pt-3" data-mobile-surface={surface}>

@@ -1,15 +1,16 @@
 import * as React from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  CheckCircle2,
-  CloudUpload,
-  Database,
-  LoaderCircle,
-  RefreshCw,
-  ScanSearch,
-  ShieldAlert
-} from 'lucide-react'
+  CheckmarkCircle02Icon,
+  CloudUploadIcon,
+  DatabaseIcon,
+  Loading02Icon,
+  RefreshCwIcon,
+  ScanSearchIcon,
+  ShieldAlertIcon
+} from '@hugeicons/core-free-icons'
 import {
+  Icon,
   Badge,
   Button,
   Card,
@@ -221,7 +222,7 @@ function App(): React.ReactElement {
       <header className="flex flex-col gap-3 border-b pb-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 space-y-1.5">
           <Badge variant="outline" className="gap-1.5">
-            <Database className="size-3.5" aria-hidden="true" />
+            <Icon icon={DatabaseIcon} className="size-3.5" aria-hidden="true" />
             企业物料治理中台
           </Badge>
           <div>
@@ -237,7 +238,7 @@ function App(): React.ReactElement {
             { confirm: true },
             '物料本体定义与 Canonical 实例投影任务已入队。'
           )}>
-            {loading ? <LoaderCircle className="animate-spin" /> : <CloudUpload />}
+            {loading ? <Icon icon={Loading02Icon} className="animate-spin" /> : <Icon icon={CloudUploadIcon} />}
             发布本体空间读模型
           </Button>
           <Button size="sm" variant="outline" disabled={loading} onClick={() => void executeGovernanceAction(
@@ -245,16 +246,16 @@ function App(): React.ReactElement {
             { confirm: true },
             'Canonical Material 三视图向量索引重建任务已入队。'
           )}>
-            <ScanSearch />重建向量索引
+            <Icon icon={ScanSearchIcon} />重建向量索引
           </Button>
           <Button size="sm" variant="outline" disabled={loading} onClick={() => void load()}>
-            <RefreshCw className={loading ? 'animate-spin' : ''} />刷新
+            <Icon icon={RefreshCwIcon} className={loading ? 'animate-spin' : ''} />刷新
           </Button>
         </div>
       </header>
 
       {error && <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive" role="alert">
-        <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <Icon icon={ShieldAlertIcon} className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <span>{error}</span>
       </div>}
 
@@ -325,7 +326,7 @@ function OntologyProposalSection({
 }) {
   return <Card className="gap-0 rounded-lg py-0 shadow-none">
     <CardHeader className="flex grid-cols-none flex-row items-start gap-2 border-b px-4 py-3">
-      <ShieldAlert className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <Icon icon={ShieldAlertIcon} className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <div className="space-y-0.5">
         <CardTitle className="text-sm">本体变更提议</CardTitle>
         <p className="text-xs leading-5 text-muted-foreground">
@@ -376,7 +377,7 @@ function SourceGovernanceSection({
 }) {
   return <Card className="gap-0 rounded-lg py-0 shadow-none">
     <CardHeader className="flex grid-cols-none flex-row items-start gap-2 border-b px-4 py-3">
-      <Database className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <Icon icon={DatabaseIcon} className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <div className="space-y-0.5">
         <CardTitle className="text-sm">来源数据治理</CardTitle>
         <p className="text-xs leading-5 text-muted-foreground">
@@ -482,7 +483,7 @@ function SourceRecord({
       </div>}
 
       {pendingCount > 0 && <Button size="xs" disabled={loading} onClick={() => void onReviewMappings(record)}>
-        <CheckCircle2 />接受全部待审建议
+        <Icon icon={CheckmarkCircle02Icon} />接受全部待审建议
       </Button>}
 
       {canPublish && <IdentityDecision
@@ -520,7 +521,7 @@ function IdentityDecision({
           key={stringValue(candidate['id']) || index}
           onClick={() => void onPublishSource(record, stringValue(candidate['id']))}
         >
-          <Database />归并到 {stringValue(candidate['materialNo'])} · {stringValue(candidate['materialName']) || '未命名'} · R{numberValue(candidate['canonicalRevision'])}
+          <Icon icon={DatabaseIcon} />归并到 {stringValue(candidate['materialNo'])} · {stringValue(candidate['materialName']) || '未命名'} · R{numberValue(candidate['canonicalRevision'])}
         </Button>)}
         <Button size="xs" variant="outline" disabled={loading} onClick={() => void onPublishSource(record, '__new__')}>
           确认为同号异物并新建
@@ -529,7 +530,7 @@ function IdentityDecision({
     </div> : <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-[11px] text-muted-foreground">未发现相同物料号，可创建新的 Canonical Material。</p>
       <Button size="xs" disabled={loading} onClick={() => void onPublishSource(record)}>
-        <Database />创建 Canonical Material
+        <Icon icon={DatabaseIcon} />创建 Canonical Material
       </Button>
     </div>}
   </div>

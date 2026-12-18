@@ -1,5 +1,23 @@
 import * as React from 'react'
 import {
+  AlertCircleIcon,
+  ArrowRight02Icon,
+  BotIcon,
+  CheckmarkCircle02Icon,
+  ExternalLinkIcon,
+  FileCheckIcon,
+  FileSearchCornerIcon,
+  FileTextIcon,
+  Loading02Icon,
+  MoreHorizontalIcon,
+  PackageIcon,
+  PencilIcon,
+  ShieldAlertIcon,
+  SparklesIcon,
+  Tick02Icon
+} from '@hugeicons/core-free-icons'
+import {
+  Icon,
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
   Badge, Button, Card, CardContent, Dialog, DialogContent, DialogDescription, DialogFooter,
@@ -9,11 +27,6 @@ import {
   Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, Table, TableBody, TableCell,
   TableHead, TableHeader, TableRow, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn
 } from '@xpert-ai/plugin-shadcn-ui'
-import {
-  ArrowRight, Bot, Check, CheckCircle2, ChevronRight, CircleAlert, ExternalLink, FileCheck2,
-  FileSearch2, FileText, GitCompareArrows, LoaderCircle, MoreHorizontal, Package, Pencil,
-  SearchCheck, ShieldAlert, Sparkles
-} from 'lucide-react'
 import { numberValue, objectArray, objectValue, remoteBridge, stringValue, type JsonObject } from '../../bridge'
 import type { MessageKey } from '../../i18n'
 import { agentExecutionNavigation, knowledgeEvidenceNavigation } from '../../navigation'
@@ -318,30 +331,30 @@ export function TechnicalNoticeInterpretationWorkspace(props: StepWorkspaceProps
     : `R${numberValue(interpretation?.['revision'])}`
 
   const compositePrimaryAction = composite ? (() => {
-    if (!bomChangePlan && dispatchPreparationBlocked) return <Button size="sm" onClick={() => void ensureBomReview('retry')} disabled={busy !== ''}><Bot className="size-4" />{i18n.t('notice.composite.retryPrepare')}</Button>
-    if (!bomChangePlan && extractionBlocked) return <Button size="sm" onClick={() => void ensureBomReview('reparse')} disabled={busy !== ''}><FileSearch2 className="size-4" />{i18n.t('notice.composite.reparse')}</Button>
-    if (!bomChangePlan && pbomPreparationBlocked) return <Button size="sm" onClick={() => void ensureBomReview('reparse')} disabled={busy !== ''}><FileSearch2 className="size-4" />{i18n.t('notice.composite.reparse')}</Button>
-    if (!bomChangePlan && agentExecutionFailed) return <Button size="sm" onClick={() => void ensureBomReview('retry')} disabled={busy !== ''}><Bot className="size-4" />{i18n.t('notice.composite.retryPrepare')}</Button>
-    if (!bomChangePlan) return <Button size="sm" variant="outline" disabled><LoaderCircle className="size-4 animate-spin" />{i18n.t('notice.composite.preparationRunningBadge')}</Button>
-    if (!compositeCompleted && bomChangePlan) return <Button size="sm" onClick={() => planPendingReviewCount || planConflictCount ? stageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : setConfirmPlanOpen(true)} disabled={planStatus !== 'review_ready' || busy !== ''}><CheckCircle2 className="size-4" />{i18n.t(planPendingReviewCount || planConflictCount ? 'notice.composite.reviewPlan' : 'notice.composite.confirmPlan')}</Button>
+    if (!bomChangePlan && dispatchPreparationBlocked) return <Button size="sm" onClick={() => void ensureBomReview('retry')} disabled={busy !== ''}><Icon icon={BotIcon} className="size-4" />{i18n.t('notice.composite.retryPrepare')}</Button>
+    if (!bomChangePlan && extractionBlocked) return <Button size="sm" onClick={() => void ensureBomReview('reparse')} disabled={busy !== ''}><Icon icon={FileSearchCornerIcon} className="size-4" />{i18n.t('notice.composite.reparse')}</Button>
+    if (!bomChangePlan && pbomPreparationBlocked) return <Button size="sm" onClick={() => void ensureBomReview('reparse')} disabled={busy !== ''}><Icon icon={FileSearchCornerIcon} className="size-4" />{i18n.t('notice.composite.reparse')}</Button>
+    if (!bomChangePlan && agentExecutionFailed) return <Button size="sm" onClick={() => void ensureBomReview('retry')} disabled={busy !== ''}><Icon icon={BotIcon} className="size-4" />{i18n.t('notice.composite.retryPrepare')}</Button>
+    if (!bomChangePlan) return <Button size="sm" variant="outline" disabled><Icon icon={Loading02Icon} className="size-4 animate-spin" />{i18n.t('notice.composite.preparationRunningBadge')}</Button>
+    if (!compositeCompleted && bomChangePlan) return <Button size="sm" onClick={() => planPendingReviewCount || planConflictCount ? stageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : setConfirmPlanOpen(true)} disabled={planStatus !== 'review_ready' || busy !== ''}><Icon icon={CheckmarkCircle02Icon} className="size-4" />{i18n.t(planPendingReviewCount || planConflictCount ? 'notice.composite.reviewPlan' : 'notice.composite.confirmPlan')}</Button>
     if (noEffectiveChange) return <Button size="sm" variant="outline" onClick={props.onBack}>{i18n.t('notice.composite.returnToFlow')}</Button>
-    return <Button size="sm" onClick={() => props.onNavigate('technical-bom')}><ArrowRight className="size-4" />{i18n.t('notice.composite.openTechnicalBom')}</Button>
+    return <Button size="sm" onClick={() => props.onNavigate('technical-bom')}><Icon icon={ArrowRight02Icon} className="size-4" />{i18n.t('notice.composite.openTechnicalBom')}</Button>
   })() : null
 
   return <StepWorkspaceShell
     studio compact title={composite ? i18n.t('notice.composite.title') : i18n.t('notice.title')} subtitle={composite ? i18n.t('notice.composite.subtitle') : i18n.t('notice.subtitle')}
-    titleIcon={<FileText className="size-4" />}
+    titleIcon={<Icon icon={FileTextIcon} className="size-4" />}
     titleBadge={(composite ? compositeCompleted : status === 'confirmed')
       ? <Badge variant="outline" className="border-emerald-500/35 bg-emerald-500/10 text-emerald-700">{i18n.t('notice.confirmed')}</Badge>
       : composite && dispatchPreparationBlocked
-        ? <Badge variant="outline" className="border-destructive/40 text-destructive"><CircleAlert className="size-3" />{i18n.t('notice.composite.preparationUnavailableBadge')}</Badge>
+        ? <Badge variant="outline" className="border-destructive/40 text-destructive"><Icon icon={AlertCircleIcon} className="size-3" />{i18n.t('notice.composite.preparationUnavailableBadge')}</Badge>
         : composite && extractionBlocked
-        ? <Badge variant="outline" className="border-destructive/40 text-destructive"><CircleAlert className="size-3" />{i18n.t('notice.composite.extractionBlockedBadge')}</Badge>
+        ? <Badge variant="outline" className="border-destructive/40 text-destructive"><Icon icon={AlertCircleIcon} className="size-3" />{i18n.t('notice.composite.extractionBlockedBadge')}</Badge>
         : composite && preparationBlocked
-          ? <Badge variant="outline" className="border-destructive/40 text-destructive"><CircleAlert className="size-3" />{i18n.t('notice.composite.preparationBlockedBadge')}</Badge>
+          ? <Badge variant="outline" className="border-destructive/40 text-destructive"><Icon icon={AlertCircleIcon} className="size-3" />{i18n.t('notice.composite.preparationBlockedBadge')}</Badge>
           : composite && !bomChangePlan
-            ? <Badge variant="outline"><LoaderCircle className="size-3 animate-spin" />{i18n.t('notice.composite.preparationRunningBadge')}</Badge>
-        : <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-700"><CircleAlert className="size-3" />{i18n.t('notice.awaitingHuman')}</Badge>}
+            ? <Badge variant="outline"><Icon icon={Loading02Icon} className="size-3 animate-spin" />{i18n.t('notice.composite.preparationRunningBadge')}</Badge>
+        : <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-700"><Icon icon={AlertCircleIcon} className="size-3" />{i18n.t('notice.awaitingHuman')}</Badge>}
     role={i18n.t('notice.role')} status={workspaceStatus} version={workspaceVersion}
     overview={props.overview} i18n={i18n} onBack={props.onBack} refreshing={loading || agentExecutions.loading} onRefresh={() => { void load(); void agentExecutions.refresh() }}
     refreshIconOnly summaryMode="full" summaryChrome="plain"
@@ -359,24 +372,24 @@ export function TechnicalNoticeInterpretationWorkspace(props: StepWorkspaceProps
     actions={<>
       <NoticeExecutionHistory executions={agentExecutions.items} i18n={i18n} onOpen={(execution) => void openAgentExecution(execution)} />
       <DropdownMenu>
-        <DropdownMenuTrigger asChild><Button type="button" variant="outline" size="icon-sm" aria-label={i18n.t('notice.moreActions')}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
+        <DropdownMenuTrigger asChild><Button type="button" variant="outline" size="icon-sm" aria-label={i18n.t('notice.moreActions')}><Icon icon={MoreHorizontalIcon} className="size-4" /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {!interpretation && !composite ? <DropdownMenuItem disabled={busy !== ''} onSelect={() => void activate()}><FileSearch2 className="size-4" />{i18n.t('notice.activate')}</DropdownMenuItem> : null}
-          {interpretation && status !== 'confirmed' && !composite ? <DropdownMenuItem disabled={busy !== ''} onSelect={() => void runAgent()}><Bot className="size-4" />{i18n.t('notice.runAgent')}</DropdownMenuItem> : null}
-          {composite ? <DropdownMenuItem disabled={busy !== ''} onSelect={() => void ensureBomReview('retry')}><Bot className="size-4" />{i18n.t('notice.composite.retryPrepare')}</DropdownMenuItem> : null}
-          {composite ? <DropdownMenuItem disabled={busy !== '' || compositeCompleted} onSelect={() => void ensureBomReview('reparse')}><FileSearch2 className="size-4" />{i18n.t('notice.composite.reparse')}</DropdownMenuItem> : null}
+          {!interpretation && !composite ? <DropdownMenuItem disabled={busy !== ''} onSelect={() => void activate()}><Icon icon={FileSearchCornerIcon} className="size-4" />{i18n.t('notice.activate')}</DropdownMenuItem> : null}
+          {interpretation && status !== 'confirmed' && !composite ? <DropdownMenuItem disabled={busy !== ''} onSelect={() => void runAgent()}><Icon icon={BotIcon} className="size-4" />{i18n.t('notice.runAgent')}</DropdownMenuItem> : null}
+          {composite ? <DropdownMenuItem disabled={busy !== ''} onSelect={() => void ensureBomReview('retry')}><Icon icon={BotIcon} className="size-4" />{i18n.t('notice.composite.retryPrepare')}</DropdownMenuItem> : null}
+          {composite ? <DropdownMenuItem disabled={busy !== '' || compositeCompleted} onSelect={() => void ensureBomReview('reparse')}><Icon icon={FileSearchCornerIcon} className="size-4" />{i18n.t('notice.composite.reparse')}</DropdownMenuItem> : null}
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => setDiagnosticsOpen(true)}><ShieldAlert className="size-4" />{i18n.t('notice.openDiagnostics')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setDiagnosticsOpen(true)}><Icon icon={ShieldAlertIcon} className="size-4" />{i18n.t('notice.openDiagnostics')}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       {composite ? compositePrimaryAction : status !== 'confirmed' ? <Button size="sm" onClick={() => void confirm()} disabled={!canConfirm || busy !== ''} title={!canConfirm ? i18n.t('notice.confirmDisabled') : undefined}>
-        {busy === 'confirm' ? <LoaderCircle className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}{i18n.t('notice.confirmContinue')}
+        {busy === 'confirm' ? <Icon icon={Loading02Icon} className="size-4 animate-spin" /> : <Icon icon={CheckmarkCircle02Icon} className="size-4" />}{i18n.t('notice.confirmContinue')}
       </Button> : null}
     </>}
   >
     {dispatchPreparationBlocked && preparationFailure
       ? <PreparationFailureState failure={preparationFailure} i18n={i18n} busy={busy !== ''} onRetry={() => void ensureBomReview('retry')} />
-      : loading && !interpretation ? <div className="grid h-72 place-items-center"><LoaderCircle className="size-6 animate-spin" /></div>
+      : loading && !interpretation ? <div className="grid h-72 place-items-center"><Icon icon={Loading02Icon} className="size-6 animate-spin" /></div>
       : !interpretation ? composite
         ? <AutomaticEmptyState i18n={i18n} />
         : <EmptyState i18n={i18n} onActivate={() => void activate()} busy={busy !== ''} />
@@ -430,7 +443,7 @@ function NoticeExecutionHistory({ executions, i18n, onOpen }: {
   const chronological = [...executions].slice(0, 10).reverse()
   if (!chronological.length) return null
   return <div className="flex h-8 items-center gap-1 rounded-md border bg-background px-2" role="list" aria-label={i18n.t('notice.executionHistory')} data-testid="notice-agent-executions">
-    <Bot className="mr-0.5 size-3.5 text-muted-foreground" aria-hidden="true" />
+    <Icon icon={BotIcon} className="mr-0.5 size-3.5 text-muted-foreground" aria-hidden="true" />
     {chronological.map((execution, index) => {
       const status = normalizedExecutionStatus(stringValue(execution['status']))
       const conversationId = stringValue(execution['conversationId'])
@@ -493,7 +506,7 @@ function ReviewSummary({ recognized, total, changes, blockers, autoValidated, pe
 function PendingChangesSection({ items, busy, i18n, onAccept, onEdit }: { items: JsonObject[]; busy: string; i18n: StepWorkspaceProps['i18n']; onAccept: (item: JsonObject) => void; onEdit: (item: JsonObject) => void }) {
   const pending = items.filter((item) => stringValue(item['reviewStatus']) !== 'accepted').length
   return <section aria-labelledby="pending-changes-title">
-    <div className="flex items-center gap-2 px-5 pb-2 pt-5"><FileText className="size-4" /><h2 id="pending-changes-title" className="font-semibold">{i18n.t('notice.pendingTitle')}</h2><Badge variant="secondary">{pending}</Badge></div>
+    <div className="flex items-center gap-2 px-5 pb-2 pt-5"><Icon icon={FileTextIcon} className="size-4" /><h2 id="pending-changes-title" className="font-semibold">{i18n.t('notice.pendingTitle')}</h2><Badge variant="secondary">{pending}</Badge></div>
     {items.length ? <div className="divide-y px-5">{items.map((item) => {
       const value = payloadValue(item)
       const accepted = stringValue(item['reviewStatus']) === 'accepted'
@@ -505,9 +518,9 @@ function PendingChangesSection({ items, busy, i18n, onAccept, onEdit }: { items:
         <EvidenceHover item={item} i18n={i18n} />
         <div className="flex justify-end gap-2">
           <Button type="button" size="sm" variant={accepted ? 'outline' : 'secondary'} className={cn(!accepted && 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15')} disabled={accepted || working} onClick={() => onAccept(item)}>
-            {working ? <LoaderCircle className="size-4 animate-spin" /> : <Check className="size-4" />}{accepted ? i18n.t('notice.accepted') : i18n.t('notice.accept')}
+            {working ? <Icon icon={Loading02Icon} className="size-4 animate-spin" /> : <Icon icon={Tick02Icon} className="size-4" />}{accepted ? i18n.t('notice.accepted') : i18n.t('notice.accept')}
           </Button>
-          <Button type="button" size="sm" variant="outline" disabled={working} onClick={() => onEdit(item)}><Pencil className="size-4" />{i18n.t('notice.correct')}</Button>
+          <Button type="button" size="sm" variant="outline" disabled={working} onClick={() => onEdit(item)}><Icon icon={PencilIcon} className="size-4" />{i18n.t('notice.correct')}</Button>
         </div>
       </div>
     })}</div> : <div className="mx-5 mb-5 rounded-lg border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">{i18n.t('notice.noChanges')}</div>}
@@ -517,17 +530,17 @@ function PendingChangesSection({ items, busy, i18n, onAccept, onEdit }: { items:
 function ChangeIdentity({ value }: { value?: JsonObject }) {
   const target = targetLabel(value)
   const replacement = replacementLabel(value)
-  return <div className="flex min-w-0 items-center gap-3"><ComponentToken label={target} />{replacement ? <><ArrowRight className="size-4 shrink-0 text-muted-foreground" /><ComponentToken label={replacement} accent /></> : null}</div>
+  return <div className="flex min-w-0 items-center gap-3"><ComponentToken label={target} />{replacement ? <><Icon icon={ArrowRight02Icon} className="size-4 shrink-0 text-muted-foreground" /><ComponentToken label={replacement} accent /></> : null}</div>
 }
 
 function ComponentToken({ label, accent = false }: { label: string; accent?: boolean }) {
-  return <div className="flex min-w-0 items-center gap-2"><span className={cn('grid size-10 shrink-0 place-items-center rounded-md border bg-muted/35', accent && 'border-emerald-500/40 bg-emerald-500/10')}><Package className="size-5" /></span><span className="line-clamp-2 text-sm font-medium" title={label}>{label}</span></div>
+  return <div className="flex min-w-0 items-center gap-2"><span className={cn('grid size-10 shrink-0 place-items-center rounded-md border bg-muted/35', accent && 'border-emerald-500/40 bg-emerald-500/10')}><Icon icon={PackageIcon} className="size-5" /></span><span className="line-clamp-2 text-sm font-medium" title={label}>{label}</span></div>
 }
 
 function FeatureReviewTable({ rows, orphanFeatures, i18n }: { rows: Array<{ contract: JsonObject; extracted?: JsonObject }>; orphanFeatures: JsonObject[]; i18n: StepWorkspaceProps['i18n'] }) {
   const allRows = [...rows.filter((row) => row.extracted), ...orphanFeatures.map((extracted) => ({ contract: { payload: { featureKey: stringValue(payloadValue(extracted)?.['featureKey']), name: stringValue(payloadValue(extracted)?.['featureKey']) } } as JsonObject, extracted }))]
   return <section aria-labelledby="recognized-features-title">
-    <div className="flex items-center gap-2 px-5 pb-2 pt-5"><FileCheck2 className="size-4" /><h2 id="recognized-features-title" className="font-semibold">{i18n.t('notice.featuresTitle')}</h2></div>
+    <div className="flex items-center gap-2 px-5 pb-2 pt-5"><Icon icon={FileCheckIcon} className="size-4" /><h2 id="recognized-features-title" className="font-semibold">{i18n.t('notice.featuresTitle')}</h2></div>
     <div className="overflow-x-auto px-5 pb-4"><Table>
       <TableHeader><TableRow><TableHead className="w-[24%]">{i18n.t('notice.attribute')}</TableHead><TableHead>{i18n.t('notice.recognizedValue')}</TableHead><TableHead className="w-24">{i18n.t('notice.evidence')}</TableHead><TableHead className="w-32">{i18n.t('notice.status')}</TableHead></TableRow></TableHeader>
       <TableBody>{allRows.map(({ contract, extracted }, index) => {
@@ -551,8 +564,8 @@ function EvidenceHover({ item, i18n, iconOnly = false }: { item: JsonObject; i18
       if (result['success'] === false) throw new Error(stringValue(result['message']))
     } catch { remoteBridge.notify('error', i18n.t('notice.openSourceFailed')) }
   }
-  return <HoverCard openDelay={120} closeDelay={100}><HoverCardTrigger asChild><Button type="button" variant="ghost" size={iconOnly ? 'icon-sm' : 'sm'} className="text-muted-foreground" disabled={!count} aria-label={i18n.t('notice.evidenceCount', { count })}><FileSearch2 className="size-4" />{iconOnly ? null : count}</Button></HoverCardTrigger><HoverCardContent align="end" side="top" className="w-[380px] space-y-3 p-4">
-    {first ? <><div className="flex items-start gap-2"><FileText className="mt-0.5 size-4 shrink-0" /><div className="min-w-0"><p className="truncate text-sm font-medium" title={stringValue(first['sourceName'])}>{stringValue(first['sourceName']) || i18n.t('notice.unknownSource')}</p><p className="mt-1 text-xs text-muted-foreground">{evidenceLocator(first, i18n)}</p></div></div><div><p className="text-xs text-muted-foreground">{i18n.t('notice.evidenceExcerpt')}</p><p className="mt-1 line-clamp-4 text-sm leading-6">“{stringValue(first['evidenceText'])}”</p></div><div className="flex items-center justify-between"><span className="text-xs text-muted-foreground">{i18n.t('notice.confidence')}</span><Badge variant="secondary">{numberValue(first['confidence']) ? i18n.formatPercent(numberValue(first['confidence'])) : '—'}</Badge></div><div className="border-t pt-2"><Button type="button" variant="link" size="sm" className="h-auto px-0" disabled={!stringValue(first['knowledgebaseId']) || !stringValue(first['knowledgeDocumentId'])} onClick={() => void openSource()}>{i18n.t('notice.viewSource')}<ExternalLink className="size-3.5" /></Button></div>{count > 1 ? <p className="text-xs text-muted-foreground">{i18n.t('notice.moreEvidence', { count: count - 1 })}</p> : null}</> : <p className="text-sm text-muted-foreground">{i18n.t('notice.evidenceUnavailable')}</p>}
+  return <HoverCard openDelay={120} closeDelay={100}><HoverCardTrigger asChild><Button type="button" variant="ghost" size={iconOnly ? 'icon-sm' : 'sm'} className="text-muted-foreground" disabled={!count} aria-label={i18n.t('notice.evidenceCount', { count })}><Icon icon={FileSearchCornerIcon} className="size-4" />{iconOnly ? null : count}</Button></HoverCardTrigger><HoverCardContent align="end" side="top" className="w-[380px] space-y-3 p-4">
+    {first ? <><div className="flex items-start gap-2"><Icon icon={FileTextIcon} className="mt-0.5 size-4 shrink-0" /><div className="min-w-0"><p className="truncate text-sm font-medium" title={stringValue(first['sourceName'])}>{stringValue(first['sourceName']) || i18n.t('notice.unknownSource')}</p><p className="mt-1 text-xs text-muted-foreground">{evidenceLocator(first, i18n)}</p></div></div><div><p className="text-xs text-muted-foreground">{i18n.t('notice.evidenceExcerpt')}</p><p className="mt-1 line-clamp-4 text-sm leading-6">“{stringValue(first['evidenceText'])}”</p></div><div className="flex items-center justify-between"><span className="text-xs text-muted-foreground">{i18n.t('notice.confidence')}</span><Badge variant="secondary">{numberValue(first['confidence']) ? i18n.formatPercent(numberValue(first['confidence'])) : '—'}</Badge></div><div className="border-t pt-2"><Button type="button" variant="link" size="sm" className="h-auto px-0" disabled={!stringValue(first['knowledgebaseId']) || !stringValue(first['knowledgeDocumentId'])} onClick={() => void openSource()}>{i18n.t('notice.viewSource')}<Icon icon={ExternalLinkIcon} className="size-3.5" /></Button></div>{count > 1 ? <p className="text-xs text-muted-foreground">{i18n.t('notice.moreEvidence', { count: count - 1 })}</p> : null}</> : <p className="text-sm text-muted-foreground">{i18n.t('notice.evidenceUnavailable')}</p>}
   </HoverCardContent></HoverCard>
 }
 
@@ -569,7 +582,7 @@ function ClauseEditor({ open, draft, busy, i18n, onOpenChange, onChange, onSave 
     <Field label={i18n.t('notice.quantity')}><Input type="number" min="0" value={draft.quantity} onChange={(event) => onChange({ ...draft, quantity: event.target.value })} /></Field>
     <Field label={i18n.t('notice.unit')}><Input value={draft.unit} onChange={(event) => onChange({ ...draft, unit: event.target.value })} /></Field>
     <div className="sm:col-span-2"><Field label={i18n.t('notice.rawClause')}><Textarea rows={4} value={draft.rawText} onChange={(event) => onChange({ ...draft, rawText: event.target.value })} /></Field></div>
-  </div><DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>{i18n.t('actions.cancel')}</Button><Button disabled={busy || !draft.rawText.trim()} onClick={onSave}>{busy && <LoaderCircle className="size-4 animate-spin" />}{i18n.t('notice.saveCorrection')}</Button></DialogFooter></DialogContent></Dialog>
+  </div><DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>{i18n.t('actions.cancel')}</Button><Button disabled={busy || !draft.rawText.trim()} onClick={onSave}>{busy && <Icon icon={Loading02Icon} className="size-4 animate-spin" />}{i18n.t('notice.saveCorrection')}</Button></DialogFooter></DialogContent></Dialog>
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <div className="space-y-2"><Label>{label}</Label>{children}</div> }
@@ -583,11 +596,11 @@ function DiagnosticGroup({ title, items, empty }: { title: string; items: Array<
 }
 
 function EmptyState({ i18n, onActivate, busy }: { i18n: StepWorkspaceProps['i18n']; onActivate: () => void; busy: boolean }) {
-  return <Card><CardContent className="grid min-h-64 place-items-center text-center"><div><FileSearch2 className="mx-auto mb-3 size-8 text-muted-foreground" /><p className="font-medium">{i18n.t('notice.emptyTitle')}</p><p className="mt-1 max-w-lg text-sm text-muted-foreground">{i18n.t('notice.emptyDescription')}</p><Button className="mt-4" disabled={busy} onClick={onActivate}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <Sparkles className="size-4" />}{i18n.t('notice.activate')}</Button></div></CardContent></Card>
+  return <Card><CardContent className="grid min-h-64 place-items-center text-center"><div><Icon icon={FileSearchCornerIcon} className="mx-auto mb-3 size-8 text-muted-foreground" /><p className="font-medium">{i18n.t('notice.emptyTitle')}</p><p className="mt-1 max-w-lg text-sm text-muted-foreground">{i18n.t('notice.emptyDescription')}</p><Button className="mt-4" disabled={busy} onClick={onActivate}>{busy ? <Icon icon={Loading02Icon} className="size-4 animate-spin" /> : <Icon icon={SparklesIcon} className="size-4" />}{i18n.t('notice.activate')}</Button></div></CardContent></Card>
 }
 
 function AutomaticEmptyState({ i18n }: { i18n: StepWorkspaceProps['i18n'] }) {
-  return <Card><CardContent className="grid min-h-64 place-items-center text-center"><div><LoaderCircle className="mx-auto mb-3 size-8 animate-spin text-primary" /><p className="font-medium">{i18n.t('notice.composite.preparationPendingBadge')}</p><p className="mt-1 max-w-lg text-sm text-muted-foreground">{i18n.t('notice.composite.subtitle')}</p></div></CardContent></Card>
+  return <Card><CardContent className="grid min-h-64 place-items-center text-center"><div><Icon icon={Loading02Icon} className="mx-auto mb-3 size-8 animate-spin text-primary" /><p className="font-medium">{i18n.t('notice.composite.preparationPendingBadge')}</p><p className="mt-1 max-w-lg text-sm text-muted-foreground">{i18n.t('notice.composite.subtitle')}</p></div></CardContent></Card>
 }
 
 function PreparationFailureState({ failure, i18n, busy, onRetry }: {
@@ -600,7 +613,7 @@ function PreparationFailureState({ failure, i18n, busy, onRetry }: {
   return <Card className="border-destructive/40" data-testid="notice-preparation-blocked">
     <CardContent className="grid min-h-64 place-items-center text-center">
       <div className="max-w-xl">
-        <CircleAlert className="mx-auto mb-3 size-8 text-destructive" aria-hidden="true" />
+        <Icon icon={AlertCircleIcon} className="mx-auto mb-3 size-8 text-destructive" aria-hidden="true" />
         <Badge variant="outline" className="mb-3 border-destructive/40 font-mono text-destructive">{failure.code}</Badge>
         <p className="font-medium">{i18n.t('notice.composite.preparationUnavailableTitle')}</p>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -608,7 +621,7 @@ function PreparationFailureState({ failure, i18n, busy, onRetry }: {
         </p>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">{i18n.t('notice.composite.preparationRecoveryHint')}</p>
         <Button className="mt-4" disabled={busy} onClick={onRetry}>
-          {busy ? <LoaderCircle className="size-4 animate-spin" /> : <Bot className="size-4" />}
+          {busy ? <Icon icon={Loading02Icon} className="size-4 animate-spin" /> : <Icon icon={BotIcon} className="size-4" />}
           {i18n.t('notice.composite.retryPrepare')}
         </Button>
       </div>

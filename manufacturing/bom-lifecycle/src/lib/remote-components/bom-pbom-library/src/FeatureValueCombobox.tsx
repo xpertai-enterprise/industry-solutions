@@ -1,6 +1,6 @@
 import * as React from 'react'
-import { Input, Popover, PopoverAnchor, PopoverContent, PopoverTrigger, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@xpert-ai/plugin-shadcn-ui'
-import { Check, ChevronDown, X } from 'lucide-react'
+import { ArrowDown01Icon, Cancel01Icon, Tick02Icon } from '@hugeicons/core-free-icons'
+import { Icon, Input, Popover, PopoverAnchor, PopoverContent, PopoverTrigger, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@xpert-ai/plugin-shadcn-ui'
 import type { createPbomLibraryI18n } from './i18n'
 
 export function FeatureOptionSelect({ id, options, value, disabled, placeholder, onChange }: {
@@ -60,7 +60,7 @@ export function FeatureValueCombobox({ id, options, text, selected, multiple, di
             onChange={event => { onTextChange(event.target.value); setFilter(event.target.value); setOpen(true); setActive(-1) }}/>
           <PopoverTrigger asChild><button type="button" tabIndex={-1} disabled={disabled} aria-label={i18n.t('feature.options')}
             className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-50"
-            onMouseDown={event => event.preventDefault()}><ChevronDown className="size-4"/></button></PopoverTrigger>
+            onMouseDown={event => event.preventDefault()}><Icon icon={ArrowDown01Icon} className="size-4"/></button></PopoverTrigger>
         </div>
       </PopoverAnchor>
       <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-1" onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}
@@ -72,7 +72,7 @@ export function FeatureValueCombobox({ id, options, text, selected, multiple, di
             className={`flex w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-sm ${active === index ? 'bg-accent text-accent-foreground' : 'hover:bg-accent'}`}
             onMouseMove={() => setActive(index)} onMouseDown={event => event.preventDefault()} onClick={() => choose(option.value)}>
             <span className="min-w-0 flex-1 break-words">{option.label}{option.label !== option.value && <span className="ml-2 text-muted-foreground">{option.value}</span>}</span>
-            {option.value === text && <Check className="size-4 shrink-0"/>}
+            {option.value === text && <Icon icon={Tick02Icon} className="size-4 shrink-0"/>}
           </button>)}
           {!visible.length && <p className="px-2 py-3 text-sm text-muted-foreground">{i18n.t('feature.customHint')}</p>}
         </div>
@@ -82,7 +82,7 @@ export function FeatureValueCombobox({ id, options, text, selected, multiple, di
       {selected.map(value => <span key={value} className="inline-flex max-w-full items-center gap-1 rounded-md border bg-muted px-2 py-1 text-sm">
         <span className="min-w-0 break-words">{options.find(option => option.value === value)?.label ?? value}</span>
         <button type="button" disabled={disabled} aria-label={i18n.t('feature.removeValue', { value })} className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          onClick={() => onSelectedChange(selected.filter(item => item !== value))}><X className="size-3.5"/></button>
+          onClick={() => onSelectedChange(selected.filter(item => item !== value))}><Icon icon={Cancel01Icon} className="size-3.5"/></button>
       </span>)}
     </div>}
   </div>

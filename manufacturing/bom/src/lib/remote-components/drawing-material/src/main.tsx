@@ -7,25 +7,26 @@ import {
   XPERT_REMOTE_COMPONENT_INVOKE_CLIENT_COMMAND_MESSAGE_TYPE
 } from '@xpert-ai/contracts'
 import {
-  Activity,
-  Boxes,
-  CheckSquare2,
-  Database,
-  Download,
-  FileText,
-  MessageSquareText,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Play,
-  RefreshCw,
-  Search,
-  Send,
-  TableProperties,
-  Upload,
-  X,
-  type LucideIcon
-} from 'lucide-react'
+  Activity01Icon,
+  BoxesIcon,
+  Cancel01Icon,
+  CheckmarkSquare02Icon,
+  DatabaseIcon,
+  Download01Icon,
+  FileTextIcon,
+  MessageSquareTextIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+  PlayIcon,
+  RefreshCwIcon,
+  Search01Icon,
+  SendIcon,
+  TablePropertiesIcon,
+  Upload01Icon
+} from '@hugeicons/core-free-icons'
 import {
+  Icon,
+  type IconSvgElement,
   Badge,
   Button,
   Card,
@@ -885,26 +886,26 @@ type StudioIconName =
   | 'expand'
 
 function StudioIcon({ name, className }: { name: StudioIconName; className?: string }): React.ReactElement {
-  const icons: Record<StudioIconName, LucideIcon> = {
-    document: FileText,
-    review: CheckSquare2,
-    registry: Database,
-    delivery: Send,
-    matrix: TableProperties,
-    library: Boxes,
-    upload: Upload,
-    refresh: RefreshCw,
-    search: Search,
-    activity: Activity,
-    play: Play,
-    message: MessageSquareText,
-    download: Download,
-    reject: X,
-    collapse: PanelLeftClose,
-    expand: PanelLeftOpen
+  const icons: Record<StudioIconName, IconSvgElement> = {
+    document: FileTextIcon,
+    review: CheckmarkSquare02Icon,
+    registry: DatabaseIcon,
+    delivery: SendIcon,
+    matrix: TablePropertiesIcon,
+    library: BoxesIcon,
+    upload: Upload01Icon,
+    refresh: RefreshCwIcon,
+    search: Search01Icon,
+    activity: Activity01Icon,
+    play: PlayIcon,
+    message: MessageSquareTextIcon,
+    download: Download01Icon,
+    reject: Cancel01Icon,
+    collapse: PanelLeftCloseIcon,
+    expand: PanelLeftOpenIcon
   }
-  const Icon = icons[name]
-  return <Icon aria-hidden="true" strokeWidth={1.8} className={cn('size-4 shrink-0', className)} />
+  const icon = icons[name]
+  return <Icon icon={icon} aria-hidden="true" strokeWidth={1.8} className={cn('size-4 shrink-0', className)} />
 }
 
 const STUDIO_ICONS: Record<TableKey, StudioIconName> = {

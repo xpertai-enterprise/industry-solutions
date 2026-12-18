@@ -1,6 +1,7 @@
 import * as React from 'react'
-import { CheckCircle2, FileSpreadsheet, Upload } from 'lucide-react'
+import { CheckmarkCircle02Icon, FileSpreadsheetIcon, Upload01Icon } from '@hugeicons/core-free-icons'
 import {
+  Icon,
   Button,
   Checkbox,
   Dialog,
@@ -105,9 +106,9 @@ export function ImportDialog(props: {
                   const file = event.target.files?.[0]
                   if (file) setFiles((currentFiles) => ({ ...currentFiles, [item.key]: file }))
                 }} />
-                <span className="sr-import-icon">{ready ? <CheckCircle2 /> : <FileSpreadsheet />}</span>
+                <span className="sr-import-icon">{ready ? <Icon icon={CheckmarkCircle02Icon} /> : <Icon icon={FileSpreadsheetIcon} />}</span>
                 <div><strong>{zh ? item.zh : item.en}</strong><small>{selected?.name || stringValue(readiness['fileName']) || (zh ? '选择工作簿' : 'Choose workbook')}</small></div>
-                <span>{selected ? (zh ? '待导入' : 'Pending') : ready ? (zh ? '已就绪' : 'Ready') : <Upload />}</span>
+                <span>{selected ? (zh ? '待导入' : 'Pending') : ready ? (zh ? '已就绪' : 'Ready') : <Icon icon={Upload01Icon} />}</span>
               </label>
             )
           })}
@@ -115,7 +116,7 @@ export function ImportDialog(props: {
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={() => props.onOpenChange(false)}>{zh ? '取消' : 'Cancel'}</Button>
           <Button size="sm" disabled={props.busy || !Object.keys(files).length} onClick={() => void importAll()}>
-            <Upload />{current ? (zh ? `正在导入 ${sourceName(current, true)}…` : `Importing ${sourceName(current, false)}…`) : (zh ? `导入 ${Object.keys(files).length} 个文件` : `Import ${Object.keys(files).length} files`)}
+            <Icon icon={Upload01Icon} />{current ? (zh ? `正在导入 ${sourceName(current, true)}…` : `Importing ${sourceName(current, false)}…`) : (zh ? `导入 ${Object.keys(files).length} 个文件` : `Import ${Object.keys(files).length} files`)}
           </Button>
         </DialogFooter>
       </DialogContent>

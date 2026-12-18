@@ -1,0 +1,19 @@
+html, body, #root { height: 100%; overflow: hidden; }
+.pbom-library-header, .pbom-content-bar, .pbom-overview-toolbar, .pbom-feature-toolbar, .pbom-feature-filters,
+.pbom-section-tabs, .pbom-bom-tabs, .pbom-global-actions, .pbom-current-actions, .pbom-object-meta {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0;
+}
+.pbom-library-header, .pbom-content-bar, .pbom-overview-toolbar, .pbom-feature-toolbar { padding: 12px 20px; border-bottom: 1px solid var(--border); }
+.pbom-current-actions, .pbom-global-actions, .pbom-overview-timestamp { margin-left: auto; }
+.pbom-bom-tab[aria-current], .pbom-inspector-tab[aria-selected=true] { background: var(--accent); color: var(--primary); }
+.pbom-object-workspace { display: flex; min-height: 0; flex: 1; }
+.pbom-feature-inspector { display: flex; flex-direction: column; min-height: 0; width: min(380px, 38vw); overflow: auto; border-left: 1px solid var(--border); }
+.pbom-object-copy, .pbom-model-link { min-width: 0; max-width: 18rem; }
+.pbom-object-name, .pbom-object-code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pbom-feature-table { min-width: 780px; }
+.pbom-library-title-short, .pbom-section-tabs-compact, .pbom-bom-tabs-compact { display: none; }
+@media (max-width: 820px) {
+  .pbom-library-title-full, .pbom-section-tabs, .pbom-bom-tabs, .pbom-global-action-label, .pbom-overview-action-label { display: none; }
+  .pbom-library-title-short, .pbom-section-tabs-compact, .pbom-bom-tabs-compact { display: block; }
+  .pbom-feature-inspector { position: absolute; inset: 0 0 0 auto; width: min(100%, 380px); z-index: 5; background: var(--background); }
+}

@@ -1,6 +1,6 @@
 import * as React from 'react'
-import { FileClock } from 'lucide-react'
-import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@xpert-ai/plugin-shadcn-ui'
+import { FileClockIcon } from '@hugeicons/core-free-icons'
+import { Icon, Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@xpert-ai/plugin-shadcn-ui'
 import { ExecutionQuickView, type ExecutionStatus } from '../../shared/ExecutionQuickView'
 import {
   objectArray,
@@ -81,7 +81,7 @@ export function PbomDocumentImports({ onOpen, compact = false, label = '文档�
   return (
     <>
       <Button variant={compact ? "ghost" : "outline"} className={compact ? "pbom-global-action" : undefined} aria-label={label} title={label} onClick={() => setOpen(true)}>
-        {compact && <FileClock className="size-4" aria-hidden="true"/>}<span className={compact ? "pbom-global-action-label" : undefined}>{label}</span>
+        {compact && <Icon icon={FileClockIcon} className="size-4" aria-hidden="true"/>}<span className={compact ? "pbom-global-action-label" : undefined}>{label}</span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="flex max-h-[85dvh] min-w-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">

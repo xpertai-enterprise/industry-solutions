@@ -6,6 +6,7 @@ import type { Source, Voucher } from '../domain/types'
 import { money, validate } from '../domain/ledger'
 import { people } from '../simulation/actions.js'
 import { voucherText } from './vouchers.locale'
+import { voucherLabel } from './vouchers.model'
 import { ActionDialog, ConfirmAction, Preview, fingerprint, total } from './vouchers.ui'
 
 export type Decision = 'submit' | 'approve' | 'post' | 'reject' | 'correct'
@@ -174,7 +175,7 @@ export function Decide({
         {changes.map(({ v, error, compare }) => (
           <div key={v.id} className="space-y-1.5 py-2.5">
             <div className="flex flex-wrap items-center gap-x-2">
-              <span className="font-semibold">{v.number ?? v.id}</span>
+              <span className="font-semibold">{voucherLabel(v, period.id, t)}</span>
               <span className="text-xs text-muted-foreground">
                 {t.revision} {v.revision} · {v.date} · {v.author}
               </span>

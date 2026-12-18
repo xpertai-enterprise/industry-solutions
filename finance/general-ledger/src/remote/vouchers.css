@@ -1,0 +1,32 @@
+/* Keep paper output separate from both the workbench shell and its dialog controls. */
+@media print {
+  body:has(.fn-voucher-paper) {
+    display: block !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    height: auto !important;
+  }
+  html:has(.fn-voucher-paper) {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body:has(.fn-voucher-paper) > :not(:has(.fn-voucher-paper)),
+  [role='dialog']:has(.fn-voucher-paper) > :not(:has(.fn-voucher-paper)) {
+    display: none !important;
+  }
+  [role='dialog']:has(.fn-voucher-paper) {
+    position: static !important;
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    transform: none !important;
+    translate: none !important;
+    box-shadow: none !important;
+    animation: none !important;
+  }
+}

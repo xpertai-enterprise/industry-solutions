@@ -44,6 +44,17 @@ export function priority(p: FinanceProps): Brief {
             'The period is closed. All three statements await publication.'
           )
         }
+  const unmatched = period.cashRecords?.filter((row) => !row.voucherId).length ?? 0
+  if (unmatched)
+    return {
+      role: 'accountant',
+      page: 'cashbook',
+      label: t('核对日记账', 'Reconcile cashbook'),
+      message: t(
+        '有 ' + unmatched + ' 笔收支尚未关联凭证。请先核对已有凭证，避免重复制证。',
+        unmatched + ' cashbook records have no voucher. Check for existing postings before drafting new ones.'
+      )
+    }
   if (s.missing.length)
     return {
       role: 'accountant',

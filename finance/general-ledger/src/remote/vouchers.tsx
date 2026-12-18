@@ -28,15 +28,17 @@ import {
 import type { FinanceProps } from './view-types'
 import type { Voucher } from '../domain/types'
 import { money, parseAmount, validate } from '../domain/ledger'
+import { currentLinks } from '../domain/cash-links'
 import { Partner } from './shared'
 import { Decide, SourcePicker, type Request } from './vouchers.actions'
 import { VoucherEditor } from './vouchers.editor'
 import { Choice, Mark, editable, total } from './vouchers.ui'
 import { voucherText } from './vouchers.locale'
+import { voucherLabel } from './vouchers.model'
 
 const defaults = { query: '', status: 'all', kind: 'all', from: '', to: '', min: '', max: '' }
 const statuses = ['all', 'draft', 'returned', 'pending', 'approved', 'posted'] as const
-const kinds = ['all', 'regular', 'reversal', 'replacement', 'closing', 'manual'] as const
+const kinds = ['all', 'regular', 'reversal', 'replacement', 'closing', 'manual', 'linked'] as const
 
 export function Vouchers(context: FinanceProps) {
   return <Journal key={[context.book.id, context.period.id, context.page, context.focus].join('/')} context={context} />
@@ -49,6 +51,7 @@ function Journal({ context }: { context: FinanceProps }) {
   const open = book.active && period.status === 'open'
   const sorted = [...period.vouchers].sort((a, b) => a.date.localeCompare(b.date))
   const closing = sorted.some((v) => v.kind === 'closing')
+  const links = currentLinks(period)
   const sources = period.sources.filter((s) => !sorted.some((v) => v.source === s.id))
   const [picker, setPicker] = useState(false)
   const [chosen, setChosen] = useState<string[]>([])
@@ -56,6 +59,8 @@ function Journal({ context }: { context: FinanceProps }) {
   const [filters, setFilters] = useState(defaults)
   const [request, setRequest] = useState<Request>()
   const [active, setActive] = useState(focus)
+  const [sequence, renew] = useState(0)
+  const [newDate, startOn] = useState<string>()
   const top = useRef<HTMLDivElement>(null)
   const current = sorted.find((v) => v.id === active)
   const view = (target?: string) => {
@@ -73,17 +78,21 @@ function Journal({ context }: { context: FinanceProps }) {
   const query = filters.query.normalize('NFKC').trim().toLowerCase()
   const visible = sorted.filter((v) => {
     if (invalid || (filters.status !== 'all' && v.status !== filters.status)) return false
-    if (
-      filters.kind === 'manual' ? v.source || v.kind !== 'regular' : filters.kind !== 'all' && filters.kind !== v.kind
-    )
-      return false
+    const cash = links.get(v.id)
+    if (filters.kind === 'manual') {
+      if (cash || v.source || v.kind !== 'regular') return false
+    } else if (filters.kind === 'linked') {
+      if (!cash) return false
+    } else if (filters.kind !== 'all' && filters.kind !== v.kind) return false
     if ((filters.from && v.date < filters.from) || (filters.to && v.date > filters.to)) return false
     if (total(v.entries) < min || total(v.entries) > max) return false
     const fields = [
-      v.id,
-      v.number,
+      voucherLabel(v, period.id, t),
       v.summary,
       v.evidence,
+      v.note,
+      cash?.number,
+      cash?.document,
       v.source,
       v.author,
       v.reason,
@@ -138,9 +147,15 @@ function Journal({ context }: { context: FinanceProps }) {
     <div ref={top} className="@container min-w-0 text-sm">
       {current || newDraft ? (
         <VoucherEditor
-          key={[active, current?.revision].join('/')}
+          key={[active, current?.revision, sequence].join('/')}
           context={context}
           voucher={current}
+          newDate={newDate}
+          openNext={(date) => {
+            startOn(date)
+            renew((n) => n + 1)
+            view('new')
+          }}
           prev={index > 0 ? list[index - 1]?.id : undefined}
           next={index >= 0 ? list[index + 1]?.id : undefined}
           back={() => view()}
@@ -347,6 +362,8 @@ function Journal({ context }: { context: FinanceProps }) {
                       const canSelect = open && available.includes(v)
                       const marked = chosen.includes(v.id)
                       const entry = v.entries[0]
+                      const label = voucherLabel(v, period.id, t)
+                      const cash = links.get(v.id)
                       const account = book.accounts.find((a) => a.code === entry?.code)
                       const error = editable(v) && validate(book, period, v, locale)
                       return (
@@ -364,7 +381,7 @@ function Journal({ context }: { context: FinanceProps }) {
                               onClick={(e) => e.stopPropagation()}
                             >
                               <Checkbox
-                                aria-label={t.selectedVoucher + ' ' + v.id}
+                                aria-label={t.selectedVoucher + ' ' + label}
                                 disabled={!canSelect}
                                 checked={marked}
                                 onCheckedChange={(checked) =>
@@ -383,7 +400,7 @@ function Journal({ context }: { context: FinanceProps }) {
                                 view(v.id)
                               }}
                             >
-                              {v.number ?? v.id}
+                              {label}
                             </Button>
                             <p className="mt-1 text-xs text-muted-foreground @max-[620px]:mt-0">{v.date}</p>
                           </TableCell>
@@ -397,11 +414,14 @@ function Journal({ context }: { context: FinanceProps }) {
                                 error ? 'text-destructive' : 'text-muted-foreground'
                               )}
                             >
-                              {error || [v.source || t[v.kind], account?.name, entry?.aux].filter(Boolean).join(' · ')}
+                              {error ||
+                                [v.source || cash?.number || t[v.kind], account?.name, entry?.aux]
+                                  .filter(Boolean)
+                                  .join(' · ')}
                             </p>
                           </TableCell>
                           <TableCell className="hidden @min-[900px]:table-cell">
-                            {v.source ?? (v.kind === 'regular' ? t.manual : t[v.kind])}
+                            {v.source ?? (cash ? t.linked : v.kind === 'regular' ? t.manual : t[v.kind])}
                           </TableCell>
                           <TableCell className="text-right font-medium @max-[620px]:col-start-3 @max-[620px]:row-start-1 @max-[620px]:pb-0">
                             {money(total(v.entries))}

@@ -1,7 +1,7 @@
 /** A selection, never an authority or an instruction for an Assistant. */
 export type LedgerSelection =
   | { kind: 'overview' | 'review' }
-  | { kind: 'account'; account: string }
+  | { kind: 'account' | 'cashbook'; account: string }
   | { kind: 'voucher'; id: string }
   | { kind: 'receivables'; customer: string }
   | { kind: 'report'; metric: string; comparison: boolean }

@@ -11,7 +11,11 @@
     "groups": [
       {
         "group": "个人演练",
-        "pages": ["index", "practice", "assistant"]
+        "pages": ["index", "cashbook", "practice", "assistant"]
+      },
+      {
+        "group": "产品规划",
+        "pages": ["roadmap"]
       },
       {
         "group": "插件开发",

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import {
   Icon,
   AlertDialog,
@@ -43,20 +43,37 @@ export function Choice({
   value,
   options,
   change,
+  afterPick,
   className
 }: {
   label: string
   value: string
   options: [string, string][]
   change: (v: string) => void
+  afterPick?: () => void
   className?: string
 }) {
+  const picked = useRef(false)
   return (
-    <Select value={value} onValueChange={change}>
+    <Select
+      value={value}
+      onValueChange={(next) => {
+        picked.current = true
+        change(next)
+      }}
+    >
       <SelectTrigger className={cn('min-w-0 text-[13px]', className)} aria-label={label}>
         <SelectValue placeholder={label} />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent
+        onCloseAutoFocus={(event) => {
+          if (picked.current && afterPick) {
+            event.preventDefault()
+            afterPick()
+          }
+          picked.current = false
+        }}
+      >
         {options.map(([id, name]) => (
           <SelectItem key={id} value={id}>
             {name}
@@ -73,6 +90,7 @@ export function AccountPicker({
   change,
   label,
   prompt,
+  afterPick,
   empty
 }: {
   value: string
@@ -80,12 +98,21 @@ export function AccountPicker({
   change: (code: string) => void
   label: string
   prompt: string
+  afterPick?: (code: string) => void
   empty: string
 }) {
   const [open, setOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const picked = useRef<string>()
   const selected = options.find((item) => item.code === value)
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(show) => {
+        setSearch('')
+        setOpen(show)
+      }}
+    >
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -93,6 +120,13 @@ export function AccountPicker({
           role="combobox"
           aria-expanded={open}
           aria-label={label}
+          onKeyDown={(event) => {
+            if (!open && !event.metaKey && !event.ctrlKey && !event.altKey && /^[0-9]$/.test(event.key)) {
+              event.preventDefault()
+              setSearch(event.key)
+              setOpen(true)
+            }
+          }}
           className="w-full min-w-0 justify-between gap-1 px-2 text-[13px] font-normal"
         >
           {selected ? (
@@ -106,9 +140,19 @@ export function AccountPicker({
           <Icon icon={ArrowDown01Icon} aria-hidden className="size-3.5 text-muted-foreground" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 max-w-[90vw] p-0">
+      <PopoverContent
+        align="start"
+        className="w-72 max-w-[90vw] p-0"
+        onCloseAutoFocus={(event) => {
+          if (picked.current && afterPick) {
+            event.preventDefault()
+            afterPick(picked.current)
+          }
+          picked.current = undefined
+        }}
+      >
         <Command label={label}>
-          <CommandInput placeholder={prompt} />
+          <CommandInput aria-label={prompt} placeholder={prompt} value={search} onValueChange={setSearch} />
           <CommandList>
             <CommandEmpty>{empty}</CommandEmpty>
             {options.map((item) => (
@@ -116,6 +160,7 @@ export function AccountPicker({
                 key={item.code}
                 value={item.code + ' ' + item.name}
                 onSelect={() => {
+                  picked.current = item.code
                   change(item.code)
                   setOpen(false)
                 }}

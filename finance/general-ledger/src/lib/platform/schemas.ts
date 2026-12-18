@@ -47,12 +47,31 @@ const draft = z
     date: text(10),
     summary: text(1000),
     evidence: text(4000),
+    attachmentCount: z.number().int().min(0).max(9999).optional(),
+    note: text(2000).optional(),
     entries: z.array(entry).max(500)
   })
   .strict()
+const accountCode = z.string().regex(/^\d{4,8}$/)
+const cashInput = z
+  .object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    summary: required(1000),
+    category: required(120),
+    party: text(240).optional(),
+    account: accountCode,
+    counter: accountCode,
+    aux: text(240).optional(),
+    income: cents,
+    expense: cents,
+    flow,
+    document: text(120).optional()
+  })
+  .strict()
+  .refine((line) => line.income > 0 !== line.expense > 0 && line.account !== line.counter)
 const account = z
   .object({
-    code: z.string().regex(/^\d{4,8}$/),
+    code: accountCode,
     name: required(160),
     category: z.enum(['asset', 'liability', 'equity', 'income', 'expense']),
     aux: z.enum(['customer', 'supplier', 'department']).optional(),
@@ -76,6 +95,28 @@ const command: z.ZodType<Command> = z
       })
       .strict(),
     z.object({ type: z.literal('generate'), sources: ids }).strict(),
+    z.object({ type: z.literal('cashAdd'), records: z.array(cashInput).min(1).max(500) }).strict(),
+    z
+      .object({
+        type: z.literal('cashBatch'),
+        rows: z
+          .array(z.object({ id: key, revision: revision.positive() }).strict())
+          .min(1)
+          .max(500)
+          .refine((rows) => new Set(rows.map((row) => row.id)).size === rows.length),
+        change: z.discriminatedUnion('type', [
+          z.object({ type: z.literal('delete') }).strict(),
+          z.object({ type: z.literal('summary'), value: required(1000) }).strict(),
+          z.object({ type: z.literal('category'), value: required(120) }).strict(),
+          z.object({ type: z.literal('party'), value: text(240) }).strict()
+        ])
+      })
+      .strict(),
+    z.object({ type: z.literal('cashEdit'), id: key, revision, record: cashInput }).strict(),
+    z.object({ type: z.literal('cashDelete'), id: key, revision }).strict(),
+    z.object({ type: z.literal('cashGenerate'), recordIds: ids }).strict(),
+    z.object({ type: z.literal('cashLink'), id: key, voucherId: key }).strict(),
+    z.object({ type: z.literal('cashUnlink'), id: key }).strict(),
     z
       .object({
         type: z.literal('save'),

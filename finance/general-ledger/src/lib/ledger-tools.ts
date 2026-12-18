@@ -4,6 +4,7 @@ import type { FinanceScope } from './platform/schemas.js'
 import { createHash } from 'node:crypto'
 import { tool } from '@langchain/core/tools'
 import { z } from 'zod'
+import { cashbook } from '../domain/cashbook.js'
 import { hasValidApproval } from '../domain/journal.js'
 import { exposures } from '../domain/receivables.js'
 import { balances, checkPeriod, decimal, parseAmount, posted, statement, value } from '../domain/ledger.js'
@@ -17,9 +18,20 @@ const selector = z.string().trim().min(1).max(96)
 const query = z
   .object({
     op: z
-      .enum(['books', 'version', 'overview', 'receivables', 'account', 'voucher', 'review', 'report', 'scenario'])
+      .enum([
+        'books',
+        'version',
+        'overview',
+        'receivables',
+        'account',
+        'cashbook',
+        'voucher',
+        'review',
+        'report',
+        'scenario'
+      ])
       .describe(
-        'books 列表，version 只核实账簿版本（需账簿 ref），overview 当期经营和上期数，receivables 应收按客户，account 科目明细，voucher 查凭证，review 月结疑点，report 报表溯源，scenario 回款情景'
+        'books 列表，version 只核实账簿版本（需账簿 ref），overview 当期经营和上期数，receivables 应收按客户，account 科目明细，cashbook 查现金或银行日记账及未入账差额，voucher 查凭证，review 月结疑点，report 报表溯源，scenario 回款情景'
       ),
     book: selector.optional().describe('books 返回的 ref 或可唯一识别的企业名称。仅一本账时可省略'),
     period: z
@@ -35,7 +47,7 @@ const query = z
       .string()
       .regex(/^\d{4,8}$/)
       .optional()
-      .describe('account 必填科目编码。1122 应收，1002 银行，2202 应付'),
+      .describe('account、cashbook 必填科目编码。1001 库存现金，1002 银行，1122 应收，2202 应付'),
     customer: selector.optional().describe('receivables、scenario 可指定客户名称或客户 ref'),
     voucher: selector.optional().describe('voucher 可用本期记字号、来源编号或凭证 ref。省略则列本期凭证'),
     metric: z
@@ -63,6 +75,7 @@ const allowed: Record<Query['op'], (keyof Query)[]> = {
   overview: [],
   receivables: ['customer', 'page'],
   account: ['account', 'page'],
+  cashbook: ['account', 'page'],
   voucher: ['voucher', 'page'],
   review: ['page'],
   report: ['metric', 'comparison', 'page'],
@@ -297,6 +310,48 @@ function details(book: Book, period: Period, q: Query, original: Book) {
     }
   }
   if (q.op === 'receivables' || q.op === 'scenario') return receivables(book, period, q)
+  if (q.op === 'cashbook') {
+    const account = book.accounts.find((a) => a.cash && a.code === q.account)
+    if (!account)
+      return failure('CASH_ACCOUNT_REQUIRED', '请选择本账簿的资金科目后重查。', {
+        ...page(
+          book.accounts.filter((a) => a.cash).map((a) => ({ code: a.code, name: label(a.name, a.code) })),
+          q.page
+        )
+      })
+    const register = cashbook(book, period, account.code)
+    return {
+      account: account.code,
+      name: label(account.name, account.code),
+      opening: decimal(register.opening),
+      income: decimal(register.income),
+      expense: decimal(register.expense),
+      closing: decimal(register.closing),
+      postedClosing: decimal(register.postedClosing),
+      difference: decimal(register.difference),
+      unlinked: register.unlinked,
+      pending: register.pending,
+      reconciled: register.reconciled,
+      basis:
+        '登记余额含未入账流水和未重复关联的账内资金分录。差额为登记余额减已记账余额。内部划转两户分别列示。不能据此证明银行真实到账。',
+      ...page(
+        register.rows.map((row) => ({
+          ref: ref('cashbook', book.entityId, book.id, period.id, row.id),
+          origin: row.record ? 'registered' : 'posted_entry',
+          number: row.number,
+          date: row.date,
+          counter: row.counter || undefined,
+          flow: row.flow,
+          party: row.party ? party(book, row.party) : undefined,
+          income: decimal(row.income),
+          expense: decimal(row.expense),
+          balance: decimal(row.balance),
+          voucher: row.voucher ? brief(book, row.voucher) : null
+        })),
+        q.page
+      )
+    }
+  }
   if (q.op === 'account') {
     const row = balances(book, period).find((r) => r.account.code === q.account)
     if (!row) return failure('ACCOUNT_UNRESOLVED', 'account 需指定当前账簿有效科目编码。')
@@ -387,6 +442,7 @@ function details(book: Book, period: Period, q: Query, original: Book) {
     return {
       checks: period.closeRun?.checks ?? state.checks,
       missingSources: state.missing.length,
+      unlinkedCashRecords: (period.cashRecords ?? []).filter((row) => !row.voucherId).length,
       unposted: state.open.length,
       pendingClosingBalances: state.remaining.length / 2,
       correctionGroups: period.vouchers.filter((v) => v.kind === 'reversal').length,
@@ -590,7 +646,7 @@ export function ledgerTool(
         roles[role].name +
         '只读查询当前身份的个人 Finance 演练账。金额为人民币元字符串，来源编号可联查凭证。' +
         '当前数需有同范围的有效依据。version 只比版本，不等于查账。历史摘要可复用，独立复核说明本人实际依据。订阅触发时 books 可定位本次事项。' +
-        'revision 始终为账簿版本，单张凭证的版本为 voucherRevision，原始单号为 sourceNumber。相同条件和版本下结果相同。查询不会返回原始备注或凭据影像。报表仅含已记账数据，草稿单独在 voucher 和 review 中查看。'
+        'revision 始终为账簿版本，单张凭证的版本为 voucherRevision，原始单号为 sourceNumber。相同条件和版本下结果相同。查询不会返回原始备注或凭据影像。报表仅含已记账数据。日记账 cashbook 的 closing 含在途收支，postedClosing 为总账余额，逐笔核实 voucher 状态。'
     }
   )
 }

@@ -4,6 +4,7 @@ export type Page =
   | 'setup'
   | 'opening'
   | 'accounts'
+  | 'cashbook'
   | 'journal'
   | 'review'
   | 'ledger'

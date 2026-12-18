@@ -83,9 +83,39 @@ const reports = z.object({
     netCashChange: amount
   })
 })
+const cashObservation = z.object({
+  account: z.string().regex(/^\d{4,8}$/),
+  opening: amount,
+  income: amount,
+  expense: amount,
+  closing: amount,
+  postedClosing: amount,
+  difference: amount,
+  unlinked: z.number().int().nonnegative(),
+  pending: z.number().int().nonnegative()
+})
 const metric = z.object({ metric: z.string(), amount, column: z.string() })
 
 export function summarise(result: object, op: string): Summary[] {
+  if (op === 'cashbook') {
+    const c = cashObservation.parse(result)
+    return [
+      {
+        title: '资金日记账 · ' + c.account,
+        kind: 'cashbook',
+        account: c.account,
+        rows: [
+          ['期初', c.opening],
+          ['收入 / 支出', c.income + ' / ' + c.expense],
+          ['登记余额', c.closing],
+          ['已记账余额', c.postedClosing],
+          ['差额', c.difference],
+          ['待关联 / 待记账', c.unlinked + ' / ' + c.pending],
+          ['银行实收', '需另核回单']
+        ]
+      }
+    ]
+  }
   const entry = invoice.safeParse(result)
   if (op === 'voucher' && entry.success) {
     const v = entry.data
@@ -213,6 +243,11 @@ export class FinanceEvidence implements IResourceCardProvider {
     const period = book?.periods.find((p) => p.id === e?.period)
     if (!e || !period || !book || e.revision > book.revision || e.summary.kind === 'other') return null
     const kind = e.summary.kind
+    if (kind === 'cashbook') {
+      const account = book.accounts.find((a) => a.cash && a.code === e.summary.account)
+      if (!account) return null
+      return { bookId: book.id, period: e.period, revision: e.revision, kind, focus: account.code }
+    }
     const focus =
       kind === 'voucher'
         ? period.vouchers.find(

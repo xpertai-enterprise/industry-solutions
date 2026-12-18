@@ -1,7 +1,16 @@
 import { Subscriptions } from './Subscriptions'
 import { Quote } from './Quote'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Icon, type IconSvgElement, Button, Sheet, SheetTitle, SheetDescription, SheetContent, cn } from '@xpert-ai/shadcn-ui'
+import {
+  Icon,
+  type IconSvgElement,
+  Button,
+  Sheet,
+  SheetTitle,
+  SheetDescription,
+  SheetContent,
+  cn
+} from '@xpert-ai/shadcn-ui'
 import {
   Add01Icon,
   ArrowLeftIcon,
@@ -36,6 +45,7 @@ import { checkPeriod, waiting } from '../domain/ledger'
 import { tr, pageTitle, Choose, Confirm, name, Face, PendingChanges } from './shared'
 import { Accounts, Books, NewBook, Opening } from './books'
 import { Activity, Team } from './team'
+import { Cashbook } from './cashbook'
 import { Vouchers } from './vouchers'
 import { Reports } from './reports'
 import { Overview } from './overview'
@@ -43,6 +53,7 @@ import { Close } from './close'
 const icons: Record<Page, IconSvgElement> = {
   overview: PieChart01Icon,
   team: UserGroupIcon,
+  cashbook: BankIcon,
   journal: NoteEditIcon,
   review: TaskDone01Icon,
   balance: BalanceScaleIcon,
@@ -195,12 +206,14 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
   const props: FinanceProps = { book, period, locale, page, focus, run, notify, go, quote: platform?.quote }
   const canWrite = book.active && period.status === 'open' && !state.locked
   const counts: Partial<Record<Page, number>> = {
+    cashbook: period.cashRecords?.filter((record) => !record.voucherId).length,
     journal: state.missing.length + state.open.filter((v) => !waiting(v)).length,
     review: state.open.filter(waiting).length
   }
   const groups: [string, Page[]][] = [
     [t('工作区', 'Workspace'), ['overview', 'team']],
-    [t('总账核算', 'General ledger'), ['journal', 'review', 'ledger', 'balance', 'close', 'reports']],
+    [t('日常核算', 'Transactions'), ['cashbook', 'journal', 'review']],
+    [t('账簿与报表', 'Books & reports'), ['ledger', 'balance', 'close', 'reports']],
     [t('账簿设置', 'Configuration'), ['setup', 'opening', 'accounts', 'audit']]
   ]
   const inBook = page !== 'setup' && page !== 'team' && page !== 'audit'
@@ -240,7 +253,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
           ))}
         </nav>
         <div className="fn-end">
-          {platform && book && <Subscriptions key={book.id} book={book} platform={platform} locale={locale}/>}
+          {platform && book && <Subscriptions key={book.id} book={book} platform={platform} locale={locale} />}
           {!platform && (
             <Button
               variant="ghost"
@@ -277,6 +290,8 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
         return <Team {...props} />
       case 'audit':
         return <Activity {...props} />
+      case 'cashbook':
+        return <Cashbook {...props} />
       case 'journal':
       case 'review':
         return <Vouchers {...props} />
@@ -360,9 +375,11 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
                             page:
                               selection.kind === 'voucher'
                                 ? 'journal'
-                                : selection.kind === 'receivables'
-                                  ? 'ledger'
-                                  : 'reports',
+                                : selection.kind === 'cashbook'
+                                  ? 'cashbook'
+                                  : selection.kind === 'receivables'
+                                    ? 'ledger'
+                                    : 'reports',
                             focus: selection.focus
                           },
                           true
@@ -410,6 +427,12 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
                     <Icon icon={Add01Icon} />
                     {t('新建账簿', 'New book')}
                   </Button>
+                  {book.active && (
+                    <Button variant="outline" onClick={() => go('cashbook')}>
+                      <Icon icon={BankIcon} />
+                      {t('查看日记账', 'Cash & bank')}
+                    </Button>
+                  )}
                   {canWrite && (
                     <Button onClick={() => go('journal', 'new')}>
                       <Icon icon={NoteEditIcon} />

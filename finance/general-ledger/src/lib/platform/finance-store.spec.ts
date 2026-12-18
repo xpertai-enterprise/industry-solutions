@@ -1,7 +1,8 @@
 import 'reflect-metadata'
 import { DataSource } from 'typeorm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Book, Command } from '../../domain/types.js'
+import type { Book, CashInput, Command } from '../../domain/types.js'
+import { cashbook } from '../../domain/cashbook.js'
 import { hasValidApproval } from '../../domain/journal.js'
 import { statement } from '../../domain/ledger.js'
 import { openingExample } from '../../simulation/fixtures.js'
@@ -197,6 +198,216 @@ describe('private Xpert Finance simulation', () => {
       code: 'domain_rejected'
     })
     expect((await store.list(owner))[0].revision).toBe(0)
+  })
+
+  it('accepts only scoped cashbook batch fields, compares every row revision and persists a single replayable receipt', async () => {
+    const original = ok(await store.act(owner, 'createBook', { ...create, sample: false }))
+    const book = await run(await run(original, 'park', park), 'activate', activate)
+    const m: CashInput = {
+      account: '1001',
+      counter: '1002',
+      date: '2026-10-02',
+      category: '提现',
+      summary: '备用金',
+      income: 100,
+      expense: 0,
+      flow: 'transfer'
+    }
+    const b = await run(book, 'add', { type: 'cashAdd', records: [m, { ...m, income: 101 }] })
+    const rows = b.periods[0].cashRecords!.map(({ id, revision }) => ({ id, revision }))
+    const c: Command = { type: 'cashBatch', rows, change: { type: 'category', value: '其他周转' } }
+    const q = payload(b, 'batch', c)
+    for (const change of [
+      { type: 'delete', value: '' },
+      { type: 'account', value: '1002' },
+      { type: 'flow', value: 'sales' },
+      { type: 'summary', value: ' ' },
+      { type: 'party', value: 'x'.repeat(241) },
+      { type: 'category', value: 'x'.repeat(121) },
+      { type: 'party', value: '试验', actor: 'other' }
+    ])
+      expect(await store.act(owner, 'runCommand', { ...q, command: { ...c, change } })).toMatchObject({
+        code: 'invalid_request'
+      })
+    for (const invalid of [
+      [],
+      [rows[0], rows[0]],
+      [{ ...rows[1], voucherId: 'x' }],
+      [{ ...rows[0], revision: 0 }],
+      Array.from({ length: 501 }, (_, i) => ({ id: 'entry-' + i, revision: 1 }))
+    ])
+      expect(await store.act(owner, 'runCommand', { ...q, command: { ...c, rows: invalid } })).toMatchObject({
+        code: 'invalid_request'
+      })
+    const stale = { ...c, rows: [rows[0], { ...rows[1], revision: 2 }] }
+    expect(await store.act(owner, 'runCommand', { ...q, command: stale })).toMatchObject({ code: 'domain_rejected' })
+    expect((await store.list(owner))[0]).toEqual(b)
+    const changed = ok(await store.act(owner, 'runCommand', q))
+    expect(ok(await store.act(owner, 'runCommand', q)).revision).toBe(b.revision + 1)
+    const [saved] = await db.getRepository(FinanceLedgerEntity).findBy(owner)
+    expect(saved.receipts.filter((r) => r.command === 'cashBatch')).toHaveLength(1)
+    expect(saved.book.periods[0].cashRecords!.map((r) => r.category)).toEqual(['其他周转', '其他周转'])
+    const deleted = await run(changed, 'delete', {
+      type: 'cashBatch',
+      rows: rows.map((row) => ({ ...row, revision: 2 })),
+      change: { type: 'delete' }
+    })
+    expect(deleted.periods[0].cashRecords).toEqual([])
+    expect(deleted.logs.slice(1)).toEqual(changed.logs)
+  })
+
+  it('persists one registered transfer and one generated voucher across replays with scoped CAS', async () => {
+    const original = ok(await store.act(owner, 'createBook', { ...create, sample: false }))
+    const book = await run(await run(original, 'park', park), 'activate', activate)
+    const movement: CashInput = {
+      account: '1002',
+      counter: '1001',
+      date: '2026-10-04',
+      summary: '演练取现',
+      category: '备用金',
+      income: 0,
+      expense: 12101,
+      flow: 'transfer',
+      document: 'T-1'
+    }
+    const request = payload(book, 'register', { type: 'cashAdd', records: [movement] })
+    const registered = ok(await store.act(owner, 'runCommand', request))
+    expect(ok(await store.act(owner, 'runCommand', request)).revision).toBe(registered.revision)
+    expect(await store.act(owner, 'runCommand', { ...request, requestId: 'different' })).toMatchObject({
+      code: 'stale_version'
+    })
+    expect(await store.act({ ...owner, userId: 'peer' }, 'runCommand', request)).toMatchObject({ code: 'missing' })
+    const id = registered.periods[0].cashRecords![0].id
+    const generate = payload(registered, 'generate', { type: 'cashGenerate', recordIds: [id] })
+    const [first, second] = await Promise.all([
+      store.act(owner, 'runCommand', generate),
+      store.act(owner, 'runCommand', generate)
+    ])
+    const generated = ok(first)
+    expect(ok(second).revision).toBe(generated.revision)
+    expect(generated.periods[0].vouchers).toHaveLength(1)
+    const v = generated.periods[0].vouchers[0]
+    const pending = await run(generated, 'annotate', {
+      type: 'save',
+      submit: true,
+      id: v.id,
+      revision: v.revision,
+      draft: {
+        date: v.date,
+        entries: v.entries,
+        summary: v.summary,
+        evidence: v.evidence,
+        note: '回单已核',
+        attachmentCount: 1
+      }
+    })
+    const approved = await run(pending, 'review', { type: 'approve', ids: [v.id] })
+    await run(approved, 'post', { type: 'post', ids: [v.id] })
+    const read = (await new FinanceStore(db.getRepository(FinanceLedgerEntity)).list(owner))[0]
+    expect(read.periods[0].cashRecords).toHaveLength(1)
+    expect(read.periods[0].vouchers[0]).toMatchObject({ note: '回单已核', attachmentCount: 1, status: 'posted' })
+    expect(hasValidApproval(read, read.periods[0], read.periods[0].vouchers[0])).toBe(true)
+    expect(cashbook(read, read.periods[0], '1001')).toMatchObject({ income: 12101, closing: 12101, reconciled: true })
+    expect(cashbook(read, read.periods[0], '1002')).toMatchObject({
+      expense: 12101,
+      closing: 4987899,
+      reconciled: true
+    })
+    expect(statement(read, read.periods[0]).cashChange).toBe(0)
+  })
+
+  it('rejects embedded identities, links, malformed rows and untrusted attachment metadata on the command boundary', async () => {
+    const book = ok(await store.act(owner, 'createBook', create))
+    const request = payload(book, 'bad', park)
+    const row = {
+      account: '1001',
+      counter: '1002',
+      date: '2026-10-08',
+      summary: '演练',
+      category: '提现',
+      income: 200,
+      expense: 0,
+      flow: 'transfer'
+    }
+    const draft = { date: row.date, summary: row.summary, evidence: '演练回单', entries: [] }
+    for (const command of [
+      ...[
+        { voucherId: 'x' },
+        { id: 'fake' },
+        { operator: 'peer' },
+        { balance: 1 },
+        { revision: 2 },
+        { number: '日-0002' },
+        { income: -1 },
+        { income: 1.01 },
+        { expense: 1 },
+        { account: '1002' },
+        { party: 'a'.repeat(241) },
+        { category: ' ' }
+      ].map((patch) => ({ type: 'cashAdd', records: [{ ...row, ...patch }] })),
+      { type: 'cashAdd', records: Array.from({ length: 501 }, () => row) },
+      { type: 'cashEdit', id: 'ABC', revision: 1, record: { ...row, linked: true } },
+      { type: 'cashUnlink', id: 'ABC', voucherId: 'old' },
+      { type: 'cashUnlink', id: 'ABC', discard: true },
+      { type: 'cashLink', id: 'ABC', voucherId: 'foo', reviewer: 'peer' },
+      { type: 'cashGenerate', recordIds: ['ABC'], submit: true },
+      ...[
+        { cashOriginId: 'fake' },
+        { attachmentCount: -1 },
+        { attachmentCount: 10000 },
+        { attachmentCount: 2.1 },
+        { note: 'a'.repeat(2001) },
+        { note: 2 }
+      ].map((patch) => ({ type: 'save', draft: { ...draft, ...patch } }))
+    ]) {
+      expect(await store.act(owner, 'runCommand', { ...request, command })).toMatchObject({
+        ok: false,
+        code: 'invalid_request'
+      })
+    }
+    expect((await store.list(owner))[0].revision).toBe(0)
+  })
+
+  it('commits unlink and draft cancellation together and never revives an old draft on command replay', async () => {
+    const created = ok(await store.act(owner, 'createBook', { ...create, sample: false }))
+    const activated = await run(await run(created, 'park', park), 'activate', activate)
+    const entry: CashInput = {
+      date: '2026-10-18',
+      account: '1001',
+      counter: '1002',
+      income: 200,
+      expense: 0,
+      flow: 'transfer',
+      summary: '取现',
+      category: '备用金'
+    }
+    const added = await run(activated, 'register', { type: 'cashAdd', records: [entry] })
+    const id = added.periods[0].cashRecords![0].id
+    const generate = payload(added, 'generate', { type: 'cashGenerate', recordIds: [id] })
+    const made = ok(await store.act(owner, 'runCommand', generate))
+    const voucher = made.periods[0].vouchers[0]
+    expect(voucher.cashOriginId).toBe(id)
+    const unlink = payload(made, 'unlink', { type: 'cashUnlink', id })
+    const released = ok(await store.act(owner, 'runCommand', unlink))
+    expect(released.logs[0]).toMatchObject({ action: 'cashUnlinkDiscard' })
+    expect(released.periods[0].vouchers).toEqual([])
+    expect(released.periods[0].cashRecords![0].voucherId).toBeUndefined()
+    const changed = await run(released, 'edit', {
+      type: 'cashEdit',
+      id,
+      revision: 3,
+      record: { ...entry, income: 300 }
+    })
+    const next = await run(changed, 'new-draft', generate.command)
+    expect(next.periods[0].vouchers).toHaveLength(1)
+    expect(next.periods[0].vouchers[0].id).not.toBe(voucher.id)
+    for (const q of [generate, unlink]) {
+      const replay = ok(await store.act(owner, 'runCommand', q))
+      expect(replay).toEqual(next)
+    }
+    const [saved] = await db.getRepository(FinanceLedgerEntity).findBy(owner)
+    expect(saved.receipts.filter((r) => r.command === 'cashUnlink')).toHaveLength(1)
+    expect(saved.book).toEqual(next)
   })
 
   it('does not replay an uncertain update or disclose database errors', async () => {

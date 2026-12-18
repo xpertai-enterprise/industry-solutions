@@ -18,6 +18,7 @@ const schema: z.ZodType<QuoteRequest> = z
     selection: z.discriminatedUnion('kind', [
       z.object({ kind: z.literal('overview') }).strict(),
       z.object({ kind: z.literal('review') }).strict(),
+      z.object({ kind: z.literal('cashbook'), account: z.string().regex(/^\d{4,8}$/) }).strict(),
       z.object({ kind: z.literal('account'), account: z.string().regex(/^\d{4,8}$/) }).strict(),
       z.object({ kind: z.literal('voucher'), id: key }).strict(),
       z.object({ kind: z.literal('receivables'), customer: key }).strict(),
@@ -48,6 +49,11 @@ export function ledgerQuote(books: Book[], input: unknown): AssistantComposerRef
       break
     case 'review':
       subject = zh ? '复核与结账检查' : 'Review and close checks'
+      break
+    case 'cashbook':
+      if (!book.accounts.some((a) => a.code === s.account && a.cash)) return null
+      subject = (zh ? '日记账 ' : 'Cashbook ') + s.account
+      fields = ' account=' + s.account
       break
     case 'account':
       if (!book.accounts.some((a) => a.code === s.account)) return null

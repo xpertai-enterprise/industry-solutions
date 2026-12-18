@@ -23,7 +23,41 @@ export type Account = {
 }
 export type Entry = { code: string; debit: number; credit: number; aux?: string; flow?: Flow; memo?: string }
 export type Kind = 'regular' | 'reversal' | 'replacement' | 'closing'
-export type Draft = { date: string; summary: string; entries: Entry[]; evidence: string }
+export type Draft = {
+  date: string
+  summary: string
+  entries: Entry[]
+  evidence: string
+  attachmentCount?: number
+  note?: string
+}
+/** One movement, in fen. A transfer has two account views but only one stored record. */
+export type CashInput = {
+  date: string
+  summary: string
+  category: string
+  party?: string
+  account: string
+  counter: string
+  aux?: string
+  income: number
+  expense: number
+  flow: Flow
+  document?: string
+}
+export type CashRecord = CashInput & { id: string; number: string; revision: number; voucherId?: string }
+export type CashCommand =
+  | { type: 'cashAdd'; records: CashInput[] }
+  | {
+      type: 'cashBatch'
+      rows: { id: string; revision: number }[]
+      change: { type: 'delete' } | { type: 'summary' | 'category' | 'party'; value: string }
+    }
+  | { type: 'cashEdit'; id: string; revision: number; record: CashInput }
+  | { type: 'cashDelete'; id: string; revision: number }
+  | { type: 'cashGenerate'; recordIds: string[] }
+  | { type: 'cashLink'; id: string; voucherId: string }
+  | { type: 'cashUnlink'; id: string }
 export type Approval = {
   /** The approved revision, retained when posting advances the voucher revision. */
   revision: number
@@ -33,6 +67,8 @@ export type Approval = {
 export type Voucher = Draft & {
   id: string
   source?: string
+  /** Assigned only by cashGenerate. Linking an existing voucher never transfers its ownership. */
+  cashOriginId?: string
   kind: Kind
   revision: number
   status: 'draft' | 'returned' | 'pending' | 'approved' | 'posted'
@@ -54,6 +90,8 @@ export type Period = {
   sources: Source[]
   published: boolean
   sequence?: number
+  cashSequence?: number
+  cashRecords?: CashRecord[]
   closeRun?: CloseRun
   reportRun?: ReportRun
   decisions?: Decision[]
@@ -75,6 +113,7 @@ export type Book = {
   sample: boolean
 }
 export type Command =
+  | CashCommand
   | ({ type: 'decision' } & Decision)
   | { type: 'generate'; sources: string[] }
   | { type: 'save'; draft: Draft; id?: string; revision?: number; submit?: boolean }

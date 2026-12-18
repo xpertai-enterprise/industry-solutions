@@ -126,6 +126,7 @@ corepack pnpm build
 corepack pnpm test
 corepack pnpm run verify:dist
 corepack pnpm run verify:ledger
+corepack pnpm run verify:ui
 corepack pnpm pack --pack-destination ../../artifacts
 ```
 
@@ -138,8 +139,9 @@ corepack pnpm pack --pack-destination ../../artifacts
 | `node design/verify-case.mjs` | 仓库产品样例的独立算例 | 实际页面或工具取数已验证 |
 | `node scripts/verify-host.mjs` | 模拟宿主的 iframe 读写、无内嵌聊天入口、迟到回执、访问范围变化和模板一致性 | 已发布的助手能访问个人账 |
 | `node scripts/verify-preview.mjs` | 年月示例、经营协作、手工分录、两期结账、穿透和导出等离线交互 | 平台服务及模型已执行 |
+| `node scripts/verify-cashbook.mjs` | 桌面和移动宽度下导入与防重、收支转账、批量操作、关联与撤销、快捷制证、复核记账与打印 | 真实银行对账、交易授权或多人审签 |
 
-两个浏览器脚本使用本地文件，使用开发依赖中的 Playwright。首次运行可用 `pnpm exec playwright install chromium` 准备浏览器，随后执行 `pnpm run verify:ui`。离线预览脚本使用 1380 和 390 像素两种宽度，桌面另测手工制证。`FINANCE_SCREENSHOTS` 可指向已有截图目录。Node.js 运行旧 SQLite 验算时可能提示实验性功能。
+三个浏览器脚本通过 Playwright 加载本地文件。首次运行可用 `pnpm exec playwright install chromium` 准备浏览器，随后执行 `pnpm run verify:ui`。离线预览脚本使用 1380 和 390 像素两种宽度，桌面另测手工制证。`FINANCE_SCREENSHOTS` 可指向已有截图目录。Node.js 运行旧 SQLite 验算时可能提示实验性功能。
 
 ## 平台验收时应分别采集的证据
 

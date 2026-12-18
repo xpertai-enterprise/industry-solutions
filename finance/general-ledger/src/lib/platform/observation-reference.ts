@@ -11,6 +11,7 @@ const names = {
     receivables: 'Receivables',
     profit: 'Income statement',
     cash: 'Cash flow statement',
+    cashbook: 'Cashbook',
     report: 'Financial report',
     snapshot: 'Observation',
     current: 'Current ledger'
@@ -21,6 +22,7 @@ const names = {
     receivables: '客户应收',
     profit: '利润表',
     cash: '现金流量表',
+    cashbook: '资金日记账',
     report: '财务报表',
     snapshot: '查询版本',
     current: '当前账簿'
@@ -31,6 +33,7 @@ const names = {
     receivables: '客戶應收',
     profit: '利潤表',
     cash: '現金流量表',
+    cashbook: '資金日記帳',
     report: '財務報表',
     snapshot: '查詢版本',
     current: '目前帳簿'
@@ -50,6 +53,11 @@ export function observationReference(e: Evidence, book: Book, locale?: string) {
   if (!period || period.status === 'future' || kind === 'other') return null
   const t = labels(locale)
   const description = [t.book + ' ' + ledgerReference(book.entityId, book.id), period.id, t[kind]]
+  if (kind === 'cashbook') {
+    const account = book.accounts.find((a) => a.cash && a.code === e.summary.account)
+    if (!account) return null
+    description.push('op=cashbook account=' + account.code)
+  }
   if (kind === 'voucher') {
     const v = period.vouchers.find(
       (item) => agentEventDigest(['voucher', book.entityId, book.id, item.id]).slice(0, 16) === e.summary.voucher

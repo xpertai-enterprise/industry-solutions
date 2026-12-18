@@ -1,7 +1,9 @@
-import type { Locale } from './types.js'
+import type { CashCommand, Locale } from './types.js'
 import type { Step } from './receivables.js'
 
 export type AuditAction =
+  | CashCommand['type']
+  | 'cashUnlinkDiscard'
   | Step
   | 'establish'
   | 'openingSaved'
@@ -30,6 +32,14 @@ export type Log = {
 
 const labels: Record<Locale, Record<AuditAction, string>> = {
   'zh-CN': {
+    cashAdd: '已登记日记账',
+    cashBatch: '已批量处理日记账',
+    cashEdit: '已修改日记账',
+    cashDelete: '已删除日记账记录',
+    cashGenerate: '日记账已生成凭证草稿',
+    cashLink: '已关联日记账与凭证',
+    cashUnlink: '已解除日记账关联',
+    cashUnlinkDiscard: '已解除关联并撤销日记账生成的凭证草稿',
     establish: '建立账簿',
     openingSaved: '期初已暂存',
     openingActivated: '期初已审核，账簿已启用',
@@ -53,6 +63,14 @@ const labels: Record<Locale, Record<AuditAction, string>> = {
     defer: '暂缓跟进'
   },
   'en-US': {
+    cashAdd: 'Cashbook entries recorded',
+    cashBatch: 'Cashbook batch applied',
+    cashEdit: 'Cashbook entry updated',
+    cashDelete: 'Cashbook entry deleted',
+    cashGenerate: 'Cashbook vouchers generated',
+    cashLink: 'Cashbook entry linked',
+    cashUnlink: 'Cashbook entry unlinked',
+    cashUnlinkDiscard: 'Cashbook entry unlinked and generated voucher draft discarded',
     establish: 'Book created',
     openingSaved: 'Draft opening saved',
     openingActivated: 'Opening approved · book active',
@@ -82,5 +100,7 @@ export function auditLabel(entry: Pick<Log, 'action' | 'count'>, locale: Locale)
   const label = labels[locale][entry.action]
   const n = entry.count
   if (n === undefined) return label
+  if (entry.action === 'cashAdd' || entry.action === 'cashBatch')
+    return label + ' · ' + n + (locale === 'zh-CN' ? ' 笔' : n === 1 ? ' entry' : ' entries')
   return label + ' · ' + n + (locale === 'zh-CN' ? ' 张' : n === 1 ? ' voucher' : ' vouchers')
 }

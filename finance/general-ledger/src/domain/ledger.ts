@@ -1,4 +1,5 @@
 import { Cny, isOneSided, totalsFit, MAX_LINE_FEN } from './amount.js'
+import { cashLinksReady } from './cash-links.js'
 import type { Account, Balance, Book, Draft, Entry, Flow, Locale, Period, Statement, Voucher } from './types.js'
 
 export const flowNames: Record<Flow, [string, string]> = {
@@ -63,7 +64,20 @@ function checkEntries(book: Book, entries: Entry[], locale: Locale, mode: 'openi
   if (sum(entries) !== 0) return t('借贷相差 ', 'Difference ') + money(Math.abs(sum(entries)))
   return ''
 }
+export function validateDraftExtras(draft: Draft, locale: Locale): string {
+  const { attachmentCount, note } = draft
+  if (
+    attachmentCount !== undefined &&
+    (!Number.isInteger(attachmentCount) || attachmentCount < 0 || attachmentCount > 9999)
+  )
+    return locale === 'en-US' ? 'Enter a whole attachment count from 0 to 9999' : '附件张数须为 0–9999 的整数'
+  if (note !== undefined && (typeof note !== 'string' || note.length > 2000 || note.includes('\0')))
+    return locale === 'en-US' ? 'Enter a valid note of at most 2000 characters' : '备注内容无效或超过 2000 字'
+  return ''
+}
 export function validate(book: Book, period: Period, draft: Draft, locale: Locale): string {
+  const extrasError = validateDraftExtras(draft, locale)
+  if (extrasError) return extrasError
   const en = locale === 'en-US'
   if (!draft.summary.trim()) return en ? 'Enter a summary' : '请填写凭证摘要'
   if (!draft.evidence.trim()) return en ? 'Provide evidence or a business explanation' : '请登记原件或业务依据'
@@ -109,7 +123,7 @@ export function balances(book: Book, period: Period): Balance[] {
 }
 // An accounting correction reverses the record, not the underlying payment. Only retire
 // the original and the reversal together once a complete, matching pair has posted.
-export function cashFlowLines(book: Book, period: Period) {
+export function cashVouchers(period: Period) {
   const vouchers = posted(period)
   const byId = new Map(vouchers.map((v) => [v.id, v]))
   const groups = new Map<string, Voucher[]>()
@@ -134,20 +148,22 @@ export function cashFlowLines(book: Book, period: Period) {
       retired.add(reversal.id)
     }
   }
-  const cash = new Set(cashAccounts(book))
   return vouchers
     .filter((v) => v.kind !== 'closing' && !retired.has(v.id))
     .sort(
       (a, b) =>
         a.date.localeCompare(b.date) || (a.number ?? a.id).localeCompare(b.number ?? b.id, 'en', { numeric: true })
     )
-    .flatMap((voucher) =>
-      voucher.entries.flatMap((entry, index) =>
-        cash.has(entry.code) && entry.flow && entry.flow !== 'transfer'
-          ? [{ voucher, entry, index, flow: entry.flow }]
-          : []
-      )
+}
+export function cashFlowLines(book: Book, period: Period) {
+  const cash = new Set(cashAccounts(book))
+  return cashVouchers(period).flatMap((voucher) =>
+    voucher.entries.flatMap((entry, index) =>
+      cash.has(entry.code) && entry.flow && entry.flow !== 'transfer'
+        ? [{ voucher, entry, index, flow: entry.flow }]
+        : []
     )
+  )
 }
 
 export function statement(book: Book, period: Period): Statement {
@@ -293,6 +309,7 @@ export function checkPeriod(book: Book, p: Period) {
     posted: !open.length,
     balance: s.assets === s.liabilities + s.equity,
     cash: s.bank - s.bankOpening === s.cashChange,
+    cashbook: cashLinksReady(book, p),
     profit: profitGap === 0 && !reservedUsed,
     corrections: validCorrections(p)
   }

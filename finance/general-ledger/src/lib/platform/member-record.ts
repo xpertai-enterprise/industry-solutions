@@ -1,4 +1,5 @@
 import type { Book } from '../../domain/types.js'
+import { cashbook } from '../../domain/cashbook.js'
 import { money, statement } from '../../domain/ledger.js'
 import { statementRows } from '../../domain/report-run.js'
 import { exposures } from '../../domain/receivables.js'
@@ -22,6 +23,24 @@ export function memberRecord(books: Book[], ref?: Selection | null): MemberRecor
   const p = b?.periods.find((x) => x.id === ref?.period)
   if (!ref || !b || !p || b.revision < ref.revision) return null
   const base = { company: b.company, book: b.name, period: p.id, version: b.revision, queried: ref.revision }
+  if (ref.kind === 'cashbook') {
+    const account = b.accounts.find((a) => a.cash && a.code === ref.focus)
+    if (!account || !b.active || p.status === 'future') return null
+    const c = cashbook(b, p, account.code)
+    return {
+      ...base,
+      title: ['资金日记账 · ' + account.code, 'Cashbook · ' + account.code],
+      columns: [
+        ['期初', 'Opening'],
+        ['收入', 'In'],
+        ['支出', 'Out'],
+        ['登记余额', 'Register'],
+        ['已记账余额', 'Ledger'],
+        ['差额', 'Difference']
+      ],
+      rows: [[c.opening, c.income, c.expense, c.closing, c.postedClosing, c.difference].map((n) => money(n))]
+    }
+  }
   if (ref.kind === 'voucher') {
     const v = p.vouchers.find((x) => x.id === ref.focus && x.status === 'posted')
     if (!v) return null

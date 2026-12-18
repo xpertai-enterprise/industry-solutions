@@ -42,6 +42,13 @@ function dutyForAction(action: Exclude<Command['type'], 'opening'>): Duty {
     case 'post':
       return 'post'
     case 'save':
+    case 'cashAdd':
+    case 'cashBatch':
+    case 'cashEdit':
+    case 'cashDelete':
+    case 'cashGenerate':
+    case 'cashLink':
+    case 'cashUnlink':
     case 'submit':
     case 'discard':
     case 'generate':

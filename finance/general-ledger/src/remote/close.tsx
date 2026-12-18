@@ -22,6 +22,14 @@ export function Close(p: FinanceProps & { next: () => void }) {
   const checkRows: [string, boolean, Page, string][] = [
     [t('期初审核', 'Opening'), state.checks.active, 'opening', t('启用日 2026-10-01', 'Enabled 2026-10-01')],
     [
+      t('日记账与凭证核对', 'Cashbook reconciliation'),
+      state.checks.cashbook,
+      'cashbook',
+      state.checks.cashbook
+        ? t('已登记收支均已核对', 'All recorded movements reconciled')
+        : t('检查未关联、未记账或不匹配的收支', 'Check unlinked, unposted or unmatched entries')
+    ],
+    [
       t('业务原件已制证', 'Evidence covered'),
       state.checks.sources,
       'journal',

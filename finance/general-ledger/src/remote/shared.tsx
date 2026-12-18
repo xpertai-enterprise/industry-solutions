@@ -30,7 +30,8 @@ export const title = (role: Role, l: Locale) => (l === 'zh-CN' ? roles[role].tit
 export const team: Role[] = ['director', 'accountant', 'reviewer', 'analyst']
 const titles: Record<Page, [string, string]> = {
   overview: ['财务概览', 'Financial overview'],
-  journal: ['凭证序时簿', 'Journal'],
+  cashbook: ['现金/银行日记账', 'Cash & bank'],
+  journal: ['凭证录入', 'Voucher entry'],
   review: ['审核记账', 'Review & post'],
   ledger: ['总账与明细账', 'Ledger'],
   balance: ['科目余额表', 'Trial balance'],

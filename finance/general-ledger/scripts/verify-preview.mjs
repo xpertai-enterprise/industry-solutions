@@ -331,7 +331,7 @@ async function exercise(width) {
     for (const m of months) {
       if (m.month === 11) {
         await changePeriod(m.month)
-        await nav('凭证序时簿')
+        await nav('凭证录入')
       }
       await postBatch(m)
       await closePeriod(m)
@@ -344,7 +344,7 @@ async function exercise(width) {
     await tab('资产负债表')
     await metric('应收账款', 12000)
     await contains('已结账 · 已发布 v1')
-    await nav('凭证序时簿')
+    await nav('凭证录入')
     await row('项目 A 验收').getByRole('button').click()
     await contains('期间只读')
     await contains('审签版本')

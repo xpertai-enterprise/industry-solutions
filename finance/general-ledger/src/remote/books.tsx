@@ -409,7 +409,7 @@ export function Opening(p: FinanceProps) {
         )}
         {book.active ? (
           <Button onClick={() => go('journal')}>
-            {t('前往凭证序时簿', 'Open journal')}
+            {t('前往凭证录入', 'Open journal')}
             <Icon icon={ArrowRightIcon} />
           </Button>
         ) : (

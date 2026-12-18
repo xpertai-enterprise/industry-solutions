@@ -1,4 +1,5 @@
 import { totalsFit } from './amount.js'
+import { preservesCashLink } from './cash-links.js'
 import { matchesReversal, validate, posted } from './ledger.js'
 import type { Book, Command, Locale, Period, Voucher } from './types.js'
 
@@ -33,7 +34,10 @@ function contentKey(book: Book, period: Period, v: Voucher, revision: number) {
     v.summary,
     v.evidence,
     v.reason,
-    v.entries.map((e) => [e.code, e.aux, e.memo, e.flow, e.debit, e.credit])
+    v.entries.map((e) => [e.code, e.aux, e.memo, e.flow, e.debit, e.credit]),
+    // Historical approvals without these optional fields must compare byte-for-byte.
+    ...(v.attachmentCount === undefined && v.note === undefined ? [] : [v.attachmentCount, v.note]),
+    ...(v.cashOriginId === undefined ? [] : [['cashOrigin', v.cashOriginId]])
   ])
 }
 
@@ -134,6 +138,8 @@ export function journalBatch(
         'The approval does not match the current voucher revision and content'
       )
     if (type !== 'reject') {
+      if (!preservesCashLink(book, period, v, v))
+        return fail('凭证与已关联日记账不符', 'Voucher differs from its linked cash movement')
       const error = validate(book, period, v, locale)
       if (error) return { ok: false, message: v.summary + ' · ' + error }
     }

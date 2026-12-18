@@ -84,7 +84,8 @@ export class Intent {
 export interface Summary {
   title: string
   rows: [string, string][]
-  kind: 'receivables' | 'voucher' | 'profit' | 'cash' | 'report' | 'other'
+  kind: 'receivables' | 'cashbook' | 'voucher' | 'profit' | 'cash' | 'report' | 'other'
+  account?: string
   voucher?: string
 }
 @Entity(table('query_evidence'))

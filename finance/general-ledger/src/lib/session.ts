@@ -3,7 +3,7 @@ import type { Book } from '../domain/types.js'
 export type Selection = {
   bookId: string
   period: string
-  kind: 'receivables' | 'voucher' | 'profit' | 'cash' | 'report'
+  kind: 'receivables' | 'cashbook' | 'voucher' | 'profit' | 'cash' | 'report'
   focus?: string
   revision: number
 }

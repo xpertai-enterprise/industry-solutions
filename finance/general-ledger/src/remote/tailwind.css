@@ -1,5 +1,7 @@
 @import '@xpert-ai/shadcn-ui/style.css';
 @import './workspace.css';
+@import './cashbook.css';
+@import './vouchers.css';
 
 @source "./**/*.{ts,tsx}";
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));

@@ -1,6 +1,15 @@
 import { auditLabel, type AuditAction, type Log } from './audit.js'
 import type { Book, Command, Draft, Entry, Locale, Period, Voucher } from './types.js'
-import { checkPeriod, closingOnlyMessage, manualAccount, posted, validate, validateClosing, money } from './ledger.js'
+import {
+  checkPeriod,
+  closingOnlyMessage,
+  manualAccount,
+  posted,
+  validate,
+  validateClosing,
+  validateDraftExtras,
+  money
+} from './ledger.js'
 import { exposures, canRecordDecision } from './receivables.js'
 import { journalBatch, hasValidApproval } from './journal.js'
 import { createCloseRun, createReportRun } from './report-run.js'
@@ -8,6 +17,8 @@ import { monthEnd } from './book.js'
 import { applyOpening } from './opening.js'
 import { totalsFit } from './amount.js'
 import { completePairs, canStartCorrection, refreshCorrections, reverse } from './corrections.js'
+import { applyCashCommand, cashTotalsFit } from './cash-actions.js'
+import { preservesCashLink } from './cash-links.js'
 export type Result = { ok: true; book: Book; message: string } | { ok: false; message: string }
 export function execute(original: Book, periodId: string, command: Command, locale: Locale, actor: string): Result {
   const t = (zh: string, en: string) => (locale === 'zh-CN' ? zh : en)
@@ -87,6 +98,8 @@ export function execute(original: Book, periodId: string, command: Command, loca
       entries: structuredClone(d.entries),
       summary: d.summary,
       evidence: d.evidence,
+      ...(d.attachmentCount !== undefined ? { attachmentCount: d.attachmentCount } : {}),
+      ...(d.note !== undefined ? { note: d.note } : {}),
       source,
       kind,
       corrects,
@@ -99,9 +112,31 @@ export function execute(original: Book, periodId: string, command: Command, loca
     return v
   }
   const frozen = t('已生成结转凭证，请完成期末处理', 'Closing voucher created. Complete closing first.')
+  const cashOverflow = t('日记账累计发生额超过精确金额范围', 'Cashbook totals exceed exact integer precision')
+  if (
+    command.type === 'cashAdd' ||
+    command.type === 'cashBatch' ||
+    command.type === 'cashEdit' ||
+    command.type === 'cashDelete' ||
+    command.type === 'cashGenerate' ||
+    command.type === 'cashLink' ||
+    command.type === 'cashUnlink'
+  ) {
+    if (state.locked) return fail(frozen)
+    const changed = applyCashCommand(book, p, command, locale, attach)
+    if (!changed.ok) return changed
+    if (!cashTotalsFit(book, p)) return fail(cashOverflow)
+    return event(changed.discardedDraft ? 'cashUnlinkDiscard' : command.type, changed.detail, changed.count)
+  }
+  if ((command.type === 'close' || command.type === 'closing') && !state.checks.cashbook)
+    return fail(
+      t('日记账仍有未制证、未记账或不匹配的收支，请先核对', 'Reconcile cashbook entries with posted vouchers first')
+    )
   if (command.type === 'discard') {
     const v = p.vouchers.find((v) => v.id === command.id)
     if (!v || v.kind !== 'regular' || v.source || !['draft', 'returned'].includes(v.status)) return fail(unavailable)
+    if (p.cashRecords?.some((r) => r.voucherId === v.id))
+      return fail(t('请先在日记账解除凭证关联', 'Unlink this voucher in the cashbook first'))
     p.vouchers = p.vouchers.filter((r) => r.id !== v.id)
     return event('discard', v.id + ' · ' + v.summary)
   }
@@ -135,6 +170,8 @@ export function execute(original: Book, periodId: string, command: Command, loca
   if (command.type === 'save') {
     if (state.locked) return fail(frozen)
     const d = command.draft
+    const extrasError = validateDraftExtras(d, locale)
+    if (extrasError) return fail(extrasError)
     if (!d.entries.every(manualAccount)) return fail(closingOnlyMessage(locale))
     const prev = p.vouchers.find((v) => v.id === command.id)
     if (command.id && (!prev || prev.revision !== command.revision || !['draft', 'returned'].includes(prev.status)))
@@ -143,6 +180,10 @@ export function execute(original: Book, periodId: string, command: Command, loca
     if (command.submit && invalid) return fail(invalid)
     const v = prev ?? attach(d)
     if (prev) {
+      if (!preservesCashLink(book, p, v, d))
+        return fail(
+          t('凭证与日记账收支不符，请先核对日记账关联', 'The voucher no longer matches the linked cash movement')
+        )
       if (
         v.kind === 'reversal' &&
         JSON.stringify(d.entries.map((r) => [r.code, r.aux, r.debit, r.credit])) !==
@@ -153,6 +194,8 @@ export function execute(original: Book, periodId: string, command: Command, loca
       v.entries = structuredClone(d.entries)
       v.summary = d.summary
       v.evidence = d.evidence
+      v.attachmentCount = d.attachmentCount
+      v.note = d.note
       v.revision++
       if (!refreshCorrections(p, v, principal)) return fail(unavailable)
     }
@@ -214,6 +257,7 @@ export function execute(original: Book, periodId: string, command: Command, loca
   const { rows } = result
   const changed = new Map(rows.map((v) => [v.id, v]))
   p.vouchers = p.vouchers.map((v) => changed.get(v.id) ?? v)
+  if (type === 'post' && !cashTotalsFit(book, p)) return fail(cashOverflow)
   return event(
     type,
     rows.map((v) => (v.number ?? v.id) + ' ' + v.summary).join(' / ') +

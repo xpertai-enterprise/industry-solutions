@@ -83,6 +83,9 @@ export class Intent {
 
 export interface Summary {
   title: string
+  /** Short value for the authorized record header, independent of translated row labels. */
+  headline?: string
+  company?: string
   rows: [string, string][]
   kind: 'receivables' | 'cashbook' | 'voucher' | 'profit' | 'cash' | 'report' | 'other'
   account?: string

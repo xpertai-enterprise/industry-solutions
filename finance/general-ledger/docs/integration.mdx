@@ -30,6 +30,12 @@ description: "区分工作台、Assistant、TypeORM 持久化、离线预览和�
 
 ## 会话与查账分开处理
 
+先加载支持工作台范围的 ChatKit 构建（接入说明见 `chatkit-js/packages/chatkit-ui/workbench-selection.md`），再加载 Finance 插件，更新已安装的四个助手模板及其发布版本。旧客户端可能把专用键当作普通上下文或在群聊中拒绝命令。可保留手工引用入口用于兼容。
+
+工作台用 `assistant.context.set` 的 `workbench.selection` 键发布可撤销的引用。ChatKit 只把 `finance book=… period=YYYY-MM revision=…` 附在用户发送的消息中。服务端 `selectionForTurn` 从当前用户输入或群聊当前投递正文提取范围，由 `wrapToolCall` 注入当次调用。查账工具核对身份、授权账簿、期间及版本，范围冲突返回 `SELECTION_CONFLICT`，版本已过期返回 `REVISION_CHANGED`。举证和展示相互独立。取数保留工作记录并返回 `evidence.available`，由助手决定是否使用 `op=show` 展示本轮的一条依据。展示时重新校验人员、项目、会话、执行、消息、角色和账簿版本。送达状态不明时停止重发并报告。
+
+首次发送创建会话后，工作台接收 `view.context.changed`，重新读取有权访问的账簿。已启用工作台偏好的宿主按用户、组织、视图及当前会话管理 `saveViewState`。Finance 只提交账簿的业务引用和月份。相同浏览器标签页刷新时，以最新授权清单匹配，使用数据库返回的最新版本，忽略已失效的引用。新标签页或首次进入会话仍需确认当前账套。
+
 视图通过只读的 `quote` 操作核对已保存的选择，再用 `assistant.composer.append_references` 向原生草稿追加引用。Finance 未注册直接发消息的命令。用户从群成员中点名并发送。每次查账，中间件核对当前请求与执行上下文中的租户、组织、用户，由 `FinanceStore.list` 重新取数。业务引用只用于定位。
 
 主节点含上下文压缩和任务进展中间件，工具绑定见 `src/lib/capabilities.ts`。核对真机调用时，区分宿主收消息、模型回复、成功查账、实际委派及返回意见。不要根据角色文案或消息中的汇总数推断模型调用过工具。

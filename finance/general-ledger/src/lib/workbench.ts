@@ -1,4 +1,4 @@
-import { ASSISTANT_COMPOSER_APPEND_REFERENCES_COMMAND } from '@xpert-ai/contracts'
+import { ASSISTANT_CONTEXT_SET_COMMAND, ASSISTANT_COMPOSER_APPEND_REFERENCES_COMMAND } from '@xpert-ai/contracts'
 import type { I18nObject, IconDefinition, XpertExtensionViewManifest } from '@xpert-ai/contracts'
 
 export const PLUGIN = '@xpert-ai/plugin-finance'
@@ -35,6 +35,7 @@ export function workbenchManifests(hostType: string, slot: string): XpertExtensi
       refreshable: true,
       clientCommands: [
         { key:'event-subscription.open', label:{zh_Hans:'管理订阅授权',en_US:'Manage subscription access'} },
+        { key: ASSISTANT_CONTEXT_SET_COMMAND, label: { zh_Hans: '当前账簿与期间', en_US: 'Current book and period' } },
         { key: ASSISTANT_COMPOSER_APPEND_REFERENCES_COMMAND, label: { zh_Hans: '引用到对话', en_US: 'Quote in chat' } }
       ],
       actions: [

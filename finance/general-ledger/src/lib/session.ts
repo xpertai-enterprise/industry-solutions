@@ -13,6 +13,8 @@ export type PlatformSession = {
   mode: 'platform'
   persistence: 'database'
   version: 1
+  /** Public ledger selectors for the active frame. No grant of access. */
+  bookRefs?: Record<string, string>
   books: Book[]
 }
 /** Only the separate offline build accepts a session-local exercise. */

@@ -122,7 +122,7 @@ describe('Xpert Finance contribution', () => {
       const { agent, provider, tool, feature } = bindings[role]
       expect(template.key).toBe('finance-' + role)
       expect(template.dependencies).toEqual({ plugins: [PLUGIN] })
-      expect(team.version).toBe('4')
+      expect(team.version).toBe('5')
       expect(team.name).toBe(template.key)
       expect(team.title).toContain(roles[role].name)
       expect(team.features.opener.questions).toEqual(template.startPrompts)
@@ -207,7 +207,7 @@ describe('Xpert Finance contribution', () => {
       'createBook',
       'runCommand'
     ])
-    expect(manifests[0].clientCommands?.map((c) => c.key)).toEqual(['event-subscription.open','assistant.composer.append_references'])
+    expect(manifests[0].clientCommands?.map((c) => c.key)).toEqual(['event-subscription.open','assistant.context.set','assistant.composer.append_references'])
     expect(provider.getViewManifests({ ...context, hostType: 'project' }, SLOT)).toEqual([])
     expect(await provider.getViewData(context, VIEW)).toMatchObject({
       item: { mode: 'platform', persistence: 'database', books: [{ company: '宁松设计有限公司' }] }

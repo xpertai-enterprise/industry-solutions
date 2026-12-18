@@ -2,7 +2,10 @@ import type {
   AssistantComposerAppendReferencesPayload,
   AssistantComposerReference,
   XpertRemoteComponentInvokeClientCommandRequest,
-  ASSISTANT_COMPOSER_APPEND_REFERENCES_COMMAND
+  XpertRemoteViewContextChangedEvent,
+  XpertViewScalar,
+  ASSISTANT_COMPOSER_APPEND_REFERENCES_COMMAND,
+  ASSISTANT_CONTEXT_SET_COMMAND
 } from '@xpert-ai/contracts'
 import type { QuoteRequest } from '../domain/reference'
 import { installShadcnThemeVars } from '@xpert-ai/shadcn-ui/theme'
@@ -37,7 +40,7 @@ type RunInput = {
   locale: WorkbenchLocale
 }
 type WriteRequest = { actionKey: 'createBook'; input: CreateBookInput } | { actionKey: 'runCommand'; input: RunInput }
-type Receipt = { ok: true; book: Book; message: string } | { ok: false; code: string; message: string }
+type Receipt = { ok: true; book: Book; bookRef?: string; message: string } | { ok: false; code: string; message: string }
 export type PolicyForm={bookId:string;types:string[];mode:'group'|'inbox'|'digest'|'immediate';dailyLimit:number;quietStart:number;quietEnd:number;windowMinutes:number}
 export type SubscriptionRow=Omit<PolicyForm,'bookId'>&{sourceBindingRef:string;generation:number;enabled:boolean}
 export interface PlatformClient {
@@ -46,16 +49,20 @@ export interface PlatformClient {
   member?: PlatformSession['member']
   selection?: PlatformSession['selection']
   books: Book[]
+  focus?: { bookId: string; month: string }
+  selectContext: (book: Book, period: string) => () => void
   quote: (input: QuoteRequest, current: () => boolean) => Promise<'added' | 'stale' | 'unknown'>
   write: (request: WriteRequest) => Promise<Receipt>
   reload: () => void
 }
 interface HostMessage extends HostContext {
   initialQuery?: { selectionId?: string }
+  viewState?: Record<string, XpertViewScalar> | null
   channel: string
   protocolVersion: number
   instanceId: string
-  type: 'init' | 'data' | 'actionResult' | 'clientCommandResult' | 'error'
+  type: 'init' | 'data' | 'actionResult' | 'clientCommandResult' | 'error' | 'hostEvent'
+  event?: XpertRemoteViewContextChangedEvent
   requestId?: string
   data?: { item?: PlatformSession }
   result?: { success: boolean; message?: string; data?: Receipt | {sourceBindingRef:string} | {subscriptions:SubscriptionRow[]} | { reference: AssistantComposerReference | null } }
@@ -175,6 +182,9 @@ export function startSession(render: (state: SessionRender) => void) {
   let locale: WorkbenchLocale = workbenchLocale(document.documentElement.lang)
   let platform: PlatformClient | undefined
   let loading = false
+  let restored: HostMessage['viewState']
+  let renderScope = ''
+  let focus: PlatformClient['focus']
   const pending = new Map<string, { expect: HostMessage['type']; resolve: (message?: HostMessage) => void }>()
 
   function request(scope: Scope, body: Request): Promise<HostMessage | undefined> {
@@ -199,9 +209,31 @@ export function startSession(render: (state: SessionRender) => void) {
     })
   }
 
-  function connect(scope: Scope, books: Book[]): PlatformClient {
+  function connect(scope: Scope, books: Book[], refs: PlatformSession['bookRefs']): PlatformClient {
+    const selectors = new Map(Object.entries(refs ?? {}))
     return {
       books,
+      selectContext(book, period) {
+        const selector = selectors.get(book.id)
+        if (!selector || !/^[a-f0-9]{16}$/.test(selector)) return () => {}
+        if (scope !== current) return () => {}
+        focus = { bookId: book.id, month: period }
+        // The host partitions viewState by user, organization, view and conversation.
+        // Save only the opaque selector and month. Never reuse a stored revision or data.
+        window.parent.postMessage({
+          ...protocol, ...scope, type: 'saveViewState', state: { ledger: selector, month: period }
+        }, '*')
+        const key = 'workbench.selection'
+        const commandKey: typeof ASSISTANT_CONTEXT_SET_COMMAND = 'assistant.context.set'
+        const reference: AssistantComposerReference = {
+          type: 'quote', source: 'Xpert Finance',
+          text: 'finance book=' + selector + ' period=' + period + ' revision=' + book.revision
+        }
+        // Only the opaque quote travels with a message. The readable title stays local.
+        const title = [book.company, book.name, period, 'v' + book.revision].join(' · ')
+        void request(scope, { type:'invokeClientCommand', commandKey, payload: { key, context: { title, reference } } })
+        return () => { void request(scope, { type:'invokeClientCommand', commandKey, payload: { key, clear:true } }) }
+      },
       reload: () => {
         if (scope === current) void read(scope)
       },
@@ -250,8 +282,10 @@ export function startSession(render: (state: SessionRender) => void) {
               : receipt.book.id === action.input.bookId &&
                 receipt.book.entityId === action.input.entityId &&
                 receipt.book.revision >= action.input.expectedRevision + 1)
-          )
+          ) {
+            if (receipt.bookRef) selectors.set(receipt.book.id, receipt.bookRef)
             return receipt
+          }
         }
         return {
           ok: false,
@@ -262,12 +296,12 @@ export function startSession(render: (state: SessionRender) => void) {
     }
   }
 
-  async function read(scope: Scope) {
+  async function read(scope: Scope, previous?: PlatformClient) {
     if (scope !== current || loading) return
     loading = true
     platform = undefined
     const key = JSON.stringify(scope)
-    render({ locale, scope: key, status: labels[locale].loading })
+    if (!previous) render({ locale, scope: key, status: labels[locale].loading })
     const response = await request(scope, { type: 'requestData', query: requested ? { selectionId: requested } : {} })
     if (scope !== current) return
     loading = false
@@ -282,10 +316,30 @@ export function startSession(render: (state: SessionRender) => void) {
       render({ locale, scope: key, status: response?.message || labels[locale].error, retry: () => void read(scope) })
       return
     }
-    platform = connect(scope, item.books)
+    platform = connect(scope, item.books, item.bookRefs)
     platform.selection = item.selection
     platform.member = item.member
-    render({ locale, scope: key, platform })
+    // Starting a new conversation changes the host revision in the same frame.
+    // Keep editor state only if the newly authorized books have identical versions.
+    const sameBooks = previous && previous.member === undefined && item.member === undefined &&
+      previous.books.length === item.books.length && previous.books.every((book, index) => {
+        const next = item.books[index]
+        return next?.entityId === book.entityId && next.id === book.id && next.revision === book.revision
+      })
+    if (!sameBooks) renderScope = key
+    if (restored && !focus && item.member === undefined) {
+      const { ledger, month } = restored
+      const match = typeof ledger === 'string' && /^[a-f0-9]{16}$/.test(ledger)
+        ? item.books.filter((book) => item.bookRefs?.[book.id] === ledger)
+        : []
+      if (match.length === 1 && typeof month === 'string' &&
+          match[0].periods.some((p) => p.id === month && p.status !== 'future')) {
+        focus = { bookId: match[0].id, month }
+      }
+    }
+    restored = undefined
+    platform.focus = focus
+    render({ locale, scope: renderScope, platform })
   }
 
   window.addEventListener('message', (event: MessageEvent<HostMessage>) => {
@@ -299,6 +353,19 @@ export function startSession(render: (state: SessionRender) => void) {
       !msg.instanceId
     )
       return
+    if (msg.type === 'hostEvent') {
+      const revision = msg.scopeRevision
+      if (!current || current.instanceId !== msg.instanceId || msg.event?.type !== 'view.context.changed' ||
+        typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision <= (current.scopeRevision ?? -1) ||
+        msg.event.data?.revision !== revision) return
+      const previous = platform
+      for (const operation of pending.values()) operation.resolve()
+      current = { instanceId: msg.instanceId, scopeRevision: revision }
+      requested = undefined
+      loading = false
+      void read(current, previous)
+      return
+    }
     if (msg.type === 'init') {
       if (
         current &&
@@ -311,6 +378,8 @@ export function startSession(render: (state: SessionRender) => void) {
       if (!current || msg.instanceId !== current.instanceId || msg.scopeRevision !== current.scopeRevision) {
         for (const operation of pending.values()) operation.resolve()
         platform = undefined
+        focus = undefined
+        restored = msg.viewState
         loading = false
         current = { instanceId: msg.instanceId, scopeRevision: msg.scopeRevision }
       }
@@ -329,11 +398,11 @@ export function startSession(render: (state: SessionRender) => void) {
               selection: reply?.data?.item?.selection ?? null,
               member: client.member === undefined ? undefined : (reply?.data?.item?.member ?? null)
             }
-            render({ locale, scope: JSON.stringify(current), platform })
+            render({ locale, scope: renderScope, platform })
           })
         } else {
           if (client.member !== undefined) platform = { ...client, member: null }
-          render({ locale, scope: JSON.stringify(current), platform })
+          render({ locale, scope: renderScope, platform })
         }
       } else void read(current)
       return

@@ -8,6 +8,7 @@ import { SIMULATION } from '../dist/lib/session.js'
 import { createSchema, runSchema } from '../dist/lib/platform/schemas.js'
 import { demoBook, execute } from '../dist/simulation/actions.js'
 import { createBook } from '../dist/simulation/fixtures.js'
+import { ledgerReference } from '../dist/lib/ledger-tools.js'
 import { ledgerQuote } from '../dist/lib/quote.js'
 import fixture from '../preview.config.mjs'
 
@@ -22,16 +23,25 @@ const html = await readFile(new URL('../dist/remote-components/finance/frame.htm
 assert.ok(!html.includes('window.financePreview = '), 'installed frames must await the platform handshake')
 assert.deepEqual(
   manifest.clientCommands.map((c) => c.key),
-  ['event-subscription.open', 'assistant.composer.append_references']
+  ['event-subscription.open', 'assistant.context.set', 'assistant.composer.append_references']
 )
 assert.ok(!html.includes('assistant.chat.send_message'))
 const sample = demoBook('zh-CN')
+const selector = (book) => ledgerReference(book.entityId, book.id)
 const data = (books) => ({
   type: 'data',
-  data: { item: { mode: 'platform', persistence: 'database', version: 1, books } }
+  data: {
+    item: {
+      mode: 'platform',
+      persistence: 'database',
+      version: 1,
+      books,
+      bookRefs: Object.fromEntries(books.map((b) => [b.id, selector(b)]))
+    }
+  }
 })
 const action = (data) => ({ type: 'actionResult', result: { success: true, data } })
-const saved = (book) => action({ ok: true, book, message: '已保存' })
+const saved = (book) => action({ ok: true, book, bookRef: selector(book), message: '已保存' })
 const browser = await chromium.launch({ headless: true })
 try {
   const p = await browser.newPage({
@@ -55,6 +65,7 @@ try {
       frame.sandbox = 'allow-scripts'
       const envelope = { channel: 'xpertai.remote_component', protocolVersion: 1, instanceId: 'test-instance' }
       window.requests = []
+      window.selections = []
       window.send = (message) => frame.contentWindow.postMessage({ ...envelope, ...message }, '*')
       window.init = (scopeRevision, locale = 'zh-CN', mode = 'light') =>
         window.send({ type: 'init', scopeRevision, locale, theme: mode === 'dark' ? { mode } : theme })
@@ -62,6 +73,17 @@ try {
         const msg = event.data
         if (event.source !== frame.contentWindow || msg?.channel !== envelope.channel) return
         if (msg.type === 'ready') window.init(1)
+        if (msg.type === 'saveViewState') window.preference = msg.state
+        if (msg.type === 'invokeClientCommand' && msg.commandKey === 'assistant.context.set') {
+          window.selections.push({ scope: msg.scopeRevision, payload: msg.payload })
+          window.send({
+            requestId: msg.requestId,
+            scopeRevision: msg.scopeRevision,
+            type: 'clientCommandResult',
+            result: { success: true }
+          })
+          return
+        }
         if (['requestData', 'executeAction', 'invokeClientCommand'].includes(msg.type)) window.requests.push(msg)
       })
       frame.srcdoc = html
@@ -69,6 +91,20 @@ try {
     },
     { html, theme: fixture.hostContext.theme }
   )
+  async function expectSelection(book, month, scope = 1) {
+    const expected = 'finance book=' + selector(book) + ' period=' + month + ' revision=' + book.revision
+    await p.waitForFunction(
+      ({ expected, scope }) => {
+        const current = window.selections.at(-1)
+        return current?.scope === scope && current.payload.context?.reference?.text === expected
+      },
+      { expected, scope }
+    )
+    const info = await p.evaluate(() => window.selections.at(-1).payload)
+    assert.equal(info.key, 'workbench.selection')
+    assert.equal(info.context.title, [book.company, book.name, month, 'v' + book.revision].join(' · '))
+    assert.deepEqual(info.context.reference, { type: 'quote', source: 'Xpert Finance', text: expected })
+  }
   const frame = p.frameLocator('iframe')
   const heading = (name) => frame.getByRole('heading', { name, exact: true, level: 1 })
   const button = (name, scope = frame) => scope.getByRole('button', { name, exact: true })
@@ -119,6 +155,7 @@ try {
   await frame.getByText('正在保存到 Xpert', { exact: true }).waitFor()
   assert.equal(await heading('财务概览').count(), 0)
   await respond(create, saved(sample))
+  await expectSelection(sample, '2026-11')
   await heading('财务概览').waitFor()
   assert.equal(await button('重置演练').count(), 0)
   await noEmbeddedChat()
@@ -164,6 +201,7 @@ try {
   assert.equal(custom.input.company, '云杉设计一部')
   let draft = createBook('custom', custom.input.company, custom.input.name, custom.input.sample)
   await respond(custom, saved(draft))
+  await expectSelection(draft, '2026-10')
   await heading('期初余额').waitFor()
   await click('填入示例期初')
   assert.ok(await frame.getByRole('button', { name: '审核并启用', exact: true }).isDisabled())
@@ -174,6 +212,7 @@ try {
   assert.equal(parked.ok, true)
   draft = parked.book
   await respond(saveOpening, saved(draft))
+  await expectSelection(draft, '2026-10')
   const activate = async () => {
     await click('审核并启用')
     await click('确认启用')
@@ -232,11 +271,37 @@ try {
   await respond(stale, data([result.book]))
   await respond(late, saved(result.book))
   await respond(current, data([sample]))
+  await expectSelection(sample, '2026-11', 3)
   await heading('Financial overview').waitFor()
   assert.ok(!(await frame.locator('body').innerText()).includes(draft.company))
   await p.evaluate(() => window.init(3))
   await heading('财务概览').waitFor()
   assert.ok((await field('切换账簿').innerText()).includes(sample.company))
+  await click('现金/银行日记账')
+  const changeContext = (revision, scopeRevision = revision) =>
+    p.evaluate(({revision, scopeRevision}) => window.send({
+      type: 'hostEvent', scopeRevision,
+      event: { type: 'view.context.changed', source: 'chatkit', id: 'context', receivedAt: new Date().toISOString(),
+        data: {revision, runtimeScope: {projectId: null, conversationId: 'thread'}} }
+    }), {revision,scopeRevision})
+  await changeContext(4)
+  await respond(await next('requestData', 4), data([sample]))
+  await expectSelection(sample, '2026-11', 4)
+  await heading('现金/银行日记账').waitFor()
+  await changeContext(3)
+  await changeContext(5,6)
+  await changeContext(5)
+  await respond(await next('requestData', 5), data([result.book,sample]))
+  await expectSelection(sample, '2026-11', 5)
+  assert.deepEqual(await p.evaluate(() => window.preference), {ledger: selector(sample),month:'2026-11'})
+  await p.evaluate(() => window.send({type:'init',scopeRevision:6,viewState:window.preference}))
+  await respond(await next('requestData', 6), data([result.book,sample]))
+  await expectSelection(sample, '2026-11', 6)
+  assert.ok((await field('切换账簿').innerText()).includes(sample.company))
+  await p.evaluate(() => window.send({type:'init',scopeRevision:7,viewState:window.preference}))
+  await respond(await next('requestData', 7), data([result.book]))
+  await expectSelection(result.book, '2026-10', 7)
+  assert.ok(!(await frame.locator('body').innerText()).includes(sample.company))
   assert.equal(await p.evaluate(() => window.requests.length), cursor)
   assert.deepEqual(errors, [])
   console.log(

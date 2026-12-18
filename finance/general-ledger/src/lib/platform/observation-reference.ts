@@ -67,5 +67,13 @@ export function observationReference(e: Evidence, book: Book, locale?: string) {
   }
   description.push(t.snapshot + ' v' + e.revision)
   if (e.revision !== book.revision) description.push(t.current + ' v' + book.revision)
-  return description.join(' · ')
+  return (
+    description.join(' · ') +
+    '\nfinance book=' +
+    ledgerReference(book.entityId, book.id) +
+    ' period=' +
+    period.id +
+    ' revision=' +
+    e.revision
+  )
 }

@@ -102,6 +102,7 @@ export function summarise(result: object, op: string): Summary[] {
     return [
       {
         title: '资金日记账 · ' + c.account,
+        headline: '差额 ¥' + c.difference + ' · 待办 ' + (c.unlinked + c.pending),
         kind: 'cashbook',
         account: c.account,
         rows: [
@@ -132,7 +133,15 @@ export function summarise(result: object, op: string): Summary[] {
       ['审签', v.approvalMatchesContent ? '与凭证内容一致' : '需核实'],
       ['银行实收', '需另核回单']
     )
-    return [{ title: '凭证 · ' + (v.number ?? '未编号'), kind: 'voucher', voucher: v.ref, rows }]
+    return [
+      {
+        title: '凭证 · ' + (v.number ?? '未编号'),
+        kind: 'voucher',
+        headline: '借 ¥' + v.debit + ' · 贷 ¥' + v.credit,
+        voucher: v.ref,
+        rows
+      }
+    ]
   }
   const ar = customer.safeParse(result)
   if (op === 'receivables' && ar.success) {
@@ -157,6 +166,7 @@ export function summarise(result: object, op: string): Summary[] {
     return [
       {
         title: '利润表',
+        headline: '本期利润 ¥' + p.profit,
         kind: 'profit',
         rows: [
           ['主营收入', p.coreRevenue],
@@ -167,6 +177,7 @@ export function summarise(result: object, op: string): Summary[] {
       },
       {
         title: '现金流量表',
+        headline: '期末资金 ¥' + p.closingCash,
         kind: 'cash',
         rows: [
           ['期初资金', p.openingCash],
@@ -197,9 +208,40 @@ export function placeholder(id: string, revision: number): ConversationResourceC
     open: { target: 'workbench.view', viewKey: targetView, selectionId: id }
   }
 }
+
+// Static plugin presentation only. Neither ledger contents nor model text become CSS.
+const cashbookCss = `
+  .card {
+    border: 2px solid transparent;
+    background:
+      linear-gradient(127deg,
+        color-mix(in srgb, var(--card) 80%, #00bba1) 0%,
+        color-mix(in srgb, var(--card) 94%, #008abf) 32%,
+        var(--card) 54%,
+        color-mix(in srgb, var(--card) 82%, #8b5cf6) 100%) padding-box,
+      linear-gradient(118deg,
+        #45f8c7 0%, #08bcca 18%, #2674cf 36%, #8587ff 56%,
+        #d993ff 74%, #f4bef9 82%, #9959fa 100%) border-box;
+  }
+  .title { font-weight: 600; }
+  .description { color: color-mix(in srgb, var(--card-foreground) 78%, var(--card)); font-size: 0.8125rem; }
+  .body { row-gap: 0.125rem; }
+  .row { padding-block: 0.125rem; }
+  .label { font-size: 0.8125rem; color: color-mix(in srgb, var(--card-foreground) 72%, var(--card)); }
+  .value { font-weight: 500; font-variant-numeric: tabular-nums; text-align: end; }
+`
+
+const cashbookIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <rect x="1" y="1" width="30" height="30" rx="9" fill="#0d9488"/>
+  <path d="M21 1h1a9 9 0 0 1 9 9v12a9 9 0 0 1-9 9H10a9 9 0 0 1-7-3.3Z" fill="#0f766e"/>
+  <path d="m10 10 6 6 6-6M16 16v8m-5-8h10m-10 4h10" stroke="#fff" stroke-width="2.1"
+    stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`
+
 export function liveCard(e: Evidence, current: number, bookRef?: string): ConversationResourceCard {
   const rows: [string, string][] = [
     ...e.summary.rows,
+    ...(bookRef ? [['账簿引用', bookRef] satisfies [string, string]] : []),
     ['查证人', roles[e.role].name],
     ['查询时间', e.observed.replace('T', ' ').slice(0, 19) + ' UTC'],
     ['账簿版本', e.revision === current ? 'v' + current : 'v' + e.revision + ' → v' + current + ' · 影响待核']
@@ -219,8 +261,11 @@ export function liveCard(e: Evidence, current: number, bookRef?: string): Conver
   })
   const card = parseResourceCard({
     ...placeholder(e.id, current),
+    ...(e.summary.kind === 'cashbook' ? { css: cashbookCss, icon: { type: 'svg', value: cashbookIcon } } : {}),
     title: e.summary.title,
-    description: e.period + ' · CNY · 查询快照' + (bookRef ? ' · 账簿 ' + bookRef : ''),
+    description: [e.revision !== current ? '旧版 · 待核' : null, e.summary.headline, e.period, e.summary.company]
+      .filter(Boolean)
+      .join(' · '),
     content: [{ kind: 'fields', fields: rows.map(([label, value]) => ({ label, value })) }],
     presentation: {
       kind: 'a2ui',
@@ -304,8 +349,7 @@ export class FinanceEvidence implements IResourceCardProvider {
     role: FinanceRole,
     bookId: string,
     query: { op: string },
-    result: object,
-    config: Parameters<typeof emitResourceCard>[1]
+    result: object
   ) {
     const source = fields.parse(result)
     const observed = new Date().toISOString()
@@ -340,26 +384,93 @@ export class FinanceEvidence implements IResourceCardProvider {
         receipt: c.eventReceiptId ?? '',
         observed,
         fingerprint,
-        summary: { ...summary, rows }
+        summary: { ...summary, company: source.book.company, rows }
       }
     })
     await this.evidence.createQueryBuilder().insert().into(Evidence).values(entries).orIgnore().execute()
-    let sent = 0
-    for (const entry of entries) {
-      if (!entry.conversation || !entry.execution || entry.summary.kind === 'other') continue
-      try {
-        await emitResourceCard(placeholder(entry.id, entry.revision), config)
-        sent++
-      } catch {
-        /* A read remains valid if the client disconnected. */
-      }
-    }
+    // Persist every observation, but presentation is a separate, explicit tool decision.
+    const available = entries
+      .filter((e) => e.conversation && e.execution && e.inputAnchor && e.summary.kind !== 'other')
+      .map((e) => ({ card: e.id, title: e.summary.title }))
     return {
       observed,
       role,
       kind: query.op === 'scenario' ? 'scenario' : 'ledger_read',
       turnBound: !!(c.inputMessageId && c.executionId),
-      cards: sent
+      cards: 0,
+      available
+    }
+  }
+  // Retain only delivery receipts for this invocation, never query data or grants.
+  private readonly delivery = new WeakMap<ReadingContext, Map<string, 'pending' | 'emitted' | 'unknown'>>()
+
+  async show(
+    scope: FinanceScope,
+    c: ReadingContext,
+    role: FinanceRole,
+    id: string,
+    selected: import('../turn-selection.js').LedgerSelection | undefined,
+    config: Parameters<typeof emitResourceCard>[1]
+  ) {
+    const unavailable = {
+      ok: false,
+      error: { code: 'CARD_UNAVAILABLE', executed: false, reason: '请选择本次查账结果提供的可展示卡片。' }
+    }
+    if (!c.executionId || !c.inputMessageId || !c.conversationId || !/^[a-f0-9]{64}$/.test(id)) return unavailable
+    const entry = await this.evidence.findOneBy({
+      ...scopeSchema.parse(scope),
+      id,
+      role,
+      project: c.projectId ?? '',
+      conversation: c.conversationId,
+      execution: c.executionId,
+      inputAnchor: c.inputMessageId
+    })
+    if (!entry || entry.summary.kind === 'other') return unavailable
+    const [current] = await this.versions(scope, [entry.bookId])
+    if (
+      !current ||
+      (selected &&
+        (selected.book !== ledgerReference(current.entityId, current.bookId) ||
+          selected.period !== entry.period ||
+          selected.revision !== entry.revision))
+    )
+      return unavailable
+    if (entry.revision !== current.revision)
+      return {
+        ok: false,
+        error: { code: 'REVISION_CHANGED', executed: false, reason: '账簿已变更，请按最新版本重新核实。' }
+      }
+    const delivery = this.delivery.get(c) ?? new Map<string, 'pending' | 'emitted' | 'unknown'>()
+    this.delivery.set(c, delivery)
+    const key = agentEventDigest([
+      entry.execution,
+      entry.inputAnchor,
+      entry.role,
+      entry.bookId,
+      entry.revision,
+      entry.period,
+      entry.summary
+    ])
+    const previous = delivery.get(key)
+    if (previous === 'emitted') return { ok: true, status: 'already_emitted', cards: 0 }
+    const uncertain = {
+      ok: false,
+      error: {
+        code: 'DISPLAY_UNKNOWN',
+        executed: 'unknown',
+        reason: '卡片送达情况未确认，请勿重复展示。查账结果仍然有效。'
+      }
+    }
+    if (previous) return uncertain
+    delivery.set(key, 'pending')
+    try {
+      await emitResourceCard(placeholder(entry.id, entry.revision), config)
+      delivery.set(key, 'emitted')
+      return { ok: true, status: 'emitted', cards: 1 }
+    } catch {
+      delivery.set(key, 'unknown')
+      return uncertain
     }
   }
   async resolveMany(

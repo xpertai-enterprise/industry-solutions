@@ -1,3 +1,4 @@
+import { activeSelection, selectionForTurn } from './turn-selection.js'
 import { FinanceCardActions } from './platform/card-handler.js'
 import { ledgerQuote, type QuoteResult } from './quote.js'
 import { FinanceEvidence } from './platform/evidence.js'
@@ -32,7 +33,7 @@ import { bindings, roleKeys } from './capabilities.js'
 import { calculators } from './calculators.js'
 import type { PlatformSession } from './session.js'
 import { FinanceLedgerEntity, FinanceStore, type FinanceScope, type FinanceResult } from './platform/index.js'
-import { ledgerTool, ledgerToolName } from './ledger-tools.js'
+import { ledgerReference, ledgerTool, ledgerToolName } from './ledger-tools.js'
 import { ENTRY, FEATURE, ICON, PROVIDER, VIEW, workbenchManifests } from './workbench.js'
 
 type Access = Pick<FinanceStore, 'list' | 'act'>
@@ -85,7 +86,14 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
       () => this.store.list(authorize()),
       this.evidence ? { store: this.evidence, context, authorize } : undefined
     )
-    return { name: this.meta.name, tools: [calculators[this.role](), query] }
+    return {
+      name: this.meta.name,
+      tools: [calculators[this.role](), query],
+      wrapToolCall(request, handler) {
+        if (request.toolCall.name !== query.name) return handler(request)
+        return activeSelection.run(selectionForTurn(request.state.messages), () => handler(request))
+      }
+    }
   }
 }
 
@@ -189,7 +197,8 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
         }
       }
     }
-    return { item: { mode: 'platform', persistence: 'database', version: 1, books, selection } }
+    const bookRefs = Object.fromEntries(books.map((b) => [b.id, ledgerReference(b.entityId, b.id)]))
+    return { item: { mode: 'platform', persistence: 'database', version: 1, books, bookRefs, selection } }
   }
   async executeViewAction(
     context: XpertResolvedViewHostContext,
@@ -219,7 +228,8 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
     }
     if (actionKey !== 'createBook' && actionKey !== 'runCommand') throw new NotFoundException()
     const data = await this.store.act(scopeOf(context), actionKey, request.input)
-    return { success: true, data, refresh: false }
+    const receipt = data.ok ? { ...data, bookRef: ledgerReference(data.book.entityId, data.book.id) } : data
+    return { success: true, data: receipt, refresh: false }
   }
 
   async getRemoteComponentEntry(

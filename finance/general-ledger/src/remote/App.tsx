@@ -79,7 +79,14 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
   const t = tr(locale)
   const [session, restart] = useState(() => (platform ? undefined : new PracticeSession(locale)))
   const [books, store] = useState<Book[]>(() => (platform ? platform.books : [session!.initial]))
-  const [route, navigate] = useState<Route>(() => initialRoute(books[0]))
+  const [route, navigate] = useState<Route>(() => {
+    const focus = platform?.focus
+    const selected = focus && books.find((book) => book.id === focus.bookId)
+    const initial = initialRoute(selected || books[0])
+    if (focus && selected?.active && selected.periods.some((p) => p.id === focus.month && p.status !== 'future'))
+      return { ...initial, month: focus.month }
+    return initial
+  })
   const { write, feedback } = usePlatformWrite(locale, platform)
   const [selection, select] = useState(platform?.selection)
   useEffect(() => select(platform?.selection), [platform?.selection])
@@ -93,6 +100,12 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
   const pane = useRef<HTMLDivElement>(null)
   const snapshot = useRef(books)
   const { id, month, page, focus } = route
+  const currentBook = books.find((b) => b.id === id)
+  useLayoutEffect(() => {
+    if (currentBook && platform && currentBook.periods.some((p) => p.id === month))
+      return platform.selectContext(currentBook, month)
+    return undefined
+  }, [platform, currentBook, month])
   const notify = (text: string) => show({ text })
   const update = (next: Book[]) => {
     snapshot.current = next
@@ -143,7 +156,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
         {feedback}
       </>
     )
-  const book = books.find((b) => b.id === id)!
+  const book = currentBook!
   const period = book.periods.find((p) => p.id === month)!
   const selectedBook = books.find(
     (b) => b.id === selection?.bookId && b.periods.some((p) => p.id === selection?.period)

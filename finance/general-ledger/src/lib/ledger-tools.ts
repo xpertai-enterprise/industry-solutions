@@ -1,3 +1,4 @@
+import { activeSelection } from './turn-selection.js'
 import type { ReadingContext } from './platform/evidence.js'
 import type { FinanceEvidence } from './platform/evidence.js'
 import type { FinanceScope } from './platform/schemas.js'
@@ -20,6 +21,7 @@ const query = z
     op: z
       .enum([
         'books',
+        'show',
         'version',
         'overview',
         'receivables',
@@ -31,8 +33,9 @@ const query = z
         'scenario'
       ])
       .describe(
-        'books 列表，version 只核实账簿版本（需账簿 ref），overview 当期经营和上期数，receivables 应收按客户，account 科目明细，cashbook 查现金或银行日记账及未入账差额，voucher 查凭证，review 月结疑点，report 报表溯源，scenario 回款情景'
+        'show 展示已选卡片（只传 card），books 列表，version 只核实账簿版本（需账簿 ref），overview 当期经营和上期数，receivables 应收按客户，account 科目明细，cashbook 查现金或银行日记账及未入账差额，voucher 查凭证，review 月结疑点，report 报表溯源，scenario 回款情景'
       ),
+    card: selector.optional().describe('仅 show 使用本轮 evidence.available 里的一个 card 值。普通查账不会显示卡片。'),
     book: selector.optional().describe('books 返回的 ref 或可唯一识别的企业名称。仅一本账时可省略'),
     period: z
       .string()
@@ -71,6 +74,7 @@ const query = z
 type Query = z.infer<typeof query>
 const allowed: Record<Query['op'], (keyof Query)[]> = {
   books: ['page'],
+  show: ['card'],
   version: [],
   overview: [],
   receivables: ['customer', 'page'],
@@ -562,10 +566,43 @@ export function ledgerTool(
   audit?: { store: FinanceEvidence; context: ReadingContext; authorize: () => FinanceScope }
 ) {
   return tool(
-    async (input: Query, config) => {
+    async (requested: Query, config) => {
       const envelope = { source: 'personal_practice_ledger', unit: 'CNY', writes: false, role }
+      const selected = activeSelection.getStore()
+      const conflict = () =>
+        JSON.stringify({
+          ...envelope,
+          ...failure('SELECTION_CONFLICT', '查询与本轮选定的账簿、期间或版本冲突。请核对当前引用，切换后重新提问。', {
+            executed: false
+          })
+        })
+      if (selected === 'conflict') return conflict()
+      let input = requested
       let books: Book[]
       try {
+        if (input.op === 'show') {
+          if (!audit || !input.card || Object.keys(input).some((k) => k !== 'op' && k !== 'card'))
+            return JSON.stringify({
+              ...envelope,
+              ...failure('INVALID_CARD', '请仅传本轮查证后提供的一个 card。', { executed: false })
+            })
+          const outcome = await audit.store.show(audit.authorize(), audit.context, role, input.card, selected, config)
+          return JSON.stringify({ ...envelope, ...outcome })
+        }
+        if (selected && input.op !== 'books') {
+          if (
+            (input.book && input.book !== selected.book) ||
+            (input.period && input.period !== selected.period) ||
+            (input.revision !== undefined && Number(input.revision) !== selected.revision)
+          )
+            return conflict()
+          input = {
+            ...input,
+            book: selected.book,
+            revision: selected.revision,
+            ...(input.op === 'version' ? {} : { period: selected.period })
+          }
+        }
         if (input.op === 'version') {
           if (!audit || !input.book || Object.keys(input).some((k) => !['op', 'book', 'revision'].includes(k)))
             return JSON.stringify({
@@ -593,6 +630,14 @@ export function ledgerTool(
           })
         }
         books = await readBooks()
+        if (selected) {
+          books = books.filter((b) => ledgerReference(b.entityId, b.id) === selected.book)
+          if (books.length !== 1)
+            return JSON.stringify({
+              ...envelope,
+              ...failure('BOOK_UNAVAILABLE', '当前引用的账簿不可用，请重新选择。', { executed: false })
+            })
+        }
       } catch {
         return JSON.stringify({
           ...envelope,
@@ -615,15 +660,7 @@ export function ledgerTool(
         const match = books.find((b) => bookLabel(b).ref === data.book.ref)
         if (!match) return JSON.stringify(result)
         try {
-          const evidence = await audit.store.record(
-            audit.authorize(),
-            audit.context,
-            role,
-            match.id,
-            input,
-            data,
-            config
-          )
+          const evidence = await audit.store.record(audit.authorize(), audit.context, role, match.id, input, data)
           return JSON.stringify({ ...result, evidence })
         } catch {
           return JSON.stringify({
@@ -645,6 +682,8 @@ export function ledgerTool(
       description:
         roles[role].name +
         '只读查询当前身份的个人 Finance 演练账。金额为人民币元字符串，来源编号可联查凭证。' +
+        '本轮有工作台或用户引用时默认按该账簿、期间与版本查询，可省略定位参数。多账簿未定位时请用户确认范围，不逐本猜测。' +
+        '查账只保存依据，不展示卡片。先判断用户是否需要打开记录核对，按需用 op=show 和 evidence.available 中最相关的 card 展示，一般无需卡片。请勿在答复中列出 card 值。' +
         '当前数需有同范围的有效依据。version 只比版本，不等于查账。历史摘要可复用，独立复核说明本人实际依据。订阅触发时 books 可定位本次事项。' +
         'revision 始终为账簿版本，单张凭证的版本为 voucherRevision，原始单号为 sourceNumber。相同条件和版本下结果相同。查询不会返回原始备注或凭据影像。报表仅含已记账数据。日记账 cashbook 的 closing 含在途收支，postedClosing 为总账余额，逐笔核实 voucher 状态。'
     }

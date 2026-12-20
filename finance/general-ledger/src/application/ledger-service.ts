@@ -205,7 +205,12 @@ export class LedgerService {
             .vouchers.filter((v) => command.ids.includes(v.id))
             .map((v) => v.number!)
         : []
+    const createdDraft =
+      command.type === 'save' && !command.id && !command.submit
+        ? book.periods.find((p) => p.id === periodId)?.vouchers.at(-1)
+        : undefined
     const receipt: Receipt = {
+      ...(createdDraft?.status === 'draft' ? { createdDraftId: createdDraft.id } : {}),
       requestId,
       fingerprint,
       periodId,

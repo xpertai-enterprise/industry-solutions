@@ -41,14 +41,14 @@ export type PickerContext = Pick<
   IAgentMiddlewareContext,
   'threadId' | 'executionId' | 'runtime' | 'userId' | 'organizationId' | 'tenantId'
 >
-function actor() {
+export function actor() {
   return scopeSchema.parse({
     tenantId: RequestContext.currentTenantId(),
     organizationId: RequestContext.getOrganizationId(),
     userId: RequestContext.currentUserId()
   })
 }
-function owner(ctx: PickerContext, appointmentId: string) {
+export function owner(ctx: PickerContext, appointmentId: string) {
   const identity = actor()
   if (
     !ctx.threadId ||

@@ -23,7 +23,7 @@ import { scopeSchema, type FinanceScope } from './schemas.js'
 import type { Selection } from '../session.js'
 import type { Book } from '../../domain/types.js'
 import { PROVIDER, VIEW } from '../workbench.js'
-import { ledgerReference } from '../ledger-tools.js'
+import { draftObservation, ledgerReference } from '../ledger-tools.js'
 const targetView = PROVIDER + '__' + VIEW
 import { roles, type FinanceRole } from '../roles.js'
 
@@ -48,6 +48,10 @@ const fields = z.object({
 })
 const amount = z.string().regex(/^-?\d+\.\d{2}$/)
 const invoice = z.object({
+  date: z
+    .string()
+    .regex(/^\d{4}-\d\d-\d\d$/)
+    .optional(),
   number: z.string().optional(),
   sourceNumber: z.string().optional(),
   ref: z.string(),
@@ -121,8 +125,9 @@ export function summarise(result: object, op: string): Summary[] {
   const entry = invoice.safeParse(result)
   if (op === 'voucher' && entry.success) {
     const v = entry.data
+    const draft = v.voucherStatus === 'draft'
     const rows: [string, string][] = [
-      ['状态', v.voucherStatus + ' · v' + v.voucherRevision],
+      ['状态', (draft ? '草稿 · 未送审' : v.voucherStatus) + ' · v' + v.voucherRevision],
       ['来源', v.sourceNumber ?? '未关联']
     ]
     for (const i of v.items) {
@@ -131,12 +136,12 @@ export function summarise(result: object, op: string): Summary[] {
     }
     rows.push(
       ['借 / 贷合计', v.debit + ' / ' + v.credit],
-      ['审签', v.approvalMatchesContent ? '与凭证内容一致' : '需核实'],
+      ['审签', draft ? '未送审 · 未记账' : v.approvalMatchesContent ? '与凭证内容一致' : '需核实'],
       ['银行实收', '需另核回单']
     )
     return [
       {
-        title: '凭证 · ' + (v.number ?? '未编号'),
+        title: draft ? '凭证草稿 · ' + (v.date ?? '未编号') : '凭证 · ' + (v.number ?? '未编号'),
         kind: 'voucher',
         headline: '借 ¥' + v.debit + ' · 贷 ¥' + v.credit,
         voucher: v.ref,
@@ -211,6 +216,19 @@ export function placeholder(id: string, revision: number): ConversationResourceC
 }
 
 // Static plugin presentation only. Neither ledger contents nor model text become CSS.
+const draftCss = `
+ .card {
+   border: 1px solid transparent;
+   background: linear-gradient(119deg, color-mix(in srgb, var(--card) 84%, #2dd4bf), var(--card) 58%, color-mix(in srgb, var(--card) 90%, #7597ff)) padding-box,
+     linear-gradient(121deg,#19c6b2,#6c9ae8 60%,#9c96ec) border-box;
+   box-shadow: 0 4px 15px #103d5520;
+ }
+`
+const draftIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+ <rect x="1" y="1" width="30" height="30" rx="9" fill="#0d434c"/>
+ <path d="M9 8h14v16l-3-2-4 2-4-2-3 2Z" stroke="#78ecd3" fill="none" stroke-linejoin="round" stroke-width="1.7"/>
+ <path d="M13 12h6m-6 4h3" stroke="#fff" stroke-linecap="round" stroke-width="1.7"/>
+</svg>`
 const cashbookCss = `
   .card {
     border: 2px solid transparent;
@@ -279,6 +297,9 @@ export function liveCard(e: Evidence, current: number, bookRef?: string): Conver
   const card = parseResourceCard({
     ...placeholder(e.id, current),
     group: observationGroup(e.summary.kind),
+    ...(e.summary.kind === 'voucher' && e.summary.title.startsWith('凭证草稿')
+      ? { css: draftCss, icon: { type: 'svg', value: draftIcon } }
+      : {}),
     ...(e.summary.kind === 'cashbook' ? { css: cashbookCss, icon: { type: 'svg', value: cashbookIcon } } : {}),
     title: e.summary.title,
     description: [e.revision !== current ? '旧版 · 待核' : null, e.summary.headline, e.period, e.summary.company]
@@ -299,12 +320,27 @@ export function liveCard(e: Evidence, current: number, bookRef?: string): Conver
 @ResourceCardProvider(resource)
 export class FinanceEvidence implements IResourceCardProvider {
   constructor(@InjectRepository(Evidence) private readonly evidence: Repository<Evidence>) {}
-  async locate(scope: FinanceScope, project: string, id: string, books: Book[]): Promise<Selection | null> {
+  async locate(
+    scope: FinanceScope,
+    project: string,
+    id: string,
+    books: Book[],
+    role?: FinanceRole
+  ): Promise<Selection | null> {
     if (!/^[0-9a-f-]{32,64}$/.test(id)) return null
     const e = await this.evidence.findOneBy({ ...scopeSchema.parse(scope), id, project })
     const book = books.find((b) => b.id === e?.bookId)
     const period = book?.periods.find((p) => p.id === e?.period)
-    if (!e || !period || !book || e.revision > book.revision || e.summary.kind === 'other') return null
+    if (
+      !e ||
+      !period ||
+      !book ||
+      (role && role !== e.role) ||
+      book.team?.as === 'viewer' ||
+      e.revision > book.revision ||
+      e.summary.kind === 'other'
+    )
+      return null
     const kind = e.summary.kind
     if (kind === 'cashbook') {
       const account = book.accounts.find((a) => a.cash && a.code === e.summary.account)
@@ -386,6 +422,22 @@ export class FinanceEvidence implements IResourceCardProvider {
       voucher: v.number,
       postingSeq: v.postingSeq
     }
+  }
+  async emitDraft(
+    scope: FinanceScope,
+    ctx: ReadingContext,
+    book: Book,
+    month: string,
+    id: string,
+    config: Parameters<typeof emitResourceCard>[1]
+  ) {
+    const observation = draftObservation(book, month, id)
+    if (!observation || !ctx.executionId || !ctx.conversationId || !ctx.inputMessageId) return false
+    const recorded = await this.record(scope, ctx, 'accountant', book.id, observation.query, observation.result)
+    const card = recorded.available[0]?.card
+    if (!card) return false
+    const result = await this.show(scope, ctx, 'accountant', card, undefined, config)
+    return result.ok
   }
   async record(
     scope: FinanceScope,

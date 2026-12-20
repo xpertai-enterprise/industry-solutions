@@ -13,6 +13,8 @@ export type Receipt = {
   actorId: string
   command: Command['type']
   voucherNumbers: string[]
+  /** Internal identity of a newly created, unnumbered draft. */
+  createdDraftId?: string
 }
 
 /** Each successful write saves a new book version and its receipt together. Reads return detached values. */

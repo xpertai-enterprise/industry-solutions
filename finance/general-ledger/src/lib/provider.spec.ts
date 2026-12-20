@@ -26,7 +26,7 @@ import { z } from 'zod'
 import plugin from '../index.js'
 import { bindings, roleKeys, roleTitle } from './capabilities.js'
 import { calculators } from './calculators.js'
-import { financeMiddlewares, FinanceViewProvider } from './provider.js'
+import { financeMiddlewares, FinanceViewProvider, mayPrepareVoucher } from './provider.js'
 import { roles } from './roles.js'
 import { portraits } from './portraits.js'
 import { ledgerToolName } from './ledger-tools.js'
@@ -143,7 +143,7 @@ describe('Xpert Finance contribution', () => {
       const { agent, provider, tool, feature } = bindings[role]
       expect(template.key).toBe('finance-' + role)
       expect(template.dependencies).toEqual({ plugins: [PLUGIN] })
-      expect(team.version).toBe('10')
+      expect(team.version).toBe(role === 'accountant' ? '12' : '10')
       expect(team.name).toBe(template.key)
       expect(team.title).toContain(roles[role].name)
       expect(team.features.opener.questions).toEqual(template.startPrompts)
@@ -180,13 +180,20 @@ describe('Xpert Finance contribution', () => {
       expect(capability?.entity.tools).toEqual({
         [tool]: true,
         finance_select_ledger: true,
+        ...(role === 'accountant' ? { finance_prepare_voucher: true } : {}),
         [ledgerToolName(role)]: true,
         [monthCloseToolName(role)]: true
       })
       expect(connections.map((c) => c.to)).toEqual(nodes.slice(1).map((n) => n.key))
       const strategy = instances.find((m) => m.meta.name === provider)
       expect(strategy?.meta.features).toEqual([FEATURE, feature, 'project.tasks'])
-      expect(strategy?.getToolNames()).toEqual([tool, ledgerToolName(role), 'finance_select_ledger', monthCloseToolName(role)])
+      expect(strategy?.getToolNames()).toEqual([
+        tool,
+        ledgerToolName(role),
+        'finance_select_ledger',
+        monthCloseToolName(role),
+        ...(role === 'accountant' ? ['finance_prepare_voucher'] : [])
+      ])
       expect(
         (
           await strategy?.createMiddleware({}, { ...context, runtime: roleRuntime(async () => appointment(role)) })
@@ -378,4 +385,25 @@ describe('read-only financial calculations from explicitly supplied figures', ()
     const unexpected = { ...input, projectId: 'unexpected', approve: true }
     await expect(tool.invoke(unexpected)).rejects.toThrow()
   })
+})
+
+it('checks the provider-only projection, appointment and tool grant independently from the View', () => {
+  const accountant = appointment('accountant')
+  const live = { ...accountant, access: { tools: accountant.access.tools, views: [] } }
+  expect(mayPrepareVoucher(live, accountant.appointmentId)).toBe(true)
+  expect(mayPrepareVoucher(live, 'replaced')).toBe(false)
+  expect(
+    mayPrepareVoucher(
+      {
+        ...live,
+        access: { views: [], tools: live.access.tools.filter((t) => t.toolName !== 'finance_accountant_ledger') }
+      },
+      accountant.appointmentId
+    )
+  ).toBe(false)
+  expect(mayPrepareVoucher({ ...live, roleKey: 'reviewer' }, accountant.appointmentId)).toBe(false)
+  expect(mayPrepareVoucher({ ...live, access: { ...live.access, tools: [] } }, accountant.appointmentId)).toBe(false)
+  expect(mayPrepareVoucher(null, accountant.appointmentId)).toBe(false)
+  const journal = accountant.access.views[0].pages.find((page) => page.pageKey === 'journal')
+  expect(journal?.actions.find((action) => action.actionKey === 'runCommand')?.operations).toContain('save')
 })

@@ -225,6 +225,7 @@ export class FinanceStore {
               revision: receipt.revision,
               command: receipt.command,
               period: receipt.periodId,
+              ...(receipt.createdDraftId ? { createdDraftId: receipt.createdDraftId } : {}),
               numbers: receipt.voucherNumbers
             }
           : undefined

@@ -731,6 +731,14 @@ function read(scope: Book[], q: Query, role?: FinanceRole) {
   }
 }
 
+/** Resolve the new draft by its committed identity using the same projection as a voucher lookup. */
+export function draftObservation(book: Book, period: string, id: string) {
+  const voucher = book.periods.find((p) => p.id === period)?.vouchers.find((v) => v.id === id && v.status === 'draft')
+  if (!voucher) return
+  const query = { op: 'voucher' as const, book: bookLabel(book).ref, period, voucher: brief(book, voucher).ref }
+  return { query, result: read([book], query, 'accountant') }
+}
+
 /** The caller resolves the authenticated scope on every invocation, including delegated Agent turns. */
 export function ledgerTool(
   role: FinanceRole,

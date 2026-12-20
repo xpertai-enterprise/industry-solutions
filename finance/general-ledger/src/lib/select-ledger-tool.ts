@@ -71,6 +71,9 @@ export function selectLedgerTool(
       ...displayFields(selectLedgerName, { zh_Hans: '选择账簿与期间', en_US: 'Select ledger and period' }),
       schema,
       description:
+        (role === 'accountant'
+          ? '私聊拟制凭证时直接用 finance_prepare_voucher 查候选和出预览，除非用户明确要手选，否则不要打开本卡。'
+          : '') +
         '用户主动要求选择、更换账套、账簿或会计期间时使用。展示可搜索、可翻页的授权选择卡并等待本人确认，只返回选定范围。告知用户选择结果时，按 confirmation 完整说明企业、账簿名称与期间。无需提供候选项或先列目录。用户直接要求查账时使用对应查询，查询自身支持缺少范围时发卡。'
     }
   )

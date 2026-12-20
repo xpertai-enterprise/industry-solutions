@@ -123,7 +123,13 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
   })
   const { write, feedback } = usePlatformWrite(locale, platform)
   const [selection, select] = useState(platform?.selection)
-  useEffect(() => select(platform?.selection), [platform?.selection])
+  useEffect(() => {
+    const card = platform?.selection
+    if (card?.kind === 'voucher' && card.focus && platform?.pageKeys?.includes('journal')) {
+      select(undefined)
+      void jump({ id: card.bookId, month: card.period, page: 'journal', focus: card.focus }, true, true)
+    } else select(card)
+  }, [platform?.selection])
   const [prior, remember] = useState<Route>()
   const [mini, collapse] = useState(false)
   const [dialog, open] = useState<'reset' | 'add' | 'menu'>()
@@ -153,26 +159,41 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
   useLayoutEffect(() => {
     pane.current?.scrollTo(0, 0)
   }, [route])
-  const fetching=useRef(false)
-  async function jump(next: Route, keep = false) {
+  const fetching = useRef(false)
+  async function jump(next: Route, keep = false, reloadVoucher = false) {
     open(undefined)
     if (pending.current) {
       hold(() => () => {
         pending.current = false
         renew((i) => i + 1)
         hold(undefined)
-        jump(next, keep)
+        jump(next, keep, reloadVoucher)
       })
       return
     }
-    if(platform&&platform.pageKey!==next.page){
-      if(fetching.current)return
-      fetching.current=true
+    if (platform && !platform.pageKeys?.includes(next.page))
+      return notify(t('当前岗位未获该页面授权。', 'Page not granted.'))
+    if (platform && (reloadVoucher || platform.pageKey !== next.page)) {
+      if (fetching.current) return
+      fetching.current = true
       try {
-        const loaded=await platform.loadPage(next.page)
-        if(!loaded?.some(b=>b.id===next.id))return notify(t('当前岗位无法读取此页，请核对授权或刷新。','Page unavailable. Verify your access or refresh.'))
+        const loaded = await platform.loadPage(next.page)
+        if (!loaded?.some((b) => b.id === next.id))
+          return notify(
+            t('当前岗位无法读取此页，请核对授权或刷新。', 'Page unavailable. Verify your access or refresh.')
+          )
+        if (
+          reloadVoucher &&
+          !loaded
+            .find((b) => b.id === next.id)
+            ?.periods.find((p) => p.id === next.month)
+            ?.vouchers.some((v) => v.id === next.focus)
+        )
+          return notify(t('凭证已不可用，请核对权限或刷新。', 'Voucher unavailable. Check access or refresh.'))
         update(loaded)
-      }finally{fetching.current=false}
+      } finally {
+        fetching.current = false
+      }
     }
     show(undefined)
     navigate(next)

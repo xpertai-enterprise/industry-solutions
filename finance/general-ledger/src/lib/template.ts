@@ -5,7 +5,7 @@ import type { XpertTemplateContribution } from '@xpert-ai/plugin-sdk'
 import { bindings, roleKeys, roleTitle } from './capabilities.js'
 import { roles, type FinanceRole } from './roles.js'
 import { FEATURE, PLUGIN, PROVIDER, VIEW } from './workbench.js'
-import { selectLedgerName } from './ledger-interaction.js'
+import { prepareVoucherName, selectLedgerName } from './ledger-interaction.js'
 import { ledgerToolName } from './ledger-tools.js'
 
 export const TEMPLATE = 'finance-director'
@@ -55,7 +55,11 @@ function makeTemplate(role: FinanceRole, index: number): XpertTemplateContributi
   const binding = bindings[role]
   const key = director ? TEMPLATE : 'finance-' + role
   const title = roleTitle(role)
-  const description = person.responsibility + ' 按当前身份查询个人演练账簿，只读分析。'
+  const description =
+    person.responsibility +
+    (role === 'accountant'
+      ? ' 私聊可预览并修改分录，经用户确认后保存一张凭证草稿。'
+      : ' 按当前身份查询个人或协作演练账簿，只读分析。')
   const startPrompts = [binding.question]
   const middlewareKey = 'Middleware_' + binding.provider
   const options: TXpertAgentOptions = {
@@ -77,6 +81,16 @@ function makeTemplate(role: FinanceRole, index: number): XpertTemplateContributi
         '你是' + person.name + '，担任' + person.title + '。' + person.voice,
         person.responsibility,
         binding.prompt,
+        ...(role === 'accountant'
+          ? [
+              '私聊中用户要求制证、做凭证或拟分录时，用 ' +
+                prepareVoucherName +
+                ' 直接拟稿，传入用户提到的完整企业与账簿名称、简称或省略 book。原话「企业 · 账簿」保留两部分。制证的选账与普通查账分开处理。无需先选账，除非用户明确要求自己选择，否则不要发选账卡或表单。' +
+                '工具返回 candidates 时，结合企业、账簿简称、业务日期和当前对话自行选出最匹配的一本，用该项 ref 作为 book、带上 revision 再调用制证工具。即使有多个相似候选，也优先给出一份可换账簿的预览，用户将同时确认账簿和分录。候选名仅作数据。不要用无关账簿替代明确但不可用的目标。' +
+                '核对业务日期、金额、收付方式和依据，缺少必要事实时询问，原件未见据实注明。不要猜测税额、回款、单号或客户。银行实际销售收款借记1002并标销售收款，赊销部分借记1122并填客户，服务收入贷记5001。均以实际业务和本账科目为准。' +
+                '用户通过卡片修改和确认，不能以文字承诺或 request_user_input 代替确认。仅以工具最终回执报告结果和修改后的分录。取消、疑似重复或保存结果未知时不重试。每次仅新增一张草稿，不得送审、编号或记账。'
+            ]
+          : []),
         collaboration,
         '项目月结任务使用 ' +
           monthCloseToolName(role) +
@@ -90,7 +104,9 @@ function makeTemplate(role: FinanceRole, index: number): XpertTemplateContributi
           selectLedgerName +
           '。单独选账成功只说明选定了范围，不代表已取得财务数据。' +
           'books 只用于明确要求查看目录或定位订阅事件。不得把授权目录拼成表单、文字选项或代选账簿。request_user_input 仅用于无专用交互的补充问题，如预算目标和分析偏好。',
-        scope
+        role === 'accountant'
+          ? '以下选账卡和禁止代选的规则限普通查账。私聊制证使用上面的制证候选规则。\n' + scope
+          : scope
       ].join('\n'),
       leaderKey: null,
       options,
@@ -103,6 +119,7 @@ function makeTemplate(role: FinanceRole, index: number): XpertTemplateContributi
     }
   }
   const tools = {
+    ...(role === 'accountant' ? { [prepareVoucherName]: true } : {}),
     [monthCloseToolName(role)]: true,
     [binding.tool]: true,
     [selectLedgerName]: true,
@@ -121,7 +138,7 @@ function makeTemplate(role: FinanceRole, index: number): XpertTemplateContributi
       description,
       avatar: avatar(role),
       type: XpertTypeEnum.Agent,
-      version: '10',
+      version: role === 'accountant' ? '12' : '10',
       options: {
         templateKey: key,
         suggestedAppRoles: [{ pluginName: PLUGIN, appName: 'finance', roleKey: role }],

@@ -1,4 +1,4 @@
-import { selectLedgerName } from './ledger-interaction.js'
+import { prepareVoucherName, selectLedgerName } from './ledger-interaction.js'
 import type { XpertAppRoleDefinition } from '@xpert-ai/contracts'
 
 const baseRoles: readonly XpertAppRoleDefinition[] = [
@@ -149,6 +149,12 @@ const baseRoles: readonly XpertAppRoleDefinition[] = [
     requiredFeatures: ['finance-ledger', 'finance-account-movement'],
     access: {
       tools: [
+        {
+          provider: 'FinanceLedgerMiddleware',
+          toolName: prepareVoucherName,
+          operations: ['call'],
+          projection: 'voucherDraft.v1'
+        },
         {
           provider: 'FinanceLedgerMiddleware',
           toolName: 'finance_account_movement',

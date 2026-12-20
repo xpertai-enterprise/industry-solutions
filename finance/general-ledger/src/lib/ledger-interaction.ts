@@ -1,6 +1,7 @@
 import type { Book } from '../domain/types.js'
 import type { LedgerPicker } from './platform/ledger-picker.js'
 
+export const prepareVoucherName = 'finance_prepare_voucher'
 export const selectLedgerName = 'finance_select_ledger'
 export type BoundPicker = ReturnType<LedgerPicker['bindTurn']>
 

@@ -10,6 +10,7 @@ import { financeMiddlewares } from './provider.js'
 import { FinanceLedgerEntity, FinanceStore } from './platform/index.js'
 import { FinanceInsights } from './platform/insights.js'
 import { FinanceInsight } from './platform/activity.entity.js'
+import { VoucherPreview, VoucherPreviews } from './platform/voucher-preview.js'
 import { LedgerChoice, LedgerPicker } from './platform/ledger-picker.js'
 import { CloseProject } from './month-close/project.js'
 import { MonthCloseService } from './month-close/service.js'
@@ -23,6 +24,7 @@ import { calculators } from './calculators.js'
 const db = new DataSource({ type: 'sqljs' })
 const store = new FinanceStore(db.getRepository(FinanceLedgerEntity))
 const picker = new LedgerPicker(db.getRepository(LedgerChoice), store)
+const previews = new VoucherPreviews(db.getRepository(VoucherPreview), store)
 const insights = new FinanceInsights(db.getRepository(FinanceInsight))
 const close = new MonthCloseService(new CloseProject(store, new DefaultRuntimeCapabilityRegistry()))
 const context = {
@@ -51,11 +53,13 @@ describe('Finance ChatKit titles', () => {
       access: definition.access
     }))
     const strategy = financeMiddlewares
-      .map((M) => new M(store, undefined, close, picker, insights))
+      .map((M) => new M(store, undefined, close, picker, insights, previews))
       .find((m) => m.meta.name === bindings[role].provider)!
     const { tools = [] } = await strategy.createMiddleware({}, { ...context, runtime })
     expect(tools.map((t) => t.name).sort()).toEqual(strategy.getToolNames().sort())
-    expect(tools).toHaveLength(5)
+    expect(tools).toHaveLength(role === 'accountant' ? 6 : 5)
+    const event = await strategy.createMiddleware({}, { ...context, runtime, eventReceiptId: 'event' })
+    expect(event.tools?.some(t => t.name === 'finance_prepare_voucher')).toBe(false)
     for (const t of tools) {
       const display = metadata.parse(t.metadata)
       expect(display.toolDisplay.tool).toBe(t.name)

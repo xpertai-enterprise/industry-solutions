@@ -9,7 +9,7 @@ Destination package: `industry-solutions`.
 - `manufacturing/bom-lifecycle/docs/**`
 - `manufacturing/bom-lifecycle/assets/brand/bom-lifecycle-overview-zh-v1.png`
 - `manufacturing/bom-lifecycle/docs/downloads/pbom-library/pbom-library-manual-kit.zip`
-- `manufacturing/bom/src/lib/drawing-material/assets/quotation-templates/wolong-quotation-v1.xlsx`
+- Customer-specific quotation workbook (excluded).
 - `manufacturing/bom/docs/物料本体标准化与快速报价系统操作手册.docx`
 - internal `AGENTS.md` instruction files
 - `manufacturing/bom/docs/架构/**` internal architecture notes

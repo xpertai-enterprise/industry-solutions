@@ -4,6 +4,8 @@ import { money, decimal } from '../domain/ledger.js'
 import { monthEnd } from '../domain/book.js'
 import {
   payrollBasis,
+  invoiceEvidence,
+  settlementChoices,
   previewSubledger,
   supplementChoices,
   voucherOf,
@@ -33,6 +35,8 @@ export function RecordEditor({
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [raw, setRaw] = useState('')
+  const [source, setSource] = useState('')
+  const [reason, setReason] = useState('')
   const [issue, setIssue] = useState('')
   const [expand, setExpand] = useState(false)
   const [side, setSide] = useState<'sale' | 'purchase'>(kind === 'issue' ? 'sale' : 'purchase')
@@ -47,6 +51,48 @@ export function RecordEditor({
   const parsed = parseForm(p, kind, values, root)
   const preview = parsed.success ? previewSubledger(book, period, parsed.data, locale) : undefined
   const linked = preview?.ok ? voucherOf(book, preview.row) : undefined
+  const original = invoice && preview?.ok ? invoiceEvidence(book, preview.row) : undefined
+  const blocked =
+    original?.status === 'amount' ||
+    original?.status === 'rejected' ||
+    (kind === 'supplement' && original?.status === 'pending')
+  const retain = async () => {
+    if (
+      !source ||
+      busy ||
+      !preview?.ok ||
+      !parsed.success ||
+      !('format' in parsed.data) ||
+      parsed.data.format === 'manual' ||
+      book.team?.as
+    )
+      return
+    const bytes = new TextEncoder().encode(source)
+    if (bytes.length > 60 * 1024) {
+      setIssue(t('原件库单份上限 60 KiB', 'Originals are limited to 60 KiB'))
+      return
+    }
+    setBusy(true)
+    try {
+      const encoded = btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''))
+      if (
+        await p.run({
+          type: 'documents',
+          op: {
+            type: 'upload',
+            kind: 'invoice',
+            business: preview.row.ref,
+            amount: preview.row.amount,
+            fileName: parsed.data.format === 'xml' ? 'invoice.xml' : 'invoice.json.txt',
+            data: encoded
+          }
+        })
+      )
+        setSource('')
+    } finally {
+      setBusy(false)
+    }
+  }
   const form = fields(p, kind)
   const save = async () => {
     if (!parsed.success || !preview?.ok || busy) return
@@ -73,6 +119,7 @@ export function RecordEditor({
       return
     }
     update(parsed)
+    setSource(text)
     setExpand(false)
     setRaw('')
   }
@@ -107,9 +154,26 @@ export function RecordEditor({
       'Check the bank receipt and net pay. This entry sends no payment.'
     ),
     asset: t(
-      '直线法，自购入次月起计提，预计净残值不参与折旧。',
-      'Straight-line from the following month, excluding residual value.'
+      '直线法。固定资产次月起折旧，无形资产当月起摊销。',
+      'Straight line. Depreciate next month or amortize from acquisition.'
     ),
+    count: t(
+      '按当前仓库的已入账平均成本计算差异，盘盈冲减、盘亏增加管理费用。仅用于已批准的内部盘点调整。',
+      'Use the approved count. Differences use current average cost and offset administrative expenses.'
+    ),
+    credit: t(
+      '仅冲减补票台账，不重复冲减收入。需按红字票面填正数。',
+      'Enter positive values. This changes the late invoice register only.'
+    ),
+    change: t(
+      '先完成本月计提。以下变更从次月生效，以剩余净值重新分摊。',
+      'Accrue this month first. Revised estimates apply to future periods only.'
+    ),
+    recourse: t(
+      '未兑付余款转回客户应收。后续实际到账请单独登记追索回款。',
+      'Reclassify the unpaid balance to receivables. Record actual recovery separately.'
+    ),
+    redeem: t('按实际回单登记，可分次兑付。', 'Enter actual proceeds. Partial collections are supported.'),
     receipt: t(
       '按不含税成本登记，同一采购单可分批收货。',
       'Enter cost before tax. Partial receipts can share a purchase order.'
@@ -130,7 +194,11 @@ export function RecordEditor({
   }
   return (
     <ActionDialog
-      title={action[kind]}
+      title={
+        kind === 'depreciate' && root?.event.kind === 'asset' && root.event.category === 'intangible'
+          ? t('计提摊销', 'Amortize')
+          : action[kind]
+      }
       detail={[
         root?.ref,
         hints[kind] ??
@@ -148,8 +216,19 @@ export function RecordEditor({
       wide
       action={t('确认登记', 'Register')}
       submit={save}
-      disabled={!preview?.ok || busy}
+      disabled={!preview?.ok || busy || blocked}
     >
+      {kind === 'asset' && (
+        <Choose
+          label={t('资产类别', 'Asset class')}
+          choices={[
+            ['fixed', t('固定资产', 'Fixed asset')],
+            ['intangible', t('无形资产', 'Intangible asset')]
+          ]}
+          value={values.category ?? 'fixed'}
+          change={(category) => update({ category })}
+        />
+      )}
       {kind === 'supplement' &&
         (choices.length ? (
           <Choose
@@ -187,7 +266,7 @@ export function RecordEditor({
             <span className="text-muted-foreground">
               {values.format && values.format !== 'manual'
                 ? values.format.toUpperCase() + ' · ' + t('请复核字段', 'Check fields')
-                : t('原文只在本地解析，仅保存登记字段', 'Parsed locally. Only registered fields are saved.')}
+                : t('仅解析字段。账簿所有者可另存原文。', 'Parsed locally. Owners can save originals separately.')}
             </span>
           </div>
           {expand && (
@@ -276,6 +355,90 @@ export function RecordEditor({
           </Label>
         ))}
       </div>
+      {invoice && preview?.ok && !book.team?.as && (
+        <div className="grid gap-2 text-xs">
+          {source && values.format !== 'manual' && !original?.current && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="outline" onClick={retain} disabled={busy}>
+                {t('另存原文至原件库', 'Save original separately')}
+              </Button>
+              <span>
+                {t('上限 60 KiB，取消登记仍保留原件。', 'Up to 60 KiB. Retained if registration is cancelled.')}
+              </span>
+            </div>
+          )}
+          {original?.current && (
+            <span>
+              {original.current.id +
+                ' · ' +
+                (original.status === 'approved'
+                  ? t('原件已核验', 'Verified original')
+                  : original.status === 'pending'
+                    ? t('待核验，制证或补票前须通过', 'Verify before drafting or attaching')
+                    : t('原件已退回或金额不符，请到原件页核对', 'Review rejected or mismatched original'))}
+            </span>
+          )}
+          {original?.status === 'pending' && original.current?.period === period.id && (
+            <div className="flex flex-wrap gap-2">
+              <Input
+                className="flex-1 min-w-32"
+                maxLength={240}
+                aria-label={t('核验依据', 'Review basis')}
+                placeholder={t('请输入内部核验依据', 'Internal review basis')}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!reason.trim() || busy}
+                onClick={async () => {
+                  if (!original.current) return
+                  setBusy(true)
+                  try {
+                    await p.run({
+                      type: 'documents',
+                      op: { type: 'review', file: original.current.id, reason: reason.trim(), approved: true }
+                    })
+                  } finally {
+                    setBusy(false)
+                  }
+                }}
+              >
+                {t('记录核验通过', 'Confirm internal review')}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+      {kind === 'settle' && root && settlementChoices(book, period, root, values.date).length > 0 && (
+        <div className="rounded-md border p-3 space-y-2 text-xs">
+          <p>
+            {t(
+              '同一往来方合并收付。上方金额仅分配给原单，其余各单在此填写。',
+              'Same-party settlement. The top amount applies to the source only. Enter additional allocations below.'
+            )}
+          </p>
+          {settlementChoices(book, period, root, values.date).map((item) => (
+            <Label key={item.id} className="flex justify-between flex-wrap">
+              {item.ref + ' · ' + money(item.remaining)}
+              <Input
+                aria-label={t('合并金额 ', 'Additional ') + item.ref}
+                className="w-36"
+                value={values['also-' + item.id] ?? ''}
+                inputMode="decimal"
+                placeholder="0.00"
+                onChange={(e) => update({ ['also-' + item.id]: e.target.value })}
+              />
+            </Label>
+          ))}
+        </div>
+      )}
+      {preview?.ok && kind === 'count' && preview.row.stock && (
+        <div className="text-sm">
+          {t('库存数量调整 ', 'Unit adjustment ') + preview.row.stock.quantity + ' · ' + money(preview.row.stock.value)}
+        </div>
+      )}
       {kind === 'discount' && (
         <Label>
           <Checkbox

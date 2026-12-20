@@ -11,6 +11,7 @@ import {
   type BankingCommand,
   type ImportRow
 } from './banking.js'
+import { toBase } from './banking-fx.js'
 import { checkPeriod, balances, side } from './ledger.js'
 import { monthEnd } from './book.js'
 import type { Book, Command } from './types.js'
@@ -313,5 +314,94 @@ describe('bank account reconciliation', () => {
     expect(resigned.banking!.signs).toHaveLength(2)
     expect(summary(resigned, 0).ready).toBe(true)
     reject(resigned, sign(5002000, monthEnd(oct)), oct)
+  })
+})
+
+describe('Original currency cash accounts', () => {
+  const fx = { rate: '8.0000', source: 'Practice rate' }
+  const account = open(oct, 625000)
+  if (account.kind !== 'open') throw new Error('Expected an account')
+  const usd: Op = { ...account, currency: 'USD', fx }
+  const statement = { ...row('FX', 10000, 2, oct + '-06'), currency: 'USD', fx }
+  it('rounds both signs symmetrically without binary float errors and rejects invalid precision', () => {
+    expect(toBase(-1, 'USD', { ...fx, rate: '7.50000000' })).toBe(-8)
+    expect(toBase(1, 'USD', { ...fx, rate: '7.49999999' })).toBe(7)
+    expect(toBase(1, 'USD', { ...fx, rate: '7.499999999' })).toBeNull()
+    expect(toBase(1, 'CNY', fx)).toBeNull()
+  })
+  it('preserves units, verifies exact conversion, categorizes and signs a statement in account currency', () => {
+    const first = receipt(blank(), 80000)
+    reject(first, { ...usd, fx: undefined }, oct)
+    reject(first, { ...usd, fx: { ...fx, rate: '0' } }, oct)
+    let b = apply(first, usd, oct)
+    reject(b, receive({ ...statement, fx: undefined }), oct)
+    reject(b, receive({ ...statement, fx: { ...fx, source: '  ' } }), oct)
+    b = apply(b, receive(statement), oct)
+    const leg = context(b, 0).ledger[0],
+      id = context(b, 0).valid[0].id
+    const assign = { kind: 'assign' as const, accountId: 'B1', ledgerIds: [leg.id] }
+    reject(b, assign, oct)
+    reject(b, { ...assign, fx: { ...fx, units: 10001 } }, oct)
+    expect(bankingDraftSources(b, b.periods[0])[0]).toMatchObject({
+      original: 10000,
+      currency: 'USD',
+      amount: 80000,
+      fx
+    })
+    b = apply(b, { kind: 'category', accountId: 'B1', bankId: id, category: '销售收款' }, oct)
+    expect(context(b, 0).valid[0].category).toBe('销售收款')
+    expect(b.banking!.batches[0].rows[0].category).toBeUndefined()
+    b = apply(b, { ...assign, fx: { ...fx, units: 10000 } }, oct)
+    reject(b, match(id, leg.id, 80000), oct)
+    b = apply(b, match(id, leg.id, 10000), oct)
+    reject(b, sign(5080000, monthEnd(oct)), oct)
+    b = apply(b, sign(635000, monthEnd(oct)), oct)
+    expect(b.banking!.signs[0]).toMatchObject({
+      currency: 'USD',
+      ledger: 635000,
+      baseLedger: 5080000,
+      baseStatement: 5080000
+    })
+    expect(summary(b, 0).ready).toBe(true)
+  })
+  it('does not sign away a one-cent rounding gap even when all original units match', () => {
+    let b = apply(receipt(blank(), 15), usd, oct)
+    const rate = { rate: '7.5', source: 'demo' }
+    b = apply(
+      b,
+      receive({ ...statement, fx: rate, amount: 1 }, { ...statement, transaction: 'FX2', fx: rate, row: 3, amount: 1 }),
+      oct
+    )
+    const leg = context(b, 0).ledger[0]
+    b = apply(b, { kind: 'assign', accountId: 'B1', ledgerIds: [leg.id], fx: { ...rate, units: 2 } }, oct)
+    b = apply(b, match('F1.2', leg.id, 1), oct)
+    b = apply(b, match('F1.3', leg.id, 1), oct)
+    expect(bankReport(context(b, 0), b.banking!.accounts[0], monthEnd(oct))).toMatchObject({ baseGap: 1, clear: false })
+    reject(b, sign(625002, monthEnd(oct)), oct)
+  })
+  it('posts a CNY voucher from an FX statement and recovers original units when matching', () => {
+    let b = apply(apply(blank(), usd, oct), receive(statement), oct)
+    const line = { id: 'F1.2', amount: 80000, fee: 0, counter: '1122', aux: '测试方', flow: 'sales' as const }
+    const cmd: Command = { type: 'documents', op: { type: 'bankDraft', mode: 'single', rows: [line] } }
+    expect(
+      execute(b, oct, {
+        type: 'documents',
+        op: {
+          type: 'bankDraft',
+          mode: 'split',
+          rows: [
+            { ...line, amount: 1 },
+            { ...line, amount: 79999 }
+          ]
+        }
+      }).ok
+    ).toBe(false)
+    b = run(b, cmd, oct)
+    const ids = b.periods[0].vouchers.map((v) => v.id)
+    for (const type of ['submit', 'approve', 'post'] as const) b = run(b, { type, ids }, oct)
+    const leg = context(b, 0).ledger[0]
+    expect(leg).toMatchObject({ amount: 10000, base: 80000, accountId: 'B1' })
+    b = apply(b, match('F1.2', leg.id, 10000), oct)
+    expect(bankReport(context(b, 0), b.banking!.accounts[0], monthEnd(oct)).clear).toBe(true)
   })
 })

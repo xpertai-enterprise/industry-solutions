@@ -1,11 +1,13 @@
+import { projectOf } from './controls.js'
 import { balances, statement, value } from './ledger.js'
 import { historicalView, postingLines, type Posting } from './report-run.js'
 import type { Account, Book, Period } from './types.js'
 
 export type ManagementRange = 'month' | 'quarter' | 'year'
-export type Axis = 'account' | 'auxiliary' | 'department' | 'voucher' | 'accountAux'
+export type Axis = 'project' | 'projectDept' | 'account' | 'auxiliary' | 'department' | 'voucher' | 'accountAux'
 export type Metric = 'profit' | 'expense' | 'debit' | 'credit' | 'movement'
 export type ManagementLine = Posting & {
+  project?: string
   month: string
   account: Account
   income: number
@@ -57,7 +59,15 @@ export function management(book: Book, cutoff: Period, range: ManagementRange) {
       const change = row.voucher.kind === 'closing' ? 0 : value(row.entry)
       const income = a.category === 'income' ? -change : 0
       const expense = a.category === 'expense' ? change : 0
-      return { ...row, month: m.id, account: a, income, expense, profit: income - expense }
+      return {
+        ...row,
+        project: projectOf(book, row.voucher, row.index),
+        month: m.id,
+        account: a,
+        income,
+        expense,
+        profit: income - expense
+      }
     })
     const s = statement(view.book, view.period)
     const b = balances(view.book, view.period)
@@ -106,17 +116,21 @@ export function groupMovements(lines: ManagementLine[], axis: Axis) {
   for (const r of lines) {
     const dimension = r.account.aux && r.entry.aux?.trim() ? [r.account.aux, r.entry.aux.trim()] : []
     const key = JSON.stringify(
-      axis === 'account'
-        ? [r.account.code]
-        : axis === 'department'
-          ? dimension[0] === 'department'
-            ? dimension
-            : []
-          : axis === 'accountAux'
-            ? [r.account.code, ...dimension]
-            : axis === 'auxiliary'
-              ? dimension
-              : [r.voucher.id]
+      axis === 'project'
+        ? [r.project ?? '']
+        : axis === 'projectDept'
+          ? [r.project ?? '', r.account.aux === 'department' ? (r.entry.aux ?? '') : '']
+          : axis === 'account'
+            ? [r.account.code]
+            : axis === 'department'
+              ? dimension[0] === 'department'
+                ? dimension
+                : []
+              : axis === 'accountAux'
+                ? [r.account.code, ...dimension]
+                : axis === 'auxiliary'
+                  ? dimension
+                  : [r.voucher.id]
     )
     const group = groups.get(key) ?? {
       row: r,

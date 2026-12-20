@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Button, Input } from '@xpert-ai/shadcn-ui'
 import { accountEnd, bankReport, type BankStatement, type BankSign } from '../domain/banking.js'
-import { decimal, money } from '../domain/ledger.js'
+import { nativeMoney } from './banking-fx'
+import { decimal, money as cny } from '../domain/ledger.js'
 import { tr } from './shared'
 import { ActionDialog } from './vouchers.ui'
 import type { AccountView } from './banking-forms'
@@ -13,6 +14,7 @@ import type { FinanceProps } from './view-types'
 type Selected = { side: 'bank' | 'ledger'; id: string }
 export function Matching({ ctx, account, p, writable, busy, send }: AccountView) {
   const t = tr(p.locale)
+  const money = (n: number) => nativeMoney(account.currency, n)
   const report = bankReport(ctx, account, accountEnd(account, p.period))
   const [external, bank] = useState(''),
     [posted, ledger] = useState('')
@@ -27,6 +29,7 @@ export function Matching({ ctx, account, p, writable, busy, send }: AccountView)
   const correct =
     !!source &&
     !!entry &&
+    (account.currency === 'CNY' || Number(source.fx?.rate) === Number(entry.fx?.rate)) &&
     Math.sign(source.amount) === Math.sign(entry.amount) &&
     (entry.originId ? entry.originId === source.id : !ctx.owned.has(source.id))
   const allocated = amount ? enteredAmount(amount) : max
@@ -92,7 +95,9 @@ export function Matching({ ctx, account, p, writable, busy, send }: AccountView)
                     </td>
                     <td>
                       {money(l.remaining)}
-                      <small>{money(l.amount)}</small>
+                      <small>
+                        {money(l.amount)} {l.fx && `× ${l.fx.rate} · ${cny(l.base)}`}
+                      </small>
                     </td>
                     <td className="bn-wrap">
                       {l.explanation && (
@@ -142,7 +147,7 @@ export function Matching({ ctx, account, p, writable, busy, send }: AccountView)
           </span>
           <span className="bn-hint">
             {source && entry && !correct
-              ? t('方向或流水制证来源不符', 'Check direction or voucher origin')
+              ? t('方向、汇率或制证来源不符', 'Check direction, rate or voucher origin')
               : t('可勾对 ', 'Available ') + money(max)}
           </span>
           <label className="ml-auto flex items-center gap-2 text-sm">
@@ -264,6 +269,7 @@ export function Matching({ ctx, account, p, writable, busy, send }: AccountView)
 }
 function Reconciliation({ s, p, actual }: { s: BankStatement; p: FinanceProps; actual?: number | null }) {
   const t = tr(p.locale)
+  const money = (n: number) => nativeMoney(s.currency ?? 'CNY', n)
   const remaining = s.entries.filter((l) => l.remaining)
   const total = (side: 'bank' | 'ledger', sign: number) =>
     remaining
@@ -276,7 +282,15 @@ function Reconciliation({ s, p, actual }: { s: BankStatement; p: FinanceProps; a
       <div className="fn-card">
         <div className="bn-title">
           <h2>{t('余额调节表', 'Balance reconciliation')}</h2>
-          <span>{s.date} · CNY</span>
+          <span>
+            {s.date} · {s.currency ?? 'CNY'}{' '}
+            {s.currency && (
+              <small>
+                {t('账面折算', 'GL in CNY')} {cny(s.baseLedger ?? 0)} · {t('流水折算', 'Bank in CNY')}{' '}
+                {cny(s.baseStatement ?? 0)}
+              </small>
+            )}
+          </span>
         </div>
         <div className="bn-scroll">
           <table>
@@ -378,6 +392,23 @@ export function DailyReport({ ctx, p, account, send, writable, busy }: AccountVi
     [note, write] = useState('')
   const report = bankReport(ctx, account, date)
   const actual = enteredAmount(value)
+  const groups = new Map<string, { count: number; income: number; expense: number; base: number }>()
+  const kinds = {
+    normal: t('未分类', 'Other'),
+    fee: t('手续费', 'Fees'),
+    refund: t('退款', 'Refunds'),
+    reversal: t('冲正', 'Reversals')
+  }
+  for (const l of report.bank.filter((l) => l.date === date)) {
+    const key = l.category || kinds[l.kind],
+      g = groups.get(key) ?? { count: 0, income: 0, expense: 0, base: 0 }
+    g.count++
+    g.income += Math.max(0, l.amount)
+    g.expense += Math.max(0, -l.amount)
+    g.base += l.base
+    groups.set(key, g)
+  }
+  const money = (n: number) => nativeMoney(account.currency, n)
   const log = report.snapshot.entries.filter((l) => l.side === 'ledger' && l.date === date)
   const income = log.reduce((n, l) => n + Math.max(0, l.amount), 0)
   const expense = log.reduce((n, l) => n + Math.max(0, -l.amount), 0)
@@ -421,6 +452,46 @@ export function DailyReport({ ctx, p, account, send, writable, busy }: AccountVi
           </div>
         ))}
       </dl>
+      <div className="fn-card">
+        <div className="bn-title">
+          <h2>{t('资金日报 · 当日流水分类', 'Daily report · Statement categories')}</h2>
+          <span>
+            {date} · {account.currency}
+          </span>
+        </div>
+        {groups.size ? (
+          <div className="bn-scroll">
+            <table>
+              <thead>
+                <tr>
+                  {[
+                    t('类别', 'Category'),
+                    t('笔数', 'Count'),
+                    t('收入', 'Receipts'),
+                    t('支出', 'Payments'),
+                    t('净额折人民币', 'Net CNY')
+                  ].map((h) => (
+                    <th key={h}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from(groups, ([key, g]) => (
+                  <tr key={key}>
+                    <td>{key}</td>
+                    <td>{g.count}</td>
+                    <td>{money(g.income)}</td>
+                    <td>{money(g.expense)}</td>
+                    <td>{cny(g.base)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="bn-hint p-3">{t('当日无有效外部流水', 'No statement movements on this date')}</p>
+        )}
+      </div>
       <Reconciliation p={p} s={report.snapshot} actual={actual} />
       <div className="fn-surface space-y-3">
         <h2>
@@ -435,7 +506,8 @@ export function DailyReport({ ctx, p, account, send, writable, busy }: AccountVi
         {!report.clear && (
           <p className="bn-warning">
             {t('待处理', 'Review')} · {t('期初差额 ', 'Opening gap ')}
-            {money(report.scope.difference)} · {t('待分配 ', 'Unassigned ')}
+            {cny(report.scope.difference)} · {t('折算差额 ', 'FX gap ')}
+            {Number.isFinite(report.baseGap) ? cny(report.baseGap) : '—'} · {t('待分配 ', 'Unassigned ')}
             {report.missing.length} · {t('未说明 ', 'Unexplained ')}
             {report.unexplained.length} · {t('外币 ', 'FX ')}
             {report.pending.length} · {t('失效勾对 ', 'Stale ')}
@@ -481,8 +553,9 @@ export function SignedReports({ ctx, p, account }: AccountView) {
     .slice()
     .reverse()
   function exportReport(s: BankSign) {
+    if (p.canExport === false) return
     const rows = [
-      [t('账户', 'Account'), account.name, s.date, 'v' + s.revision, s.actor, s.note],
+      [t('账户', 'Account'), account.name, s.date, 'v' + s.revision, s.actor, s.note, s.currency ?? 'CNY'],
       [t('实际余额', 'Actual balance'), s.balance, t('已记账余额', 'GL balance'), s.ledger],
       [t('银行调节后', 'Adjusted bank'), s.bankAdjusted, t('企业调节后', 'Adjusted GL'), s.ledgerAdjusted],
       [
@@ -492,9 +565,23 @@ export function SignedReports({ ctx, p, account }: AccountView) {
         t('金额', 'Amount'),
         t('未达金额', 'Outstanding'),
         t('跟进人', 'Owner'),
-        t('依据', 'Evidence')
+        t('依据', 'Evidence'),
+        t('折人民币', 'CNY'),
+        t('汇率', 'Rate'),
+        t('来源', 'Rate source')
       ],
-      ...s.entries.map((l) => [l.side, l.id, l.date, l.amount, l.remaining, l.owner ?? '', l.reason ?? ''])
+      ...s.entries.map((l) => [
+        l.side,
+        l.id,
+        l.date,
+        l.amount,
+        l.remaining,
+        l.owner ?? '',
+        l.reason ?? '',
+        l.base ?? l.amount,
+        l.fx?.rate ?? '',
+        l.fx?.source ?? ''
+      ])
     ]
     download(p, csv(rows), account.id + '-' + s.date + '-v' + s.revision)
   }
@@ -518,7 +605,13 @@ export function SignedReports({ ctx, p, account }: AccountView) {
             <span className="bn-hint">
               {t('签字时点快照，后续勾对不会改写。', 'Historical snapshot. Later matches do not modify this version.')}
             </span>
-            <Button size="sm" variant="outline" className="ml-auto" onClick={() => exportReport(s)}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="ml-auto"
+              disabled={p.canExport === false}
+              onClick={() => exportReport(s)}
+            >
               {t('导出签字清单', 'Export signed items')}
             </Button>
           </div>

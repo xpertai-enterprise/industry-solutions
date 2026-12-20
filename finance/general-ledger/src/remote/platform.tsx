@@ -23,7 +23,7 @@ import type { Locale } from '../domain/types.js'
 import type { PlatformClient } from './bridge'
 import { tr } from './shared'
 
-type Failure = { message: string; code: string }
+type Failure = { message: string; code: string; check?: Parameters<PlatformClient['inspect']>[0] }
 
 /** One outstanding mutation per mounted account. Never replay an unconfirmed write. */
 export function usePlatformWrite(locale: Locale, platform?: PlatformClient) {
@@ -31,6 +31,7 @@ export function usePlatformWrite(locale: Locale, platform?: PlatformClient) {
   const active = useRef(false)
   const blocked = useRef<Failure>()
   const [busy, setBusy] = useState(false)
+  const [status, report] = useState('')
   const [failure, show] = useState<Failure>()
   const write = async (request: Parameters<PlatformClient['write']>[0]) => {
     if (!platform || active.current) return
@@ -38,6 +39,7 @@ export function usePlatformWrite(locale: Locale, platform?: PlatformClient) {
       show(blocked.current)
       return
     }
+    report('')
     active.current = true
     setBusy(true)
     try {
@@ -91,6 +93,41 @@ export function usePlatformWrite(locale: Locale, platform?: PlatformClient) {
           </p>
         )}
         <AlertDialogFooter>
+          {status && (
+            <p className="text-sm" role="status">
+              {status}
+            </p>
+          )}
+          {failure.check && platform && (
+            <Button
+              variant="outline"
+              onClick={async () => {
+                if (!failure.check) return
+                const d = await platform.inspect(failure.check)
+                if (!d) {
+                  report(t('未能读取当前账簿，请检查授权。', 'Cannot read current book. Check access.'))
+                  return
+                }
+                report(
+                  [
+                    'v' + failure.check.revision + ' → v' + d.revision,
+                    d.saved
+                      ? t('已保存', 'Saved') +
+                        ' v' +
+                        d.saved.revision +
+                        ' ' +
+                        d.saved.command +
+                        ' ' +
+                        d.saved.numbers.join(', ')
+                      : t('未查到本次成功回执，勿自动重试', 'No confirmed receipt. Do not replay.'),
+                    ...d.changes.map((c) => c.period + ' ' + c.action)
+                  ].join(' · ')
+                )
+              }}
+            >
+              {t('核对回执与变更', 'Check receipt and changes')}
+            </Button>
+          )}
           <AlertDialogCancel>{t('返回核对', 'Go back')}</AlertDialogCancel>
           {blocked.current && (
             <AlertDialogAction onClick={platform?.reload}>{t('重新读取账簿', 'Reload books')}</AlertDialogAction>

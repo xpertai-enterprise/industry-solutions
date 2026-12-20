@@ -1,10 +1,14 @@
-import { activeSelection } from './turn-selection.js'
+import type { ToolDisplayDeclaration } from '@xpert-ai/contracts'
+import { activeSelection, type LedgerSelection } from './turn-selection.js'
 import type { ReadingContext } from './platform/evidence.js'
 import type { FinanceEvidence } from './platform/evidence.js'
 import type { FinanceScope } from './platform/schemas.js'
 import { createHash } from 'node:crypto'
 import { tool } from '@langchain/core/tools'
 import { z } from 'zod'
+import { management, groupMovements } from '../domain/management.js'
+import { effectiveFormulas } from '../domain/controls.js'
+import { invoiceEstimate } from '../domain/subledger-model.js'
 import { bankingSummary, bankingEvidence } from '../domain/banking-view.js'
 import { documentsSummary } from '../domain/documents.js'
 import { subledgerSummary } from '../domain/subledger.js'
@@ -22,6 +26,10 @@ export const ledgerToolName = (role: FinanceRole) => 'finance_' + role + '_ledge
 const selector = z.string().trim().min(1).max(96)
 const query = z
   .object({
+    choose: z
+      .boolean()
+      .optional()
+      .describe('仅用户要求主动选账时对 books 传 true。业务查询直接传对应 op，缺少唯一账簿时自动提供选择卡。'),
     op: z
       .enum([
         'books',
@@ -34,21 +42,28 @@ const query = z
         'banking',
         'settlements',
         'resources',
+        'projects',
         'voucher',
         'review',
         'report',
         'scenario'
       ])
       .describe(
-        'show 展示已选卡片（只传 card），books 列表，version 只核实账簿版本（需账簿 ref），overview 当期经营和上期数，receivables 应收按客户，account 科目明细，cashbook 查现金或银行日记账及未入账差额，banking 银行对账和未达项，settlements 查往来未清明细、核销与到期证据，resources 查原件和各子账进度，voucher 查凭证，review 月结疑点，report 报表溯源，scenario 回款情景'
+        'show 展示已选卡片（只传 card），books 列表，version 只核实账簿版本（需账簿 ref），overview 当期经营和上期数，receivables 应收按客户，account 科目明细，cashbook 查现金或银行日记账及未入账差额，banking 银行对账和未达项，settlements 查往来未清明细、核销与到期证据，resources 查原件、各子账进度和已记账发票税额差，projects 查当月项目利润和管理公式，voucher 查凭证，review 月结疑点，report 报表溯源，scenario 回款情景'
       ),
     card: selector.optional().describe('仅 show 使用本轮 evidence.available 里的一个 card 值。普通查账不会显示卡片。'),
-    book: selector.optional().describe('books 返回的 ref 或可唯一识别的企业名称。仅一本账时可省略'),
+    book: selector
+      .optional()
+      .describe(
+        '账簿引用字符串。已确认账簿的私聊追问应显式传入 followUp.book，换月份仍传此值。省略会请求重新选账。也可传用户明确指定的唯一企业名称。'
+      ),
     period: z
       .string()
       .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
       .optional()
-      .describe('会计期间 YYYY-MM。省略时取已启用的最新开放月，若均已结则取最近已结月'),
+      .describe(
+        '会计期间 YYYY-MM。追问新指标未改月份时复制最新 followUp.period。用户指定其他月份时用新月份。省略时取最新开放月或最近已结月。'
+      ),
     revision: z
       .union([z.number().int().nonnegative().safe(), z.string().regex(/^(0|[1-9]\d{0,14})$/)])
       .optional()
@@ -79,6 +94,41 @@ const query = z
   .strict()
 
 type Query = z.infer<typeof query>
+
+// Only the public operation determines the title. Do not interpolate user or ledger data.
+const displayInput = query.pick({ op: true, choose: true }).strip()
+const actionTitles: Record<Query['op'], { zh_Hans: string; en_US: string }> = {
+  books: { zh_Hans: '查询可用账簿', en_US: 'List available ledgers' },
+  show: { zh_Hans: '展示查账依据', en_US: 'Show ledger evidence' },
+  version: { zh_Hans: '核对账簿版本', en_US: 'Check ledger version' },
+  overview: { zh_Hans: '查询经营概览', en_US: 'Review operating results' },
+  receivables: { zh_Hans: '查询客户欠款', en_US: 'Review receivables' },
+  account: { zh_Hans: '查询科目明细', en_US: 'Inspect account entries' },
+  cashbook: { zh_Hans: '查询现金和银行日记账', en_US: 'Review cash and bank journals' },
+  banking: { zh_Hans: '核对银行流水', en_US: 'Review bank reconciliation' },
+  settlements: { zh_Hans: '核对往来款项', en_US: 'Check outstanding balances' },
+  resources: { zh_Hans: '核对原件与业务子账', en_US: 'Check documents and subledgers' },
+  projects: { zh_Hans: '分析项目利润', en_US: 'Analyze project profit' },
+  voucher: { zh_Hans: '查询会计凭证', en_US: 'Inspect vouchers' },
+  review: { zh_Hans: '检查月结疑点', en_US: 'Check month-end exceptions' },
+  report: { zh_Hans: '追溯财务报表', en_US: 'Trace financial statements' },
+  scenario: { zh_Hans: '测算回款情景', en_US: 'Model collection scenarios' }
+}
+
+export function ledgerDisplay(role: FinanceRole): ToolDisplayDeclaration {
+  return {
+    tool: ledgerToolName(role),
+    title(input) {
+      const parsed = displayInput.safeParse(input)
+      if (!parsed.success) return undefined
+      const { op, choose } = parsed.data
+      return op === 'books' && choose
+        ? { zh_Hans: '选择账簿与期间', en_US: 'Select ledger and period' }
+        : actionTitles[op]
+    }
+  }
+}
+
 const allowed: Record<Query['op'], (keyof Query)[]> = {
   books: ['page'],
   show: ['card'],
@@ -89,6 +139,7 @@ const allowed: Record<Query['op'], (keyof Query)[]> = {
   banking: ['page'],
   settlements: ['page'],
   resources: [],
+  projects: ['page'],
   cashbook: ['account', 'page'],
   voucher: ['voucher', 'page'],
   review: ['page'],
@@ -129,12 +180,29 @@ function page<T>(rows: T[], n = 1) {
     nextPage: rows.length > start + 10 ? n + 1 : null
   }
 }
-function summary(book: Book) {
+function periodStatusLabel(status: Period['status']) {
+  return status === 'open' ? '进行中' : status === 'closed' ? '已结账' : '待启用'
+}
+
+function summary(book: Book, role?: FinanceRole) {
   return {
     ...bookLabel(book),
+    role: role ? roles[role].title : undefined,
     revision: book.revision,
     active: book.active,
     periods: book.periods.slice(-12).map((p) => ({ period: p.id, status: p.status, published: p.published })),
+    selectionLabel: (() => {
+      const current = book.periods.filter((p) => p.status !== 'future').at(-1)
+      return [
+        bookLabel(book).company,
+        bookLabel(book).name,
+        role ? roles[role].title : undefined,
+        current?.id,
+        current ? periodStatusLabel(current.status) : undefined
+      ]
+        .filter(Boolean)
+        .join(' | ')
+    })(),
     totalPeriods: book.periods.length
   }
 }
@@ -167,13 +235,19 @@ function overview(book: Book, period: Period) {
   const p = statement(book, period)
   const operating = statementRows(book, period, 'cash').find((r) => r.id === 'operating')!.current
   const movements = balances(book, period).filter((r) => ['1122', '2202', '2211'].includes(r.account.code))
-  // Trial balances are debit-positive. Explain the bridge, without inferring a settlement from net movements.
+  // Trial balances are debit-positive. The explicit opening, closing and cash-effect fields
+  // keep a model from silently replacing an adjacent-period bridge with an income estimate.
   const changes = movements.map((r) => {
-    const adjustment = r.opening - r.closing
+    const change = r.closing - r.opening
     const receivable = r.account.code === '1122'
+    const adjustment = -change
     return {
       account: r.account.code,
+      opening: decimal(r.opening),
+      closing: decimal(r.closing),
+      change: decimal(change),
       adjustment: decimal(adjustment),
+      cashEffect: decimal(adjustment),
       basis: receivable ? '应收借方余额期初减期末' : '负债贷方余额期末减期初',
       effect:
         adjustment === 0
@@ -189,6 +263,14 @@ function overview(book: Book, period: Period) {
     }
   })
   const gap = operating - p.profit
+  const workingCapitalNetAdjustment = movements.reduce((total, r) => {
+    const change = r.closing - r.opening
+    return total - change
+  }, 0)
+  const periodIndex = book.periods.findIndex((item) => item.id === period.id)
+  const prior = periodIndex > 0 ? book.periods[periodIndex - 1] : undefined
+  const priorStatement = prior ? statement(book, prior) : undefined
+  const openingCashContinuity = priorStatement ? p.bankOpening - priorStatement.bank : null
   return {
     period: period.id,
     status: period.status,
@@ -211,9 +293,15 @@ function overview(book: Book, period: Period) {
     operatingCashFlow: decimal(operating),
     netCashChange: decimal(p.cashChange),
     closingCash: decimal(p.bank),
+    priorPeriod: prior?.id ?? null,
+    priorClosingCash: priorStatement ? decimal(priorStatement.bank) : null,
+    openingCashContinuity: openingCashContinuity === null ? null : decimal(openingCashContinuity),
     operatingLessProfit: decimal(gap),
     workingCapitalAdjustments: changes,
-    unexplainedByTheseAdjustments: decimal(gap - movements.reduce((n, r) => n + r.opening - r.closing, 0))
+    workingCapitalNetAdjustment: decimal(workingCapitalNetAdjustment),
+    cashBridgeExpected: decimal(p.profit + workingCapitalNetAdjustment),
+    cashBridgeResidual: decimal(operating - (p.profit + workingCapitalNetAdjustment)),
+    unexplainedByTheseAdjustments: decimal(gap - workingCapitalNetAdjustment)
   }
 }
 
@@ -318,19 +406,48 @@ function details(book: Book, period: Period, q: Query, original: Book) {
     const rows = bankingEvidence(original, actual)
     return {
       checks: bankingSummary(original, actual),
-      basis: '列前 50 条未达项。登记或解释不能证明到账。金额以元列示。',
+      basis: '列前 50 条未达项。登记或解释不能证明到账。金额按 currency 列示，按资金账户原币核对，不可跨币相加。',
       ...page(
         rows.map((r) => ({ ...r, amount: decimal(r.amount), remaining: decimal(r.remaining) })),
         q.page
       )
     }
   }
-  if (q.op === 'resources')
+  if (q.op === 'projects') {
+    const all = management(original, actual, 'month')
+    const groups = groupMovements(all.lines, 'project')
     return {
+      basis: '仅列本月已记账业务，收入与成本费用按分录归属。未分配行单列，公式只用于管理分析。',
+      profit: decimal(all.profit),
+      formulas: effectiveFormulas(original, actual)
+        .slice(0, 20)
+        .map((f) => ({ name: label(f.name, '—'), version: f.version, amount: decimal(f.amount), effective: f.start })),
+      ...page(
+        groups.map((g) => ({
+          project: label(g.row.project ?? '', '未分配'),
+          income: decimal(g.totals.income),
+          expense: decimal(g.totals.expense),
+          profit: decimal(g.totals.profit),
+          lines: g.lines.length
+        })),
+        q.page
+      )
+    }
+  }
+  if (q.op === 'resources') {
+    const tax = invoiceEstimate(original, actual)
+    return {
+      invoiceTax: {
+        sales: decimal(tax.sale),
+        purchases: decimal(tax.purchase),
+        difference: decimal(tax.difference),
+        basis: '已记账发票登记口径，未核定抵扣或应纳税额。'
+      },
       originals: original.team?.as ? undefined : documentsSummary(original, actual),
       subledger: subledgerSummary(original, actual),
       basis: '仅汇总本期登记及其凭证状态。不包含原件内容或个人薪酬。'
     }
+  }
   if (q.op === 'settlements') {
     const { rows, allocations, valid } = openItems(original, actual)
     return {
@@ -348,6 +465,8 @@ function details(book: Book, period: Period, q: Query, original: Book) {
           amount: decimal(r.amount),
           unallocated: decimal(r.remaining),
           due: r.due,
+          ageDays: r.age,
+          foreign: r.fx ? { currency: r.fx.currency, remaining: decimal(r.fx.units) } : undefined,
           conflictingTerms: r.conflict,
           overdueDays:
             r.remaining &&
@@ -554,13 +673,17 @@ function details(book: Book, period: Period, q: Query, original: Book) {
   return failure('INVALID_OPERATION', '请核对查询类型。')
 }
 
-function read(scope: Book[], q: Query) {
+function read(scope: Book[], q: Query, role?: FinanceRole) {
   const extra = Object.keys(q).filter(
     (k) => !['op', ...(q.op === 'books' ? [] : ['book', 'period', 'revision']), ...allowed[q.op]].includes(k)
   )
   if (extra.length)
     return failure('INVALID_FILTER', '筛选项不适用于当前查询。', { fields: extra, supported: allowed[q.op] })
-  if (q.op === 'books') return page(scope.map(summary), q.page)
+  if (q.op === 'books')
+    return page(
+      scope.map((book) => summary(book, role)),
+      q.page
+    )
   if (!scope.length)
     return failure('NO_PRACTICE_BOOK', '当前身份还没有演练账簿。可在财务工作台建账或用已明确给出的数字进行测算。')
   const exact = scope.filter((book) => {
@@ -576,7 +699,7 @@ function read(scope: Book[], q: Query) {
     return failure(
       matches.length ? 'BOOK_AMBIGUOUS' : 'BOOK_UNAVAILABLE',
       '当前个人演练范围内无法唯一确定账簿。可查 books 选择 ref。',
-      { ...page(matches.map(summary)) }
+      { ...page(matches.map((book) => summary(book, role))) }
     )
   const book = matches[0]
   if (q.revision !== undefined && Number(q.revision) !== book.revision) {
@@ -620,12 +743,23 @@ function read(scope: Book[], q: Query) {
 export function ledgerTool(
   role: FinanceRole,
   readBooks: () => Promise<Book[]>,
-  audit?: { store: FinanceEvidence; context: ReadingContext; authorize: () => FinanceScope }
+  audit?: { store: FinanceEvidence; context: ReadingContext; authorize: () => FinanceScope },
+  canSelect?: () => Promise<boolean>,
+  picker?: ReturnType<import('./platform/ledger-picker.js').LedgerPicker['bindTurn']>
 ) {
-  return tool(
+  const ledger = tool(
     async (requested: Query, config) => {
       const envelope = { source: 'personal_practice_ledger', unit: 'CNY', writes: false, role }
-      const selected = activeSelection.getStore()
+      const selectionDenied = async () => {
+        if (!canSelect) return
+        try {
+          if (await canSelect()) return
+          return JSON.stringify({ ...envelope, ok: false, error: 'FINANCE_OPERATION_DENIED', executed: false })
+        } catch {
+          return JSON.stringify({ ...envelope, ok: false, error: 'FINANCE_APPOINTMENT_INVALID', executed: false })
+        }
+      }
+      let selected = activeSelection.getStore()
       const conflict = () =>
         JSON.stringify({
           ...envelope,
@@ -634,9 +768,81 @@ export function ledgerTool(
           })
         })
       if (selected === 'conflict') return conflict()
+      const offerSelection = async (candidates: Book[]) => {
+        if (!picker)
+          return JSON.stringify({ ...envelope, ok: false, error: 'INTERACTIVE_THREAD_REQUIRED', executed: false })
+        if (!candidates.some((b) => b.active && b.periods.some((p) => p.status !== 'future')))
+          return JSON.stringify({ ...envelope, ok: false, error: 'NO_ACTIVE_BOOK', executed: false })
+        if (requested.op !== 'books') {
+          const denied = await selectionDenied()
+          if (denied) return denied
+        }
+        try {
+          const offer = await picker.issue(requested.period, config?.toolCall?.id)
+          return JSON.stringify({
+            ...envelope,
+            ...offer,
+            executed: false,
+            ...(offer.ok ? { status: 'awaiting_selection' } : {})
+          })
+        } catch {
+          return JSON.stringify({
+            ...envelope,
+            ok: false,
+            error: 'WIDGET_PUBLICATION_UNKNOWN',
+            executed: false,
+            next: '请核对当前消息中的选账卡。发布结果未知，请勿重复发卡。'
+          })
+        }
+      }
       let input = requested
+      let userSelection: (LedgerSelection & { decision: string }) | undefined
       let books: Book[]
       try {
+        if (picker) {
+          const receipt = await picker.selection()
+          if (receipt?.status === 'cancelled')
+            return JSON.stringify({
+              status: 'cancelled',
+              executed: false,
+              reason: 'USER_CANCELLED',
+              decision: '用户已点击取消并结束本次查询。没有取数。只需告知已取消，无需重试、追问或另选账簿。',
+              ...envelope
+            })
+          if (receipt?.status === 'pending')
+            return JSON.stringify({
+              ...envelope,
+              ok: true,
+              executed: false,
+              status: 'awaiting_selection',
+              widgetId: receipt.widgetId
+            })
+          if (receipt?.status === 'submitted') {
+            if (
+              !receipt.choice ||
+              (selected &&
+                (selected.book !== receipt.choice.book ||
+                  selected.period !== receipt.choice.period ||
+                  selected.revision !== receipt.choice.revision))
+            )
+              return conflict()
+            if (receipt.toolCallId && receipt.toolCallId === config?.toolCall?.id) {
+              // Only the interrupted call may replace its initial suggestion with the confirmed scope.
+              const denied = await selectionDenied()
+              if (denied) return denied
+              if (input.op === 'books') input = { op: 'books' }
+              else input = { ...input, book: receipt.choice.book, period: receipt.choice.period }
+            }
+            userSelection = {
+              book: receipt.choice.book,
+              period: receipt.choice.period,
+              revision: receipt.choice.revision,
+              decision: '卡片确认仅覆盖本次调用的建议期间。'
+            }
+            selected = receipt.choice
+          }
+        }
+        if (input.choose && input.op === 'books' && !selected) return offerSelection(await readBooks())
         if (input.op === 'show') {
           if (!audit || !input.card || Object.keys(input).some((k) => k !== 'op' && k !== 'card'))
             return JSON.stringify({
@@ -688,7 +894,8 @@ export function ledgerTool(
         }
         books = await readBooks()
         if (selected) {
-          books = books.filter((b) => ledgerReference(b.entityId, b.id) === selected.book)
+          const selectedRef = selected.book
+          books = books.filter((b) => ledgerReference(b.entityId, b.id) === selectedRef)
           if (books.length !== 1)
             return JSON.stringify({
               ...envelope,
@@ -702,8 +909,28 @@ export function ledgerTool(
         })
       }
       try {
-        const data = read(books, input)
-        const result = { ...envelope, ok: true, ...data }
+        const data = read(books, input, role)
+        if (
+          picker &&
+          !selected &&
+          !audit?.context.eventReceiptId &&
+          input.revision === undefined &&
+          'error' in data &&
+          data.error.code === 'BOOK_AMBIGUOUS'
+        ) {
+          return offerSelection(books)
+        }
+        // Report the actual read scope, including reads made without a picker. Never inject it into a later call.
+        const followUp =
+          'book' in data && !('error' in data)
+            ? { book: data.book.ref, period: data.period, revision: data.revision }
+            : undefined
+        const scope = { userSelection, followUp }
+        if (input.op === 'report' && (role === 'analyst' || role === 'director') && 'items' in data) {
+          const { items, ...totals } = data
+          return JSON.stringify({ ...scope, ...envelope, ok: true, ...totals })
+        }
+        const result = { ...scope, ...envelope, ok: true, ...data }
         if (!result.ok || !audit) return JSON.stringify(result)
         if (input.op === 'books') {
           const event = await audit.store.trigger(audit.authorize(), audit.context)
@@ -739,10 +966,12 @@ export function ledgerTool(
       description:
         roles[role].name +
         '只读查询当前身份的个人 Finance 演练账。金额为人民币元字符串，来源编号可联查凭证。' +
-        '本轮有工作台或用户引用时默认按该账簿、期间与版本查询，可省略定位参数。多账簿未定位时请用户确认范围，不逐本猜测。' +
-        '查账只保存依据，不展示卡片。先判断用户是否需要打开记录核对，按需用 op=show 和 evidence.available 中最相关的 card 展示，一般无需卡片。请勿在答复中列出 card 值。' +
+        '本轮工作台或用户引用限定范围。私聊追问的账簿和月份独立取值。上次查询回执的 followUp.book 是当前已选账簿，换月份仍须传 book。未改月份则继续传 followUp.period。未确定账簿时省略 book，目标查询会在必要时暂停选账并返回结果。' +
+        '查账成功后只保存依据。先判断用户是否需要打开记录核对，按需用 op=show 和 evidence.available 中最相关的 card 展示，一般无需卡片。请勿在答复中列出 card 值。' +
         '当前数需有同范围的有效依据。version 只比版本，不等于查账。历史摘要可复用，独立复核说明本人实际依据。订阅触发时 books 可定位本次事项。' +
         'revision 始终为账簿版本，单张凭证的版本为 voucherRevision，原始单号为 sourceNumber。相同条件和版本下结果相同。查询不会返回原始备注或凭据影像。报表仅含已记账数据。日记账 cashbook 的 closing 含在途收支，postedClosing 为总账余额，逐笔核实 voucher 状态。'
     }
   )
+  ledger.metadata = { ...ledger.metadata, toolDisplay: ledgerDisplay(role) }
+  return ledger
 }

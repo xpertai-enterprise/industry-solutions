@@ -1,3 +1,5 @@
+import { roleRuntime } from '../testing/role-runtime.js'
+import { jobRoles } from './job-roles.js'
 import 'reflect-metadata'
 import { RequestContext } from '@xpert-ai/plugin-sdk'
 import { financeMiddlewares } from './provider.js'
@@ -79,8 +81,20 @@ describe('Current Finance selection', () => {
       vi.spyOn(RequestContext, 'currentTenantId').mockReturnValue(context.tenantId)
       vi.spyOn(RequestContext, 'currentUserId').mockReturnValue(context.userId)
       vi.spyOn(RequestContext, 'getOrganizationId').mockReturnValue(context.organizationId)
-      for (const Strategy of financeMiddlewares) {
-        const middleware = new Strategy(store).createMiddleware({}, context)
+      for (const Strategy of financeMiddlewares.slice(1, 2)) {
+        const middleware = await new Strategy(store).createMiddleware(
+          {},
+          {
+            ...context,
+            runtime: roleRuntime(async () => ({
+              appointmentId: 'current',
+              roleKey: 'accountant',
+              access: jobRoles[1].access,
+              pluginName: '@xpert-ai/plugin-finance',
+              appName: 'finance'
+            }))
+          }
+        )
         const tool = middleware.tools?.[1]
         if (!tool || !middleware.wrapToolCall) throw Error('missing ledger middleware')
         const invoke = async (book: typeof a, question = '核对本月银行日记账') => {

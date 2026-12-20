@@ -7,7 +7,13 @@ export type Selection = {
   focus?: string
   revision: number
 }
+export type FinanceProjection=Omit<Book,"periods"> & {periods:Array<import('../domain/types.js').Period & {snapshot?:import('../domain/types.js').Statement,projects?:{project:string,income:number,expense:number,profit:number}[]}>}
 export type PlatformSession = {
+  pageKeys?:string[]
+  pageKey?:string
+  homePage?:string
+  /** Presentation only. Never used as a user grant or as an actor in the ledger. */
+  assistantRole?: import('./roles.js').FinanceRole
   collaborationCode?: string
   member?: import('./platform/member-record.js').MemberRecord | null
   selection?: Selection | null

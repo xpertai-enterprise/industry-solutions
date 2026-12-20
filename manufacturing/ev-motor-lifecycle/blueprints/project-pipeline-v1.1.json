@@ -1026,38 +1026,45 @@
     "executorBindings": {
       "sales": {
         "kind": "assistant",
-        "selectionKey": "sales",
-        "roleKey": "sales"
+        "selectionKey": null,
+        "roleKey": "sales",
+        "appointmentId": null
       },
       "engineering": {
         "kind": "assistant",
-        "selectionKey": "engineering",
-        "roleKey": "engineering"
+        "selectionKey": null,
+        "roleKey": "engineering",
+        "appointmentId": null
       },
       "purchasing": {
         "kind": "assistant",
-        "selectionKey": "purchasing",
-        "roleKey": "purchasing"
+        "selectionKey": null,
+        "roleKey": "purchasing",
+        "appointmentId": null
       },
       "planner": {
         "kind": "assistant",
-        "selectionKey": "planner",
-        "roleKey": "planner"
+        "selectionKey": null,
+        "roleKey": "planner",
+        "appointmentId": null
       },
       "production": {
         "kind": "assistant",
-        "selectionKey": "production",
-        "roleKey": "production"
+        "selectionKey": null,
+        "roleKey": "production",
+        "appointmentId": null
       },
       "quality": {
         "kind": "assistant",
-        "selectionKey": "quality",
-        "roleKey": "quality"
+        "selectionKey": null,
+        "roleKey": "quality",
+        "appointmentId": null
       },
       "service": {
         "kind": "assistant",
-        "selectionKey": "service",
-        "roleKey": "service"
+        "selectionKey": null,
+        "roleKey": "service",
+        "appointmentId": null
       },
       "receipt": {
         "kind": "service",

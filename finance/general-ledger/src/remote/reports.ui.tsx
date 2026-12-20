@@ -89,7 +89,8 @@ export function Frame({
   const signed = period.reportRun
   const count = posted(period).length
   const excluded = period.vouchers.length - count
-  function download() {
+  async function download() {
+    if (p.canExport === false || (p.authorizeExport && !(await p.authorizeExport()))) return
     const data = csv([
       [title, t.company, book.company, t.book, book.name, t.period, period.id],
       [t.version, state, t.currency, t.posted, t.periods(count)],
@@ -118,7 +119,7 @@ export function Frame({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">{controls}</div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={download} disabled={disabled}>
+          <Button variant="outline" size="sm" onClick={download} disabled={disabled || p.canExport === false}>
             <Icon icon={Download01Icon} aria-hidden />
             {t.export}
           </Button>

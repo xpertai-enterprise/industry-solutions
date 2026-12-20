@@ -8,8 +8,11 @@ import {
   FILE_LIMIT,
   emptyDocuments,
   inspectDocument,
+  invoiceReservation,
+  sameDocument,
   latestFile,
   normalizeDocument,
+  similarFiles,
   type DocumentKind,
   type DocumentsCommand,
   type Original
@@ -70,9 +73,10 @@ function Upload({
   const [error, show] = useState('')
   const [busy, setBusy] = useState(false)
   const token = useRef(0)
-  const previous = latestFile(state, business)
+  const previous = latestFile(state, business, kind)
   const duplicate = file && state.files.find((f) => f.digest === file.digest)
   const fen = parseAmount(amount)
+  const possible = business.trim() ? similarFiles(state, { business, kind, amount: fen ?? 0 }) : []
   const problem =
     error ||
     (duplicate
@@ -161,6 +165,12 @@ function Upload({
             'Up to 60 KiB per file. PDF, PNG, JPEG or UTF-8 TXT, XML and CSV.'
           )}
         </p>
+        {possible.length > 0 && (
+          <p className="bn-warning">
+            {t('疑似重复，请核查后决定是否改为追加版本', 'Possible duplicates · Check before creating another record')}{' '}
+            · {possible.map((f) => f.business + ' (' + f.period + ')').join(' · ')}
+          </p>
+        )}
         {file && <div className="break-all rounded-lg bg-muted p-2 font-mono text-xs">SHA-256 · {file.digest}</div>}
         <Label className="fn-label">
           {t('业务编号', 'Business reference')}
@@ -232,19 +242,23 @@ function Details({
     t = tr(locale),
     state = book.documents ?? emptyDocuments()
   const [mode, open] = useState<string>()
+  const possible = similarFiles(state, file)
+  const [confirmed, ack] = useState<string[]>([])
   const [approved, status] = useState('ok')
   const [reason, note] = useState('')
   const [amount, edit] = useState('')
   const [target, pick] = useState('')
-  const latest = latestFile(state, file.business) === file
-  const scans = new Map(
-    state.files.filter((f) => normalizeDocument(f.business) === normalizeDocument(file.business)).map((f) => [f.id, f])
-  )
+  const latest = latestFile(state, file.business, file.kind) === file
+  const scans = new Map(state.files.filter((f) => sameDocument(f, file.business, file.kind)).map((f) => [f.id, f]))
   const used = state.allocations.filter((a) => scans.has(a.file))
-  const remaining = file.amount - allocated(state, file.business)
+  const remaining = file.amount - allocated(state, file.business, undefined, file.kind)
+  const invoice = invoiceReservation(book, file)
   const checked = useMemo(() => inspectDocument(file.fileName, file.data)?.digest === file.digest, [file])
   const choices = period.vouchers.filter(
-    (v) => v.kind !== 'closing' && !used.some((a) => a.file === file.id && a.voucher === v.id && !a.released)
+    (v) =>
+      v.kind !== 'closing' &&
+      (!invoice || (invoice.voucherId === v.id && invoice.amount === file.amount)) &&
+      !used.some((a) => a.file === file.id && a.voucher === v.id && !a.released)
   )
   const selected = choices.find((v) => v.id === target)
   const close = () => open(undefined)
@@ -256,7 +270,13 @@ function Details({
     return false
   }
   const download = async () => {
-    if (!checked || !(await run({ type: 'download', file: file.id }))) return
+    if (
+      p.canExport === false ||
+      !checked ||
+      (p.authorizeExport && !(await p.authorizeExport())) ||
+      !(await run({ type: 'download', file: file.id }))
+    )
+      return
     try {
       const body = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0))
       const url = URL.createObjectURL(new Blob([body], { type: 'application/octet-stream' }))
@@ -293,6 +313,37 @@ function Details({
             : t('文件不可用或摘要不一致。', 'File unavailable or digest mismatch.')}
         </p>
       </div>
+      {checked && (
+        <details className="rounded-lg border p-3 text-sm">
+          <summary className="cursor-pointer">{t('查看原件', 'Preview original')}</summary>
+          {/\.(png|jpe?g)$/i.test(file.fileName) ? (
+            <img
+              className="max-h-80 max-w-full object-contain"
+              src={'data:image/' + (/\.png$/i.test(file.fileName) ? 'png' : 'jpeg') + ';base64,' + file.data}
+              alt={file.fileName}
+            />
+          ) : /\.pdf$/i.test(file.fileName) ? (
+            <p>
+              {t('PDF 只显示档案信息，有导出权限可下载核对。', 'PDF metadata only. Download requires export access.')}
+            </p>
+          ) : (
+            <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all">
+              {new TextDecoder().decode(Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0)))}
+            </pre>
+          )}
+        </details>
+      )}
+      {!file.review && possible.length > 0 && (
+        <p className="bn-warning">
+          {t('疑似同一业务，请核对类别、金额和编号', 'Review potential duplicates by type, amount and reference')} ·{' '}
+          {possible.map((f) => f.business + ' / ' + f.id).join(' · ')}
+        </p>
+      )}
+      {file.review?.checkedAgainst && (
+        <p className="text-xs">
+          {t('核对后确认独立单据', 'Confirmed distinct from')} · {file.review.checkedAgainst.join(' · ')}
+        </p>
+      )}
       {file.review && (
         <p className="break-words">
           {file.review.actor} · {file.review.reason}
@@ -304,7 +355,12 @@ function Details({
             {t('核查原件', 'Review file')}
           </Button>
         )}
-        <Button variant="outline" size="sm" disabled={!checked} onClick={() => open('download')}>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={!checked || p.canExport === false}
+          onClick={() => open('download')}
+        >
           <Icon icon={Download01Icon} />
           {t('下载原件', 'Download')}
         </Button>
@@ -320,6 +376,7 @@ function Details({
           {writable && latest && file.review?.approved && (remaining > 0 || !file.amount) && (
             <Button
               size="sm"
+              disabled={!!invoice && !choices.length}
               onClick={() => {
                 open('assign')
                 pick('')
@@ -338,7 +395,20 @@ function Details({
               ].join(' · ')
             : t('仅作佐证', 'Supporting file only')}
         </p>
-        {!used.length && (
+        {invoice && (
+          <div className="flex flex-wrap items-center gap-1 text-xs">
+            {t('子账关联凭证', 'Subledger voucher')}
+            <Button variant="link" className="h-auto p-0" onClick={() => p.go('journal', invoice.voucherId)}>
+              {invoice.voucherId}
+            </Button>
+            <span>
+              {invoice.amount !== file.amount
+                ? t('票面金额与子账不符，请核对原件。', 'Invoice total differs from the subledger. Check the original.')
+                : t('同票号各版本仅可分配给这张凭证。', 'All scans of this invoice are reserved for this voucher.')}
+            </span>
+          </div>
+        )}
+        {!invoice && !used.length && (
           <p className="text-xs text-muted-foreground">{t('此单据尚未分配。', 'No links for this document.')}</p>
         )}
         {used.map((a, i) => {
@@ -401,8 +471,16 @@ function Details({
           close={close}
           cancel={t('取消', 'Cancel')}
           action={t('确认核查', 'Record decision')}
-          disabled={!reason.trim()}
-          submit={() => run({ type: 'review', file: file.id, approved: approved === 'ok', reason: reason.trim() })}
+          disabled={!reason.trim() || (approved === 'ok' && possible.some((f) => !confirmed.includes(f.id)))}
+          submit={() =>
+            run({
+              type: 'review',
+              file: file.id,
+              approved: approved === 'ok',
+              reason: reason.trim(),
+              checkedAgainst: approved === 'ok' ? possible.map((f) => f.id) : undefined
+            })
+          }
         >
           <Choice
             label={t('核查结果', 'Review outcome')}
@@ -413,6 +491,20 @@ function Details({
               ['reject', t('需补件', 'Replacement needed')]
             ]}
           />
+          {approved === 'ok' &&
+            possible.map((f) => (
+              <label key={f.id} className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={confirmed.includes(f.id)}
+                  onChange={(e) => ack(e.target.checked ? [...confirmed, f.id] : confirmed.filter((id) => id !== f.id))}
+                />
+                <span>
+                  {t('已核对，确为独立单据', 'Checked and confirmed distinct from')} · {f.period} · {f.business} ·{' '}
+                  {f.id} · {money(f.amount)}
+                </span>
+              </label>
+            ))}
           <Label className="fn-label">
             {t('核查意见', 'Review notes')}
             <Textarea
@@ -510,8 +602,10 @@ export function Documents(p: FinanceProps) {
   const [search, query] = useState(''),
     [active, select] = useState(''),
     [upload, setUpload] = useState<Original | 'new'>()
-  const [bank, tab] = useState(p.focus === 'bank')
-  const writable = book.active && period.status === 'open' && !period.vouchers.some((v) => v.kind === 'closing')
+  const [bankTab, tab] = useState(p.focus === 'bank')
+  const bank = !book.team?.as && bankTab
+  const writable =
+    !book.team?.as && book.active && period.status === 'open' && !period.vouchers.some((v) => v.kind === 'closing')
   const scope = state.files.filter((f) => f.period === period.id)
   const focusVoucher = period.vouchers.find((v) => v.id === p.focus)
   const assigned = scope.filter((f) =>
@@ -526,7 +620,7 @@ export function Documents(p: FinanceProps) {
     files.find((f) => f.id === active) ??
     files.find((f) => state.allocations.some((a) => a.file === f.id && !a.released && a.voucher === p.focus)) ??
     files[0]
-  if (book.team?.as) return <p>{t('仅账簿所有者可查看凭证原件。', 'Only the book owner may access originals.')}</p>
+  if (book.team?.as && !book.documents) return <p>{t('未授权查看原件。', 'No access to originals.')}</p>
   if (!book.active || period.status === 'future')
     return <p>{t('请先启用账簿并选择已开放期间。', 'Activate the ledger and choose an available period.')}</p>
   return (
@@ -535,9 +629,11 @@ export function Documents(p: FinanceProps) {
         <Button variant={bank ? 'ghost' : 'secondary'} size="sm" onClick={() => tab(false)}>
           {t('原件档案', 'Document files')} ({scope.length})
         </Button>
-        <Button variant={bank ? 'secondary' : 'ghost'} size="sm" onClick={() => tab(true)}>
-          {t('流水制证', 'Bank drafts')}
-        </Button>
+        {!book.team?.as && (
+          <Button variant={bank ? 'secondary' : 'ghost'} size="sm" onClick={() => tab(true)}>
+            {t('流水制证', 'Bank drafts')}
+          </Button>
+        )}
         {!writable && <Badge variant="secondary">{t('本期只读', 'Read only')}</Badge>}
         {!bank && writable && (
           <Button size="sm" className="ml-auto" onClick={() => setUpload('new')}>

@@ -8,6 +8,7 @@ import type { FinanceProps } from './view-types'
 import { Choose, tr } from './shared'
 import { ActionDialog } from './vouchers.ui'
 import { OpenAccount, ImportDialog, providerName, type AccountView, type BankSubmit, type Base } from './banking-forms'
+import { useQuote, nativeMoney } from './banking-fx'
 import { enteredAmount } from './banking-import'
 import { Matching, DailyReport, SignedReports } from './banking-reports'
 
@@ -21,7 +22,11 @@ export function Banking(p: FinanceProps) {
   const [modal, open] = useState<'open' | 'import'>()
   const [busy, setBusy] = useState(false)
   const guard = useRef(false)
-  const writable = p.book.active && p.period.status === 'open' && !p.period.vouchers.some((v) => v.kind === 'closing')
+  const writable =
+    (!p.book.team?.as || p.book.team.as === 'cashier') &&
+    p.book.active &&
+    p.period.status === 'open' &&
+    !p.period.vouchers.some((v) => v.kind === 'closing')
   const send: BankSubmit = async (op) => {
     if (!writable || guard.current) return false
     guard.current = true
@@ -112,8 +117,8 @@ export function Banking(p: FinanceProps) {
         <>
           <dl className="bn-stats fn-card">
             {[
-              [t('总账已分配', 'Allocated GL'), money(report.snapshot.ledger)],
-              [t('流水推算余额', 'Statement balance'), money(report.snapshot.balance)],
+              [t('总账已分配', 'Allocated GL'), nativeMoney(account.currency, report.snapshot.ledger)],
+              [t('流水推算余额', 'Statement balance'), nativeMoney(account.currency, report.snapshot.balance)],
               [t('流水未达', 'Open bank items'), report.bankOpen.length],
               [t('账面未达', 'Open GL items'), report.ledgerOpen.length],
               [t('科目待分配', 'Unassigned'), report.scope.unassigned.length],
@@ -170,13 +175,16 @@ function Accounts({ p, ctx, account, send, busy, writable, select }: AccountView
   const [target, to] = useState(account.id)
   const eligible = ctx.active.filter((a) => a.code === account.code && !a.end)
   const dest = eligible.find((a) => a.id === target)
+  const [units, writeUnits] = useState('')
+  const fx = useQuote(p, dest?.currency ?? 'CNY', enteredAmount(units))
+  const startFx = useQuote(p, account.currency, enteredAmount(opening), account.fx)
   const assigned = ctx.ledger.filter((l) => l.code === account.code && l.date.startsWith(p.period.id + '-'))
   const movable = assigned.filter(
     (l) =>
       dest &&
       !ctx.active.find((a) => a.id === l.accountId)?.end &&
       enabledOn(dest, l.date) &&
-      l.accountId !== dest.id &&
+      (l.accountId !== dest.id || dest.currency !== 'CNY') &&
       !l.originId &&
       !ctx.matches.some((m) => m.ledgerId === l.id)
   )
@@ -223,8 +231,8 @@ function Accounts({ p, ctx, account, send, busy, writable, select }: AccountView
                     <td>
                       {a.start} / {a.end || '—'}
                     </td>
-                    <td>{money(a.opening)}</td>
-                    <td>{money(report.snapshot.ledger)}</td>
+                    <td>{nativeMoney(a.currency, a.opening)}</td>
+                    <td>{nativeMoney(a.currency, report.snapshot.ledger)}</td>
                     <td>
                       {a.end ? t('已停用', 'Inactive') : report.signed ? t('已签字', 'Signed') : t('待核对', 'Review')}
                     </td>
@@ -265,7 +273,8 @@ function Accounts({ p, ctx, account, send, busy, writable, select }: AccountView
           </span>
         </div>
         <div className="bn-bar px-3 pb-3">
-          {p.book.active &&
+          {writable &&
+          p.book.active &&
           p.period.status === 'open' &&
           eligible.length > 0 &&
           !p.period.vouchers.some((v) => v.kind === 'closing') ? (
@@ -289,11 +298,34 @@ function Accounts({ p, ctx, account, send, busy, writable, select }: AccountView
               </Button>
               <Button
                 size="sm"
-                disabled={busy || !picked.length || !dest || picked.length > 500}
-                onClick={() => send({ kind: 'assign', accountId: target, ledgerIds: picked })}
+                disabled={
+                  busy ||
+                  !picked.length ||
+                  !dest ||
+                  picked.length > 500 ||
+                  (dest.currency !== 'CNY' &&
+                    (picked.length !== 1 || !fx.base || fx.base !== ctx.byLedger.get(picked[0])?.base))
+                }
+                onClick={() =>
+                  send({
+                    kind: 'assign',
+                    accountId: target,
+                    ledgerIds: picked,
+                    fx: fx.fx ? { ...fx.fx, units: enteredAmount(units) ?? 0 } : undefined
+                  })
+                }
               >
                 {t('确认分配', 'Assign selected')} ({picked.length})
               </Button>
+              {dest && dest.currency !== 'CNY' && (
+                <div className="bn-form w-full">
+                  <label className="fn-label">
+                    {t('仅选一笔，原币收正付负', 'Select one line, signed amount')} ({dest.currency})
+                    <Input value={units} onChange={(e) => writeUnits(e.target.value)} />
+                  </label>
+                  {fx.fields}
+                </div>
+              )}
             </>
           ) : null}
           <p className="bn-hint">
@@ -341,7 +373,15 @@ function Accounts({ p, ctx, account, send, busy, writable, select }: AccountView
                     </button>
                   </td>
                   <td className="bn-wrap">{l.summary}</td>
-                  <td>{money(l.amount)}</td>
+                  <td>
+                    {money(l.base)}{' '}
+                    {l.fx && (
+                      <small>
+                        {' '}
+                        · {decimal(l.amount)} × {l.fx.rate}
+                      </small>
+                    )}
+                  </td>
                   <td>{ctx.accounts.find((a) => a.id === l.accountId)?.name ?? t('待分配', 'Unassigned')}</td>
                 </tr>
               ))}
@@ -359,13 +399,16 @@ function Accounts({ p, ctx, account, send, busy, writable, select }: AccountView
           close={() => setModal(undefined)}
           cancel={t('取消', 'Cancel')}
           action={t('保存分配', 'Save allocation')}
-          disabled={busy || enteredAmount(opening) === null}
-          submit={() => send({ kind: 'opening', accountId: account.id, opening: enteredAmount(opening) ?? 0 })}
+          disabled={busy || startFx.base === null}
+          submit={() =>
+            send({ kind: 'opening', accountId: account.id, opening: enteredAmount(opening) ?? 0, fx: startFx.fx })
+          }
         >
           <label className="fn-label">
             {t('本户期初', 'Opening balance')}
             <Input value={opening} onChange={(e) => adjust(e.target.value)} />
           </label>
+          {startFx.fields}
         </ActionDialog>
       )}
       {modal === 'resume' && (
@@ -409,6 +452,8 @@ function Accounts({ p, ctx, account, send, busy, writable, select }: AccountView
 }
 function Statements({ ctx, p, account, send, writable, busy }: AccountView) {
   const t = tr(p.locale)
+  const [item, edit] = useState(''),
+    [category, setCategory] = useState('')
   const [row, exclude] = useState(''),
     [reason, write] = useState('')
   const batches = ctx.batches.filter((b) => b.accountId === account.id && b.period === p.period.id)
@@ -423,11 +468,11 @@ function Statements({ ctx, p, account, send, writable, busy }: AccountView) {
       <div className="bn-bar">
         <p className="bn-hint">
           {t(
-            '按导入批次保留源行。外币不参与人民币核算，核实后可说明原因并排除。',
-            'Foreign-currency rows remain pending until reviewed and excluded with a reason.'
+            '保留原始批次。按账户原币核对，币种不符时请核实并排除。',
+            'Reconcile in account currency. Review and exclude rows with mismatched currencies.'
           )}
         </p>
-        {writable && (
+        {writable && !p.book.team?.as && (
           <Button className="ml-auto" variant="outline" size="sm" onClick={() => p.go('documents', 'bank')}>
             {t('流水制证', 'Bank drafts')}
           </Button>
@@ -478,6 +523,7 @@ function Statements({ ctx, p, account, send, writable, busy }: AccountView) {
                 <tbody>
                   {b.rows.map((l) => {
                     const used = ctx.matches.filter((m) => m.bankId === l.id).reduce((s, m) => s + m.amount, 0)
+                    const valid = ctx.byBank.get(l.id)
                     const canExclude = writable && !l.duplicateOf && !l.excluded && !used && !ctx.owned.has(l.id)
                     return (
                       <tr key={l.id}>
@@ -485,16 +531,24 @@ function Statements({ ctx, p, account, send, writable, busy }: AccountView) {
                         <td>{l.date}</td>
                         <td>{l.transaction}</td>
                         <td>{types[l.kind]}</td>
-                        <td className="bn-wrap">{[l.summary, l.category].filter(Boolean).join(' · ') || '—'}</td>
+                        <td className="bn-wrap">
+                          {[l.summary, valid?.category ?? l.category].filter(Boolean).join(' · ') || '—'}
+                        </td>
                         <td>
                           {l.currency} {decimal(l.amount)}
+                          {l.fx && valid && (
+                            <small>
+                              {' '}
+                              × {l.fx.rate} · {l.fx.source} · {money(valid.base)}
+                            </small>
+                          )}
                         </td>
                         <td className="bn-wrap">
                           {l.duplicateOf
                             ? t('重复 ', 'Duplicate ') + l.duplicateOf
                             : l.excluded
                               ? t('已排除 ', 'Excluded ') + l.excluded
-                              : l.currency !== 'CNY'
+                              : l.currency !== account.currency
                                 ? t('外币待处理', 'Pending FX')
                                 : used === Math.abs(l.amount)
                                   ? t('已勾对', 'Matched')
@@ -505,6 +559,17 @@ function Statements({ ctx, p, account, send, writable, busy }: AccountView) {
                                       : t('未勾对', 'Unmatched')}
                         </td>
                         <td>
+                          {writable && valid && (
+                            <button
+                              className="bn-link mr-2"
+                              onClick={() => {
+                                edit(l.id)
+                                setCategory(valid.category ?? '')
+                              }}
+                            >
+                              {t('改类别', 'Edit category')}
+                            </button>
+                          )}
                           {canExclude && (
                             <button className="bn-link" onClick={() => exclude(l.id)}>
                               {t('排除', 'Exclude')}
@@ -519,6 +584,22 @@ function Statements({ ctx, p, account, send, writable, busy }: AccountView) {
             </div>
           </div>
         ))}
+      {item && (
+        <ActionDialog
+          title={t('调整收支类别', 'Edit category')}
+          detail={item}
+          action={t('保存类别', 'Save category')}
+          cancel={t('取消', 'Cancel')}
+          close={() => edit('')}
+          disabled={busy || !category.trim()}
+          submit={() => send({ kind: 'category', accountId: account.id, bankId: item, category })}
+        >
+          <label className="fn-label">
+            {t('收支类别', 'Category')}
+            <Input maxLength={80} value={category} onChange={(e) => setCategory(e.target.value)} />
+          </label>
+        </ActionDialog>
+      )}
       {row && (
         <ActionDialog
           title={t('排除流水', 'Exclude row')}

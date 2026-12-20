@@ -44,6 +44,10 @@ const draft = (cents: number): Draft => ({
 })
 
 describe('application command boundary', () => {
+  it('assigns historical sample-period backfill to the close duty', () => {
+    expect(requiredDuty({ type: 'operations', op: { kind: 'backfillDemo', month: '2026-10' } })).toBe('close')
+  })
+
   it('rejects stale approval after the same voucher is resubmitted for a different amount', () => {
     const { act, request, grant, service, current } = harness()
     act(opening)

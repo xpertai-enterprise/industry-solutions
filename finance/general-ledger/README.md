@@ -2,7 +2,7 @@
 
 Xpert Finance 将获授权的演练账和四位独立发布的 Assistant 接入 Xpert Chat Group。沈知衡负责财务部群聊的总账视图。林溪、顾言、程澄各自通过独立的查账和测算工具提供依据。
 
-**只使用虚构资料。** 个人账簿由一名用户模拟不同岗位。0.6.0 支持在平台中另建协作账，由不同账号分工。暂不提供法定电子签章、支付、税务申报、法定档案或银行直连。
+**只使用虚构资料。** 个人账簿由一名用户模拟不同岗位。在平台中可另建协作账，按岗位分工，单独授予原件、工资条和导出权限。暂不提供法定电子签章、支付、税务申报、法定档案或银行直连。
 
 | 使用方式 | 账簿与进度 | 财务助手 |
 |---|---|---|
@@ -32,6 +32,7 @@ Xpert Finance 将获授权的演练账和四位独立发布的 Assistant 接入 
 
 - [银行对账](docs/banking.mdx) · [凭证原件与制证](docs/originals.mdx) · [往来、调汇和交接](docs/operations.mdx)
 - [五类业务子账与管理报表](docs/subledgers.mdx) · [协作账簿与岗位授权](docs/collaboration.mdx)
+- [人员与工资条](docs/payroll.mdx) · [核算与项目](docs/controls.mdx) · [旧账迁移](docs/migration.mdx)
 - [后续功能路线图](docs/roadmap.mdx) · 0.6.0 的交付范围、各阶段验收条件和 Assistant 分工。P3 仅作预留。
 - [开始使用和数据范围](docs/index.mdx) · [两个月的账务练习与参考结果](docs/practice.mdx)
 - [Assistant 分工、工具和证据边界](docs/assistant.mdx) · [集成、构建、验证与故障处理](docs/integration.mdx)

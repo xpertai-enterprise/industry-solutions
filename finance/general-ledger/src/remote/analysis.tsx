@@ -30,6 +30,8 @@ export function Analysis(p: FinanceProps) {
   const [page, setPage] = useState(0)
   const report = useMemo(() => management(book, period, range), [book, period, range])
   const axes: Record<Axis, string> = {
+    project: t('项目', 'Project'),
+    projectDept: t('项目 × 部门', 'Project × department'),
     account: t('会计科目', 'Account'),
     auxiliary: t('辅助核算', 'Auxiliary'),
     accountAux: t('科目 × 辅助', 'Account × auxiliary'),
@@ -76,13 +78,18 @@ export function Analysis(p: FinanceProps) {
       : t('未分配', 'Unallocated')
   const account = (r: ManagementLine) => r.account.code + ' ' + r.account.name
   const name = (r: ManagementLine) =>
-    axis === 'voucher'
-      ? [r.voucher.date, r.voucher.number, r.voucher.summary].join(' · ')
-      : axis === 'account'
-        ? account(r)
-        : axis === 'accountAux'
-          ? [account(r), dim(r)].join(' · ')
-          : dim(r)
+    axis === 'project' || axis === 'projectDept'
+      ? (r.project ?? t('未分配', 'Unallocated')) +
+        (axis === 'projectDept'
+          ? ' · ' + (r.account.aux === 'department' ? r.entry.aux : t('未分配', 'Unallocated'))
+          : '')
+      : axis === 'voucher'
+        ? [r.voucher.date, r.voucher.number, r.voucher.summary].join(' · ')
+        : axis === 'account'
+          ? account(r)
+          : axis === 'accountAux'
+            ? [account(r), dim(r)].join(' · ')
+            : dim(r)
   const month = t('期间', 'Period'),
     income = t('收入', 'Income'),
     expense = t('成本费用', 'Expenses'),
@@ -194,16 +201,17 @@ export function Analysis(p: FinanceProps) {
   const size = 60,
     offset = page * size
   const cells = rows.slice(offset, offset + size).map((line) =>
-    line.values.map((v, i): ReactNode =>
-      i === 0 ? (
-        <Button size="sm" variant="link" className="h-auto max-w-full p-0" onClick={line.action}>
-          <span className="truncate">{v}</span>
-        </Button>
-      ) : typeof v === 'number' ? (
-        <span className="block text-right">{money(v)}</span>
-      ) : (
-        v
-      )
+    line.values.map(
+      (v, i): ReactNode =>
+        i === 0 ? (
+          <Button size="sm" variant="link" className="h-auto max-w-full p-0" onClick={line.action}>
+            <span className="truncate">{v}</span>
+          </Button>
+        ) : typeof v === 'number' ? (
+          <span className="block text-right">{money(v)}</span>
+        ) : (
+          v
+        )
     )
   )
   const basis = t(
@@ -250,7 +258,13 @@ export function Analysis(p: FinanceProps) {
           {span}
           {report.partial ? t(' · 按可用账期', ' · Available periods only') : ''}
         </span>
-        <Button size="sm" variant="outline" className="ml-auto" disabled={!rows.length} onClick={exportView}>
+        <Button
+          size="sm"
+          variant="outline"
+          className="ml-auto"
+          disabled={!rows.length || p.canExport === false}
+          onClick={exportView}
+        >
           {t('导出 CSV', 'Export CSV')}
         </Button>
       </div>
@@ -345,8 +359,8 @@ export function Analysis(p: FinanceProps) {
               )
             : view === 'pivot'
               ? t(
-                  ' 按分录辅助项归集，未标部门归入未分配。当前账簿未设项目维度，不从摘要推断。',
-                  ' Lines without a department remain unallocated. No project dimension is configured.'
+                  ' 按分录辅助项归集，未标部门归入未分配。可在核算与项目中标注项目。',
+                  ' Lines without a department remain unallocated. Assign projects in Projects & policies.'
                 )
               : t(' 选择首列可追溯来源。', ' Select the first column to trace sources.')}
         </p>

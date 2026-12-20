@@ -15,6 +15,9 @@ const day = z
   .regex(/^\d{4}-\d\d-\d\d$/)
   .refine((s) => Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s)
 export const bankProviders = ['bank', 'alipay', 'wechat', 'wecom', 'ledger'] as const
+export const bankCurrencies = ['CNY', 'USD', 'HKD', 'EUR', 'GBP'] as const
+const quote = z.object({ rate: z.string().regex(/^[0-9]{1,5}(?:\.\d{1,8})?$/), source: required(120) }).strict()
+export type BankRate = z.infer<typeof quote>
 export const bankKinds = ['normal', 'fee', 'refund', 'reversal'] as const
 export const bankFields = [
   'date',
@@ -24,6 +27,8 @@ export const bankFields = [
   'outflow',
   'direction',
   'currency',
+  'rate',
+  'rateSource',
   'kind',
   'summary',
   'category'
@@ -36,6 +41,7 @@ export const bankLineSchema = z
     transaction: required(120),
     date: day,
     currency: z.string().regex(/^[A-Z]{3}$/),
+    fx: quote.optional(),
     kind: z.enum(bankKinds),
     summary: text(240),
     category: text(80).optional(),
@@ -52,7 +58,8 @@ const opening = z
     type: z.enum(['cash', 'bank']),
     bank: text(80),
     tail: z.string().regex(/^(?:\d{4})?$/),
-    currency: z.literal('CNY'),
+    currency: z.enum(bankCurrencies),
+    fx: quote.optional(),
     start: day,
     opening: amount
   })
@@ -75,11 +82,19 @@ export const bankingSchema = z
     type: z.literal('banking'),
     op: z.discriminatedUnion('kind', [
       opening,
-      z.object({ kind: z.literal('opening'), accountId: key, opening: amount }).strict(),
+      z.object({ kind: z.literal('opening'), accountId: key, opening: amount, fx: quote.optional() }).strict(),
       z.object({ kind: z.literal('retire'), accountId: key, date: day }).strict(),
       z.object({ kind: z.literal('resume'), accountId: key }).strict(),
-      z.object({ kind: z.literal('assign'), accountId: key, ledgerIds: z.array(key).min(1).max(500) }).strict(),
+      z
+        .object({
+          kind: z.literal('assign'),
+          accountId: key,
+          ledgerIds: z.array(key).min(1).max(500),
+          fx: quote.extend({ units: amount }).strict().optional()
+        })
+        .strict(),
       source,
+      z.object({ kind: z.literal('category'), accountId: key, bankId: key, category: required(80) }).strict(),
       z.object({ kind: z.literal('exclude'), accountId: key, bankId: key, reason: required(240) }).strict(),
       z.object({ kind: z.literal('match'), accountId: key, rows: z.array(allocation).min(1).max(500) }).strict(),
       z.object({ kind: z.literal('undo'), accountId: key, matchId: key, reason: required(240) }).strict(),
@@ -120,6 +135,10 @@ export type BankNote = {
   remaining: number
 }
 export type BankStatement = {
+  currency?: string
+  baseLedger?: number
+  baseStatement?: number
+  openingRate?: BankRate
   accountId: string
   date: string
   opening: number
@@ -133,6 +152,8 @@ export type BankStatement = {
     amount: number
     side: 'bank' | 'ledger'
     remaining: number
+    base?: number
+    fx?: BankRate
     reason?: string
     owner?: string
   }[]
@@ -142,7 +163,8 @@ export type BankSign = BankStatement & { actor: string; note: string; revision: 
 export type BankingState = {
   accounts: BankAccount[]
   batches: BankBatch[]
-  assignments: { ledgerId: string; accountId: string }[]
+  assignments: { ledgerId: string; accountId: string; fx?: BankRate & { units: number } }[]
+  categories?: { bankId: string; category: string; revision: number; actor: string }[]
   matches: BankMatch[]
   notes: BankNote[]
   signs: BankSign[]

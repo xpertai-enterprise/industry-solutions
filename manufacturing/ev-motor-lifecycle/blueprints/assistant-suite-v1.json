@@ -3,7 +3,7 @@
   "key": "ev-motor-suite-v1",
   "plugin": {
     "name": "@xpert-ai/plugin-ev-motor-lifecycle",
-    "version": "0.3.3"
+    "version": "0.3.5"
   },
   "roles": [
     {

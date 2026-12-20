@@ -28,17 +28,25 @@ description: "区分工作台、Assistant、TypeORM 持久化、离线预览和�
 
 0.6.0 由宿主 TypeORM 为账表同步可空的 `memberIndex`。原有个人账无需设置成员。该字段只用于缩小候选范围，实际读取与写入仍核对租户、组织、成员授权和期限。协作写入按账簿版本条件更新，事件订阅仍限个人账。升级后须核实插件实际运行版本、实体加载、旧账可读与私有性，再创建新的协作账做分权验证。
 
+0.7.0 新增视图只读动作 `inspectBook`。只在当前身份和当前账簿范围内返回导出许可、最新版本、最多十次版本变化的期间和动作，以及本人的成功回执摘要。结果未知时使用 **核对回执与变更**，重新打开前先保留未提交输入。查不到回执不能认定失败，不自动重放。工资、迁移和带附加权限的命令只在回执中保留请求内容摘要。
+
+0.8.27 采用消息内的阻塞式账簿选择卡。卡片随当前助手消息滚动，普通问答保留原有输入方式。
+
+选择卡通过 A2UI 的标题、正文和辅助文字样式继承 ChatKit 字号。间距、圆角、强调色和前景色取自当前宿主主题。账簿列表按可用宽度显示一列或两列，切换主题无需重新查询账簿。已存入历史消息的旧版卡片可能仍带有原来的内联样式。
+
 平台将账簿与回执整体保存，适用于规模有限的练习。不要将该存储结构当作正式多企业共享总账、长期档案或可独立验证的电子签名。
 
 ## 会话与查账分开处理
 
-先加载支持工作台范围的 ChatKit 构建（接入说明见 `chatkit-js/packages/chatkit-ui/workbench-selection.md`），再加载 Finance 插件，更新已安装的四个助手模板及其发布版本。旧客户端可能把专用键当作普通上下文或在群聊中拒绝命令。可保留手工引用入口用于兼容。
+工作台把所选账簿与期间保存在宿主管理的 View state。ChatKit 只处理平台通用卡片和恢复信号，不维护财务范围条。
 
-工作台用 `assistant.context.set` 的 `workbench.selection` 键发布可撤销的引用。ChatKit 只把 `finance book=… period=YYYY-MM revision=…` 附在用户发送的消息中。服务端 `selectionForTurn` 从当前用户输入或群聊当前投递正文提取范围，由 `wrapToolCall` 注入当次调用。查账工具核对身份、授权账簿、期间及版本，范围冲突返回 `SELECTION_CONFLICT`，版本已过期返回 `REVISION_CHANGED`。举证和展示相互独立。取数保留工作记录并返回 `evidence.available`，由助手决定是否使用 `op=show` 展示本轮的一条依据。展示时重新校验人员、项目、会话、执行、消息、角色和账簿版本。送达状态不明时停止重发并报告。
+私聊直接执行目标操作，例如 `overview`。缺少唯一账簿时，Finance 核对岗位的账簿列表权限，直接返回选账卡和 `awaiting_selection`。通用中间件在同一个工具调用内暂停和恢复。助手无须另行调用等待工具或 `books`。用户明确要求列账或换账时仍可使用 `books`。服务端操作负责翻页、搜索、切换账期、确认和取消，提交后由原执行继续。卡片动作返回 `refresh: 'widget'`，ChatKit 从单消息接口重读目标卡。`refresh: 'thread'` 保留给会影响卡片之外状态的动作。
 
-首次发送创建会话后，工作台接收 `view.context.changed`，重新读取有权访问的账簿。已启用工作台偏好的宿主按用户、组织、视图及当前会话管理 `saveViewState`。Finance 只提交账簿的业务引用和月份。相同浏览器标签页刷新时，以最新授权清单匹配，使用数据库返回的最新版本，忽略已失效的引用。新标签页或首次进入会话仍需确认当前账套。
+Finance 使用平台现有的 `ToolDisplayDeclaration.title`，从参与者可见的操作代码生成中英文标题。标题不包含账簿名、科目或其他业务输入。ChatKit 沿用通用工具标题渲染。
 
-视图通过只读的 `quote` 操作核对已保存的选择，再用 `assistant.composer.append_references` 向原生草稿追加引用。Finance 未注册直接发消息的命令。用户从群成员中点名并发送。每次查账，中间件核对当前请求与执行上下文中的租户、组织、用户，由 `FinanceStore.list` 重新取数。业务引用只用于定位。
+Finance 把卡片状态与账簿分开存储。查询以当前用户的可读账簿和当次任职为准，按已确认的期间和版本核验。客户端仅通知平台重新读取回执。取消时不代选。
+
+如果用户已经在 Finance View 中选择账簿，Assistant 仍会以当前运行上下文重新校验。View state 和消息内卡片 都不能授予账簿权限，也不能替代 Finance 服务端的身份和岗位检查。
 
 主节点含上下文压缩和任务进展中间件，工具绑定见 `src/lib/capabilities.ts`。核对真机调用时，区分宿主收消息、模型回复、成功查账、实际委派及返回意见。不要根据角色文案或消息中的汇总数推断模型调用过工具。
 
@@ -145,7 +153,7 @@ corepack pnpm pack --pack-destination ../../artifacts
 | `pnpm test` | 领域、报表、工具与适配器等单测。平台存储测试使用隔离的 SQL.js 数据源 | 宿主数据库已有表或用户已获授权 |
 | `pnpm run verify:ledger` | 独立 Node 进程向临时 SQLite 文件写入两期业务，另一进程重新加载，检查审签、报表和 SQL 复算余额。脚本结束后清理临时目录 | 平台使用 SQLite，或离线页具备持久化 |
 | `node design/verify-case.mjs` | 仓库产品样例的独立算例 | 实际页面或工具取数已验证 |
-| `node scripts/verify-host.mjs` | 模拟宿主的 iframe 读写、无内嵌聊天入口、迟到回执、访问范围变化和模板一致性 | 已发布的助手能访问个人账 |
+| `node scripts/verify-host.mjs` | 模拟宿主的 iframe 读写、无内嵌聊天入口、迟到回执、版本冲突、按请求核验成功和未知结果、访问范围变化及模板一致性 | 已发布的助手能访问个人账 |
 | `node scripts/verify-preview.mjs` | 年月示例、经营协作、手工分录、两期结账、穿透和导出等离线交互 | 平台服务及模型已执行 |
 | `node scripts/verify-cashbook.mjs` | 桌面和移动宽度下导入与防重、收支转账、批量操作、关联与撤销、快捷制证、复核记账与打印 | 真实银行对账、交易授权或多人审签 |
 | `node scripts/verify-banking.mjs` | 流水导入、匹配与撤销、日结和签字 | 银行直连 |
@@ -154,7 +162,9 @@ corepack pnpm pack --pack-destination ../../artifacts
 | `node scripts/verify-analysis.mjs` | 汇总、维度、导出和分录追查 | 法定报表认证 |
 | `node scripts/verify-operations.mjs` | 核销、调汇、续期与余额交接 | 外币结算和全账恢复 |
 
-八个浏览器脚本通过 Playwright 加载本地文件。首次运行可用 `pnpm exec playwright install chromium` 准备浏览器，随后执行 `pnpm run verify:ui`。离线预览脚本使用 1380 和 390 像素两种宽度，桌面另测手工制证。`FINANCE_SCREENSHOTS` 可指向已有截图目录。Node.js 运行旧 SQLite 验算时可能提示实验性功能。
+另有三套验收脚本。运行 `verify-payroll.mjs` 检查人员、计提、错额拒绝、发放记账和科目余额，`verify-controls.mjs` 检查年度发生额、公式和项目透视，`verify-migration.mjs` 检查迁移与两期八项对照。
+
+十一个浏览器脚本通过 Playwright 加载本地文件。首次运行可用 `pnpm exec playwright install chromium` 准备浏览器，随后执行 `pnpm run verify:ui`。离线预览脚本使用 1380 和 390 像素两种宽度，桌面另测手工制证。`FINANCE_SCREENSHOTS` 可指向已有截图目录。Node.js 运行旧 SQLite 验算时可能提示实验性功能。
 
 ## 平台验收时应分别采集的证据
 

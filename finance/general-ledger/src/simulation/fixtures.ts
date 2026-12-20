@@ -29,6 +29,8 @@ export const chart: Account[] = [
 export const extendedChart: Account[] = (
   [
     ...chart,
+    { code: '1701', name: '无形资产', category: 'asset' },
+    { code: '1702', name: '累计摊销', category: 'asset' },
     { code: '1121', name: '应收票据', category: 'asset' },
     { code: '5711', name: '营业外支出', category: 'expense' }
   ] satisfies Account[]

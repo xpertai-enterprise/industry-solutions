@@ -53,3 +53,12 @@ describe('statement source adapters', () => {
     expect(enteredAmount('')).toBeNull()
   })
 })
+it('maps semicolon exports and preserves the bilingual exchange quote', () => {
+  for (const header of ['日期;交易号;金额;币种;汇率;汇率来源', 'Date;Transaction;Amount;Currency;Rate;Rate source']) {
+    expect(rows(header + '\n2026-11-01;FX;100.00;USD;7.25;demo').rows[0]).toMatchObject({
+      amount: 10000,
+      currency: 'USD',
+      fx: { rate: '7.25', source: 'demo' }
+    })
+  }
+})

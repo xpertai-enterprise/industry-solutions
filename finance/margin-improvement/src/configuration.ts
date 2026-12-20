@@ -2,6 +2,8 @@ import { Injectable } from "@nestjs/common";
 import { ProjectPipelineContributor } from "@xpert-ai/plugin-sdk";
 import {
   projectPipelineConfigurationSchema,
+  type ProjectPipelineBinding,
+  type ProjectPipelineConfigurationForm,
   type ProjectPipelineExtensionDescriptor,
 } from "@xpert-ai/contracts";
 import {
@@ -14,8 +16,20 @@ import {
 import { defaultMarginApprovals } from "./approval.js";
 import type { Config } from "./model.js";
 
+const workerRoles = ROLES.filter((r) => r.key !== "coordinator");
+type Appointments = Record<string, { xpertId: string; appointmentId: string }>;
+
+export function selectedAppointments(binding: ProjectPipelineBinding): Appointments {
+  return Object.fromEntries(workerRoles.map(({ key }) => {
+    const slot = binding.executorBindings?.[key];
+    if (slot?.kind !== "assistant" || slot.roleKey !== key || !slot.selectionKey || !slot.appointmentId)
+      throw new Error("project_appointments_required");
+    return [key, { xpertId: slot.selectionKey, appointmentId: slot.appointmentId }];
+  }));
+}
+
 export function configuration(
-  assistants: Record<string, string> = {},
+  assistants: Appointments = {},
   approvals: NonNullable<Config["approvalRules"]> = defaultMarginApprovals,
 ) {
   const input = (nodeKey: string) => ({
@@ -215,7 +229,8 @@ export function configuration(
             {
               kind: "assistant",
               roleKey: r.key,
-              selectionKey: assistants[r.key] ?? `select-${r.key}`,
+              selectionKey: assistants[r.key]?.xpertId ?? null,
+              appointmentId: assistants[r.key]?.appointmentId ?? null,
             },
           ]),
         ),
@@ -268,5 +283,17 @@ export const descriptors: ProjectPipelineExtensionDescriptor[] = [
 export class MarginContribution {
   readonly key = "margin_improvement";
   readonly configurations = [configuration()];
+  readonly forms: ProjectPipelineConfigurationForm[] = [{
+    templateRef: "margin_improvement.closed_loop@1.0.1",
+    description: {
+      en_US: "Choose the project’s appointed Assistants. Approval and acceptance use the organization’s human approval rules.",
+      zh_Hans: "为经营改善项目选择已任职的助手。方案批准和验收沿用组织的真人审批设置。",
+    },
+    assistantSlots: workerRoles.map((role) => ({
+      slot: role.key,
+      label: { en_US: role.key, zh_Hans: role.title },
+    })),
+    parameters: [],
+  }];
   readonly descriptors = descriptors;
 }

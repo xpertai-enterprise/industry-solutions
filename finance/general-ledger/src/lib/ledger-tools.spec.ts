@@ -4,7 +4,7 @@ import type { Command } from '../domain/types.js'
 import { createBook } from '../simulation/fixtures.js'
 import { bindings, roleKeys } from './capabilities.js'
 import { calculators } from './calculators.js'
-import { ledgerTool, ledgerToolName } from './ledger-tools.js'
+import { ledgerDisplay, ledgerReference, ledgerTool, ledgerToolName } from './ledger-tools.js'
 import { financeTemplates } from './template.js'
 
 const example = (company = '宁松设计有限公司') =>
@@ -14,6 +14,182 @@ const example = (company = '宁松设计有限公司') =>
     company,
     name: '企业主账'
   })
+
+describe('Inline scope and ledger action presentation', () => {
+  const books = [example(), example('云杉设计')]
+  const options = () => ({
+    selection: vi.fn(async () => undefined),
+    issue: vi.fn(async () => ({ ok: true, widgetId: 'issued', next: 'wait' }))
+  })
+
+  it('returns a widget from the initial business query with no extra list request', async () => {
+    const picker = options()
+    const list = vi.fn(async () => books)
+    const verify = vi.fn(async () => true)
+    const query = ledgerTool('director', list, undefined, verify, picker)
+    const out = JSON.parse(await query.invoke({ op: 'overview', period: '2026-11' }))
+    expect(out).toMatchObject({ ok: true, executed: false, status: 'awaiting_selection', widgetId: 'issued' })
+    expect(out).not.toHaveProperty('error')
+    expect(out).not.toHaveProperty('items')
+    expect(JSON.stringify(out)).not.toContain(books[0].company)
+    expect(picker.issue).toHaveBeenCalledWith('2026-11', undefined)
+    expect(list).toHaveBeenCalledTimes(1)
+    expect(verify).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not issue a selection card when book enumeration is no longer available', async () => {
+    const picker = options()
+    const query = ledgerTool(
+      'director',
+      async () => books,
+      undefined,
+      async () => false,
+      picker
+    )
+    const result = JSON.parse(await query.invoke({ op: 'overview', period: '2026-11' }))
+    expect(result).toMatchObject({ ok: false, executed: false, error: 'FINANCE_OPERATION_DENIED' })
+    expect(picker.issue).not.toHaveBeenCalled()
+  })
+
+  it.each(roleKeys)('returns reusable scope for %s and accepts it on a separate authorized call', async (role) => {
+    const [chosen] = books
+    const book = ledgerReference(chosen.entityId, chosen.id)
+    const args =
+      role === 'director' || role === 'analyst'
+        ? { op: 'overview' as const }
+        : { op: 'account' as const, account: '1002' }
+    const verify = vi.fn(async () => true)
+    const choice = { book, period: '2026-11', revision: chosen.revision }
+    const picker = options()
+    const first = ledgerTool(role, async () => books, undefined, verify, {
+      ...picker,
+      selection: async () => ({ status: 'submitted' as const, widgetId: 'selected', search: '', page: 1, choice })
+    })
+    const confirmed = JSON.parse(await first.invoke(args))
+    expect(confirmed).toMatchObject({
+      ok: true,
+      followUp: choice,
+      userSelection: choice,
+      book: { ref: book },
+      period: choice.period
+    })
+    const next = ledgerTool(role, async () => books, undefined, verify, picker)
+    const october = JSON.parse(
+      await next.invoke({
+        ...args,
+        book: confirmed.followUp.book,
+        revision: confirmed.followUp.revision,
+        period: '2026-10'
+      })
+    )
+    expect(october).toMatchObject({ ok: true, book: { ref: book }, period: '2026-10' })
+    expect(october).not.toHaveProperty('userSelection')
+    expect(october.followUp).toEqual({ ...choice, period: '2026-10' })
+    const samePeriod = JSON.parse(
+      await next.invoke({
+        ...args,
+        book: october.followUp.book,
+        period: october.followUp.period,
+        revision: october.followUp.revision
+      })
+    )
+    expect(samePeriod).toMatchObject({ ok: true, book: { ref: book }, period: '2026-10' })
+    expect(verify).not.toHaveBeenCalled()
+    expect(picker.issue).not.toHaveBeenCalled()
+    // The model supplies the reference. No per-user default leaks into another request.
+    expect(JSON.parse(await next.invoke(args))).toMatchObject({ status: 'awaiting_selection', executed: false })
+  })
+
+  it('never broadens a historical reference after revocation or a version change', async () => {
+    const [previous, other] = books
+    const book = ledgerReference(previous.entityId, previous.id)
+    const args = { op: 'overview' as const, book, period: '2026-10', revision: previous.revision }
+    const picker = options()
+    const revoked = ledgerTool('director', async () => [other], undefined, undefined, picker)
+    const changed = ledgerTool(
+      'director',
+      async () => [{ ...previous, revision: previous.revision + 1 }],
+      undefined,
+      undefined,
+      picker
+    )
+    const denied = JSON.parse(await revoked.invoke(args))
+    const stale = JSON.parse(await changed.invoke(args))
+    expect(denied).not.toHaveProperty('followUp')
+    expect(stale).not.toHaveProperty('followUp')
+    expect(denied).toMatchObject({ ok: false, error: { code: 'BOOK_UNAVAILABLE' } })
+    expect(stale).toMatchObject({ ok: false, error: { code: 'REVISION_CHANGED' } })
+    expect(picker.issue).not.toHaveBeenCalled()
+  })
+
+  it('uses the same pending receipt without rereading the ledgers or publishing again', async () => {
+    const list = vi.fn(async () => books)
+    const picker = {
+      ...options(),
+      selection: async () => ({ status: 'pending' as const, widgetId: 'pending-card', search: '', page: 1 })
+    }
+    const query = ledgerTool('analyst', list, undefined, undefined, picker)
+    for (const input of [{ op: 'overview' as const }, { op: 'books' as const, choose: true }]) {
+      expect(JSON.parse(await query.invoke(input))).toMatchObject({
+        status: 'awaiting_selection',
+        widgetId: 'pending-card',
+        executed: false
+      })
+    }
+    expect(picker.issue).not.toHaveBeenCalled()
+    expect(list).not.toHaveBeenCalled()
+  })
+
+  it('keeps explicit choices and failures scoped, and lists ledgers only on request', async () => {
+    const picker = options()
+    const query = ledgerTool('director', async () => books, undefined, undefined, picker)
+    expect(JSON.parse(await query.invoke({ op: 'books' })).items).toHaveLength(2)
+    expect(JSON.parse(await query.invoke({ op: 'overview', book: books[0].company, period: '2026-11' })).ok).toBe(true)
+    expect(JSON.parse(await query.invoke({ op: 'overview', book: '不存在的公司' })).error.code).toBe('BOOK_UNAVAILABLE')
+    expect(JSON.parse(await query.invoke({ op: 'overview', revision: 1 })).error.code).toBe('BOOK_AMBIGUOUS')
+    expect(JSON.parse(await query.invoke({ op: 'overview', account: '1002' })).error.code).toBe('INVALID_FILTER')
+    const unique = ledgerTool('director', async () => books.slice(0, 1), undefined, undefined, picker)
+    expect(JSON.parse(await unique.invoke({ op: 'overview' })).ok).toBe(true)
+    const empty = ledgerTool('director', async () => [], undefined, undefined, picker)
+    expect(JSON.parse(await empty.invoke({ op: 'overview' })).error.code).toBe('NO_PRACTICE_BOOK')
+    expect(picker.issue).not.toHaveBeenCalled()
+    expect(JSON.parse(await query.invoke({ op: 'books', choose: true })).widgetId).toBe('issued')
+  })
+
+  it('withholds the card when live access cannot be verified', async () => {
+    const picker = options()
+    const query = ledgerTool(
+      'director',
+      async () => books,
+      undefined,
+      async () => {
+        throw new Error('revoked')
+      },
+      picker
+    )
+    const result = JSON.parse(await query.invoke({ op: 'overview' }))
+    expect(result).toMatchObject({ ok: false, executed: false, error: 'FINANCE_APPOINTMENT_INVALID' })
+    expect(picker.issue).not.toHaveBeenCalled()
+  })
+
+  it('labels operations for all four roles using only a recognized public operation', () => {
+    for (const role of roleKeys) {
+      const display = ledgerDisplay(role)
+      const query = ledgerTool(role, async () => books)
+      expect(query.metadata?.toolDisplay).toMatchObject({ tool: query.name, title: expect.any(Function) })
+      expect(display.tool).toBe(query.name)
+      expect(display.title?.({ op: 'overview', book: 'sensitive' })).toEqual({
+        zh_Hans: '查询经营概览',
+        en_US: 'Review operating results'
+      })
+      expect(display.title?.({ op: 'books', choose: true })).toMatchObject({ zh_Hans: '选择账簿与期间' })
+      expect(display.title?.({ op: 'books' })).toMatchObject({ zh_Hans: '查询可用账簿' })
+      expect(display.title?.({ op: 'receivables' })).toMatchObject({ zh_Hans: '查询客户欠款' })
+      expect(display.title?.({ op: '__proto__' })).toBeUndefined()
+      expect(display.title?.(null)).toBeUndefined()
+    }
+  })
+})
 
 describe('Read-only personal Finance tools', () => {
   it('gives every Agent an independent query tool, recomputes exact figures and never changes the supplied Book', async () => {
@@ -45,10 +221,23 @@ describe('Read-only personal Finance tools', () => {
           closingCash: '55900.00',
           operatingCashFlow: '8900.00',
           operatingLessProfit: '5900.00',
+          priorPeriod: '2026-10',
+          priorClosingCash: '47000.00',
+          openingCashContinuity: '0.00',
+          workingCapitalNetAdjustment: '5900.00',
+          cashBridgeExpected: '8900.00',
+          cashBridgeResidual: '0.00',
           unexplainedByTheseAdjustments: '0.00',
           workingCapitalAdjustments: [
-            { account: '1122', adjustment: '6500.00' },
-            { account: '2202', adjustment: '-800.00', effect: expect.stringContaining('现金流出增加') },
+            { account: '1122', opening: '12000.00', closing: '5500.00', change: '-6500.00', adjustment: '6500.00' },
+            {
+              account: '2202',
+              opening: '-2000.00',
+              closing: '-1200.00',
+              change: '800.00',
+              adjustment: '-800.00',
+              effect: expect.stringContaining('现金流出增加')
+            },
             { account: '2211', adjustment: '200.00' }
           ]
         },
@@ -58,6 +247,27 @@ describe('Read-only personal Finance tools', () => {
     expect(read).toHaveBeenCalledTimes(4)
     expect(names.size).toBe(8)
     expect(book).toEqual(before)
+  })
+
+  it('exposes an exact adjacent-period cash and working-capital bridge', async () => {
+    const book = example()
+    const t = ledgerTool('analyst', async () => [book])
+    const result = JSON.parse(await t.invoke({ op: 'overview', period: '2026-11' })).current
+    expect(result).toMatchObject({
+      priorPeriod: '2026-10',
+      priorClosingCash: '47000.00',
+      openingCashContinuity: '0.00',
+      workingCapitalNetAdjustment: '5900.00',
+      cashBridgeExpected: '8900.00',
+      cashBridgeResidual: '0.00',
+      unexplainedByTheseAdjustments: '0.00'
+    })
+    expect(result.workingCapitalAdjustments).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ account: '1122', opening: '12000.00', closing: '5500.00', cashEffect: '6500.00' }),
+        expect.objectContaining({ account: '2202', opening: '-2000.00', closing: '-1200.00', cashEffect: '-800.00' })
+      ])
+    )
   })
 
   it('compares distinct signed reports after the later month has closed', async () => {
@@ -266,7 +476,7 @@ describe('Operational evidence for authorized Finance Assistants', () => {
         type: 'operations',
         op: { kind: 'allocate', payment: ref('R03-P'), parts: [{ item, amount: 350000 }], basis: 'Receipt' }
       },
-      { type: 'operations', op: { kind: 'terms', item, contract: 'A', due: '2026-11-01' } },
+      { type: 'operations', op: { kind: 'terms', item, contract: 'A', due: '2026-11-25' } },
       { type: 'operations', op: { kind: 'terms', item, contract: 'B', due: '2026-12-01' } }
     ]
     for (const command of commands) {

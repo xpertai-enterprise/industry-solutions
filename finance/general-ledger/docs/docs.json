@@ -15,7 +15,7 @@
       },
       {
         "group": "日常核算与期末处理",
-        "pages": ["cashbook", "banking", "originals", "operations", "subledgers"]
+        "pages": ["cashbook", "banking", "originals", "operations", "subledgers", "payroll", "controls", "migration"]
       },
       {
         "group": "产品规划",

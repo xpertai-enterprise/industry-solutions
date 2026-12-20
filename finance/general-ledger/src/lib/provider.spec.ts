@@ -1,3 +1,22 @@
+import { roleRuntime } from '../testing/role-runtime.js'
+import { jobRoles } from './job-roles.js'
+import { monthCloseToolName } from './month-close/index.js'
+function appointment(role: string) {
+  const definition = jobRoles.find((d) => d.key === role)!
+  return {
+    pluginName: PLUGIN,
+    appName: 'finance',
+    roleKey: role,
+    appointmentId: 'appointment',
+    access: definition.access
+  }
+}
+function viewGrant(role: string) {
+  const { appName, roleKey, access } = appointment(role)
+  const view = access.views.find((v) => v.viewKey === PROVIDER + '__' + VIEW)
+  if (!view) throw new Error('Missing test view')
+  return { appName, roleKey, landingPage: access.landing?.pageKey, pages: view.pages }
+}
 import 'reflect-metadata'
 import { readFileSync } from 'node:fs'
 import type { XpertResolvedViewHostContext } from '@xpert-ai/contracts'
@@ -24,9 +43,11 @@ const context: XpertResolvedViewHostContext = {
   hostType: 'agent',
   hostId: 'demo',
   slots: [{ key: SLOT, mode: 'tabs' }],
-  capabilities: { features: [FEATURE] }
+  appAccess: viewGrant('director'),
+  capabilities: { features: [FEATURE, bindings.director.feature] }
 }
 const store = {
+  inspect: vi.fn(async () => ({ inspection: null })),
   list: vi.fn(async () => [demoBook('zh-CN')]),
   act: vi.fn(async () => ({ ok: false as const, code: 'invalid_request', message: 'Invalid' }))
 }
@@ -111,7 +132,7 @@ describe('Xpert Finance contribution', () => {
     }
   })
 
-  it('publishes four primary assistants with one role middleware each and no hidden delegates', () => {
+  it('publishes four primary assistants with one role middleware each and no hidden delegates', async () => {
     const catalog = plugin.templates
     expect(catalog).toEqual(financeTemplates)
     expect(financeTemplates).toHaveLength(4)
@@ -122,15 +143,13 @@ describe('Xpert Finance contribution', () => {
       const { agent, provider, tool, feature } = bindings[role]
       expect(template.key).toBe('finance-' + role)
       expect(template.dependencies).toEqual({ plugins: [PLUGIN] })
-      expect(team.version).toBe('5')
+      expect(team.version).toBe('9')
       expect(team.name).toBe(template.key)
       expect(team.title).toContain(roles[role].name)
       expect(team.features.opener.questions).toEqual(template.startPrompts)
       expect(team.agent.key).toBe(agent)
-      expect(team.options.workbench).toEqual(
-        role === 'director' ? { defaultViewKey: PROVIDER + '__' + VIEW, initialLayout: 'two-columns' } : undefined
-      )
-      expect(nodes).toHaveLength(4)
+      expect(team.options.workbench).toEqual({ defaultViewKey: PROVIDER + '__' + VIEW, initialLayout: 'two-columns' })
+      expect(nodes).toHaveLength(6)
       expect(nodes.filter((n) => n.type === 'agent')).toHaveLength(1)
       const participant = nodes.find((n) => n.key === agent)!
       expect(participant.entity.prompt).toContain(roles[role].voice)
@@ -140,23 +159,53 @@ describe('Xpert Finance contribution', () => {
         promptTemplates: null,
         options: { fileUnderstanding: { enabled: false }, attachment: { enabled: false } }
       })
-      expect(connections).toHaveLength(3)
+      expect(connections).toHaveLength(5)
       expect(connections.every((c) => c.type === 'workflow' && c.from === agent)).toBe(true)
+      expect(nodes.find((n) => n.entity.provider === 'WidgetsMiddleware')).toBeUndefined()
+      const inputMiddleware = nodes.find((n) => n.entity.provider === 'RequestUserInputMiddleware')
+      expect(inputMiddleware?.entity.tools).toEqual({ request_user_input: true })
+      expect(nodes.find((n) => n.entity.provider === 'BlockingWidgetMiddleware')).toBeDefined()
+      expect(JSON.stringify(nodes)).not.toContain('widget_interaction')
+      expect(JSON.stringify(participant.entity.prompt)).toContain('同一调用内')
+      expect(participant.entity.prompt).toContain('book.ref')
+      expect(participant.entity.prompt).toContain('followUp.book')
+      expect(participant.entity.prompt).toContain('followUp.period')
+      expect(participant.entity.prompt).toContain('顶层 period')
+      expect(JSON.stringify(nodes)).not.toContain('finance_ledger_picker')
       const capability = nodes.find((n) => n.entity.provider === provider)
-      expect(capability?.entity.tools).toEqual({ [tool]: true, [ledgerToolName(role)]: true })
+      expect(capability?.entity.tools).toEqual({
+        [tool]: true,
+        [ledgerToolName(role)]: true,
+        [monthCloseToolName(role)]: true
+      })
       expect(connections.map((c) => c.to)).toEqual(nodes.slice(1).map((n) => n.key))
       const strategy = instances.find((m) => m.meta.name === provider)
-      expect(strategy?.meta.features).toEqual([feature])
-      expect(strategy?.createMiddleware({}, context).tools?.map((value) => value.name)).toEqual([
-        tool,
-        ledgerToolName(role)
-      ])
+      expect(strategy?.meta.features).toEqual([FEATURE, feature, 'project.tasks'])
+      expect(strategy?.getToolNames()).toEqual([tool, ledgerToolName(role), monthCloseToolName(role)])
+      expect(
+        (
+          await strategy?.createMiddleware({}, { ...context, runtime: roleRuntime(async () => appointment(role)) })
+        )?.tools?.map((value) => value.name)
+      ).toEqual([tool, ledgerToolName(role)])
+    }
+  })
+
+  it('withholds tools when runtime role capability or the matching appointment is absent', async () => {
+    const strategy = new financeMiddlewares[0](store)
+    for (const runtime of [
+      roleRuntime(),
+      roleRuntime(async () => null),
+      roleRuntime(async () => appointment('analyst'))
+    ]) {
+      expect((await strategy.createMiddleware({}, { ...context, runtime })).tools).toEqual([])
     }
   })
 
   it('rechecks the invocation identity when reading from a compiled middleware', async () => {
     const role = new financeMiddlewares[0](store)
-    const query = role.createMiddleware({}, context).tools?.[1]
+    const query = (
+      await role.createMiddleware({}, { ...context, runtime: roleRuntime(async () => appointment('director')) })
+    ).tools?.[1]
     if (!query) throw Error('Missing query')
     try {
       vi.spyOn(RequestContext, 'currentTenantId').mockReturnValue(context.tenantId)
@@ -173,26 +222,45 @@ describe('Xpert Finance contribution', () => {
     }
   })
 
-  it('limits the three non-director views to a resolved record and disallows writes', async () => {
-    for (const role of ['accountant', 'reviewer', 'analyst'] as const) {
-      const feature = bindings[role].feature
-      const viewer = { ...context, capabilities: { features: [feature] } }
-      expect(provider.getViewManifests(viewer, SLOT)[0]).toMatchObject({
-        activation: { requiredFeatures: [feature] },
-        actions: [],
-        clientCommands: []
-      })
-      expect(await provider.getViewData(viewer, VIEW, { selectionId: 'forged' })).toMatchObject({
-        item: { member: null, books: [] }
-      })
-      for (const action of ['runCommand', 'quote', 'createBook', 'prepareSubscription'])
-        await expect(provider.executeViewAction(viewer, VIEW, action, {})).rejects.toThrow()
+  it('uses real appointments, scopes each page and blocks forged commands', async () => {
+    await expect(provider.getViewData({ ...context, appAccess: undefined }, VIEW)).rejects.toThrow()
+    await expect(
+      provider.getViewData({ ...context, appAccess: { ...viewGrant('director'), appName: 'other' } }, VIEW)
+    ).rejects.toThrow()
+    for (const role of roleKeys) {
+      const viewer = {
+        ...context,
+        appAccess: viewGrant(role),
+        capabilities: { features: [FEATURE, bindings[role].feature] }
+      }
+      const item = (await provider.getViewData(viewer, VIEW)).item!
+      expect(item.pageKey).toBe(appointment(role).access.landing?.pageKey)
+      expect(provider.getViewManifests(viewer, SLOT)).toHaveLength(1)
+      expect(item.books[0].periods).toHaveLength(2)
+      if (role === 'analyst' || role === 'director') {
+        expect(item.books[0].periods.flatMap((p) => p.vouchers)).toEqual([])
+        expect(item.books[0].accounts).toEqual([])
+      }
+      await expect(provider.getViewData(viewer, VIEW, { parameters: { pageKey: 'bogus' } })).rejects.toThrow()
+      await expect(
+        provider.executeViewAction(viewer, VIEW, 'runCommand', {
+          parameters: { pageKey: item.pageKey! },
+          input: { command: { type: 'publish' } }
+        })
+      ).rejects.toThrow()
     }
   })
   it('exposes an authenticated personal ledger and the declared action surface', async () => {
     expect(plugin.meta).toMatchObject({ name: PLUGIN, level: 'tenant', artifactNamespace: PROVIDER })
     const manifests = provider.getViewManifests(context, SLOT)
     expect(manifests).toHaveLength(1)
+    // The host filters raw declarations. A declaration alone cannot authorize a command.
+    await expect(
+      provider.executeViewAction(context, VIEW, 'quote', {
+        parameters: { pageKey: 'overview' },
+        input: {}
+      })
+    ).rejects.toThrow('FINANCE_ACTION_DENIED')
     expect(manifests[0]).toMatchObject({
       key: VIEW,
       source: { provider: PROVIDER },
@@ -201,6 +269,9 @@ describe('Xpert Finance contribution', () => {
       view: { type: 'remote_component', component: { isolation: 'iframe', entry: ENTRY } }
     })
     expect(manifests[0].actions?.map((a) => a.key)).toEqual([
+      'bindCloseProject',
+      'startMonthClose',
+      'inspectBook',
       'listSubscriptions',
       'prepareSubscription',
       'quote',
@@ -209,7 +280,6 @@ describe('Xpert Finance contribution', () => {
     ])
     expect(manifests[0].clientCommands?.map((c) => c.key)).toEqual([
       'event-subscription.open',
-      'assistant.context.set',
       'assistant.composer.append_references'
     ])
     expect(provider.getViewManifests({ ...context, hostType: 'project' }, SLOT)).toEqual([])
@@ -229,12 +299,8 @@ describe('Xpert Finance contribution', () => {
     await expect(provider.getViewData(context, 'unrelated')).rejects.toThrow()
     await expect(provider.executeViewAction(context, VIEW, 'delete', {})).rejects.toThrow()
     expect(store.act).not.toHaveBeenCalled()
-    await provider.executeViewAction(context, VIEW, 'runCommand', { input: { foo: true } })
-    expect(store.act).toHaveBeenCalledWith(
-      { tenantId: context.tenantId, organizationId: context.organizationId, userId: context.userId },
-      'runCommand',
-      { foo: true }
-    )
+    await expect(provider.executeViewAction(context, VIEW, 'runCommand', { input: { foo: true } })).rejects.toThrow()
+    expect(store.act).not.toHaveBeenCalled()
     await expect(
       provider.getRemoteComponentEntry(context, VIEW, {
         isolation: 'iframe',

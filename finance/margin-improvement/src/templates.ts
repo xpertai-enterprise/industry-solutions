@@ -83,6 +83,7 @@ export const templates: XpertTemplateContribution[] = ROLES.map((r, index) => {
       avatar,
       version: "1",
       options: {
+        suggestedAppRoles: [{ pluginName: NAME, appName: "margin-improvement", roleKey: r.key }],
         templateKey: templateKey(r.key),
         workspaceScope: { mode: "project-required", projectType: PROJECT_TYPE },
         workbench: {

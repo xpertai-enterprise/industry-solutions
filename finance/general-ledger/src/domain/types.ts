@@ -85,6 +85,9 @@ export type Voucher = Draft & {
 }
 export type Source = Draft & { id: string; kind: Kind; corrects?: string }
 export type Period = {
+  /** Internal work and immutable handoffs. Removed before projecting a Book. */
+  monthClose?: import('./month-close.js').MonthClose
+  monthCloseStatus?: import('./month-close.js').MonthCloseStatus
   id: string
   status: 'open' | 'closed' | 'future'
   vouchers: Voucher[]
@@ -98,6 +101,11 @@ export type Period = {
   decisions?: Decision[]
 }
 export type Book = {
+  monthCloseProjectId?: string
+  pendingPayroll?: string[]
+  payroll?: import('./payroll.js').PayrollState
+  controls?: import('./controls.js').ControlState
+  migration?: import('./migration.js').MigrationState
   team?: import('./access.js').Team
   banking?: import('./banking.js').BankingState
   documents?: import('./documents.js').DocumentsState
@@ -119,6 +127,9 @@ export type Book = {
   sample: boolean
 }
 export type Command =
+  | import('./payroll.js').PayrollCommand
+  | import('./controls.js').ControlCommand
+  | import('./migration.js').MigrationCommand
   | import('./access.js').AccessCommand
   | import('./banking.js').BankingCommand
   | import('./documents.js').DocumentsCommand
@@ -130,6 +141,7 @@ export type Command =
   | { type: 'save'; draft: Draft; id?: string; revision?: number; submit?: boolean }
   | { type: 'submit' | 'approve' | 'post' | 'reject'; ids: string[]; reason?: string }
   | { type: 'discard'; id: string }
+  | { type: 'withdrawReturnedClosing'; id: string; revision: number }
   | { type: 'correct'; id: string; reason: string }
   | { type: 'closing' | 'close' | 'publish' }
   | { type: 'opening'; entries: Entry[]; activate: boolean }

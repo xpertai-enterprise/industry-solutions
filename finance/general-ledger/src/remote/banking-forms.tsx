@@ -1,3 +1,4 @@
+import { useQuote } from './banking-fx'
 import { useMemo, useState } from 'react'
 import { Button, Input, Textarea } from '@xpert-ai/shadcn-ui'
 import { ActionDialog } from './vouchers.ui'
@@ -5,6 +6,7 @@ import { Choose, tr } from './shared'
 import { decimal, balances, money } from '../domain/ledger.js'
 import { monthEnd } from '../domain/book.js'
 import {
+  bankCurrencies,
   bankFields,
   bankingSchema,
   importPreview,
@@ -47,7 +49,10 @@ export function OpenAccount({ p, ctx, send, close, busy }: Base & { close: () =>
   const initial = current ? current.difference : (options.find((r) => r.account.code === code)?.opening ?? 0)
   const allowed = (!current || current.first === p.period.id) && first === start
   const amount = allowed ? enteredAmount(opening) : 0
+  const [currency, setCurrency] = useState<(typeof bankCurrencies)[number]>('CNY')
+  const quote = useQuote(p, currency, amount)
   const enabled =
+    quote.base !== null &&
     !!name.trim() &&
     !!code &&
     !!start &&
@@ -73,7 +78,8 @@ export function OpenAccount({ p, ctx, send, close, busy }: Base & { close: () =>
           tail: type === 'bank' ? tail : '',
           code,
           start,
-          currency: 'CNY',
+          currency,
+          fx: quote.fx,
           opening: amount ?? 0
         })
       }
@@ -141,7 +147,19 @@ export function OpenAccount({ p, ctx, send, close, busy }: Base & { close: () =>
           </>
         )}
         <label className="fn-label">
-          {t('分配期初余额（CNY）', 'Opening balance (CNY)')}
+          {t('币种', 'Currency')}
+          <Choose
+            label={t('币种', 'Currency')}
+            choices={bankCurrencies.map((c) => [c, c])}
+            value={currency}
+            change={(v) => {
+              setCurrency(bankCurrencies.find((c) => c === v) ?? 'CNY')
+              setOpening('')
+            }}
+          />
+        </label>
+        <label className="fn-label">
+          {t('分配期初余额（' + currency + '）', 'Opening balance (' + currency + ')')}
           <Input
             inputMode="decimal"
             value={allowed ? opening : '0.00'}
@@ -151,11 +169,16 @@ export function OpenAccount({ p, ctx, send, close, busy }: Base & { close: () =>
         </label>
         <div className="fn-label">
           {t('科目待分配', 'Unallocated')}
-          <Button variant="outline" disabled={!allowed} onClick={() => setOpening(decimal(initial))}>
+          <Button
+            variant="outline"
+            disabled={!allowed || currency !== 'CNY'}
+            onClick={() => setOpening(decimal(initial))}
+          >
             {t('填入 ', 'Use ')}
             {money(initial)}
           </Button>
         </div>
+        {quote.fields}
       </div>
       <p className="bn-hint">
         {t(
@@ -202,8 +225,8 @@ export function ImportDialog({ p, ctx, account, send, close, busy }: AccountView
     ? ''
     : !file
       ? t(
-          '请使用 UTF-8 CSV 或带表头的制表符数据，最多 500 行、512 KB。',
-          'Use UTF-8 CSV or tab-separated data with a header. Limit 500 rows and 512 KB.'
+          '请使用 UTF-8 / GB18030 CSV 或带表头的制表符数据，最多 500 行、512 KB。',
+          'Use UTF-8 / GB18030 CSV or tab-separated data with a header. Limit 500 rows and 512 KB.'
         )
       : mapped?.error ||
         preview?.error ||
@@ -212,7 +235,7 @@ export function ImportDialog({ p, ctx, account, send, close, busy }: AccountView
           : '')
   const rows = preview?.rows ?? []
   const duplicates = rows.filter((r) => r.duplicateOf).length
-  const pending = rows.filter((r) => !r.duplicateOf && r.currency !== 'CNY').length
+  const pending = rows.filter((r) => !r.duplicateOf && r.currency !== account.currency).length
   return (
     <ActionDialog
       title={t('导入外部流水', 'Import statement')}
@@ -257,15 +280,40 @@ export function ImportDialog({ p, ctx, account, send, close, busy }: AccountView
               return
             }
             try {
-              const content = new TextDecoder('utf-8', { fatal: true }).decode(await f.arrayBuffer())
+              const blob = await f.arrayBuffer()
+              let content: string
+              try {
+                content = new TextDecoder('utf-8', { fatal: true }).decode(blob)
+              } catch {
+                content = new TextDecoder('gb18030', { fatal: true }).decode(blob)
+              }
               update(content, f.name)
             } catch {
               update('', '')
-              p.notify(t('请使用 UTF-8 编码', 'Use UTF-8 encoding'))
+              p.notify(t('请使用 UTF-8 / GB18030 编码', 'Use UTF-8 / GB18030 encoding'))
             }
           }}
         />
-        <Button variant="outline" onClick={() => update(exampleStatement(p.period.id, p.locale), 'demo.csv')}>
+        <Button
+          variant="outline"
+          onClick={() =>
+            update(
+              account.currency === 'CNY'
+                ? exampleStatement(p.period.id, p.locale)
+                : 'Date,Transaction,Amount,Currency,Rate,Rate source,Category\n' +
+                    p.period.id +
+                    '-' +
+                    (account.start.startsWith(p.period.id) ? account.start.slice(8) : '01') +
+                    ',FX-' +
+                    p.period.id +
+                    ',100.00,' +
+                    account.currency +
+                    ',7.2,demo,' +
+                    t('销售', 'Sales'),
+              'demo.csv'
+            )
+          }
+        >
           {t('填入示例', 'Fill example')}
         </Button>
       </div>
@@ -278,8 +326,8 @@ export function ImportDialog({ p, ctx, account, send, close, busy }: AccountView
       />
       <p className="bn-hint">
         {t(
-          '请去除来源文件说明行，核对列名。收入为正，支出为负。缺币种列按人民币。退款、手续费和冲正需保留交易类型。',
-          'Remove file preambles and verify columns. Receipts are positive and payments negative. Missing currency defaults to CNY. Retain types for fees, refunds and reversals.'
+          '请去除来源文件说明行，核对列名。收入为正，支出为负。缺币种列按人民币。外币需填币种、汇率和汇率来源，每单位折人民币。退款、手续费和冲正需保留交易类型。',
+          'Remove file preambles and verify columns. Receipts are positive and payments negative. Missing currency defaults to CNY. FX requires Currency, Rate (CNY per unit) and Rate source. Retain types for fees, refunds and reversals.'
         )}
       </p>
       {file && (
@@ -321,7 +369,7 @@ export function ImportDialog({ p, ctx, account, send, close, busy }: AccountView
           <>
             <p className="text-sm font-medium">
               {t('预览', 'Preview')} {rows.length} · {t('重复', 'Duplicates')} {duplicates} ·{' '}
-              {t('外币待处理', 'Pending FX')} {pending}
+              {t('币种不符', 'Wrong currency')} {pending}
             </p>
             <div className="bn-scroll max-h-44">
               <table>
@@ -345,12 +393,12 @@ export function ImportDialog({ p, ctx, account, send, close, busy }: AccountView
                       <td>{r.date}</td>
                       <td>{r.transaction}</td>
                       <td>
-                        {r.currency} {decimal(r.amount)}
+                        {r.currency} {decimal(r.amount)} {r.fx && ' × ' + r.fx.rate + ' · ' + r.fx.source}
                       </td>
                       <td>
                         {r.duplicateOf
                           ? t('重复 ', 'Duplicate ') + r.duplicateOf
-                          : r.currency !== 'CNY'
+                          : r.currency !== account.currency
                             ? t('待处理', 'Pending')
                             : t('可导入', 'Ready')}
                       </td>

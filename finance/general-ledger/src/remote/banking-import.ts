@@ -17,6 +17,8 @@ export const bankHeaders: Record<BankField, [string, string]> = {
   outflow: ['支出', 'Outflow'],
   direction: ['收支方向', 'Direction'],
   currency: ['币种', 'Currency'],
+  rate: ['汇率', 'Rate'],
+  rateSource: ['汇率来源', 'Rate source'],
   kind: ['交易类型', 'Type'],
   category: ['收支类别', 'Category'],
   summary: ['摘要', 'Summary']
@@ -70,8 +72,10 @@ const aliases: Record<BankField, string[]> = {
   outflow: ['支出金额', '支出金额(元)', '借方金额(银行)', '支出(元)', '支取'],
   direction: ['收支', '收/支', '收支类型', '资金方向', '借贷标志'],
   currency: ['币别', 'currencycode'],
+  rate: ['折算汇率', '兑换汇率', 'fxrate'],
+  rateSource: ['汇率依据', '汇率凭据', 'fxsource'],
   kind: ['类型', '交易种类', '业务类型', '交易分类'],
-  category: ['分类', '用途', '费用类型'],
+  category: ['分类', '类别', '用途', '费用类型'],
   summary: ['商品', '交易备注', '商品说明', '商品名称', '备注', '交易摘要', '附言', '交易对方', 'description', 'memo']
 }
 const clean = (s: string) => s.trim().normalize('NFKC').replace(/\s+/g, '').toLowerCase()
@@ -114,7 +118,8 @@ export const bankFileLimit = 512 * 1024
 export function parseFile(input: string) {
   const text = input.replace(/^\uFEFF/, '')
   if (!text.trim() || text.length > bankFileLimit || text.includes('\0')) return null
-  const sep = text.split(/\r?\n/, 1)[0].includes('\t') ? '\t' : ','
+  const head = text.split(/\r?\n/, 1)[0]
+  const sep = head.includes('\t') ? '\t' : head.includes(';') && !head.includes(',') ? ';' : ','
   const rows: { row: number; cells: string[] }[] = []
   let field = '',
     cells: string[] = [],
@@ -245,6 +250,7 @@ export function mappedRows(
           ? 'fee'
           : 'normal'
     const parsed = bankLineSchema.safeParse({
+      ...(read('rate') || read('rateSource') ? { fx: { rate: read('rate'), source: read('rateSource') } } : {}),
       row,
       date,
       transaction: read('transaction'),

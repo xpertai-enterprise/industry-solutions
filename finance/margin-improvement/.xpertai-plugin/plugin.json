@@ -36,6 +36,124 @@
           {
             "type": "app",
             "name": "margin-improvement",
+            "appRoles": [
+              {
+                "key": "coordinator",
+                "title": {
+                  "en_US": "coordinator",
+                  "zh_Hans": "经营改善协调 Assistant"
+                },
+                "requiredFeatures": [
+                  "margin_improvement.coordinator"
+                ],
+                "access": {
+                  "views": [],
+                  "tools": [
+                    {
+                      "provider": "margin_improvement_coordinator",
+                      "toolName": "margin_start_pipeline",
+                      "operations": [
+                        "start"
+                      ],
+                      "projection": "margin_improvement.coordinator.start.v1"
+                    }
+                  ]
+                }
+              },
+              {
+                "key": "finance",
+                "title": {
+                  "en_US": "finance",
+                  "zh_Hans": "财务分析 Assistant"
+                },
+                "requiredFeatures": [
+                  "margin_improvement.finance"
+                ],
+                "access": {
+                  "views": [],
+                  "tools": [
+                    {
+                      "provider": "margin_improvement_finance",
+                      "toolName": "margin_finance_read",
+                      "operations": [
+                        "read"
+                      ],
+                      "projection": "margin_improvement.finance.read.v1"
+                    },
+                    {
+                      "provider": "margin_improvement_finance",
+                      "toolName": "margin_finance_finalize",
+                      "operations": [
+                        "finalize"
+                      ],
+                      "projection": "margin_improvement.finance.finalize.v1"
+                    }
+                  ]
+                }
+              },
+              {
+                "key": "procurement",
+                "title": {
+                  "en_US": "procurement",
+                  "zh_Hans": "采购核实 Assistant"
+                },
+                "requiredFeatures": [
+                  "margin_improvement.procurement"
+                ],
+                "access": {
+                  "views": [],
+                  "tools": [
+                    {
+                      "provider": "margin_improvement_procurement",
+                      "toolName": "margin_procurement_read",
+                      "operations": [
+                        "read"
+                      ],
+                      "projection": "margin_improvement.procurement.read.v1"
+                    },
+                    {
+                      "provider": "margin_improvement_procurement",
+                      "toolName": "margin_procurement_finalize",
+                      "operations": [
+                        "finalize"
+                      ],
+                      "projection": "margin_improvement.procurement.finalize.v1"
+                    }
+                  ]
+                }
+              },
+              {
+                "key": "execution",
+                "title": {
+                  "en_US": "execution",
+                  "zh_Hans": "受控执行 Assistant"
+                },
+                "requiredFeatures": [
+                  "margin_improvement.execution"
+                ],
+                "access": {
+                  "views": [],
+                  "tools": [
+                    {
+                      "provider": "margin_improvement_execution",
+                      "toolName": "margin_execution_read",
+                      "operations": [
+                        "read"
+                      ],
+                      "projection": "margin_improvement.execution.read.v1"
+                    },
+                    {
+                      "provider": "margin_improvement_execution",
+                      "toolName": "margin_execution_finalize",
+                      "operations": [
+                        "finalize"
+                      ],
+                      "projection": "margin_improvement.execution.finalize.v1"
+                    }
+                  ]
+                }
+              }
+            ],
             "displayName": {
               "en_US": "Margin Improvement",
               "zh_Hans": "经营偏差闭环"
@@ -500,6 +618,124 @@
           {
             "type": "app",
             "name": "margin-improvement",
+            "appRoles": [
+              {
+                "key": "coordinator",
+                "title": {
+                  "en_US": "coordinator",
+                  "zh_Hans": "经营改善协调 Assistant"
+                },
+                "requiredFeatures": [
+                  "margin_improvement.coordinator"
+                ],
+                "access": {
+                  "views": [],
+                  "tools": [
+                    {
+                      "provider": "margin_improvement_coordinator",
+                      "toolName": "margin_start_pipeline",
+                      "operations": [
+                        "start"
+                      ],
+                      "projection": "margin_improvement.coordinator.start.v1"
+                    }
+                  ]
+                }
+              },
+              {
+                "key": "finance",
+                "title": {
+                  "en_US": "finance",
+                  "zh_Hans": "财务分析 Assistant"
+                },
+                "requiredFeatures": [
+                  "margin_improvement.finance"
+                ],
+                "access": {
+                  "views": [],
+                  "tools": [
+                    {
+                      "provider": "margin_improvement_finance",
+                      "toolName": "margin_finance_read",
+                      "operations": [
+                        "read"
+                      ],
+                      "projection": "margin_improvement.finance.read.v1"
+                    },
+                    {
+                      "provider": "margin_improvement_finance",
+                      "toolName": "margin_finance_finalize",
+                      "operations": [
+                        "finalize"
+                      ],
+                      "projection": "margin_improvement.finance.finalize.v1"
+                    }
+                  ]
+                }
+              },
+              {
+                "key": "procurement",
+                "title": {
+                  "en_US": "procurement",
+                  "zh_Hans": "采购核实 Assistant"
+                },
+                "requiredFeatures": [
+                  "margin_improvement.procurement"
+                ],
+                "access": {
+                  "views": [],
+                  "tools": [
+                    {
+                      "provider": "margin_improvement_procurement",
+                      "toolName": "margin_procurement_read",
+                      "operations": [
+                        "read"
+                      ],
+                      "projection": "margin_improvement.procurement.read.v1"
+                    },
+                    {
+                      "provider": "margin_improvement_procurement",
+                      "toolName": "margin_procurement_finalize",
+                      "operations": [
+                        "finalize"
+                      ],
+                      "projection": "margin_improvement.procurement.finalize.v1"
+                    }
+                  ]
+                }
+              },
+              {
+                "key": "execution",
+                "title": {
+                  "en_US": "execution",
+                  "zh_Hans": "受控执行 Assistant"
+                },
+                "requiredFeatures": [
+                  "margin_improvement.execution"
+                ],
+                "access": {
+                  "views": [],
+                  "tools": [
+                    {
+                      "provider": "margin_improvement_execution",
+                      "toolName": "margin_execution_read",
+                      "operations": [
+                        "read"
+                      ],
+                      "projection": "margin_improvement.execution.read.v1"
+                    },
+                    {
+                      "provider": "margin_improvement_execution",
+                      "toolName": "margin_execution_finalize",
+                      "operations": [
+                        "finalize"
+                      ],
+                      "projection": "margin_improvement.execution.finalize.v1"
+                    }
+                  ]
+                }
+              }
+            ],
             "displayName": {
               "en_US": "Margin Improvement",
               "zh_Hans": "经营偏差闭环"

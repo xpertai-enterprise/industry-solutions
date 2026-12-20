@@ -13,6 +13,7 @@ import {
   AnalyticsRuntimeCapability,
   ProjectAccessRuntimeCapability,
   ProjectPipelineCommandsRuntimeCapability,
+  ProjectPipelineCatalogRuntimeCapability,
   ProjectPipelineEvidenceRuntimeCapability,
   ProjectPipelinesRuntimeCapability,
   XPERT_RUNTIME_CAPABILITIES_TOKEN,
@@ -48,7 +49,7 @@ import {
   type Step,
 } from "./definition.js";
 import { defaultMarginApprovals } from "./approval.js";
-import { configuration } from "./configuration.js";
+import { configuration, selectedAppointments } from "./configuration.js";
 function canonical(value: unknown): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
   if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
@@ -127,38 +128,41 @@ export class MarginService {
           "organization_application_coordinator_required",
         );
 
-      // This is a direct Project type: the platform owns its lifecycle.
-      // Installation configuration explicitly binds published roles; do not infer
-      // roles from names, member order, or silently restore removed members.
-      if (!bindings.assistants)
-        throw new ConflictException("configure_published_role_assistants");
+      // A role recorded during setup never substitutes for an explicit Project selection.
+      const catalog = this.runtime.require(ProjectPipelineCatalogRuntimeCapability);
+      const ref = configuration().binding.templateRef;
+      const selected = (await catalog.bindings(c, { protocol: 3, limit: 100 })).items.find(
+        (item) => item.configuration.binding.templateRef === ref,
+      );
+      if (!selected) throw new ConflictException("project_appointments_required");
+      const slots = selectedAppointments(selected.configuration.binding);
       const assistants: Record<string, string> = {};
       for (const role of ROLES.filter((r) => r.key !== "coordinator")) {
-        const id = bindings.assistants[role.key];
+        const id = slots[role.key]?.xpertId;
         if (!id || !installation.assistantIds?.includes(id))
-          throw new ConflictException(
-            "published_role_project_membership_required",
-          );
-        await this.runtime
-          .require(ProjectAccessRuntimeCapability)
-          .assertAssistant({
-            ...c,
-            assistantId: id,
-          });
+          throw new ConflictException("published_role_project_membership_required");
+        await projects.assertAssistant({ ...c, assistantId: id });
         assistants[role.key] = id;
       }
+      const id = randomUUID();
+      const { bindingId } = await this.runtime.require(ProjectPipelineCommandsRuntimeCapability).configure(c, {
+        requestId: id,
+        configuration: configuration(slots, bindings.approvalRules),
+      });
+      const pinned = { ...bindings, assistants };
       await repo
         .createQueryBuilder()
         .insert()
         .values({
           ...owner(c),
-          id: randomUUID(),
+          id,
+          bindingId,
           createdById: c.actor.userId,
           coordinatorId: tool.xpertId,
           title,
           revision: 1,
-          sourceDigest: digest(bindings),
-          bindingsJson: JSON.stringify(bindings),
+          sourceDigest: digest(pinned),
+          bindingsJson: JSON.stringify(pinned),
           assistants,
         })
         .orIgnore()
@@ -176,21 +180,8 @@ export class MarginService {
     const commands = this.runtime.require(
       ProjectPipelineCommandsRuntimeCapability,
     );
-    const bindingId =
-      e.bindingId ??
-      (
-        await commands.configure(c, {
-          requestId: e.id,
-          configuration: configuration(
-            e.assistants,
-            caseConfig(e).approvalRules,
-          ),
-        })
-      ).bindingId;
-    await repo.update(
-      { ...owner(c), id: e.id, bindingId: IsNull() },
-      { bindingId },
-    );
+    const bindingId = e.bindingId;
+    if (!bindingId) throw new ConflictException("project_appointments_required");
     const started = await commands.start(c, {
       bindingId,
       context: e.id,

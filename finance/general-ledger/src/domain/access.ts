@@ -1,15 +1,33 @@
 import { z } from 'zod'
 import type { Book, Locale, Statement } from './types.js'
 
-export const roles = ['prepare', 'cashier', 'review', 'post', 'viewer'] as const
+export const roles = ['prepare', 'cashier', 'review', 'post', 'sign', 'viewer'] as const
 export type MemberRole = (typeof roles)[number]
-export type Membership = { code: string; role: MemberRole; expires: string }
-export type Team = { members: Membership[]; as?: MemberRole; reports?: { month: string; statement: Statement }[] }
+const rightsSchema = z
+  .object({
+    originals: z.boolean(),
+    export: z.boolean(),
+    payroll: z.enum(['none', 'all', 'employee']),
+    employee: z
+      .string()
+      .max(60)
+      .regex(/^[A-Z0-9-]*$/)
+  })
+  .strict()
+export type Rights = z.infer<typeof rightsSchema>
+export type Membership = { code: string; role: MemberRole; expires: string; rights?: Rights }
+export type Team = {
+  members: Membership[]
+  rights?: Rights
+  as?: MemberRole
+  reports?: { month: string; statement: Statement }[]
+}
 export const accessSchema = z
   .object({
     type: z.literal('access'),
     code: z.string().regex(/^[a-f0-9]{32}$/),
     role: z.enum([...roles, 'revoke']),
+    rights: rightsSchema.optional(),
     expires: z.string().max(10)
   })
   .strict()
@@ -33,7 +51,16 @@ export function grantAccess(book: Book, cmd: AccessCommand, locale: Locale) {
       others.length >= 50
     )
       return t('请核对日期和成员上限', 'Check expiry and member limit.')
-    others.push({ code, role, expires })
+    const rights = parsed.data.rights
+    if (
+      rights &&
+      ((role === 'viewer' && (rights.originals || rights.export || rights.payroll !== 'none')) ||
+        (rights.payroll === 'employee'
+          ? !rights.employee || !book.payroll?.employees.some((e) => e.code === rights.employee)
+          : !!rights.employee))
+    )
+      return t('请核对授权范围及工号', 'Check employee and access scope.')
+    others.push({ code, role, expires, ...(rights ? { rights } : {}) })
   }
   book.team.members = others
   return

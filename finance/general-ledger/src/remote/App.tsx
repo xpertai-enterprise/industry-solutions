@@ -1,7 +1,12 @@
+import { JobSummary } from './job-summary'
+import { roleGuidance, roleHome } from './role-home'
 import { Banking } from './banking'
 import { Documents } from './documents'
 import { Subledger } from './subledger'
 import { Settlement } from './settlement'
+import { Payroll } from './payroll'
+import { Controls } from './controls'
+import { Migration } from './migration'
 import { Analysis } from './analysis'
 import { Handover, CollaborationCode, Viewer } from './handover'
 import { Fx } from './fx'
@@ -56,7 +61,7 @@ import type { Book, Locale, Command } from '../domain/types'
 
 import { PracticeSession } from '../simulation/session'
 import { checkPeriod, waiting } from '../domain/ledger'
-import { tr, pageTitle, Choose, Confirm, name, Face, PendingChanges } from './shared'
+import { tr, pageTitle, Choose, Confirm, name, title, team, Face, PendingChanges } from './shared'
 import { Accounts, Books, NewBook, Opening } from './books'
 import { Activity, Team } from './team'
 import { Cashbook } from './cashbook'
@@ -71,6 +76,9 @@ const icons: Record<Page, IconSvgElement> = {
   documents: FileAttachmentIcon,
   subledger: PackageIcon,
   settlement: Exchange01Icon,
+  payroll: UserGroupIcon,
+  migration: FolderShared01Icon,
+  controls: ChartColumnIcon,
   analysis: ChartColumnIcon,
   handover: FolderShared01Icon,
   fx: Coins01Icon,
@@ -87,23 +95,28 @@ const icons: Record<Page, IconSvgElement> = {
   audit: HistoryIcon
 }
 type Route = { id: string; month: string; page: Page; focus?: string }
-function initialRoute(book?: Book): Route {
+function initialRoute(book: Book | undefined, home: Page): Route {
   if (!book) return { id: '', month: '', page: 'overview' }
   const period = book.periods.find((p) => p.status === 'open') ?? book.periods.at(-1)!
   return {
     id: book.id,
     month: book.active ? period.id : book.periods[0].id,
-    page: book.active ? 'overview' : 'opening'
+    page: book.active ? home : 'opening'
   }
 }
 export function App({ locale, platform }: { locale: Locale; platform?: PlatformClient }) {
   const t = tr(locale)
+  const activeRole = platform ? platform.assistantRole : 'director'
+  if(!activeRole||!team.includes(activeRole))return <div role="alert">{t('当前助手未任职','No active appointment')}</div>
+  const assistant=activeRole
+  const home = roleHome(assistant)
   const [session, restart] = useState(() => (platform ? undefined : new PracticeSession(locale)))
   const [books, store] = useState<Book[]>(() => (platform ? platform.books : [session!.initial]))
   const [route, navigate] = useState<Route>(() => {
     const focus = platform?.focus
     const selected = focus && books.find((book) => book.id === focus.bookId)
-    const initial = initialRoute(selected || books[0])
+    const initial = initialRoute(selected || books[0], home)
+    if(platform)initial.page=home
     if (focus && selected?.active && selected.periods.some((p) => p.id === focus.month && p.status !== 'future'))
       return { ...initial, month: focus.month }
     return initial
@@ -140,7 +153,8 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
   useLayoutEffect(() => {
     pane.current?.scrollTo(0, 0)
   }, [route])
-  function jump(next: Route, keep = false) {
+  const fetching=useRef(false)
+  async function jump(next: Route, keep = false) {
     open(undefined)
     if (pending.current) {
       hold(() => () => {
@@ -150,6 +164,15 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
         jump(next, keep)
       })
       return
+    }
+    if(platform&&platform.pageKey!==next.page){
+      if(fetching.current)return
+      fetching.current=true
+      try {
+        const loaded=await platform.loadPage(next.page)
+        if(!loaded?.some(b=>b.id===next.id))return notify(t('当前岗位无法读取此页，请核对授权或刷新。','Page unavailable. Verify your access or refresh.'))
+        update(loaded)
+      }finally{fetching.current=false}
     }
     show(undefined)
     navigate(next)
@@ -183,7 +206,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
         )?.book
     if (!b) return
     update([b, ...books.filter((existing) => existing.id !== b.id)])
-    jump(initialRoute(b))
+    jump(initialRoute(b, home))
   }
   const newBook = dialog === 'add' && (
     <NewBook
@@ -192,6 +215,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
       close={() => open(undefined)}
     />
   )
+  if (!books.length && platform && assistant!=='director')return <div className="p-6">{t('暂无可用账簿，请由财务负责人建账或授权。','Ask the director to create or share a book.')}<CollaborationCode locale={locale} code={platform.collaborationCode??''} /></div>
   if (!books.length)
     return (
       <>
@@ -223,11 +247,11 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
       notify(t('请先完成上月结账', 'Close the previous period first'))
       return
     }
-    jump({ id, month: next, page: page === 'opening' || page === 'close' ? 'overview' : page })
+    jump({ id, month: next, page: page === 'opening' || page === 'close' ? home : page })
   }
   function selectBook(next: string) {
     const b = books.find((b) => b.id === next)!
-    jump(initialRoute(b))
+    jump(initialRoute(b, home))
   }
   function reset() {
     if (platform) return
@@ -235,7 +259,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
     const fresh = new PracticeSession(locale)
     restart(fresh)
     update([fresh.initial])
-    jump(initialRoute(fresh.initial))
+    jump(initialRoute(fresh.initial, home))
     notify(t('已恢复默认示例账簿', 'Example book restored'))
   }
   async function run(command: Command) {
@@ -276,6 +300,8 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
     notify,
     go,
     collaborationCode: platform?.collaborationCode,
+    canExport: !platform,
+    authorizeExport: async () => !platform,
     quote: platform?.quote
   }
   if (book.team?.as === 'viewer')
@@ -295,10 +321,10 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
     [t('工作区', 'Workspace'), ['overview', 'team']],
     [
       t('日常核算', 'Transactions'),
-      ['cashbook', 'banking', 'journal', 'documents', 'review', 'settlement', 'subledger']
+      ['cashbook', 'banking', 'journal', 'documents', 'review', 'settlement', 'subledger', 'payroll']
     ],
     [t('账簿与报表', 'Books & reports'), ['ledger', 'balance', 'fx', 'close', 'reports', 'analysis']],
-    [t('账簿设置', 'Configuration'), ['setup', 'opening', 'accounts', 'handover', 'audit']]
+    [t('账簿设置', 'Configuration'), ['setup', 'opening', 'accounts', 'controls', 'migration', 'handover', 'audit']]
   ]
   const inBook = page !== 'setup' && page !== 'team' && page !== 'audit'
   function sidebar() {
@@ -311,11 +337,15 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
           </span>
         </div>
         <nav className="fn-nav" aria-label={t('财务导航', 'Finance navigation')}>
-          {groups.map(([label, keys]) => (
+          {groups.map(([label, keys]) => (!platform||keys.some(key=>platform.pageKeys?.includes(key)))&&(
             <div key={label}>
               <h2>{label}</h2>
               {keys.map((key) => {
-                if (key === 'documents' && book.team?.as) return null
+                if (platform&&!platform.pageKeys?.includes(key)) return null
+                if (key === 'documents' && book.team?.as && !book.team.rights?.originals) return null
+                if (key === 'payroll' && book.team?.as && (!book.team.rights || book.team.rights.payroll === 'none'))
+                  return null
+                if (key === 'migration' && book.team?.as) return null
                 const glyph = icons[key],
                   n = pageTitle(key, locale)
                 return (
@@ -338,7 +368,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
           ))}
         </nav>
         <div className="fn-end">
-          {platform && book && !book.team && (
+          {platform && assistant === 'director' && book && !book.team && (
             <Subscriptions key={book.id} book={book} platform={platform} locale={locale} />
           )}
           {!platform && (
@@ -353,10 +383,10 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
             </Button>
           )}
           <div className="fn-owner">
-            <Face role="director" size={32} />
+            <Face role={assistant} size={32} />
             <span>
-              {name('director', locale)}
-              <small>{t('财务负责人', 'Finance lead')}</small>
+              {name(assistant, locale)}
+              <small>{title(assistant, locale)}</small>
             </span>
           </div>
         </div>
@@ -364,6 +394,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
     )
   }
   function render() {
+    if(platform && ['overview','close','reports','analysis'].includes(page))return <JobSummary {...props} client={platform} refresh={async()=>{const next=await platform.loadPage(page);if(next)update(next)}}/>
     switch (page) {
       case 'overview':
         return <Overview {...props} />
@@ -385,6 +416,12 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
         return <Subledger {...props} />
       case 'settlement':
         return <Settlement {...props} />
+      case 'payroll':
+        return <Payroll {...props} />
+      case 'migration':
+        return <Migration {...props} />
+      case 'controls':
+        return <Controls {...props} />
       case 'analysis':
         return <Analysis {...props} />
       case 'handover':
@@ -538,7 +575,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
                   </span>
                 )}
               </div>
-              {page === 'overview' && (
+              {!platform && page === 'overview' && (
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" onClick={create}>
                     <Icon icon={Add01Icon} />
@@ -558,13 +595,22 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
                   )}
                 </div>
               )}
-              {page === 'reports' && period.status === 'closed' && nextPeriod && (
+              {!platform && page === 'reports' && period.status === 'closed' && nextPeriod && (
                 <Button variant="outline" onClick={() => jump({ id, month: nextPeriod?.id ?? month, page: 'journal' })}>
                   {month === '2026-10' ? t('继续十一月', 'Continue in November') : t('进入下期', 'Next period')}
                   <Icon icon={ArrowRightIcon} />
                 </Button>
               )}
             </div>
+            {platform?.assistantRole && page === home && !focus && (
+              <div className="mb-3 flex min-w-0 items-start gap-2 text-sm text-muted-foreground" role="note">
+                <Face role={assistant} size={24} />
+                <p className="min-w-0 leading-6">
+                  <strong className="mr-2 font-medium text-foreground">{name(assistant, locale)}</strong>
+                  {roleGuidance[assistant][locale]}
+                </p>
+              </div>
+            )}
             <PendingChanges.Provider value={pending}>
               <div
                 key={[generation, id, month, page, focus].join('/')}

@@ -4,6 +4,7 @@ import { bankingDraftSources } from './banking.js'
 import { registeredMovements } from './documents-origins.js'
 import { side, validate } from './ledger.js'
 import { MAX_LINE_FEN } from './amount.js'
+import { nativePart, toBase } from './banking-fx.js'
 const fen = z.number().int().min(0).max(MAX_LINE_FEN)
 const text = (n: number) =>
   z
@@ -106,6 +107,16 @@ export function planVouchers(
     units.push({ source: row.id, draft, amount, fee: row.fee })
   }
   if (accounts.size !== 1) return fail('请选择同一账户的流水。', 'Use one bank account per batch.')
+  if (op.mode === 'split' && units.length) {
+    const source = sources.get(units[0].source)!
+    const parts = units.map((u) => nativePart(u.amount, source.amount, source.original))
+    if (
+      source.currency !== 'CNY' &&
+      (parts.reduce((a, b) => a + b, 0) !== source.original ||
+        parts.some((part, i) => toBase(part, source.currency, source.fx) !== units[i].amount))
+    )
+      return fail('拆分金额无法逐行核回原币，请调整人民币分配', 'Split amounts must reconcile in both currencies')
+  }
   if (
     op.mode === 'split'
       ? totals.size !== 1 || units.length < 2

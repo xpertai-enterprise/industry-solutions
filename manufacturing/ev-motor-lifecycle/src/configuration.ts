@@ -26,7 +26,7 @@ export const outcomes = (key: StepKey) =>
 const business = flow.filter((s) => s.kind === 'assistant')
 const gates = flow.filter((s) => s.kind === 'human')
 const source = { from: 'subject' as const }
-export function configuration(assigned: Record<string, string> = {}, version = processVersion) {
+export function configuration(assigned: Record<string, {xpertId:string; appointmentId:string}> = {}, version = processVersion) {
   const routed = version === processVersion
   const steps = routed ? flow : legacyFlow
   const lanes = [
@@ -211,7 +211,9 @@ export function configuration(assigned: Record<string, string> = {}, version = p
             {
               kind: l.kind,
               roleKey: l.key,
-              selectionKey: assigned[l.key] ?? l.key,
+              ...(l.kind === 'assistant'
+                ? { selectionKey: assigned[l.key]?.xpertId ?? null, appointmentId: assigned[l.key]?.appointmentId ?? null }
+                : { selectionKey: l.key }),
             },
           ]),
       ),
@@ -239,6 +241,13 @@ const op = (key: string, port: string, inputSchema: string): ProjectPipelineExte
 export class MotorContribution {
   readonly key = 'ev_motor'
   readonly configurations = [configuration({}, legacyVersion), configuration()]
+  readonly forms = this.configurations.map(({ binding }) => ({
+    templateRef: binding.templateRef,
+    description: { en_US: 'Choose appointed project members for this order.', zh_Hans: '为订单各环节选择已任职的项目成员。' },
+    assistantSlots: Object.entries(roles).filter(([key]) => key !== 'coordinator')
+      .map(([slot, title]) => ({ slot, label: { en_US: slot, zh_Hans: title } })),
+    parameters: [],
+  }))
   readonly descriptors: ProjectPipelineExtensionDescriptor[] = [
     { kind: 'schema', ref: schema },
     { kind: 'subject', ref: subject, outputSchemaRef: schema },

@@ -3,6 +3,7 @@ import { monthEnd } from '../domain/book.js'
 import {
   activeRows,
   assetCard,
+  billState,
   label,
   settlementLimit,
   payrollBasis,
@@ -21,7 +22,7 @@ export const actions: Record<Group, Action[]> = {
   invoice: ['expense', 'issue', 'supplement'],
   payroll: ['payroll'],
   asset: ['asset'],
-  stock: ['receipt', 'sale'],
+  stock: ['receipt', 'sale', 'count'],
   bill: ['bill']
 }
 export const actionOf = (e: SubledgerEvent): Action =>
@@ -36,6 +37,10 @@ export function labels(p: FinanceProps) {
     bill: t('资金票据', 'Bills receivable')
   }
   const action: Record<Action, string> = {
+    credit: t('补票红冲', 'Credit late invoice'),
+    change: t('变更估计', 'Revise estimate'),
+    count: t('库存盘点', 'Count stock'),
+    recover: t('追索回款', 'Recover funds'),
     expense: t('费用报销', 'Expense claim'),
     issue: t('销项开票', 'Invoiced sale'),
     supplement: t('关联补票', 'Attach invoice'),
@@ -81,22 +86,31 @@ export function nextActions(p: FinanceProps, r: SubledgerRecord): Action[] {
   switch (r.event.kind) {
     case 'invoice':
       return children.length ? settle : [...settle, 'red']
+    case 'supplement':
+      return children.reduce((n, x) => n + x.amount, 0) < r.amount ? ['credit'] : []
     case 'payroll':
       return children.length ? [] : ['pay']
     case 'asset': {
       const card = assetCard(rows, r)
       if (card.retired) return settle
-      const due =
-        r.period < p.period.id && card.months < r.event.months && !card.charges.some((x) => x.period === p.period.id)
-      return [...settle, 'transfer', due ? 'depreciate' : 'retire']
+      const due = card.charge(p.period.id) > 0
+      return [
+        ...settle,
+        'transfer',
+        ...(due
+          ? ['depreciate' as const]
+          : [...(card.change?.period === p.period.id ? [] : ['change' as const]), 'retire' as const])
+      ]
     }
-    case 'bill':
-      return children.length
-        ? []
-        : [
-            ...(r.event.due > p.period.id + '-01' ? ['discount' as const, 'endorse' as const] : []),
-            ...(r.event.due <= monthEnd(p.period.id) ? ['redeem' as const, 'recourse' as const] : [])
-          ]
+    case 'bill': {
+      const state = billState(rows, r)
+      if (state.claim > 0) return ['recover']
+      if (!state.held) return []
+      return [
+        ...(!children.length && r.event.due > p.period.id + '-01' ? ['discount' as const, 'endorse' as const] : []),
+        ...(r.event.due <= monthEnd(p.period.id) ? ['redeem' as const, 'recourse' as const] : [])
+      ]
+    }
     case 'receipt':
     case 'sale':
       return settle.length ? [...settle, 'return'] : []
@@ -117,7 +131,7 @@ export function fields(p: FinanceProps, kind: Action) {
   if (kind !== 'payroll' && kind !== 'pay')
     add(
       'ref',
-      ['expense', 'issue', 'supplement', 'red'].includes(kind)
+      ['expense', 'issue', 'supplement', 'red', 'credit'].includes(kind)
         ? t('发票号码', 'Invoice number')
         : kind === 'bill'
           ? t('票据号码', 'Bill number')
@@ -133,6 +147,22 @@ export function fields(p: FinanceProps, kind: Action) {
       if (kind === 'expense') dept()
       money('amount', t('价税合计', 'Gross total'))
       money('tax', t('票面税额', 'Tax'))
+      break
+    case 'credit':
+      money('amount', t('红字价税合计', 'Gross credit'))
+      money('tax', t('红字税额', 'Tax credit'))
+      break
+    case 'change':
+      add('months', t('剩余月数', 'Remaining months'), 'qty')
+      money('residual', t('修订净残值', 'New residual'))
+      add('reason', t('变更依据', 'Reason'))
+      break
+    case 'count':
+      add('sku', t('商品编码', 'SKU'))
+      add('warehouse', t('仓库', 'Warehouse'))
+      add('counted', t('实盘数量', 'Counted quantity'), 'qty')
+      dept()
+      add('reason', t('盘点依据', 'Count reference'))
       break
     case 'settle':
       money('amount', t('本次收付', 'Settlement amount'))
@@ -188,6 +218,7 @@ export function fields(p: FinanceProps, kind: Action) {
     case 'endorse':
       add('supplier', t('供应商', 'Vendor'))
       break
+    case 'recover':
     case 'redeem':
       money('amount', t('到账金额', 'Bank receipt'))
       break
@@ -211,7 +242,20 @@ export function formDefaults(p: FinanceProps, kind: Action, r?: SubledgerRecord)
   if (r) {
     if (kind === 'pay' && r.event.kind === 'payroll') data.amount = decimal(payrollBasis(r.event).net)
     if (kind === 'settle') data.amount = decimal(settlementLimit(p.book, p.period, rows, r))
-    if (kind === 'redeem') data.amount = decimal(r.amount)
+    if (kind === 'redeem' || kind === 'recover') {
+      const state = billState(rows, r)
+      data.amount = decimal(kind === 'redeem' ? state.held : state.claim)
+    }
+    if (kind === 'credit' && r.event.kind === 'supplement') {
+      const children = related(rows, r.id)
+      data.amount = decimal(r.amount - children.reduce((n, x) => n + x.amount, 0))
+      data.tax = decimal(r.event.tax - children.reduce((n, x) => n + (x.event.kind === 'credit' ? x.event.tax : 0), 0))
+    }
+    if (kind === 'change') {
+      const card = assetCard(rows, r)
+      data.months = String(Math.max(1, card.term - card.months))
+      data.residual = decimal(card.residual)
+    }
     if ((kind === 'discount' || kind === 'endorse') && r.event.kind === 'bill')
       data.date = r.event.date > p.period.id + '-01' ? r.event.date : p.period.id + '-01'
   }
@@ -241,7 +285,14 @@ export function parseForm(p: FinanceProps, kind: Action, values: Values, parent?
     input.party = values.party
   }
   if (['issue', 'expense', 'supplement'].includes(kind)) input.format = values.format || 'manual'
+  if (kind === 'asset') input.category = values.category ?? 'fixed'
   if (kind === 'discount') input.nonRecourse = values.confirm === 'yes'
+  if (kind === 'settle') {
+    const also = Object.entries(values)
+      .filter(([key, v]) => key.startsWith('also-') && v.trim() && parseAmount(v) !== 0)
+      .map(([key, v]) => ({ parent: key.slice(5), amount: parseAmount(v) }))
+    if (also.length) input.also = also
+  }
   if (parent) input.parent = parent.id
   return subledgerEvent.safeParse(input)
 }

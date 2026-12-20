@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Button } from '@xpert-ai/shadcn-ui'
 import { Choose, Partner, tr, Confirm } from './shared'
 import { money, parseAmount } from '../domain/ledger'
-import { openItems, settlementCodes } from '../domain/operations'
+import { afterDays, openItems, partnersAt, settlementCodes } from '../domain/operations'
+import { Aging, OpeningSplit, Register } from './operations-register'
 import { Field, Grid, Stats } from './operations-ui'
 import type { FinanceProps } from './view-types'
 
@@ -19,18 +20,32 @@ export function Settlement(p: FinanceProps) {
     [explain, note] = useState(''),
     [reverse, undo] = useState('')
   const [parts, update] = useState<Record<string, string>>({})
+  const [panel, show] = useState('')
   const writable = book.active && period.status === 'open' && !period.vouchers.some((v) => v.kind === 'closing')
   const all = openItems(book, period)
-  const names = [...new Set(all.rows.filter((x) => x.code === code).map((x) => x.party))]
+  const profiles = partnersAt(book, period)
+  const names = [
+    ...new Set([
+      ...all.rows.filter((x) => x.code === code).map((x) => x.party),
+      ...profiles
+        .filter((r) => r.role === 'both' || r.role === book.accounts.find((a) => a.code === code)?.aux)
+        .map((r) => r.party)
+    ])
+  ]
   const chosen = names.includes(party) ? party : names[0]
-  const entries = all.rows.filter((x) => x.party === chosen && x.code === code)
+  const profile = profiles.find((r) => r.party === chosen)
+  const entries = all.rows
+    .filter((x) => x.party === chosen && x.code === code)
+    .sort((a, b) => a.date.localeCompare(b.date))
   const documents = entries.filter((x) => !x.receipt)
-  const available = entries.filter((x) => x.receipt && x.remaining > 0)
+  const ordinary = documents.filter((d) => !d.locked && !d.fx && d.remaining)
+  const payments = entries.filter((x) => x.receipt && x.remaining > 0)
+  const available = payments.filter((x) => !x.locked)
   const paid = available.find((r) => r.id === payment) ?? available[0]
   const item = documents.find((x) => x.id === editing)
   const outstanding = documents.reduce((n, d) => n + d.remaining, 0)
-  const unassigned = available.reduce((n, d) => n + d.remaining, 0)
-  const slices = documents
+  const unassigned = payments.reduce((n, d) => n + d.remaining, 0)
+  const slices = ordinary
     .filter((d) => d.remaining && parts[d.id]?.trim())
     .map((d) => ({ item: d.id, amount: parseAmount(parts[d.id]) ?? -1 }))
   const amount = slices.reduce((n, s) => n + s.amount, 0)
@@ -42,6 +57,7 @@ export function Settlement(p: FinanceProps) {
   )
   const empty = t('本期没有相关记录', 'No items in this period')
   const reset = () => {
+    show('')
     update({})
     select('')
     edit('')
@@ -51,6 +67,7 @@ export function Settlement(p: FinanceProps) {
     note('')
     undo('')
   }
+  const props = { p, entries, chosen, code, writable, close: reset }
   return (
     <div className="gl-work">
       <Partner locale={locale} role="accountant">
@@ -87,7 +104,23 @@ export function Settlement(p: FinanceProps) {
         <span className="gl-caption">
           {t('截至', 'As of')} {period.id} · {book.currency}
         </span>
+        <Button size="sm" variant="outline" onClick={() => show('register')}>
+          {t('客商档案', 'Counterparties')}
+        </Button>
+        {chosen && (
+          <Button size="sm" variant="outline" onClick={() => show('aging')}>
+            {t('账龄表', 'Aging')}
+          </Button>
+        )}
+        {writable && entries.some((d) => d.opening) && (
+          <Button size="sm" variant="outline" onClick={() => show('opening')}>
+            {t('拆分期初', 'Split opening')}
+          </Button>
+        )}
       </div>
+      {panel === 'register' && <Register {...props} />}
+      {panel === 'aging' && <Aging {...props} />}
+      {panel === 'opening' && <OpeningSplit {...props} />}
       <Stats
         data={[
           [t('未核销原单', 'Open charges'), money(outstanding)],
@@ -103,6 +136,7 @@ export function Settlement(p: FinanceProps) {
             labels={[
               t('单据', 'Document'),
               t('发生日', 'Date'),
+              t('账龄天数', 'Age (days)'),
               t('未清金额', 'Outstanding'),
               t('付款约定', 'Due date'),
               t('逾期天数', 'Days late')
@@ -116,7 +150,8 @@ export function Settlement(p: FinanceProps) {
               ) : (
                 d.label
               ),
-              d.date,
+              d.age === undefined ? '—' : d.date,
+              d.age ?? '—',
               money(d.remaining),
               d.remaining ? (
                 <Button
@@ -152,8 +187,21 @@ export function Settlement(p: FinanceProps) {
                   {t('日期不一致，请先核实合同版本。', 'Conflicting dates. Check the contract versions.')}
                 </p>
               )}
-              {writable && (
+              {writable && !item.locked && (
                 <>
+                  {profile && item.age !== undefined && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        sign(profile.source)
+                        date(afterDays(item.date, profile.days))
+                      }}
+                    >
+                      {t('按档案试算', 'Apply profile terms')} · {profile.reference} · {profile.days}
+                      {t(' 天', ' d')}
+                    </Button>
+                  )}
                   <Field label={t('合同依据', 'Contract reference')} value={contract} set={sign} />
                   <Field type="date" label={t('约定付款日', 'Due date')} value={due} set={date} />
                   {item.conflict && <Field label={t('核实说明', 'Resolution evidence')} value={explain} set={note} />}
@@ -186,7 +234,12 @@ export function Settlement(p: FinanceProps) {
         </section>
         <section className="gl-panel">
           <h2>{t('清偿分配', 'Allocate a payment')}</h2>
-          {paid && writable ? (
+          {documents.some((r) => r.fx || r.locked) && (
+            <Button variant="outline" onClick={() => go('fx', documents.find((r) => r.fx && r.remaining)?.id)}>
+              {t('查看外币及结汇核销', 'Review foreign settlements')}
+            </Button>
+          )}
+          {paid && writable && ordinary.length ? (
             <>
               <Choose
                 label={t('清偿单据', 'Payment')}
@@ -204,7 +257,7 @@ export function Settlement(p: FinanceProps) {
                   onClick={() => {
                     let left = paid.remaining
                     const next: Record<string, string> = {}
-                    for (const d of documents) {
+                    for (const d of ordinary) {
                       const n = Math.min(left, d.remaining)
                       if (n > 0) next[d.id] = (n / 100).toFixed(2)
                       left -= n
@@ -218,7 +271,7 @@ export function Settlement(p: FinanceProps) {
                   {t('清空金额', 'Clear')}
                 </Button>
               </div>
-              {documents
+              {ordinary
                 .filter((d) => d.remaining)
                 .map((d) => (
                   <Field
@@ -252,7 +305,11 @@ export function Settlement(p: FinanceProps) {
               </Button>
             </>
           ) : (
-            <p>{writable ? t('没有待分配的清偿分录。', 'No available payments.') : t('本期只读', 'Read only')}</p>
+            <p>
+              {writable
+                ? t('暂无可直接匹配的人民币原单和清偿。', 'No available CNY payments and charges to match.')
+                : t('本期只读', 'Read only')}
+            </p>
           )}
         </section>
       </div>

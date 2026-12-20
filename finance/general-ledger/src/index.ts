@@ -1,3 +1,4 @@
+import { financeApp } from './lib/finance-app.js'
 import { createRequire } from 'node:module'
 import type { XpertPlugin } from '@xpert-ai/plugin-sdk'
 import { z } from 'zod'
@@ -25,11 +26,11 @@ const plugin: XpertPlugin<z.infer<typeof schema>> = {
     targetApps: ['xpert'],
     targetAppMeta: {
       xpert: {
-        types: ['workbench-view', 'assistant-template', 'assistant-tool'],
+        types: ['business-app','workbench-view', 'assistant-template', 'assistant-tool'],
         capabilities: templateCapabilities,
         marketplace: {
           category: 'finance',
-          contents: [
+          contents: [financeApp,
             { type: 'view', name: VIEW, displayName: TITLE, description: DESCRIPTION },
             ...financeTemplates.map((template) => ({
               type: 'assistant-template' as const,

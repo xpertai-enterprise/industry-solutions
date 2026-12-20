@@ -1,4 +1,5 @@
 import type { Book, CashInput, CashRecord, Draft, Entry, Period, Voucher } from './types.js'
+import { activeRows, refKey } from './subledger-model.js'
 
 export function cashEntries(row: CashInput): Entry[] {
   const funds: Entry = { code: row.account, debit: row.income, credit: row.expense, flow: row.flow }
@@ -74,10 +75,14 @@ export function cashLinksReady(book: Book, period: Period) {
   const origins = new Map(records?.map((record) => [record.id, record.voucherId]))
   if (period.vouchers.some((v) => v.cashOriginId !== undefined && origins.get(v.cashOriginId) !== v.id)) return false
   if (!records?.length) return true
+  // Legacy books may have generated two independent vouchers from the same receipt.
+  const sources = new Map(activeRows(book, period).map((row) => [refKey(row.ref), row]))
   const vouchers = new Map(period.vouchers.map((v) => [v.id, v]))
   const links = currentLinks(period)
   if (links.size !== records.length) return false
   for (const [id, record] of links) {
+    const source = record.document && sources.get(refKey(record.document))
+    if (source && (source.period !== period.id || source.voucherId !== record.voucherId)) return false
     const original = record.voucherId && vouchers.get(record.voucherId)
     const current = vouchers.get(id)
     if (

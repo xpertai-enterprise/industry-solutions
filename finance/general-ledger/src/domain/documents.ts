@@ -6,6 +6,7 @@ import { willDiscardOnUnlink } from './cashbook.js'
 import { sha256 } from './documents-hash.js'
 import { addBankDrafts, bankDraftSchema, type DraftRun } from './documents-bank.js'
 import { bankVerifier, usedByBank } from './documents-origins.js'
+import { refKey } from './subledger-model.js'
 import type { NumberRule } from './documents-number.js'
 
 export const FILE_LIMIT = 60 * 1024
@@ -38,7 +39,15 @@ export const documentsSchema = z
     type: z.literal('documents'),
     op: z.discriminatedUnion('type', [
       upload,
-      z.object({ type: z.literal('review'), file: key, approved: z.boolean(), reason: name(240) }).strict(),
+      z
+        .object({
+          type: z.literal('review'),
+          file: key,
+          approved: z.boolean(),
+          reason: name(240),
+          checkedAgainst: z.array(key).optional()
+        })
+        .strict(),
       z.object({ type: z.literal('download'), file: key }).strict(),
       z.object({ type: z.literal('assign'), file: key, voucher: key, amount }).strict(),
       z.object({ type: z.literal('unassign'), file: key, voucher: key }).strict(),
@@ -81,7 +90,7 @@ export type Original = Stamp & {
   size: number
   amount: number
   version: number
-  review?: Stamp & { approved: boolean; reason: string }
+  review?: Stamp & { approved: boolean; reason: string; checkedAgainst?: string[] }
   downloads: Stamp[]
 }
 export type Allocation = Stamp & { file: string; voucher: string; amount: number; released?: Stamp }
@@ -97,13 +106,45 @@ export function emptyDocuments(): DocumentsState {
   return { files: [], allocations: [], templates: [], numbering: [], runs: [] }
 }
 export const normalizeDocument = (name: string) => name.trim().normalize('NFKC').toUpperCase()
-export function latestFile(state: DocumentsState, business: string) {
-  return [...state.files].reverse().find((f) => normalizeDocument(f.business) === normalizeDocument(business))
+export function sameDocument(file: Original, business: string, kind?: DocumentKind) {
+  return kind === 'invoice' && file.kind === 'invoice'
+    ? refKey(file.business) === refKey(business)
+    : normalizeDocument(file.business) === normalizeDocument(business)
 }
-export function allocated(state: DocumentsState, business: string, voucher?: string) {
-  const ids = new Set(
-    state.files.filter((f) => normalizeDocument(f.business) === normalizeDocument(business)).map((f) => f.id)
+export function latestFile(state: DocumentsState, business: string, kind?: DocumentKind) {
+  return [...state.files].reverse().find((f) => sameDocument(f, business, kind))
+}
+/** Match the active invoice, including scans uploaded after the subledger voucher was created. */
+export function invoiceReservation(book: Book, file: Original) {
+  if (file.kind !== 'invoice') return
+  const ref = refKey(file.business)
+  return book.subledger?.rows.find(
+    (row) =>
+      !row.voidedBy &&
+      row.voucherId &&
+      row.group === 'invoice' &&
+      ['invoice', 'red', 'supplement', 'credit'].includes(row.event.kind) &&
+      refKey(row.ref) === ref
   )
+}
+// A changed scan has a different digest. These candidates require review, never automatic merging.
+export function similarFiles(state: DocumentsState, file: Pick<Original, 'business' | 'kind' | 'amount'>) {
+  const key = normalizeDocument(file.business)
+  const compact = (s: string) => normalizeDocument(s).replace(/[\s./_－-]+/g, '')
+  const last = new Map<string, Original>()
+  for (const other of state.files) {
+    const ref = normalizeDocument(other.business)
+    if (
+      !sameDocument(other, file.business, file.kind) &&
+      other.kind === file.kind &&
+      ((file.amount > 0 && other.amount === file.amount) || (compact(key) && compact(key) === compact(ref)))
+    )
+      last.set(ref, other)
+  }
+  return Array.from(last.values()).filter((f) => f.review?.approved !== false)
+}
+export function allocated(state: DocumentsState, business: string, voucher?: string, kind?: DocumentKind) {
+  const ids = new Set(state.files.filter((f) => sameDocument(f, business, kind)).map((f) => f.id))
   return state.allocations
     .filter((a) => ids.has(a.file) && !a.released && (!voucher || voucher === a.voucher))
     .reduce((n, a) => n + a.amount, 0)
@@ -114,8 +155,8 @@ export function allocationLimit(state: DocumentsState, file: Original, voucher: 
   return Math.max(
     0,
     Math.min(
-      file.amount - allocated(state, file.business),
-      sumDebit(voucher.entries) - allocated(state, file.business, voucher.id)
+      file.amount - allocated(state, file.business, undefined, file.kind),
+      sumDebit(voucher.entries) - allocated(state, file.business, voucher.id, file.kind)
     )
   )
 }
@@ -197,7 +238,7 @@ export function applyDocuments(
       return fail('该文件已经归档，改名后仍不能重复上传。', 'This content is already on file, regardless of name.')
     if (state.files.reduce((n, f) => n + f.size, meta.size) > BOOK_LIMIT)
       return fail('账簿附件累计上限为 1 MiB。', 'This book has a 1 MiB file limit.')
-    const prior = latestFile(state, op.business)
+    const prior = latestFile(state, op.business, op.kind)
     if (prior?.id !== op.prior)
       return fail(
         '相同业务编号有其他扫描件，请明确选择追加版本。',
@@ -291,7 +332,25 @@ export function applyDocuments(
     if (op.type === 'download') file.downloads.push(stamp)
     else {
       if (file.review) return stale()
-      file.review = { ...stamp, approved: op.approved, reason: op.reason }
+      const candidates = similarFiles(state, file).map((f) => f.id)
+      const checked = new Set(op.checkedAgainst)
+      if (
+        op.approved &&
+        (checked.size !== candidates.length ||
+          candidates.some((id) => !checked.has(id)) ||
+          checked.size !== (op.checkedAgainst?.length ?? 0))
+      )
+        return fail(
+          '请逐一核对疑似重复的单据后再确认独立业务。',
+          'Check all possible duplicates and confirm a distinct transaction.'
+        )
+      if (!op.approved && checked.size) return stale()
+      file.review = {
+        ...stamp,
+        approved: op.approved,
+        reason: op.reason,
+        ...(checked.size ? { checkedAgainst: candidates } : {})
+      }
     }
     return ok(file.id)
   }
@@ -303,10 +362,16 @@ export function applyDocuments(
       return fail('仅草稿或已退回凭证可解除原件关联。', 'Only draft and returned vouchers allow unlinking.')
     allocation.released = stamp
   } else {
+    const invoice = invoiceReservation(book, file)
+    if (invoice && (invoice.voucherId !== target.id || invoice.amount !== file.amount))
+      return fail(
+        '同票号已由子账关联凭证。请核对票面金额，仅可分配给该凭证。',
+        'This invoice is linked in the subledger. Verify the invoice total and allocate only to that voucher.'
+      )
     if (
       !file.review?.approved ||
       allocation ||
-      latestFile(state, file.business) !== file ||
+      latestFile(state, file.business, file.kind) !== file ||
       inspectDocument(file.fileName, file.data)?.digest !== file.digest
     )
       return fail(
@@ -350,7 +415,9 @@ export function documentsGuard(book: Book, period: Period, cmd: Command, locale:
   const state = book.documents
   if (!state) return
   if (cmd.type === 'save' && cmd.id) {
-    const businesses = new Map(state.files.map((f) => [f.id, normalizeDocument(f.business)]))
+    const businesses = new Map(
+      state.files.map((f) => [f.id, f.kind === 'invoice' ? refKey(f.business) : normalizeDocument(f.business)])
+    )
     const totals = new Map<string, number>()
     const cap = sumDebit(cmd.draft.entries)
     for (const link of state.allocations) {

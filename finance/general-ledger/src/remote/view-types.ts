@@ -1,5 +1,8 @@
 import type { Locale, Book, Period, Command } from '../domain/types'
 export type Page =
+  | 'payroll'
+  | 'migration'
+  | 'controls'
   | 'overview'
   | 'setup'
   | 'opening'
@@ -26,6 +29,8 @@ export type FinanceProps = {
   period: Period
   page: Page
   collaborationCode?: string
+  canExport?: boolean
+  authorizeExport?: () => Promise<boolean>
   focus?: string
   go: (page: Page, focus?: string) => void
   run: (command: Command) => Promise<boolean>

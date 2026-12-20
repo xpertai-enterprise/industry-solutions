@@ -8,6 +8,7 @@ import {
 } from './banking-model.js'
 import { bankingContext, bankReport, enabledOn, type BankContext } from './banking-view.js'
 import type { Book, Period, Locale } from './types.js'
+import { toBase } from './banking-fx.js'
 export * from './banking-model.js'
 export * from './banking-view.js'
 
@@ -15,7 +16,7 @@ type Outcome = { ok: true; detail: string } | { ok: false; message: string }
 const norm = (s: string) => s.normalize('NFKC').trim().toUpperCase()
 // A mapping change to a fee, refund or reversal must not mint a new transaction.
 const txKey = (r: ImportRow) => norm(r.transaction)
-const facts = (r: ImportRow) => JSON.stringify([r.date, r.amount, r.currency, r.kind])
+const facts = (r: ImportRow) => JSON.stringify([r.date, r.amount, r.currency, r.kind, r.fx ? Number(r.fx.rate) : null])
 const finiteRange = (rows: number[]) =>
   rows.reduce((sum, amount) => sum + Math.abs(amount), 0) <= Math.floor(Number.MAX_SAFE_INTEGER / 4)
 type Import = Extract<BankingCommand['op'], { kind: 'import' }>
@@ -35,6 +36,14 @@ export function importPreview(
   const rows: BankRow[] = []
   const seen = new Set<number>()
   for (const r of op.rows) {
+    if (
+      (r.fx && r.currency === 'CNY') ||
+      (account.currency === r.currency && toBase(r.amount, r.currency, r.fx) === null)
+    )
+      return fail(
+        '第 ' + r.row + ' 行请核对汇率、来源和折算金额',
+        'Check rate, evidence and conversion at row ' + r.row
+      )
     if (seen.has(r.row) || !r.date.startsWith(period.id + '-') || !enabledOn(account, r.date))
       return fail('请核对源行号、所属期间和账户启用日', 'Check source rows, the period and account start date')
     seen.add(r.row)
@@ -42,8 +51,8 @@ export function importPreview(
     const prior = transactions.get(txKey(r))
     if (prior && facts(prior) !== facts(r))
       return fail(
-        '第 ' + r.row + ' 行交易号与已有流水金额、日期、币种或类型冲突，请核实独立交易号。',
-        'Conflicting date, amount, currency or type at row ' + r.row + '. Verify the transaction reference.'
+        '第 ' + r.row + ' 行交易号与已有流水金额、日期、币种、汇率或类型冲突，请核实独立交易号。',
+        'Conflicting date, amount, currency, rate or type at row ' + r.row + '. Verify the transaction reference.'
       )
     const next = { ...r, id, ...(prior ? { duplicateOf: prior.id } : {}) }
     rows.push(next)
@@ -53,7 +62,14 @@ export function importPreview(
     return fail('全部交易号已导入，无需重复导入', 'All transactions were already imported')
   if (
     !finiteRange(
-      [...existing, ...rows].filter((r) => r.currency === 'CNY' && !r.duplicateOf && !r.excluded).map((r) => r.amount)
+      [...existing, ...rows]
+        .filter((r) => r.currency === account.currency && !r.duplicateOf && !r.excluded)
+        .map((r) => r.amount)
+    ) ||
+    !finiteRange(
+      [...existing, ...rows]
+        .filter((r) => r.currency === account.currency && !r.duplicateOf && !r.excluded)
+        .map((r) => toBase(r.amount, r.currency, r.fx) ?? NaN)
     )
   )
     return fail('累计流水超过精确金额范围', 'Statement exceeds exact amount limits')
@@ -77,6 +93,8 @@ export function applyBanking(book: Book, period: Period, cmd: BankingCommand, lo
   }
   const inPeriod = (date: string) => date.startsWith(period.id + '-')
   if (op.kind === 'open') {
+    if (toBase(op.opening, op.currency, op.fx) === null)
+      return fail('请核对原币期初、汇率和来源', 'Check original opening amount, rate and source')
     if (!book.accounts.some((a) => a.code === op.code && a.cash && a.category === 'asset') || !inPeriod(op.start))
       return fail('请核对资金科目和启用日', 'Check the cash code and start date')
     if (op.type === 'bank' ? !op.bank || !op.tail : !!(op.bank || op.tail))
@@ -108,12 +126,27 @@ export function applyBanking(book: Book, period: Period, cmd: BankingCommand, lo
   if (account.end && op.kind !== 'sign')
     return fail('请先撤销本期停用', 'Cancel this period’s retirement before making changes')
   if (op.kind === 'opening') {
-    if (scope.first !== period.id || !account.start.endsWith('-01') || account.end || account.opening === op.opening)
+    if (toBase(op.opening, account.currency, op.fx) === null)
+      return fail('请核对原币期初、汇率和来源', 'Check original opening amount, rate and source')
+    if (
+      scope.first !== period.id ||
+      !account.start.endsWith('-01') ||
+      account.end ||
+      (account.opening === op.opening && account.fx?.rate === op.fx?.rate && account.fx?.source === op.fx?.source)
+    )
       return stale()
     if (!finiteRange([...ctx.accounts.filter((a) => a.id !== id).map((a) => a.opening), op.opening])) return stale()
     const old = account.opening
     account.opening = op.opening
-    return success(t('期初分配（分）', 'Opening allocation (fen)'), id, old, '→', account.opening)
+    account.fx = op.fx
+    return success(
+      t('期初分配（百分之一原币）', 'Opening allocation in minor units'),
+      id,
+      account.currency,
+      old,
+      '→',
+      account.opening
+    )
   }
   if (op.kind === 'retire') {
     if (!inPeriod(op.date) || !enabledOn(account, op.date) || account.end) return stale()
@@ -127,6 +160,8 @@ export function applyBanking(book: Book, period: Period, cmd: BankingCommand, lo
       r.stale.length ||
       r.snapshot.balance ||
       r.snapshot.ledger ||
+      r.snapshot.baseStatement ||
+      r.snapshot.baseLedger ||
       ctx.rows.some((l) => l.accountId === id && ctx.owned.has(l.id) && !ctx.matches.some((m) => m.bankId === l.id))
     )
       return fail(
@@ -137,6 +172,8 @@ export function applyBanking(book: Book, period: Period, cmd: BankingCommand, lo
     return success(t('停用账户', 'Retire account'), id, op.date)
   }
   if (op.kind === 'assign') {
+    if (account.currency === 'CNY' ? !!op.fx : !op.fx || op.ledgerIds.length !== 1)
+      return fail('外币分录请逐笔输入原币金额及汇率', 'Enter original amount and rate for one foreign entry at a time')
     if (new Set(op.ledgerIds).size !== op.ledgerIds.length) return stale()
     for (const ledgerId of op.ledgerIds) {
       const leg = ctx.byLedger.get(ledgerId)
@@ -147,17 +184,19 @@ export function applyBanking(book: Book, period: Period, cmd: BankingCommand, lo
         !inPeriod(leg.date) ||
         !enabledOn(account, leg.date) ||
         !!ctx.active.find((a) => a.id === leg.accountId)?.end ||
-        leg.accountId === id ||
+        (leg.accountId === id && (!op.fx || (leg.amount === op.fx.units && leg.fx?.rate === op.fx.rate))) ||
         ctx.matches.some((m) => m.ledgerId === ledgerId)
       )
         return fail(
           '仅可分配本期同一科目、未勾对的有效分录',
           'Select current unmatched posted entries for the same GL code'
         )
+      if (op.fx && toBase(op.fx.units, account.currency, op.fx) !== leg.base)
+        return fail('原币折算额与已记账人民币分录不符', 'Conversion must equal the posted CNY amount')
     }
     const ids = new Set(op.ledgerIds)
     state.assignments = state.assignments.filter((a) => !ids.has(a.ledgerId))
-    state.assignments.push(...op.ledgerIds.map((ledgerId) => ({ ledgerId, accountId: id })))
+    state.assignments.push(...op.ledgerIds.map((ledgerId) => ({ ledgerId, accountId: id, fx: op.fx })))
     return success(t('分配已记账分录', 'Assign posted lines'), id, op.ledgerIds.join(', '))
   }
   if (op.kind === 'import') {
@@ -174,6 +213,12 @@ export function applyBanking(book: Book, period: Period, cmd: BankingCommand, lo
       t('重复', 'Duplicates'),
       rows.filter((r) => r.duplicateOf).length
     )
+  }
+  if (op.kind === 'category') {
+    const row = ctx.byBank.get(op.bankId)
+    if (!row || row.accountId !== id || !inPeriod(row.date) || row.category === op.category) return stale()
+    ;(state.categories ??= []).push({ bankId: row.id, category: op.category, revision: book.revision, actor })
+    return success(t('收支类别', 'Category'), id, row.id, row.category ?? '—', '→', op.category)
   }
   if (op.kind === 'exclude') {
     const batch = state.batches.find(
@@ -215,6 +260,7 @@ export function applyBanking(book: Book, period: Period, cmd: BankingCommand, lo
         bank.accountId !== id ||
         ledger.accountId !== id ||
         Math.sign(bank.amount) !== Math.sign(ledger.amount) ||
+        (account.currency !== 'CNY' && Number(bank.fx?.rate) !== Number(ledger.fx?.rate)) ||
         (ledger.originId ? ledger.originId !== bank.id : ctx.owned.has(bank.id))
       )
         return fail('请核对账户、方向和制证来源', 'Check account, direction and voucher origin')

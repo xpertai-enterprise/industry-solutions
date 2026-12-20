@@ -118,7 +118,7 @@ export function VoucherPaper({ context, draft, voucher: v, unsaved }: PrintDetai
       )}
       <footer>
         <span>
-          {t.author}　{v?.author ?? (book.team?'—':people.prepare)}
+          {t.author}　{v?.author ?? (book.team ? '—' : people.prepare)}
         </span>
         <span>
           {t.reviewer}　{v?.reviewer ?? '—'}
@@ -135,7 +135,11 @@ export type PrintRow = { period: FinanceProps['period']; voucher: Voucher }
 export function PrintDialog({ close, batch, ...details }: PrintDetails & { close: () => void; batch?: PrintRow[] }) {
   const t = voucherText[details.context.locale]
   const paper = useRef<HTMLDivElement>(null)
-  const download = () => {
+  const permit = async () =>
+    details.context.canExport !== false &&
+    (!details.context.authorizeExport || (await details.context.authorizeExport()))
+  const download = async () => {
+    if (!(await permit())) return
     const content = paper.current?.querySelectorAll('article')
     if (!content) return
     const html =
@@ -187,11 +191,16 @@ export function PrintDialog({ close, batch, ...details }: PrintDetails & { close
           <Button variant="ghost" onClick={close}>
             {t.close}
           </Button>
-          <Button variant="outline" onClick={download}>
+          <Button variant="outline" disabled={details.context.canExport === false} onClick={download}>
             <Icon icon={Download01Icon} />
             {t.printFile}
           </Button>
-          <Button onClick={() => window.print()}>
+          <Button
+            disabled={details.context.canExport === false}
+            onClick={async () => {
+              if (await permit()) window.print()
+            }}
+          >
             <Icon icon={PrinterIcon} />
             {t.printNow}
           </Button>

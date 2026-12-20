@@ -15,6 +15,11 @@ import { balances, money } from '../domain/ledger.js'
 import {
   activeRows,
   assetCard,
+  invoiceEvidence,
+  invoiceEstimate,
+  billState,
+  supplementalValue,
+  refKey,
   settlementLimit,
   payrollBasis,
   recordStatus,
@@ -44,20 +49,18 @@ function Metrics({ p, group, rows }: { p: FinanceProps; group: Group; rows: Reco
     .filter((x) => !x.retired)
   const wage = current.find((x) => x.event.kind === 'payroll')
   const paid = current.filter((x) => x.event.kind === 'pay').reduce((a, b) => a + b.amount, 0)
-  const amount = current.filter((x) => x.event.kind === 'invoice').reduce((s, x) => s + x.amount, 0)
-  const red = current.filter((x) => x.event.kind === 'red')
-  const output = (r?: RecordType) => (r?.event.kind === 'invoice' && r.event.route === 'sale' ? r.event.tax : 0)
-  const tax =
-    current.reduce((s, x) => s + output(x), 0) -
-    red.reduce((s, x) => s + output(done.find((r) => x.event.kind === 'red' && r.id === x.event.parent)), 0)
+  const estimate = invoiceEstimate(p.book, p.period)
   const inventory = done.reduce((a, b) => a + (b.stock?.value ?? 0), 0)
-  const held = done.filter((r) => r.event.kind === 'bill' && !related(done, r.id).length)
-  const billAmount = held.reduce((s, r) => s + r.amount, 0)
+  const held = done
+    .filter((r) => r.event.kind === 'bill')
+    .map((r) => billState(done, r))
+    .filter((x) => x.held > 0)
+  const billAmount = held.reduce((s, r) => s + r.held, 0)
   const info: Record<Group, [string, string][]> = {
     invoice: [
-      [t('本期开票与报销', 'Invoices and claims'), money(amount)],
-      [t('本期红冲', 'Credits'), money(red.reduce((a, b) => a + b.amount, 0))],
-      [t('销项税测算', 'Output tax estimate'), money(tax)]
+      [t('销项票面税额', 'Output VAT'), money(estimate.sale)],
+      [t('进项票面税额', 'Input VAT'), money(estimate.purchase)],
+      [t('票面税差测算', 'Net on invoices'), money(estimate.difference)]
     ],
     payroll: [
       [t('本期应发', 'Gross'), money(wage?.amount ?? 0)],
@@ -67,7 +70,7 @@ function Metrics({ p, group, rows }: { p: FinanceProps; group: Group; rows: Reco
     asset: [
       [t('在用卡片', 'Active cards'), String(cards.length)],
       [t('卡片净值', 'Net book value'), money(cards.reduce((s, x) => s + x.net, 0))],
-      [t('总账资产净值', 'Net GL assets'), money(gl('1601') + gl('1602'))]
+      [t('总账资产净值', 'Net GL assets'), money(gl('1601') + gl('1602') + gl('1701') + gl('1702'))]
     ],
     stock: [
       [t('库存数量', 'Units on hand'), String(done.reduce((a, b) => a + (b.stock?.quantity ?? 0), 0))],
@@ -102,7 +105,38 @@ function Facts({ p, row, rows }: { p: FinanceProps; row: RecordType; rows: Recor
   const price = (name: string, val: number) => add(name, money(val))
   if ('party' in e) add(t('往来单位', 'Party'), e.party)
   if ('parent' in e) add(t('来源单据', 'Source'), rows.find((r) => r.id === e.parent)?.ref ?? '—')
-  if ('tax' in e) {
+  if (e.kind === 'settle' && e.also) {
+    for (const part of [{ parent: e.parent, amount: e.amount }, ...e.also])
+      price(rows.find((x) => x.id === part.parent)?.ref ?? part.parent, part.amount)
+  }
+  if (e.kind === 'credit') price(t('红字税额', 'Tax credit'), e.tax)
+  if (e.kind === 'invoice' || e.kind === 'supplement') {
+    add(
+      t('方向', 'Direction'),
+      (
+        e.kind === 'invoice'
+          ? e.route === 'sale'
+          : row.invoiceSide === 'sale' ||
+            (!row.invoiceSide && voucherOf(p.book, row)?.entries.some((x) => x.code === '1122' && x.debit))
+      )
+        ? t('销项', 'Output')
+        : t('进项', 'Input')
+    )
+    const proof = invoiceEvidence(p.book, row)
+    const status = {
+      missing: t('未留存', 'No original'),
+      pending: t('待核验', 'Pending review'),
+      approved: t('内部核验通过', 'Reviewed'),
+      amount: t('金额不符', 'Amount mismatch'),
+      rejected: t('已退回', 'Returned'),
+      restricted: t('限所有者查看', 'Restricted')
+    }
+    add(
+      t('同号原件', 'Matching original'),
+      p.book.team?.as ? status.restricted : [proof.current?.id, status[proof.status]].filter(Boolean).join(' · ')
+    )
+    if (e.kind === 'supplement')
+      price(t('补票净额', 'Net attached'), row.amount - related(posted, row.id).reduce((s, x) => s + x.amount, 0))
     price(t('不含税金额', 'Before tax'), e.amount - e.tax)
     price(t('票面税额', 'Tax'), e.tax)
     add(t('来源', 'Source'), e.format === 'manual' ? t('手工录入', 'Manual') : e.format.toUpperCase())
@@ -129,15 +163,43 @@ function Facts({ p, row, rows }: { p: FinanceProps; row: RecordType; rows: Recor
     const card = assetCard(posted, row)
     add(t('资产名称', 'Asset'), e.name)
     add(t('使用部门', 'Assigned to'), card.department)
-    add(t('折旧月数', 'Depreciation months'), card.months + ' / ' + e.months)
-    price(t('预计净残值', 'Residual'), e.residual)
-    price(t('累计折旧', 'Depreciated'), card.charged)
+    add(t('类别', 'Asset class'), card.intangible ? t('无形资产', 'Intangible') : t('固定资产', 'Fixed asset'))
+    add(t('本计划计提月数', 'Current plan months'), card.months + ' / ' + card.term)
+    price(t('预计净残值', 'Residual'), card.residual)
+    price(card.intangible ? t('累计摊销', 'Amortized') : t('累计折旧', 'Depreciated'), card.charged)
+    if (!card.retired && effective(p, row)) price(t('本期待计提', 'Due this month'), card.charge(p.period.id))
     price(card.retired ? t('报废时净值', 'Value at retirement') : t('卡片净值', 'Net book value'), card.net)
+  }
+  if ('reason' in e) add(t('依据', 'Basis'), e.reason)
+  if (e.kind === 'change') {
+    add(t('变更后剩余月数', 'Revised months'), e.months)
+    price(t('修订净残值', 'New residual'), e.residual)
+  }
+  if (e.kind === 'count') {
+    add(t('盘前数量', 'Before count'), e.counted - (row.stock?.quantity ?? 0))
+    add(t('实盘数量', 'Counted'), e.counted)
+  }
+  if (e.kind === 'sale' || e.kind === 'receipt') {
+    const all = activeRows(p.book, p.period).filter((x) => effective(p, x))
+    const attached = row.voucherId ? supplementalValue(all, row.voucherId) : 0
+    const returned = related(posted, row.id).filter((x) => x.event.kind === 'return')
+    add(
+      t('累计退货', 'Returned units'),
+      returned.reduce((s, r) => s + (r.event.kind === 'return' ? r.event.qty : 0), 0)
+    )
+    price(t('已补票净额', 'Net invoiced'), attached)
+    if (effective(p, row))
+      price(t('尚可补票', 'Available for invoice'), row.amount - returned.reduce((s, r) => s + r.amount, 0) - attached)
   }
   if (e.kind === 'receipt') {
     const qty = posted.reduce(
       (s, x) =>
-        s + (x.event.kind === 'receipt' && x.event.order === e.order && x.event.sku === e.sku ? x.event.qty : 0),
+        s +
+        (x.event.kind === 'receipt' &&
+        refKey(x.event.order) === refKey(e.order) &&
+        refKey(x.event.sku) === refKey(e.sku)
+          ? x.event.qty
+          : 0),
       0
     )
     add(t('采购单号', 'Purchase order'), e.order)
@@ -152,11 +214,22 @@ function Facts({ p, row, rows }: { p: FinanceProps; row: RecordType; rows: Recor
   }
   if (e.kind === 'bill') {
     add(t('到期日', 'Maturity'), e.due)
-    const next = related(posted, row.id)[0]
+    const state = billState(posted, row)
+    const next = related(posted, row.id).at(-1)
+    if (effective(p, row)) {
+      price(t('持有余款', 'Remaining face'), state.held)
+      price(t('累计兑付', 'Collected'), state.redeemed)
+      price(t('待追索', 'Claim outstanding'), state.claim)
+      price(t('已追回', 'Recovered'), state.recovered)
+    }
     add(
       t('票据状态', 'Disposition'),
       next
-        ? action[actionOf(next.event)]
+        ? state.held
+          ? t('部分兑付', 'Partially collected')
+          : state.claim
+            ? t('追索中', 'Claim pending')
+            : action[actionOf(next.event)]
         : effective(p, row)
           ? t('持有，未收现', 'Held, no cash')
           : t('待入账', 'Awaiting posting')
@@ -183,7 +256,8 @@ export function Subledger(p: FinanceProps) {
   const { book, period, locale, go, run } = p
   const text = labels(p),
     { t } = text
-  const [group, setGroup] = useState<Group>(groups.find((g) => g === p.focus) ?? 'invoice')
+  const available = groups.filter((g) => g !== 'payroll' || !book.team?.as || book.team.rights?.payroll === 'all')
+  const [group, setGroup] = useState<Group>(available.find((g) => g === p.focus) ?? 'invoice')
   const [query, setQuery] = useState('')
   const [scope, setScope] = useState('all')
   const [selected, setSelected] = useState('')
@@ -194,9 +268,16 @@ export function Subledger(p: FinanceProps) {
   const missingBill = group === 'bill' && !book.accounts.some((a) => a.code === '1121')
   const active = activeRows(book, period)
   const rows = active.filter((r) => r.group === group)
+  const risks =
+    group === 'invoice' && !book.team?.as
+      ? rows.filter(
+          (r) => ['supplement', 'invoice'].includes(r.event.kind) && invoiceEvidence(book, r).status !== 'approved'
+        )
+      : []
   const list = (book.subledger?.rows ?? [])
     .filter((r) => {
       if (r.group !== group || r.period > period.id) return false
+      if (scope === 'risk' && !risks.includes(r)) return false
       if (scope === 'void') return !!r.voidedBy
       if (r.voidedBy || (scope === 'current' && r.period !== period.id) || (scope === 'open' && effective(p, r)))
         return false
@@ -234,16 +315,16 @@ export function Subledger(p: FinanceProps) {
   }
   const hints: Record<Group, string> = {
     invoice: t(
-      '已确认收入请用关联补票。销项税按已记账票面税额减红冲，不含补票和进项抵扣。',
-      'Attach late invoices to prior postings. Output tax excludes attachments and input credits.'
+      '按本期票面汇总销项减进项，含补票、扣除红冲。未核实进项抵扣条件，仅供情景测算，不代表应纳税额。',
+      'Includes linked invoices and credits. Input eligibility is unverified. This estimate is not tax due.'
     ),
     payroll: t(
       '只登记月度模拟汇总，不录姓名、证件或工资明细。个税按已核定的汇总数登记。',
       'Practice totals only. No personal data. Enter aggregate withholding already calculated.'
     ),
     asset: t(
-      '直线法，购入次月开始折旧。调拨保留原卡片，报废后停止计提。',
-      'Straight-line depreciation starts next month. Transfers keep the card. Retirement stops charges.'
+      '固定资产次月折旧，无形资产当月摊销。估计变更次月生效，报废后停止。',
+      'Depreciate next month or amortize on acquisition. Changes apply from next month.'
     ),
     stock: t(
       '按仓库和商品移动加权计价。采购和销售均录不含税总额，已记账出入库计入结存。',
@@ -268,7 +349,7 @@ export function Subledger(p: FinanceProps) {
     <div className="sl-page space-y-3">
       <div className="sl-top rounded-xl border bg-card">
         <div className="sl-tabs" role="group" aria-label={t('业务子账分类', 'Subledger categories')}>
-          {groups.map((g) => (
+          {available.map((g) => (
             <Button
               key={g}
               variant="ghost"
@@ -285,6 +366,41 @@ export function Subledger(p: FinanceProps) {
         <Metrics p={p} rows={rows} group={group} />
         <p className="px-4 pb-3 text-xs leading-5 text-muted-foreground">{hints[group]}</p>
       </div>
+      {group === 'invoice' && !book.team?.as && (
+        <div className="flex items-center flex-wrap gap-2 text-xs text-muted-foreground">
+          <Button
+            size="sm"
+            variant="outline"
+            aria-pressed={scope === 'risk'}
+            onClick={() => {
+              setQuery('')
+              setScope(scope === 'risk' ? 'all' : 'risk')
+            }}
+          >
+            {t('原件风险', 'Original risks') + ' (' + risks.length + ')'}
+          </Button>
+          <span>
+            {t(
+              '未留存、待核验、已退回或同号金额冲突。请逐单核对。',
+              'Check missing, pending, rejected or mismatched originals.'
+            )}
+          </span>
+          <Button variant="link" size="sm" onClick={() => go('documents')}>
+            {t('查看原件库', 'Documents')}
+          </Button>
+        </div>
+      )}
+      {group === 'asset' && ['1701', '1702'].some((code) => !book.accounts.some((x) => x.code === code)) && (
+        <p className="text-xs text-muted-foreground">
+          {t(
+            '无形资产需增设 1701 无形资产和 1702 累计摊销两个资产科目。',
+            'Intangibles require accounts 1701 and 1702.'
+          )}
+          <Button size="sm" variant="link" onClick={() => go('accounts')}>
+            {t('前往会计科目', 'Open accounts')}
+          </Button>
+        </p>
+      )}
       {!open && (
         <div className="bg-muted border rounded-md px-3 py-2 text-sm">
           {t(
@@ -317,6 +433,9 @@ export function Subledger(p: FinanceProps) {
             ['all', t('截至本期', 'Through period')],
             ['current', t('仅本期', 'This period')],
             ['open', t('待处理', 'Open')],
+            ...(group === 'invoice' && !book.team?.as
+              ? [['risk', t('原件风险', 'Original risks')] as [string, string]]
+              : []),
             ['void', t('已撤销', 'Voided')]
           ]}
         />
@@ -447,7 +566,9 @@ export function Subledger(p: FinanceProps) {
                       )}
                       {nextActions(p, row).map((kind) => (
                         <Button key={kind} size="sm" variant="outline" onClick={() => setEdit({ kind, root: row })}>
-                          {text.action[kind]}
+                          {kind === 'depreciate' && row.event.kind === 'asset' && row.event.category === 'intangible'
+                            ? t('计提摊销', 'Amortize')
+                            : text.action[kind]}
                         </Button>
                       ))}
                       {mayVoid && (
@@ -458,11 +579,7 @@ export function Subledger(p: FinanceProps) {
                     </div>
                   )}
                   {rows
-                    .filter(
-                      (x) =>
-                        ('parent' in x.event && x.event.parent === row.id) ||
-                        ('parent' in row.event && row.event.parent === x.id)
-                    )
+                    .filter((x) => related([x], row.id).length > 0 || related([row], x.id).length > 0)
                     .map((r) => (
                       <Button
                         key={r.id}

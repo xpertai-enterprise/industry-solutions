@@ -1,7 +1,11 @@
+import { monthCloseProviders, monthCloseToolName, MonthCloseService, monthCloseTool } from './month-close/index.js'
+import { viewAccess, projectBook, enforceAction } from './job-access.js'
+import type { IAgentMiddlewareContext } from '@xpert-ai/plugin-sdk'
 import { memberCode } from './platform/collaboration.js'
+import { withLedgerHistory } from './ledger-history.js'
 import { activeSelection, selectionForTurn } from './turn-selection.js'
+import { LedgerChoice, LedgerPicker, LedgerPickerActions } from './platform/ledger-picker.js'
 import { FinanceCardActions } from './platform/card-handler.js'
-import { ledgerQuote, type QuoteResult } from './quote.js'
 import { FinanceEvidence } from './platform/evidence.js'
 import type { ReadingContext } from './platform/evidence.js'
 import { activityEntities } from './platform/activity.entity.js'
@@ -20,6 +24,7 @@ import type {
 } from '@xpert-ai/contracts'
 import {
   AgentMiddlewareStrategy,
+  AppRoleRuntimeCapability,
   RequestContext,
   type AgentMiddleware,
   type IAgentMiddlewareStrategy,
@@ -28,16 +33,16 @@ import {
   XpertServerPlugin
 } from '@xpert-ai/plugin-sdk'
 import { readFile } from 'node:fs/promises'
+import { z } from 'zod'
 import { roles, type FinanceRole } from './roles.js'
-import { memberRecord } from './platform/member-record.js'
-import { bindings, roleKeys } from './capabilities.js'
+import { bindings } from './capabilities.js'
 import { calculators } from './calculators.js'
 import type { PlatformSession } from './session.js'
 import { FinanceLedgerEntity, FinanceStore, type FinanceScope, type FinanceResult } from './platform/index.js'
 import { ledgerReference, ledgerTool, ledgerToolName } from './ledger-tools.js'
 import { ENTRY, FEATURE, ICON, PROVIDER, VIEW, workbenchManifests } from './workbench.js'
 
-type Access = Pick<FinanceStore, 'list' | 'act'>
+type Access = Pick<FinanceStore, 'list' | 'act' | 'inspect'>
 type Identity = Pick<XpertResolvedViewHostContext, 'tenantId' | 'organizationId' | 'userId'>
 function scopeOf(context: Identity): FinanceScope {
   const { tenantId, organizationId, userId } = context
@@ -51,7 +56,9 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
   constructor(
     private readonly role: FinanceRole,
     private readonly store: Pick<FinanceStore, 'list'>,
-    private readonly evidence?: FinanceEvidence
+    private readonly evidence?: FinanceEvidence,
+    protected readonly close?: MonthCloseService,
+    private readonly picker?: LedgerPicker
   ) {
     const binding = bindings[role]
     this.meta = {
@@ -62,15 +69,31 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
         en_US: binding.label + ' and scoped read-only ledger queries.'
       },
       icon: ICON,
-      features: [binding.feature],
+      features: [FEATURE, binding.feature, 'project.tasks'],
       configSchema: { type: 'object', properties: {}, required: [] }
     }
   }
 
   getToolNames() {
-    return [bindings[this.role].tool, ledgerToolName(this.role)]
+    return [bindings[this.role].tool, ledgerToolName(this.role), monthCloseToolName(this.role)]
   }
-  createMiddleware(_options: Record<string, never>, context: ReadingContext): AgentMiddleware {
+  async createMiddleware(
+    _options: Record<string, never>,
+    context: ReadingContext & Partial<Pick<IAgentMiddlewareContext, 'threadId' | 'runtime' | 'callerType'>>
+  ): Promise<AgentMiddleware> {
+    const roles = context.runtime?.capabilities?.get(AppRoleRuntimeCapability)
+    const current = await roles?.resolve('finance')
+    if (!roles || !current || current.roleKey !== this.role) return { name: this.meta.name, tools: [] }
+
+    // The host admits the requested operation. Opening a picker from another
+    // operation also requires permission to enumerate books in the same term.
+    const canSelect = async () => {
+      const live = await roles.resolve('finance')
+      return (
+        live?.appointmentId === current.appointmentId &&
+        live.access.tools.some((t) => t.toolName === ledgerToolName(this.role) && t.operations.includes('books'))
+      )
+    }
     const authorize = () => {
       const scope = scopeOf(context)
       // Recheck the live invocation to prevent sharing another user's compiled scope.
@@ -85,11 +108,34 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
     const query = ledgerTool(
       this.role,
       () => this.store.list(authorize()),
-      this.evidence ? { store: this.evidence, context, authorize } : undefined
+      this.evidence ? { store: this.evidence, context, authorize } : undefined,
+      canSelect,
+      this.picker && context.runtime && context.threadId && context.executionId
+        ? this.picker.bindTurn({ ...context, runtime: context.runtime }, current.appointmentId, this.role)
+        : undefined
     )
+    const role = this.role
+    const privateChat =
+      context.conversationId && !context.eventReceiptId && (!context.callerType || context.callerType === 'xpert')
     return {
       name: this.meta.name,
-      tools: [calculators[this.role](), query],
+      tools: [
+        calculators[this.role](),
+        query,
+        ...(this.close
+          ? [
+              monthCloseTool(this.role, this.close, context, async () => ({
+                ...authorize(),
+                appointmentId: current.appointmentId
+              }))
+            ]
+          : [])
+      ],
+      wrapModelCall(request, handler) {
+        if (!privateChat) return handler(request)
+        const messages = withLedgerHistory(request.messages, role)
+        return handler(messages ? { ...request, messages } : request)
+      },
       wrapToolCall(request, handler) {
         if (request.toolCall.name !== query.name) return handler(request)
         return activeSelection.run(selectionForTurn(request.state.messages), () => handler(request))
@@ -103,9 +149,11 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
 export class FinanceTreasuryMiddleware extends FinanceCalculation {
   constructor(
     @Inject(FinanceStore) store: Pick<FinanceStore, 'list'>,
-    @Inject(FinanceEvidence) evidence?: FinanceEvidence
+    @Inject(FinanceEvidence) evidence?: FinanceEvidence,
+    @Inject(MonthCloseService) close?: MonthCloseService,
+    @Inject(LedgerPicker) picker?: LedgerPicker
   ) {
-    super('director', store, evidence)
+    super('director', store, evidence, close, picker)
   }
 }
 
@@ -114,9 +162,11 @@ export class FinanceTreasuryMiddleware extends FinanceCalculation {
 export class FinanceLedgerMiddleware extends FinanceCalculation {
   constructor(
     @Inject(FinanceStore) store: Pick<FinanceStore, 'list'>,
-    @Inject(FinanceEvidence) evidence?: FinanceEvidence
+    @Inject(FinanceEvidence) evidence?: FinanceEvidence,
+    @Inject(MonthCloseService) close?: MonthCloseService,
+    @Inject(LedgerPicker) picker?: LedgerPicker
   ) {
-    super('accountant', store, evidence)
+    super('accountant', store, evidence, close, picker)
   }
 }
 
@@ -125,9 +175,11 @@ export class FinanceLedgerMiddleware extends FinanceCalculation {
 export class FinanceReviewMiddleware extends FinanceCalculation {
   constructor(
     @Inject(FinanceStore) store: Pick<FinanceStore, 'list'>,
-    @Inject(FinanceEvidence) evidence?: FinanceEvidence
+    @Inject(FinanceEvidence) evidence?: FinanceEvidence,
+    @Inject(MonthCloseService) close?: MonthCloseService,
+    @Inject(LedgerPicker) picker?: LedgerPicker
   ) {
-    super('reviewer', store, evidence)
+    super('reviewer', store, evidence, close, picker)
   }
 }
 
@@ -136,9 +188,11 @@ export class FinanceReviewMiddleware extends FinanceCalculation {
 export class FinanceMarginMiddleware extends FinanceCalculation {
   constructor(
     @Inject(FinanceStore) store: Pick<FinanceStore, 'list'>,
-    @Inject(FinanceEvidence) evidence?: FinanceEvidence
+    @Inject(FinanceEvidence) evidence?: FinanceEvidence,
+    @Inject(MonthCloseService) close?: MonthCloseService,
+    @Inject(LedgerPicker) picker?: LedgerPicker
   ) {
-    super('analyst', store, evidence)
+    super('analyst', store, evidence, close, picker)
   }
 }
 
@@ -154,25 +208,17 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
   constructor(
     @Inject(FinanceStore) private readonly store: Access,
     @Inject(FinanceEvents) private readonly events?: FinanceEvents,
-    @Inject(FinanceEvidence) private readonly evidence?: FinanceEvidence
+    @Inject(FinanceEvidence) private readonly evidence?: FinanceEvidence,
+    @Inject(MonthCloseService) private readonly close?: MonthCloseService
   ) {}
   supports(context: XpertResolvedViewHostContext) {
     return context.hostType === 'agent'
   }
 
   getViewManifests(context: XpertResolvedViewHostContext, slot: string) {
-    const feature = this.feature(context)
-    if (!feature) return []
-    const manifests = workbenchManifests(context.hostType, slot)
-    if (feature !== FEATURE) {
-      for (const m of manifests) {
-        m.activation = { requiredFeatures: [feature] }
-        m.actions = []
-        m.clientCommands = []
-        m.workbench = { fixed: true, menu: { enabled: false } }
-      }
-    }
-    return manifests
+    // Discovery precedes selection of a concrete View. Xpert filters the
+    // declared manifests against each View's effective appointment.
+    return workbenchManifests(context.hostType, slot)
   }
 
   async getViewData(
@@ -180,33 +226,23 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
     viewKey: string,
     query: XpertViewQuery = {}
   ): Promise<XpertViewDataResult<PlatformSession>> {
-    this.assertView(context, viewKey)
+    const access = this.assertView(context, viewKey)
     const owner = scopeOf(context)
-    const books = await this.store.list(owner, this.feature(context) === FEATURE)
-    const selection =
-      query.selectionId && this.evidence
-        ? await this.evidence.locate(owner, context.runtimeScope?.projectId ?? '', query.selectionId, books)
-        : undefined
-    if (this.feature(context) !== FEATURE) {
-      return {
-        item: {
-          mode: 'platform',
-          persistence: 'database',
-          version: 1,
-          books: [],
-          member: memberRecord(books, selection)
-        }
-      }
-    }
+    const page = access.pages.find((p) => p.pageKey === (query.parameters?.pageKey ?? access.home))
+    if (!page) throw new ForbiddenException()
+    const books = await this.store.list(owner, true)
     const bookRefs = Object.fromEntries(books.map((b) => [b.id, ledgerReference(b.entityId, b.id)]))
     return {
       item: {
         mode: 'platform',
         persistence: 'database',
         version: 1,
-        books,
+        assistantRole: access.role,
+        pageKey: page.pageKey,
+        homePage: access.home,
+        pageKeys: access.pages.map((p) => p.pageKey),
+        books: books.map((book) => projectBook(book, access.role, page.pageKey)),
         bookRefs,
-        selection,
         collaborationCode: memberCode(owner)
       }
     }
@@ -218,14 +254,35 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
     request: XpertViewActionRequest
   ): Promise<
     XpertViewActionResult<
+      | Awaited<ReturnType<FinanceStore['inspect']>>
       | FinanceResult
-      | QuoteResult
+      | { projectId: string; instanceId?: string; roundId?: string }
       | Awaited<ReturnType<FinanceEvents['subscriptions']>>
       | { sourceBindingRef: string; enabled: boolean }
     >
   > {
-    this.assertView(context, viewKey)
-    if (this.feature(context) !== FEATURE) throw new ForbiddenException()
+    const access = this.assertView(context, viewKey)
+    const page = enforceAction(access.pages, actionKey, request)
+    if (actionKey === 'bindCloseProject' && this.close)
+      return {
+        success: true,
+        refresh: false,
+        data: await this.close.bind(scopeOf(context), context.hostId, request.input)
+      }
+    if (actionKey === 'startMonthClose' && this.close)
+      return {
+        success: true,
+        refresh: false,
+        data: await this.close.start(scopeOf(context), context.hostId, request.input)
+      }
+    if (actionKey === 'inspectBook') {
+      const data = await this.store.inspect(scopeOf(context), request.input)
+      if (data.inspection) {
+        data.inspection.allowExport = false
+        data.inspection.changes = []
+      }
+      return { success: true, data, refresh: false }
+    }
     if (actionKey === 'listSubscriptions' && this.events) {
       const data = await this.events.subscriptions(
         scopeOf(context),
@@ -245,13 +302,15 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
       const data = await this.events.register(scopeOf(context), target, request.input)
       return { success: true, data, refresh: false }
     }
-    if (actionKey === 'quote') {
-      const reference = ledgerQuote(await this.store.list(scopeOf(context)), request.input)
-      return { success: true, data: { reference }, refresh: false }
-    }
     if (actionKey !== 'createBook' && actionKey !== 'runCommand') throw new NotFoundException()
     const data = await this.store.act(scopeOf(context), actionKey, request.input)
-    const receipt = data.ok ? { ...data, bookRef: ledgerReference(data.book.entityId, data.book.id) } : data
+    const receipt = data.ok
+      ? {
+          ...data,
+          book: projectBook(data.book, access.role, page),
+          bookRef: ledgerReference(data.book.entityId, data.book.id)
+        }
+      : data
     return { success: true, data: receipt, refresh: false }
   }
 
@@ -267,25 +326,24 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
     return { html, contentType: 'text/html; charset=utf-8' }
   }
 
-  private feature(context: XpertResolvedViewHostContext) {
-    return roleKeys.map((k) => bindings[k].feature).find((f) => context.capabilities?.features?.includes(f))
-  }
-
   private assertView(context: XpertResolvedViewHostContext, viewKey: string) {
-    if (!this.supports(context) || viewKey !== VIEW || !this.feature(context)) {
-      throw new NotFoundException()
-    }
+    const access = viewAccess(context)
+    if (!access || !this.supports(context) || viewKey !== VIEW) throw new NotFoundException()
+    return access
   }
 }
 
 @XpertServerPlugin({
-  imports: [TypeOrmModule.forFeature([FinanceLedgerEntity, ...activityEntities])],
-  entities: [FinanceLedgerEntity, ...activityEntities],
+  imports: [TypeOrmModule.forFeature([FinanceLedgerEntity, LedgerChoice, ...activityEntities])],
+  entities: [FinanceLedgerEntity, LedgerChoice, ...activityEntities],
   providers: [
     FinanceStore,
     FinanceEvidence,
     FinanceCardActions,
+    LedgerPicker,
+    LedgerPickerActions,
     FinanceEvents,
+    ...monthCloseProviders,
     ...financeMiddlewares,
     FinanceViewProvider
   ]

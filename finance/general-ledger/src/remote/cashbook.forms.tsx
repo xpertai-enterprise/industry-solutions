@@ -28,8 +28,9 @@ type FormProps = {
   close: () => void
   submit: (c: CashCommand) => void
 }
-export function download(p: FinanceProps, content: string, name: string, kind: 'csv' | 'html' = 'csv') {
+export async function download(p: FinanceProps, content: string, name: string, kind: 'csv' | 'html' = 'csv') {
   try {
+    if (p.canExport === false || (p.authorizeExport && !(await p.authorizeExport()))) return
     const url = URL.createObjectURL(new Blob([content], { type: 'text/' + kind + ';charset=utf-8' }))
     const a = document.createElement('a')
     a.href = url
@@ -444,10 +445,10 @@ export function LinkVoucher({ p, record, submit, close }: Omit<FormProps, 'accou
       </p>
       {!choices.length && (
         <p className="rounded-lg bg-muted/60 p-4 text-sm">
-          {reservedCashSource(period, record)
+          {reservedCashSource(book, period, record)
             ? t(
-                '单据号已用于本期业务。请核对原单与登记的科目、日期、金额和辅助核算，再关联原单凭证。',
-                'This document already exists. Check accounts, date, amount and dimensions before linking the source voucher.'
+                '单据号已用于业务单据或子账。请核对原凭证的期间、日期、科目、金额与辅助项。已自动列示的收付无需重复登记。',
+                'Document already used. Check the original period, date, accounts, amounts and dimensions. Do not register an automatic cash row twice.'
               )
             : t(
                 '没有匹配凭证。可核对登记内容，或返回清单勾选生成凭证。',

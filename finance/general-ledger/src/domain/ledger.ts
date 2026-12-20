@@ -306,6 +306,7 @@ export function validCorrections(p: Period) {
 }
 import { bankingSummary } from './banking.js'
 import { subledgerSummary } from './subledger.js'
+import { payrollPending } from './payroll.js'
 import { operationsReady } from './operations.js'
 export function checkPeriod(book: Book, p: Period) {
   const s = statement(book, p)
@@ -330,7 +331,10 @@ export function checkPeriod(book: Book, p: Period) {
     cash: s.bank - s.bankOpening === s.cashChange,
     cashbook: cashLinksReady(book, p),
     banking: !book.banking || bankingSummary(book, p).ready,
-    subledger: !book.subledger || subledgerSummary(book, p).ready,
+    subledger:
+      (!book.subledger || subledgerSummary(book, p).ready) &&
+      !payrollPending(book, p) &&
+      !book.pendingPayroll?.includes(p.id),
     operations: !book.operations || operationsReady(book, p),
     profit: profitGap === 0 && !reservedUsed,
     corrections: validCorrections(p)

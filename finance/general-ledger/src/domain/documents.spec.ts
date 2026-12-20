@@ -48,6 +48,61 @@ const active = () =>
     { type: 'opening', entries: openingExample(), activate: true }
   )
 describe('Document controls', () => {
+  const register: Command = {
+    type: 'subledger',
+    op: {
+      kind: 'record',
+      event: {
+        kind: 'invoice',
+        date: month + '-03',
+        ref: 'ｂ １',
+        party: 'Practice client',
+        route: 'sale',
+        amount: original.amount,
+        tax: 0,
+        format: 'manual'
+      }
+    }
+  }
+  const review = (file: string) => doc({ type: 'review', file, approved: true, reason: 'checked' })
+  const assign = (file: string, voucher: string, amount: number = original.amount) =>
+    doc({ type: 'assign', file, voucher, amount })
+  it('reserves an invoice for its subledger voucher across released allocations and new scans', () => {
+    const start = apply(active(), { type: 'save', draft }, doc(original), review('DOC-1'), register)
+    const id = start.subledger!.rows[0].id
+    const other = start.periods[0].vouchers[0].id
+    const generate: Command = { type: 'subledger', op: { kind: 'draft', id } }
+    rejected(apply(start, assign('DOC-1', other)), generate)
+    const linked = apply(start, generate)
+    const own = linked.subledger!.rows[0].voucherId!
+    rejected(linked, assign('DOC-1', other))
+    const allocated = apply(linked, assign('DOC-1', own, 4000))
+    rejected(allocated, doc({ ...original, business: 'B １', data: btoa('same ID under another spelling') }))
+    const updated = apply(
+      allocated,
+      doc({ ...original, prior: 'DOC-1', data: btoa('a clearer scan') }),
+      review('DOC-2')
+    )
+    rejected(updated, assign('DOC-2', other, 6000))
+    expect(apply(updated, assign('DOC-2', own, 6000)).documents!.allocations).toHaveLength(2)
+    const freed = apply(allocated, doc({ type: 'unassign', file: 'DOC-1', voucher: own }))
+    rejected(freed, assign('DOC-1', other))
+    const cancelled = apply(freed, { type: 'subledger', op: { kind: 'void', id } })
+    expect(apply(cancelled, assign('DOC-1', other)).documents!.allocations.at(-1)?.voucher).toBe(other)
+  })
+  it('protects invoices uploaded after voucher generation without capturing unrelated supporting documents', () => {
+    const start = apply(active(), { type: 'save', draft }, register)
+    const id = start.subledger!.rows[0].id
+    const generated = apply(start, { type: 'subledger', op: { kind: 'draft', id } })
+    const own = generated.subledger!.rows[0].voucherId!
+    const other = start.periods[0].vouchers[0].id
+    const scanned = apply(generated, doc(original), review('DOC-1'))
+    rejected(scanned, assign('DOC-1', other))
+    const mismatch = apply(generated, doc({ ...original, amount: 1000 }), review('DOC-1'))
+    rejected(mismatch, assign('DOC-1', own, 1000))
+    const receipt = apply(generated, doc({ ...original, kind: 'receipt' }), review('DOC-1'))
+    expect(apply(receipt, assign('DOC-1', other)).documents!.allocations).toHaveLength(1)
+  })
   it('hashes exact bytes with standard SHA-256 including block boundaries and attachment limit', () => {
     for (const length of [0, 1, 55, 56, 64, 65, 1000, FILE_LIMIT]) {
       const bytes = Uint8Array.from({ length }, (_, i) => i % 256)
@@ -384,4 +439,20 @@ describe('Bank vouchers', () => {
       })
     }
   })
+})
+it('requires explicit confirmation of different scans across references and records the comparison', () => {
+  const first = apply(
+    active(),
+    doc(original),
+    doc({ type: 'review', file: 'DOC-1', approved: true, reason: 'verified' })
+  )
+  const second = apply(first, doc({ ...original, business: 'B-1', data: btoa('second scan') }))
+  const op = { type: 'review' as const, file: 'DOC-2', approved: true, reason: 'checked distinct' }
+  rejected(second, doc(op))
+  rejected(second, doc({ ...op, checkedAgainst: ['DOC-9'] }))
+  rejected(second, doc({ ...op, checkedAgainst: ['DOC-1', 'DOC-1'] }))
+  const ok = apply(second, doc({ ...op, checkedAgainst: ['DOC-1'] }))
+  expect(ok.documents!.files[1].review?.checkedAgainst).toEqual(['DOC-1'])
+  const duplicate = apply(second, doc({ ...op, approved: false, reason: 'repeated scan' }))
+  expect(duplicate.documents!.files[1].review?.approved).toBe(false)
 })

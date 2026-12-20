@@ -9,6 +9,7 @@ import type { FinanceProps } from './view-types'
 import type { Locale, Book } from '../domain/types'
 
 const memberLabels: Record<MemberRole, [string, string]> = {
+  sign: ['结账签发', 'Close & publish'],
   prepare: ['制单', 'Prepare'],
   review: ['复核', 'Review'],
   post: ['记账', 'Post'],
@@ -89,6 +90,12 @@ export function Viewer({
 
 function TeamAccess({ locale, collaborationCode, book, run }: FinanceProps) {
   const t = tr(locale)
+  const [rights, setRights] = useState<import('../domain/access').Rights>({
+    originals: false,
+    export: false,
+    payroll: 'none',
+    employee: ''
+  })
   const [code, enter] = useState(''),
     [role, select] = useState<MemberRole>('viewer'),
     [expires, setDate] = useState(''),
@@ -113,8 +120,8 @@ function TeamAccess({ locale, collaborationCode, book, run }: FinanceProps) {
         <>
           <p>
             {t(
-              '成员在同一组织打开本页查看自己的协作码。除老板外，获授权岗位可查阅完整分录、银行流水和业务子账，含交易号和工资汇总。原件文件仅管理员可见。有效期按北京时间计算。',
-              'Use the member code from the same organization. Staff roles see full journals, bank lines, transaction references and subledgers including payroll totals. Only the administrator can access original files. Expiry uses Beijing time.'
+              '成员在同一组织打开本页查看自己的协作码。除老板外，获授权岗位可查阅完整分录、银行流水和业务子账，含交易号及工资相关总账金额。原件、人员工资与导出均需单独授权。有效期按北京时间计算。',
+              'Use the member code from the same organization. Staff roles see full journals, bank lines, transaction references and subledgers including payroll journal totals. Grant separate access for files, payslips and exports. Expiry uses Beijing time.'
             )}
           </p>
           <Field label={t('成员协作码', 'Member code')} value={code} set={(v) => enter(v.trim())} />
@@ -127,9 +134,60 @@ function TeamAccess({ locale, collaborationCode, book, run }: FinanceProps) {
               if (found) select(found)
             }}
           />
+          {role !== 'viewer' && (
+            <>
+              <Choose
+                label={t('凭证原件', 'Originals')}
+                value={rights.originals ? 'yes' : 'no'}
+                choices={[
+                  ['no', t('不可见', 'Hidden')],
+                  ['yes', t('允许查看', 'Read')]
+                ]}
+                change={(v) => setRights({ ...rights, originals: v === 'yes' })}
+              />
+              <Choose
+                label={t('下载和导出', 'Downloads & exports')}
+                value={rights.export ? 'yes' : 'no'}
+                choices={[
+                  ['no', t('禁用', 'Disabled')],
+                  ['yes', t('允许', 'Allow')]
+                ]}
+                change={(v) => setRights({ ...rights, export: v === 'yes' })}
+              />
+              <Choose
+                label={t('工资条范围', 'Payslip access')}
+                value={rights.payroll}
+                choices={[
+                  ['none', t('不含个人明细', 'No details')],
+                  ['all', t('全员明细', 'All employees')],
+                  ['employee', t('指定员工', 'One employee')]
+                ]}
+                change={(v) =>
+                  setRights({
+                    ...rights,
+                    payroll: v === 'employee' ? 'employee' : v === 'all' ? 'all' : 'none',
+                    employee: ''
+                  })
+                }
+              />
+              {rights.payroll === 'employee' && (
+                <Choose
+                  label={t('授权工号', 'Employee')}
+                  value={rights.employee}
+                  choices={(book.payroll?.employees ?? []).map((e) => [e.code, e.code + ' · ' + e.name])}
+                  change={(v) => setRights({ ...rights, employee: v })}
+                />
+              )}
+            </>
+          )}
           <Field type="date" label={t('有效至', 'Expires')} value={expires} set={setDate} />
           <Button
-            disabled={!/^[a-f0-9]{32}$/.test(code) || code === collaborationCode || !expires}
+            disabled={
+              !/^[a-f0-9]{32}$/.test(code) ||
+              code === collaborationCode ||
+              !expires ||
+              (role !== 'viewer' && rights.payroll === 'employee' && !rights.employee)
+            }
             onClick={() => ask('grant')}
           >
             {t('核对授权', 'Review grant')}
@@ -137,6 +195,9 @@ function TeamAccess({ locale, collaborationCode, book, run }: FinanceProps) {
           {book.team.members.map((m) => (
             <div className="gl-row" key={m.code}>
               …{m.code.slice(-6)} · {t(...memberLabels[m.role])} · {m.expires}
+              {m.rights?.export && t(' · 导出', ' · Export')}
+              {m.rights?.originals && t(' · 原件', ' · Files')}
+              {m.rights && m.rights.payroll !== 'none' && (m.rights.employee || t(' · 全员工资', ' · All payslips'))}
               <Button variant="outline" size="sm" onClick={() => ask(m.code)}>
                 {t('撤权', 'Revoke')}
               </Button>
@@ -155,6 +216,7 @@ function TeamAccess({ locale, collaborationCode, book, run }: FinanceProps) {
               action={() =>
                 void run({
                   type: 'access',
+                  ...(pending === 'grant' && role !== 'viewer' ? { rights } : {}),
                   role: pending === 'grant' ? role : 'revoke',
                   expires: pending === 'grant' ? expires : '',
                   code: pending === 'grant' ? code : pending
@@ -163,7 +225,20 @@ function TeamAccess({ locale, collaborationCode, book, run }: FinanceProps) {
             >
               {book.company} · {book.name} ·{' '}
               {pending === 'grant'
-                ? code.slice(-6) + ' · ' + t(...memberLabels[role]) + ' · ' + expires
+                ? code.slice(-6) +
+                  ' · ' +
+                  t(...memberLabels[role]) +
+                  ' · ' +
+                  expires +
+                  (role === 'viewer'
+                    ? ''
+                    : (rights.export ? t(' · 允许导出', ' · Export') : '') +
+                      (rights.originals ? t(' · 原件可见', ' · Files') : '') +
+                      (rights.payroll === 'none'
+                        ? ''
+                        : rights.employee
+                          ? ' · ' + rights.employee
+                          : t(' · 全员工资', ' · All payslips')))
                 : pending.slice(-6)}
             </Confirm>
           )}

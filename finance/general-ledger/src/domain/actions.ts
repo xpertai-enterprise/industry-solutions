@@ -2,7 +2,13 @@ import { grantAccess } from './access.js'
 import { applyBanking } from './banking.js'
 import { applyDocuments, documentsGuard } from './documents.js'
 import { applySubledger, preservesSubledgerLink } from './subledger.js'
-import { applyOperations, operationsGuard, extendCalendar } from './operations.js'
+import {
+  applyOperations,
+  operationsGuard,
+  extendCalendar,
+  backfillDemoPeriod,
+  enableDemoBackfill
+} from './operations.js'
 import { auditLabel, type AuditAction, type Log } from './audit.js'
 import type { Book, Command, Draft, Entry, Locale, Period, Voucher } from './types.js'
 import {
@@ -17,15 +23,27 @@ import {
 } from './ledger.js'
 import { exposures, canRecordDecision } from './receivables.js'
 import { journalBatch, hasValidApproval } from './journal.js'
-import { createCloseRun, createReportRun } from './report-run.js'
+import { createCloseRun, createReportRun, refreshSubsequentReportRuns } from './report-run.js'
 import { monthEnd } from './book.js'
-import { applyOpening } from './opening.js'
+import { applyOpening, sameOpening } from './opening.js'
+import { applyPayroll } from './payroll.js'
+import { applyControl, preservesAdjustment } from './controls.js'
+import { applyMigration, missingOriginals, migrationDiff, migrationMatches } from './migration.js'
+import { replayLinks } from './migration-links.js'
+import { requiresDecision, withdrawReturned } from './month-close.js'
 import { totalsFit } from './amount.js'
 import { completePairs, canStartCorrection, refreshCorrections, reverse } from './corrections.js'
 import { applyCashCommand, cashTotalsFit } from './cash-actions.js'
 import { preservesCashLink } from './cash-links.js'
 export type Result = { ok: true; book: Book; message: string } | { ok: false; message: string }
-export function execute(original: Book, periodId: string, command: Command, locale: Locale, actor: string): Result {
+export function execute(
+  original: Book,
+  periodId: string,
+  command: Command,
+  locale: Locale,
+  actor: string,
+  source?: { requestId: string; decision?: string }
+): Result {
   const t = (zh: string, en: string) => (locale === 'zh-CN' ? zh : en)
   const fail = (message: string): Result => ({ ok: false, message })
   const principal = actor.trim()
@@ -36,10 +54,32 @@ export function execute(original: Book, periodId: string, command: Command, loca
   const period = book.periods.find((p) => p.id === periodId)
   if (!period) return fail(t('期间不存在', 'Period not found'))
   const p: Period = period
+  if (requiresDecision(p, command) && !source?.decision)
+    return fail(t('请在月结项目的真人待办中办理该操作', 'This action requires a decision in the month-close project.'))
   const event = (action: AuditAction, detail: string, count?: number): Result => {
+    if (
+      book.migration &&
+      command.type !== 'access' &&
+      !(command.type === 'documents' && command.op.type === 'download') &&
+      !migrationMatches(book, p)
+    )
+      return fail(
+        t(
+          '迁移月份只允许与清单一致的业务凭证。请核对来源、日期、科目、辅助、金额和现金流。',
+          'Imported months require the original mapped journals. Check dates, sources, accounts, dimensions, amounts and cash flows.'
+        )
+      )
     const log: Log = { actor: principal, period: p.id, action, date: monthEnd(p.id), detail, count }
     book.logs.unshift(log)
     return { ok: true, book, message: auditLabel(log, locale) }
+  }
+  if (command.type === 'migration' || command.type === 'controls') {
+    const effect =
+      command.type === 'migration'
+        ? applyMigration(book, p, command, locale, principal)
+        : applyControl(book, p, command, locale, principal)
+    if (!effect.ok) return effect
+    return event(command.type, effect.detail)
   }
   if (command.type === 'access') {
     const error = grantAccess(book, command, locale)
@@ -48,6 +88,28 @@ export function execute(original: Book, periodId: string, command: Command, loca
   if (command.type === 'operations' && command.op.kind === 'extend') {
     const extended = extendCalendar(book, p, command.op.months, locale)
     return extended.ok ? event('operations', extended.detail) : extended
+  }
+  if (command.type === 'operations' && command.op.kind === 'backfillDemo') {
+    const backfilled = backfillDemoPeriod(book, p, command.op.month, locale)
+    return backfilled.ok ? event('operations', backfilled.detail) : backfilled
+  }
+  if (command.type === 'operations' && command.op.kind === 'enableDemoBackfill') {
+    const enabled = enableDemoBackfill(book, p, locale)
+    return enabled.ok ? event('operations', enabled.detail) : enabled
+  }
+  if (command.type === 'operations' && command.op.kind === 'refreshReports') {
+    const refresh = command.op
+    const from = book.periods.find((candidate) => candidate.id === refresh.from)
+    if (!book.sample || !from || from.status !== 'closed' || !from.published)
+      return fail(
+        t('只能刷新已签发模拟期间之后的冻结报表。', 'Only signed sample periods can refresh later frozen reports.')
+      )
+    const refreshed = refreshSubsequentReportRuns(book, from, principal)
+    if (!refreshed.length) return fail(t('没有需要刷新的后续冻结报表。', 'No later frozen reports need refreshing.'))
+    return event(
+      'operations',
+      t('已刷新后续冻结报表 ' + refreshed.join('、'), 'Refreshed later frozen reports ' + refreshed.join(', '))
+    )
   }
   if (command.type === 'documents' && command.op.type === 'download' && book.active && p.status !== 'future') {
     const change = applyDocuments(book, p, command, locale, principal, () => {
@@ -69,6 +131,16 @@ export function execute(original: Book, periodId: string, command: Command, loca
     if ((step === 'adopt' || step === 'defer') && !note) return fail(t('请写明决策依据', 'Enter your rationale'))
     p.decisions = [{ customer, step, basis, note }, ...(p.decisions ?? [])]
     return event(step, [customer, money(item.balance), note].filter(Boolean).join(' · '))
+  }
+  if (['closing', 'close'].includes(command.type) && book.migration?.data.checks.some((m) => m.month === p.id)) {
+    const batch = book.migration.batches.find((m) => m.month === p.id)
+    if (!batch || missingOriginals(book, p).length || migrationDiff(book, p).some((x) => x.delta))
+      return fail(
+        t(
+          '旧账未完整迁入。请核对迁移差额与原件。',
+          'Resolve migration differences and verify attachments before closing.'
+        )
+      )
   }
   if (['closing', 'close', 'publish'].includes(command.type) && posted(p).some((v) => !hasValidApproval(book, p, v)))
     return fail(t('历史分录与复核依据不一致，请核对审签记录', 'Posted contents differ from the approved version'))
@@ -99,6 +171,8 @@ export function execute(original: Book, periodId: string, command: Command, loca
   }
   if (command.type === 'opening') {
     if (book.active || periodId !== book.periods[0]?.id) return fail(t('期初已冻结', 'Opening balances are locked'))
+    if (book.migration && !sameOpening(book.migration.data.opening, command.entries))
+      return fail(t('迁移期初必须与已核对文件一致', 'Opening must match the checked import.'))
     const error = applyOpening(book, command, principal, locale)
     if (error) return fail(error)
     return event(
@@ -107,6 +181,13 @@ export function execute(original: Book, periodId: string, command: Command, loca
     )
   }
   if (!book.active) return fail(t('请先审核启用期初', 'Approve opening balances first'))
+  if (command.type === 'withdrawReturnedClosing') {
+    if (!book.monthCloseProjectId || !source?.requestId || !withdrawReturned(p, command, principal, source.requestId))
+      return fail(
+        t('只能由原制单人撤回当前版本的已退回结转单', 'Only the maker can withdraw this exact returned transfer.')
+      )
+    return event(command.type, command.id)
+  }
   const state = checkPeriod(book, p)
   const unavailable = t('记录已变化，请重新核对', 'Record changed. Review the current version.')
   const attach = (d: Draft, kind: Voucher['kind'] = 'regular', source?: string, corrects?: string) => {
@@ -134,12 +215,29 @@ export function execute(original: Book, periodId: string, command: Command, loca
   const linkedError = documentsGuard(book, p, command, locale) || operationsGuard(book, p, command, locale)
   if (linkedError) return fail(linkedError)
   if (
+    command.type === 'operations' &&
+    book.migration?.data.links?.length &&
+    book.migration.data.checks.some((row) => row.month === p.id) &&
+    !['partner', 'terms', 'resolve'].includes(command.op.kind)
+  )
+    return fail(
+      t('迁移月往来与汇兑按来源重建，请在后续月份办理变更。', 'Adjust imported settlements in a later period.')
+    )
+  if (!preservesAdjustment(book, p, command))
+    return fail(
+      t(
+        '跨期调整分录必须逐行冲抵原凭证，请核对科目、辅助项和金额。',
+        'Prior adjustments must offset each original line, including its account, auxiliary and amount.'
+      )
+    )
+  if (
     (command.type === 'discard' || command.type === 'correct' || command.type === 'save') &&
     command.id &&
     !preservesSubledgerLink(book, command.id, command.type === 'save' ? command.draft : undefined)
   )
     return fail(t('该凭证已关联业务子账，请从子账核对登记', 'Review this linked voucher in Subledgers.'))
   if (
+    command.type === 'payroll' ||
     command.type === 'banking' ||
     command.type === 'documents' ||
     command.type === 'subledger' ||
@@ -147,15 +245,28 @@ export function execute(original: Book, periodId: string, command: Command, loca
   ) {
     if (state.locked) return fail(frozen)
     const size = p.vouchers.length
+    if (
+      command.type === 'subledger' &&
+      command.op.kind === 'record' &&
+      command.op.event.kind === 'payroll' &&
+      book.payroll?.lines.some((l) => l.month === p.id)
+    )
+      return fail(t('已有人员明细，请从工资条生成汇总', 'Use the payslips to generate the summary.'))
     const changed =
-      command.type === 'banking'
-        ? applyBanking(book, p, command, locale, principal)
-        : command.type === 'documents'
-          ? applyDocuments(book, p, command, locale, principal, (d) => attach(d))
-          : command.type === 'subledger'
-            ? applySubledger(book, p, command, locale, principal, (d) => attach(d))
-            : applyOperations(book, p, command, locale, principal, (d) => attach(d))
+      command.type === 'payroll'
+        ? applyPayroll(book, p, command, locale, principal, (d) => attach(d))
+        : command.type === 'banking'
+          ? applyBanking(book, p, command, locale, principal)
+          : command.type === 'documents'
+            ? applyDocuments(book, p, command, locale, principal, (d) => attach(d))
+            : command.type === 'subledger'
+              ? applySubledger(book, p, command, locale, principal, (d) => attach(d))
+              : applyOperations(book, p, command, locale, principal, (d) => attach(d))
     if (!changed.ok) return changed
+    if (command.type === 'subledger' && command.op.kind === 'void' && book.payroll) {
+      const id = command.op.id
+      book.payroll.runs = book.payroll.runs.filter((r) => r.ref !== id)
+    }
     for (const draft of p.vouchers.slice(size)) {
       const invalid = validate(book, p, draft, locale)
       if (invalid) return fail(invalid)
@@ -183,6 +294,8 @@ export function execute(original: Book, periodId: string, command: Command, loca
       t('日记账仍有未制证、未记账或不匹配的收支，请先核对', 'Reconcile cashbook entries with posted vouchers first')
     )
   if (command.type === 'discard') {
+    if (book.migration?.batches.some((m) => m.pairs.some((x) => x.voucher === command.id)))
+      return fail(t('迁移凭证须保留原始来源关联。', 'Keep imported vouchers linked to their source.'))
     const v = p.vouchers.find((v) => v.id === command.id)
     if (!v || v.kind !== 'regular' || v.source || !['draft', 'returned'].includes(v.status)) return fail(unavailable)
     if (p.cashRecords?.some((r) => r.voucherId === v.id))
@@ -303,9 +416,20 @@ export function execute(original: Book, periodId: string, command: Command, loca
     if (!state.canClose) return fail(t('月结检查未完成', 'Close checks incomplete'))
     p.closeRun = createCloseRun(book, p, principal)
     p.status = 'closed'
+    const refreshed = refreshSubsequentReportRuns(book, p, principal)
     const next = book.periods[book.periods.indexOf(p) + 1]
-    if (next) next.status = 'open'
-    return event('close', p.id, posted(p).length)
+    // A historical backfill may be closed before an already closed published
+    // period. Never reopen that signed period. Normal future periods still
+    // become available for the next month-close cycle.
+    if (next && next.status === 'future') next.status = 'open'
+    return event(
+      'close',
+      p.id +
+        (refreshed.length
+          ? t(' · 已刷新后续冻结报表 ' + refreshed.join('、'), ' · refreshed frozen reports ' + refreshed.join(', '))
+          : ''),
+      posted(p).length
+    )
   }
   if (!('ids' in command)) return fail(unavailable)
   const { type } = command
@@ -315,6 +439,10 @@ export function execute(original: Book, periodId: string, command: Command, loca
   const { rows } = result
   const changed = new Map(rows.map((v) => [v.id, v]))
   p.vouchers = p.vouchers.map((v) => changed.get(v.id) ?? v)
+  if (type === 'post' && book.migration) {
+    const error = replayLinks(book, p, locale, principal)
+    if (error) return fail(error)
+  }
   if (type === 'post' && !cashTotalsFit(book, p)) return fail(cashOverflow)
   return event(
     type,

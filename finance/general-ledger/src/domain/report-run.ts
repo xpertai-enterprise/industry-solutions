@@ -357,6 +357,26 @@ export function createReportRun(book: Book, period: Period, publishedBy: string)
   })
 }
 
+/**
+ * Rebuild frozen reports after a historical month has been completed.
+ * The period status and publication flag remain unchanged. Only periods that
+ * already had a close or publication snapshot are refreshed.
+ */
+export function refreshSubsequentReportRuns(book: Book, from: Period, actor: string) {
+  const refreshed: string[] = []
+  for (const period of book.periods.filter((candidate) => candidate.id > from.id)) {
+    const wasPublished = period.published || !!period.reportRun
+    const wasClosed = period.status === 'closed' || !!period.closeRun
+    if (!wasClosed && !wasPublished) continue
+    period.closeRun = undefined
+    period.reportRun = undefined
+    period.closeRun = createCloseRun(book, period, actor)
+    if (wasPublished) period.reportRun = createReportRun(book, period, actor)
+    refreshed.push(period.id)
+  }
+  return refreshed
+}
+
 type DisplayRow = Selection & { current: number; comparison: number }
 export function statementRows(book: Book, period: Period, report: Report): DisplayRow[] {
   if (period.reportRun) {

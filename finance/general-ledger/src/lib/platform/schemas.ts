@@ -1,3 +1,6 @@
+import { payrollSchema } from '../../domain/payroll.js'
+import { controlSchema } from '../../domain/controls.js'
+import { migrationSchema } from '../../domain/migration.js'
 import { accessSchema } from '../../domain/access.js'
 import { bankingSchema } from '../../domain/banking.js'
 import { documentsSchema } from '../../domain/documents.js'
@@ -90,6 +93,9 @@ const batch = <T extends 'approve' | 'post' | 'submit' | 'reject'>(type: T) =>
 // A page submits a business command, never a Book snapshot, a role or an approval record.
 const command: z.ZodType<Command> = z
   .discriminatedUnion('type', [
+    payrollSchema,
+    controlSchema,
+    migrationSchema,
     accessSchema,
     bankingSchema,
     documentsSchema,
@@ -143,6 +149,7 @@ const command: z.ZodType<Command> = z
     z.object({ type: z.literal('discard'), id: key }).strict(),
     z.object({ type: z.literal('correct'), id: key, reason }).strict(),
     z.object({ type: z.literal('closing') }).strict(),
+    z.object({ type: z.literal('withdrawReturnedClosing'), id: key, revision }).strict(),
     z.object({ type: z.literal('close') }).strict(),
     z.object({ type: z.literal('publish') }).strict(),
     z.object({ type: z.literal('opening'), entries: z.array(entry).max(1000), activate: z.boolean() }).strict(),
@@ -150,6 +157,9 @@ const command: z.ZodType<Command> = z
   ])
   .refine((value) => value.type !== 'save' || (value.id === undefined) === (value.revision === undefined))
 
+export const inspectionSchema = z
+  .object({ bookId: key, entityId: key, revision, lookup: requestId.optional() })
+  .strict()
 export const scopeSchema = z.object({ tenantId: key, organizationId: key, userId: key }).strict()
 export type FinanceScope = z.infer<typeof scopeSchema>
 

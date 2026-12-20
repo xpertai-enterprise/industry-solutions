@@ -1,4 +1,4 @@
-import { ASSISTANT_CONTEXT_SET_COMMAND, ASSISTANT_COMPOSER_APPEND_REFERENCES_COMMAND } from '@xpert-ai/contracts'
+import { ASSISTANT_COMPOSER_APPEND_REFERENCES_COMMAND } from '@xpert-ai/contracts'
 import type { I18nObject, IconDefinition, XpertExtensionViewManifest } from '@xpert-ai/contracts'
 
 export const PLUGIN = '@xpert-ai/plugin-finance'
@@ -9,8 +9,8 @@ export const ENTRY = 'finance'
 export const SLOT = 'agent.workbench'
 export const TITLE: I18nObject = { zh_Hans: 'Xpert Finance · 专业总账', en_US: 'Xpert Finance · General ledger' }
 export const DESCRIPTION: I18nObject = {
-  zh_Hans: '在个人演练账簿中核算与月结。财务团队可按当前权限查账、复核和分析经营情景。',
-  en_US: 'Persistent personal ledger practice with a read-only team for reconciliation, closing and financial analysis.'
+  zh_Hans: '四位财务助手协同核算、复核、月结与经营分析。',
+  en_US: 'Financial accounting, review, month-end closing and analysis with four specialized Assistants.'
 }
 // Static Book02Icon from @hugeicons/core-free-icons for the host SVG contract. Verified against the UI asset.
 export const ICON: IconDefinition = {
@@ -34,12 +34,26 @@ export function workbenchManifests(hostType: string, slot: string): XpertExtensi
       order: 32,
       refreshable: true,
       clientCommands: [
-        { key:'event-subscription.open', label:{zh_Hans:'管理订阅授权',en_US:'Manage subscription access'} },
-        { key: ASSISTANT_CONTEXT_SET_COMMAND, label: { zh_Hans: '当前账簿与期间', en_US: 'Current book and period' } },
+        { key: 'event-subscription.open', label: { zh_Hans: '管理订阅授权', en_US: 'Manage subscription access' } },
         { key: ASSISTANT_COMPOSER_APPEND_REFERENCES_COMMAND, label: { zh_Hans: '引用到对话', en_US: 'Quote in chat' } }
       ],
       actions: [
-        {key:'listSubscriptions',actionType:'invoke',label:{zh_Hans:'查看业务订阅',en_US:'List subscriptions'}},
+        {
+          key: 'bindCloseProject',
+          actionType: 'invoke',
+          label: { zh_Hans: '启用月结项目', en_US: 'Enable monthly close' }
+        },
+        { key: 'startMonthClose', actionType: 'invoke', label: { zh_Hans: '启动月结', en_US: 'Start monthly close' } },
+        {
+          key: 'inspectBook',
+          actionType: 'invoke',
+          label: { zh_Hans: '核对版本、回执和导出权限', en_US: 'Check version, receipt and export permission' }
+        },
+        {
+          key: 'listSubscriptions',
+          actionType: 'invoke',
+          label: { zh_Hans: '查看业务订阅', en_US: 'List subscriptions' }
+        },
         {
           key: 'prepareSubscription',
           actionType: 'invoke',
@@ -66,7 +80,11 @@ export function workbenchManifests(hostType: string, slot: string): XpertExtensi
         component: { isolation: 'iframe', entry: ENTRY },
         dataSource: { mode: 'platform' }
       },
-      dataSource: { mode: 'platform', querySchema: { supportsSelection: true }, cache: { enabled: false } }
+      dataSource: {
+        mode: 'platform',
+        querySchema: { supportsSelection: true, supportsParameters: true },
+        cache: { enabled: false }
+      }
     }
   ]
 }

@@ -6,7 +6,13 @@ import type { LedgerRepository, LedgerKey, Receipt } from './repository.js'
 
 export type Duty = 'prepare' | 'review' | 'post' | 'close'
 /** Resolved by a trusted host or the offline simulator, never populated from a command payload. */
-export type Grant = { kind: 'human' | 'assistant'; actorId: string; key: LedgerKey; duties: readonly Duty[] }
+export type Grant = {
+  kind: 'human' | 'assistant'
+  actorId: string
+  key: LedgerKey
+  duties: readonly Duty[]
+  monthCloseDecision?: string
+}
 export type Request = {
   key: LedgerKey
   periodId: string
@@ -28,11 +34,13 @@ export type Outcome =
   | { ok: false; code: FailureCode; effect: 'none' | 'unknown'; message: string }
 
 export function requiredDuty(c: Command): Duty {
-  if (c.type === 'operations' && c.op.kind === 'extend') return 'close'
+  if (c.type === 'operations' && ['extend', 'enableDemoBackfill', 'backfillDemo'].includes(c.op.kind)) return 'close'
   return c.type === 'opening' ? (c.activate ? 'review' : 'prepare') : dutyForAction(c.type)
 }
 function dutyForAction(action: Exclude<Command['type'], 'opening'>): Duty {
   switch (action) {
+    case 'controls':
+    case 'migration':
     case 'access':
     case 'account':
     case 'publish':
@@ -44,6 +52,7 @@ function dutyForAction(action: Exclude<Command['type'], 'opening'>): Duty {
       return 'review'
     case 'post':
       return 'post'
+    case 'payroll':
     case 'banking':
     case 'documents':
     case 'subledger':
@@ -60,6 +69,7 @@ function dutyForAction(action: Exclude<Command['type'], 'opening'>): Duty {
     case 'discard':
     case 'generate':
     case 'correct':
+    case 'withdrawReturnedClosing':
     case 'closing':
       return 'prepare'
   }
@@ -80,7 +90,7 @@ function canonical(request: Request, actorId: string) {
   const c = request.command
   const comparable =
     c.type === 'documents' && c.op.type === 'upload' ? { ...c, op: { ...c.op, data: sha256(c.op.data) } } : c
-  return JSON.stringify([actorId, request.periodId, request.expectedRevision, comparable], (_, v) => {
+  const raw = JSON.stringify([actorId, request.periodId, request.expectedRevision, comparable], (_, v) => {
     if (typeof v === 'number' && !Number.isSafeInteger(v)) throw new Error('Invalid numeric input')
     if (v && typeof v === 'object' && !Array.isArray(v))
       return Object.fromEntries(
@@ -90,6 +100,10 @@ function canonical(request: Request, actorId: string) {
       )
     return v
   })
+  // New private commands never store personal inputs or the import payload in a receipt.
+  return c.type === 'payroll' || c.type === 'migration' || (c.type === 'access' && c.rights)
+    ? 'digest-v1:' + sha256(Array.from(new TextEncoder().encode(raw), (v) => String.fromCharCode(v)).join(''))
+    : raw
 }
 function publicReceipt({ fingerprint: _, ...data }: Receipt): Acknowledgement {
   return data
@@ -177,7 +191,10 @@ export class LedgerService {
       const concurrent = this.repository.receipt(key, requestId)
       return concurrent ? replay(concurrent) : stale()
     }
-    const result = execute(before, periodId, command, locale, grant.actorId)
+    const result = execute(before, periodId, command, locale, grant.actorId, {
+      requestId,
+      decision: grant.monthCloseDecision
+    })
     if (!result.ok) return fail('domain_rejected', result.message)
     const book = result.book
     if (book.revision !== expectedRevision + 1) throw Error('Unexpected ledger revision')

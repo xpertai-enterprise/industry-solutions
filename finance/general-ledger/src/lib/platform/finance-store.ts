@@ -1,7 +1,7 @@
 import { memberCode, memberIndex, canAct, presentBook, roleIn } from './collaboration.js'
 import { captureChanges } from './events.js'
 import { randomUUID } from 'node:crypto'
-import { Injectable } from '@nestjs/common'
+import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import { Like, MoreThan, type Repository } from 'typeorm'
 import { LedgerService, requiredDuty } from '../../application/ledger-service.js'
@@ -13,6 +13,7 @@ import { accountingMonths } from '../../domain/book.js'
 import { extendedChart, chart, months, sources } from '../../simulation/fixtures.js'
 import { FinanceLedgerEntity } from './finance-ledger.entity.js'
 import {
+  inspectionSchema,
   createSchema,
   runSchema,
   scopeSchema,
@@ -46,14 +47,14 @@ class CommandSnapshot extends MemoryLedgerRepository {
   }
 }
 
-function evaluate(row: FinanceLedgerEntity, input: RunPayload, principal: string) {
+function evaluate(row: FinanceLedgerEntity, input: RunPayload, principal: string, monthCloseDecision?: string) {
   const { requestId, expectedRevision, periodId, command, locale } = input
   const key = keyOf(row.book)
   const duty = requiredDuty(command)
   const snapshot = new CommandSnapshot(row)
   // The row owner is the platform user. These names only represent distinct duties in the practice book.
   const outcome = new LedgerService(snapshot).dispatch(
-    { kind: 'human', actorId: row.book.team ? principal : people[duty], duties: [duty], key },
+    { kind: 'human', actorId: row.book.team ? principal : people[duty], duties: [duty], key, monthCloseDecision },
     { key, requestId, expectedRevision, periodId, command },
     locale
   )
@@ -73,7 +74,7 @@ function creationFingerprint(input: CreatePayload) {
 }
 function existing(row: FinanceLedgerEntity, input: CreatePayload): FinanceResult {
   return row.createFingerprint === creationFingerprint(input)
-    ? { ok: true, book: row.book, message: '该演练账簿已创建。' }
+    ? { ok: true, book: presentBook(row.book, 'owner'), message: '该演练账簿已创建。' }
     : failure('request_reused', '该请求编号已用于其他建账操作。')
 }
 
@@ -110,6 +111,59 @@ function usable(row: FinanceLedgerEntity) {
 export class FinanceStore {
   constructor(@InjectRepository(FinanceLedgerEntity) private readonly ledgers: Repository<FinanceLedgerEntity>) {}
 
+  /** Internal only. The caller must also verify the specific project's membership and type. */
+  async closeRow(scope: FinanceScope, target: LedgerKey) {
+    const actor = scopeSchema.parse(scope)
+    const row = await this.ledgers.findOneBy({
+      tenantId: actor.tenantId,
+      organizationId: actor.organizationId,
+      bookId: target.bookId,
+      entityId: target.entityId
+    })
+    if (!row || !usable(row) || !row.book.team || !roleIn(row, actor) || roleIn(row, actor) === 'viewer')
+      throw new ForbiddenException('SHARED_LEDGER_ACCESS_REQUIRED')
+    return row
+  }
+
+  /** The decision and receipt are never taken from runCommand input. The effect and its evidence commit together. */
+  async saveClose(
+    row: FinanceLedgerEntity,
+    change: (book: Book) => void,
+    decision?: { id: string; actor: FinanceScope; input: RunPayload }
+  ) {
+    let book: Book
+    const receipts = [...row.receipts]
+    if (decision) {
+      const { actor, id, input } = decision
+      if (
+        !id ||
+        !row.book.monthCloseProjectId ||
+        !row.book.periods.find((p) => p.id === input.periodId)?.monthClose ||
+        input.bookId !== row.bookId ||
+        input.entityId !== row.entityId ||
+        !canAct(actor, row, input.command)
+      )
+        throw new ForbiddenException('MONTH_CLOSE_DECISION_REQUIRED')
+      const { outcome, receipt } = evaluate(row, input, memberCode(actor), id)
+      if (!outcome.ok) throw new ConflictException(outcome.message)
+      if (!receipt || outcome.replayed) throw new ConflictException('MONTH_CLOSE_RECEIPT_CONFLICT')
+      book = outcome.book
+      receipts.push(receipt)
+    } else {
+      book = structuredClone(row.book)
+      book.revision++
+    }
+    change(book)
+    const { tenantId, organizationId, userId, bookId, entityId, revision } = row
+    const result = await this.ledgers.update(
+      { tenantId, organizationId, userId, bookId, entityId, revision },
+      { revision: book.revision, book, receipts }
+    )
+    if (result.affected === 0) throw new ConflictException('MONTH_CLOSE_RELOAD_REQUIRED')
+    if (result.affected !== 1) throw new Error('MONTH_CLOSE_WRITE_UNKNOWN')
+    return book
+  }
+
   async list(scope: FinanceScope, view = false): Promise<Book[]> {
     const owner = scopeSchema.parse(scope)
     const books: Book[] = []
@@ -133,13 +187,50 @@ export class FinanceStore {
       for (const row of rows) {
         if (!usable(row)) throw new Error('Inconsistent practice ledger')
         const role = roleIn(row, owner)
-        if (role && (view || role !== 'viewer')) books.push(presentBook(row.book, role))
+        if (role && (view || role !== 'viewer')) books.push(presentBook(row.book, role, memberCode(owner), view))
       }
       if (rows.length < pageSize) return books
       cursor = rows[rows.length - 1].bookId
     }
   }
 
+  async inspect(scope: FinanceScope, raw: unknown) {
+    const input = inspectionSchema.parse(raw)
+    const user = scopeSchema.parse(scope)
+    const code = memberCode(user)
+    const key = {
+      tenantId: user.tenantId,
+      organizationId: user.organizationId,
+      bookId: input.bookId,
+      entityId: input.entityId
+    }
+    const row = await this.ledgers.findOneBy([
+      { ...key, userId: user.userId },
+      { ...key, memberIndex: Like('%|' + code + '|%') }
+    ])
+    const role = row && roleIn(row, user)
+    if (!row || !usable(row) || !role || role === 'viewer') return { inspection: null }
+    const member = row.book.team?.members.find((m) => m.code === code)
+    const receipt =
+      input.lookup && row.receipts.find((r) => r.requestId === input.lookup && (!row.book.team || r.actorId === code))
+    return {
+      inspection: {
+        revision: row.revision,
+        allowExport: input.revision === row.revision && (role === 'owner' || !!member?.rights?.export),
+        changes: row.book.logs
+          .slice(0, Math.max(0, Math.min(row.revision - input.revision, 10)))
+          .map((l) => ({ action: l.action, period: l.period })),
+        saved: receipt
+          ? {
+              revision: receipt.revision,
+              command: receipt.command,
+              period: receipt.periodId,
+              numbers: receipt.voucherNumbers
+            }
+          : undefined
+      }
+    }
+  }
   async act(scope: FinanceScope, action: string, payload: unknown): Promise<FinanceResult> {
     const owner = scopeSchema.safeParse(scope)
     if (!owner.success) return failure('forbidden', '需要当前组织和用户身份。')
@@ -216,7 +307,7 @@ export class FinanceStore {
     if (!receipt) return uncertain()
     const { book } = outcome
     const message = outcome.receipt.message
-    if (outcome.replayed) return { ok: true, book: presentBook(book, role), message }
+    if (outcome.replayed) return { ok: true, book: presentBook(book, role, principal), message }
     const update = (repo: Repository<FinanceLedgerEntity>) =>
       repo.update(
         { ...key, revision: input.expectedRevision },
@@ -231,7 +322,7 @@ export class FinanceStore {
             return result
           })
         : await update(this.ledgers)
-    if (result.affected === 1) return { ok: true, book: presentBook(book, role), message }
+    if (result.affected === 1) return { ok: true, book: presentBook(book, role, principal), message }
     if (result.affected !== 0) return uncertain()
     const latest = await this.ledgers.findOneBy(key)
     if (!latest || !usable(latest)) return uncertain()
@@ -241,7 +332,7 @@ export class FinanceStore {
     const { outcome: retry } = evaluate(latest, input, principal)
     if (!retry.ok) return failure(retry.code, retry.message)
     return retry.replayed
-      ? { ok: true, book: presentBook(retry.book, roleIn(latest, scope)), message: retry.receipt.message }
+      ? { ok: true, book: presentBook(retry.book, roleIn(latest, scope), principal), message: retry.receipt.message }
       : uncertain()
   }
 }

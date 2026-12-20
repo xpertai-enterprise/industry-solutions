@@ -1,7 +1,7 @@
 import type { PluginMarketplaceContribution } from "@xpert-ai/contracts";
 import { managementRoles } from "./approval.js";
 import { analyticsSetup } from "./analytics-setup.js";
-import { ICON, ROLES, templateKey, agentKey } from "./definition.js";
+import { ICON, ROLES, templateKey, agentKey, middleware } from "./definition.js";
 
 export const APP_COVER = "./assets/brand/margin-improvement-cover-zh-v1.png";
 
@@ -51,6 +51,20 @@ const organizationSetup = {
 export const app = {
   type: "app",
   name: "margin-improvement",
+  appRoles: ROLES.map(({ key, title }) => ({
+    key,
+    title: text(key, title),
+    requiredFeatures: ["margin_improvement." + key],
+    access: {
+      views: [],
+      tools: (key === "coordinator" ? ["start"] : ["read", "finalize"]).map((operation) => ({
+        provider: middleware(key),
+        toolName: operation === "start" ? "margin_start_pipeline" : "margin_" + key + "_" + operation,
+        operations: [operation],
+        projection: "margin_improvement." + key + "." + operation + ".v1",
+      })),
+    },
+  })),
   displayName: text("Margin Improvement", "经营偏差闭环"),
   description: text(
     "Evidence, approval, execution and review in one Project.",

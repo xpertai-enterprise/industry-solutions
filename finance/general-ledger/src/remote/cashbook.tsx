@@ -191,11 +191,21 @@ function AccountJournal({
               {t('导入', 'Import')}
             </Button>
           )}
-          <Button variant="outline" size="sm" disabled={view.invalid} onClick={() => saveFile('csv')}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={view.invalid || p.canExport === false}
+            onClick={() => saveFile('csv')}
+          >
             <Icon icon={Download01Icon} />
             {t('导出 CSV', 'Export CSV')}
           </Button>
-          <Button variant="outline" size="sm" disabled={view.invalid} onClick={() => open({ kind: 'print' })}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={view.invalid || p.canExport === false}
+            onClick={() => open({ kind: 'print' })}
+          >
             <Icon icon={PrinterIcon} />
             {t('打印', 'Print')}
           </Button>
@@ -547,7 +557,8 @@ function AccountJournal({
           cancel={t('取消', 'Cancel')}
           close={close}
           action={t('打开打印窗口', 'Print now')}
-          submit={() => {
+          submit={async () => {
+            if (p.authorizeExport && !(await p.authorizeExport())) return
             close()
             window.requestAnimationFrame(() => window.print())
           }}
@@ -618,7 +629,7 @@ function Generate({
 }) {
   const t = tr(p.locale)
   const matches = rows.find((row) => row.record && matchingVouchers(p.book, p.period, row.record).length)
-  const reserved = rows.find((row) => row.record && reservedCashSource(p.period, row.record))
+  const reserved = rows.find((row) => row.record && reservedCashSource(p.book, p.period, row.record))
   return (
     <ActionDialog
       title={t('生成凭证草稿', 'Draft vouchers')}
@@ -638,8 +649,8 @@ function Generate({
         <p role="alert" className="text-sm text-destructive">
           {reserved.number} ·{' '}
           {t(
-            '单据号已用于本期业务。请核对原单的科目、日期和金额，关联原单凭证。',
-            'This document already exists. Check accounts, date and amount, then link the source voucher.'
+            '单据号已用于业务单据或子账。请核对期间、科目、日期和金额，勿重复制证。',
+            'This document already exists. Check the period, accounts, date and amount before linking.'
           )}
         </p>
       )}

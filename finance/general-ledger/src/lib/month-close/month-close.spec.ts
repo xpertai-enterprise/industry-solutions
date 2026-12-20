@@ -1,0 +1,599 @@
+import 'reflect-metadata'
+import { randomUUID as id } from 'node:crypto'
+import { DataSource } from 'typeorm'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  checkProjectPipelineConfiguration,
+  projectPipelineContributionSchema,
+  projectPipelineConfigurationSchema,
+  type ProjectPipelineEvidenceRef
+} from '@xpert-ai/contracts'
+import {
+  DefaultRuntimeCapabilityRegistry,
+  ProjectAccessRuntimeCapability,
+  ProjectPipelineCatalogRuntimeCapability,
+  ProjectProvisioningRuntimeCapability,
+  ProjectPipelinesRuntimeCapability,
+  ProjectPipelineCommandsRuntimeCapability,
+  ProjectPipelineEvidenceRuntimeCapability,
+  type ProjectPipelineOperationContext,
+  type ProjectPipelineAssistantContext
+} from '@xpert-ai/plugin-sdk'
+import { FinanceLedgerEntity, FinanceStore } from '../platform/index.js'
+import { demoBook } from '../../simulation/actions.js'
+import { memberCode, memberIndex } from '../platform/collaboration.js'
+import { monthCloseStatus } from '../../domain/month-close.js'
+import type { Command } from '../../domain/types.js'
+import {
+  MonthCloseContribution,
+  configuration,
+  nodes,
+  slots,
+  nodeSpec,
+  proposalNode,
+  projectType
+} from './configuration.js'
+import { CloseDecisions } from './decisions.js'
+import { CloseProject } from './project.js'
+import { MonthCloseService } from './service.js'
+import { monthCloseTool } from './tools.js'
+import { digest, subject, outputSchema, type Target } from './facts.js'
+import { adapters } from './adapters.js'
+
+let db: DataSource
+afterEach(async () => {
+  if (db?.isInitialized) await db.destroy()
+})
+
+/** Real SQL.js ledger + isolated host fixtures. No deployed API, live model or real account. */
+async function harness(empty = false) {
+  db = await new DataSource({ type: 'sqljs', entities: [FinanceLedgerEntity], synchronize: true }).initialize()
+  const repo = db.getRepository(FinanceLedgerEntity)
+  const store = new FinanceStore(repo)
+  const actor = { tenantId: id(), organizationId: id(), userId: id() }
+  const reviewer = { ...actor, userId: id() }
+  const viewer = { ...actor, userId: id() }
+  const t: Target = { entityId: id(), bookId: id(), periodId: '2026-11' }
+  async function zeroBook() {
+    const created = await store.act(actor, 'createBook', {
+      requestId: id(),
+      name: '独立验收账',
+      company: '无业务样例',
+      sample: false,
+      shared: true,
+      start: t.periodId
+    })
+    if (!created.ok) throw Error(created.message)
+    let b = created.book
+    t.bookId = b.id
+    t.entityId = b.entityId
+    const run = async (who: typeof actor, command: Command) => {
+      const result = await store.act(who, 'runCommand', {
+        ...t,
+        expectedRevision: b.revision,
+        requestId: id(),
+        command
+      })
+      if (result.ok) b = result.book
+      return result
+    }
+    expect(
+      await run(actor, { type: 'access', code: memberCode(reviewer), role: 'review', expires: '2099-12-31' })
+    ).toMatchObject({ ok: true })
+    expect(await run(actor, { type: 'opening', activate: false, entries: [] })).toMatchObject({ ok: true })
+    expect(await run(actor, { type: 'opening', activate: true, entries: [] })).toMatchObject({
+      ok: false,
+      code: 'domain_rejected'
+    })
+    expect(await run(reviewer, { type: 'opening', activate: true, entries: [] })).toMatchObject({ ok: true })
+    return (await store.closeRow(actor, t)).book
+  }
+  const book = empty
+    ? await zeroBook()
+    : demoBook('zh-CN', { id: t.bookId, entityId: t.entityId, name: '企业主账', company: '宁松设计' })
+  if (!empty) {
+    book.team = {
+      members: [
+        { code: memberCode(reviewer), role: 'review', expires: '2099-12-31' },
+        { code: memberCode(viewer), role: 'viewer', expires: '2099-12-31' }
+      ]
+    }
+    await repo.insert({
+      ...actor,
+      bookId: t.bookId,
+      entityId: t.entityId,
+      name: book.name,
+      newCompany: book.company,
+      createRequestId: id(),
+      createFingerprint: 'synthetic',
+      memberIndex: memberIndex(book),
+      revision: book.revision,
+      book,
+      receipts: []
+    })
+  }
+  const identities = Object.fromEntries(Object.keys(slots).map((k) => [k, { xpertId: id(), appointmentId: id() }]))
+  const selected = structuredClone(configuration)
+  for (const [slot, identity] of Object.entries(identities))
+    selected.binding.executorBindings![slot] = {
+      kind: 'assistant',
+      roleKey: slots[slot],
+      selectionKey: identity.xpertId,
+      appointmentId: identity.appointmentId
+    }
+  const saved = {
+    id: id(),
+    revision: 1,
+    createdAt: new Date().toISOString(),
+    configuration: projectPipelineConfigurationSchema.parse(selected)
+  }
+  const graph = {
+    instance: { id: id(), revision: 1 },
+    projectId: '',
+    runId: id(),
+    runState: 'active',
+    roundId: id(),
+    round: { generation: 1, inputDigest: '', state: 'active' },
+    historical: false,
+    definition: configuration.template,
+    tasks: { executions: [] },
+    attentions: new Array<{ state: string; kind: string }>(),
+    nodes: nodes.map((n) => ({
+      id: id(),
+      projection: {
+        nodeKey: n.key,
+        kind: n.kind,
+        state: {
+          freshness: 'current',
+          applicability: 'selected',
+          readiness: 'ready',
+          lifecycle: n.kind === 'human_gate' ? 'pending' : 'active'
+        }
+      }
+    }))
+  }
+  const access = {
+    ...projectType,
+    role: 'owner',
+    projectId: '',
+    archived: false,
+    applicationBindings: { coordinatorId: identities.director_slot.xpertId },
+    assistantIds: Object.values(identities).map((x) => x.xpertId)
+  }
+  const ensure = vi.fn(async ({ projectId }: { projectId: string }) => {
+    access.projectId = graph.projectId = projectId
+    return { projectId, xpertIds: access.assistantIds }
+  })
+  const decisions = new Map<string, unknown>()
+  const start = vi.fn(async () => ({
+    instanceId: graph.instance.id,
+    runId: graph.runId,
+    roundId: graph.roundId,
+    revision: 1
+  }))
+  const nextRound = vi.fn(async () => ({ ...(await startReceipt()), roundId: id() }))
+  function startReceipt() {
+    return {
+      instanceId: graph.instance.id,
+      runId: graph.runId,
+      roundId: graph.roundId,
+      revision: graph.instance.revision
+    }
+  }
+  const runtime = new DefaultRuntimeCapabilityRegistry([
+    [
+      ProjectAccessRuntimeCapability,
+      {
+        listReadable: async () => (access.projectId ? [access] : []),
+        assertManage: async () => access,
+        assertEdit: async () => access,
+        assertAssistant: async () => access
+      }
+    ],
+    [ProjectProvisioningRuntimeCapability, { ensure }],
+    [
+      ProjectPipelineCatalogRuntimeCapability,
+      { bindings: async () => ({ items: [saved], next: null }), binding: async () => saved }
+    ],
+    [
+      ProjectPipelinesRuntimeCapability,
+      {
+        list: async () => ({
+          items: start.mock.calls.length
+            ? [
+                {
+                  id: graph.instance.id,
+                  authority: 'platform',
+                  sourceKey: JSON.stringify([
+                    configuration.template.key,
+                    'finance.book_period@1',
+                    [t.entityId, t.bookId, t.periodId].join('/')
+                  ])
+                }
+              ]
+            : [],
+          next: null
+        }),
+        graph: async () => graph
+      }
+    ],
+    [ProjectPipelineCommandsRuntimeCapability, { start, nextRound }],
+    [
+      ProjectPipelineEvidenceRuntimeCapability,
+      { read: async (_: unknown, r: ProjectPipelineEvidenceRef) => decisions.get(r.objectKey) }
+    ]
+  ])
+  const project = new CloseProject(store, runtime)
+  const service = new MonthCloseService(project)
+  const actions = new CloseDecisions(project)
+  const director = identities.director_slot.xpertId
+  const binding = { entityId: t.entityId, bookId: t.bookId, expectedRevision: book.revision }
+  const { projectId } = await service.bind(actor, director, binding)
+  expect(await service.bind(actor, director, binding)).toEqual({ projectId })
+  expect(ensure).toHaveBeenCalledTimes(1)
+  await service.start(actor, director, { ...t, triggerKey: id() })
+  const state = () => store.closeRow(actor, t)
+  const period = async () => (await state()).book.periods.find((p) => p.id === t.periodId)!
+  const context = { ...t, bindingId: saved.id }
+  const s = await project.resolve({ actor, projectId }, context)
+  graph.round.inputDigest = digest([s])
+  const gateNode = (key: string) => graph.nodes.find((x) => x.projection.nodeKey === key)!
+  const refs = new Map<string, ProjectPipelineEvidenceRef>()
+  const scope = { actor, projectId }
+  function work(node: string): ProjectPipelineOperationContext {
+    const spec = nodes.find((n) => n.key === node)!
+    if (!('inputBindings' in spec)) throw Error(node)
+    const inputs: ProjectPipelineOperationContext['inputs'] = {}
+    for (const [port, binding] of Object.entries(spec.inputBindings ?? {})) {
+      if (binding.from === 'subject') inputs[port] = { kind: 'subjects', value: [s] }
+      if (binding.from === 'node_output') inputs[port] = { kind: 'evidence', value: refs.get(binding.nodeKey)! }
+    }
+    return {
+      ...scope,
+      context,
+      inputs,
+      subjects: [s],
+      parameters: {},
+      idempotencyKey: id(),
+      work: {
+        instanceId: graph.instance.id,
+        roundId: graph.roundId,
+        runId: graph.runId,
+        nodeInstanceId: gateNode(node).id,
+        operationId: id(),
+        generation: graph.round.generation,
+        inputDigest: graph.round.inputDigest
+      }
+    }
+  }
+  async function assistant(node: string, exercise = false) {
+    const op = work(node)
+    const slot = nodeSpec(node).executorSlot
+    const who = identities[slot]
+    const role = slots[slot]
+    const c: ProjectPipelineAssistantContext = {
+      ...op,
+      executor: {
+        executionId: op.work.operationId,
+        conversationId: id(),
+        xpertId: who.xpertId,
+        userId: actor.userId,
+        workspaceId: id(),
+        publishedVersion: 'v1'
+      }
+    }
+    await service.prepare(c, node)
+    expect(await service.collect(c, node)).toBeNull()
+    const readContext = { ...actor, ...c.executor, projectId }
+    const live = { ...actor, appointmentId: who.appointmentId }
+    const tool = monthCloseTool(role, service, readContext, async () => live)
+    const r = JSON.parse(await tool.invoke({ op: 'read' }))
+    expect(JSON.parse(await tool.invoke({ op: 'read', period: t.periodId }))).toMatchObject({ ok: true })
+    expect(r).toMatchObject({
+      ok: true,
+      node,
+      facts: {
+        amounts: empty
+          ? { profit: 0, cashChange: 0, cashProfitGap: 0 }
+          : { profit: 300000, cashChange: 890000, cashProfitGap: 590000 }
+      }
+    })
+    if (node === 'analyze') {
+      expect(JSON.stringify(r)).not.toMatch(/领航信息|青禾文化|R03|voucherId|employee|postingSeq/)
+      if (empty) expect(r.facts.previous).toBeNull()
+      else expect(r.facts.previous.profit).toBe(500000)
+    }
+    const result = {
+      sources: r.facts.sources,
+      summary: '本期据账核对完毕',
+      risk: '实际回款日期待确认',
+      followUp: '由业务负责人核实合同进度',
+      decision: '确定下月跟进计划'
+    }
+    if (exercise) {
+      await expect(service.task(role, readContext, { ...live, appointmentId: id() })).rejects.toThrow(
+        'WRONG_FINANCE_EXECUTOR'
+      )
+      await expect(service.task(role, { ...readContext, executionId: id() }, live)).rejects.toThrow(
+        'MANAGED_TASK_REQUIRED'
+      )
+      expect(
+        JSON.parse(await tool.invoke({ op: 'submit', result: { ...result, amounts: { profit: 1 } } }))
+      ).toMatchObject({ ok: false, code: 'AMOUNT_MISMATCH' })
+      expect(
+        JSON.parse(await tool.invoke({ op: 'submit', result: { ...result, sources: ['made_up'] } }))
+      ).toMatchObject({ ok: false, code: 'INVALID_OR_STALE_BASIS' })
+    }
+    expect(JSON.parse(await tool.invoke({ op: 'submit', result: { ...result, sources: [] } }))).toMatchObject({
+      ok: true,
+      accepted: true,
+      replayed: false
+    })
+    expect(JSON.parse(await tool.invoke({ op: 'submit', result }))).toMatchObject({ ok: true, replayed: true })
+    if (exercise)
+      expect(
+        JSON.parse(await tool.invoke({ op: 'submit', result: { ...result, summary: '已更改原有建议' } }))
+      ).toMatchObject({ ok: false, code: 'ALREADY_SUBMITTED_DIFFERENT_RESULT' })
+    const ref = (await service.collect(c, node))!.result
+    const accepted = await service.evidence(op, ref)
+    expect(outputSchema(node).parse(accepted)).toEqual(accepted)
+    refs.set(node, ref)
+  }
+  async function gate(node: string, human = actor, outcome = 'confirm') {
+    const c = { ...work(node), actor: human }
+    const candidateSelectionKey = nodes.find((n) => n.key === node && n.kind === 'human_gate')
+    if (candidateSelectionKey?.kind !== 'human_gate') throw Error(node)
+    const eligible = await actions.authorize(c, node, {
+      candidateSelectionKey: candidateSelectionKey.candidateRoleKey,
+      evidence: [],
+      outcome,
+      approval: { projectRoles: ['owner', 'manager', 'editor'] }
+    })
+    if (!eligible) return false
+    gateNode(node).projection.state.lifecycle = 'completed'
+    const d = {
+      id: id(),
+      kind: 'human',
+      actorId: human.userId,
+      policyRef: 'finance.' + node + '@1',
+      outcome,
+      inputDigest: c.work.inputDigest,
+      generation: c.work.generation,
+      nodeInstanceId: c.work.nodeInstanceId,
+      roundId: graph.roundId,
+      operationId: c.work.operationId,
+      evidence: [refs.get(proposalNode(node))]
+    }
+    decisions.set(d.id, d)
+    refs.set(node, {
+      objectKey: d.id,
+      schemaRef: 'platform.human-decision@1',
+      resolverRef: 'platform.pipeline-decision@1',
+      version: '1',
+      producerOperationId: d.operationId,
+      digest: digest(d)
+    })
+    return true
+  }
+  async function execute(node: string) {
+    const c = work(node)
+    const old = (await state()).revision
+    expect((await actions.operation(c, node, false)).status).toBe('unknown')
+    const receipt = await actions.operation(c, node, true)
+    if (receipt.status !== 'succeeded') throw Error(node)
+    refs.set(node, receipt.outputs.result)
+    expect(await actions.operation(c, node, false)).toEqual(receipt)
+    expect(await actions.operation(c, node, true)).toEqual(receipt)
+    expect((await state()).revision).toBe(old + 1)
+    expect(await project.current(c, s)).toBe(true)
+  }
+  async function direct(command: Command, human = actor) {
+    return store.act(human, 'runCommand', {
+      ...t,
+      requestId: id(),
+      expectedRevision: (await state()).revision,
+      command
+    })
+  }
+  async function prepare() {
+    expect(await actions.route(work('period_state'), 'period_state')).toMatchObject({ outcome: 'open' })
+    await assistant('prepare_accounts', true)
+    await assistant('check_journals')
+    expect(await actions.route(work('ready'), 'ready')).toMatchObject({ outcome: 'transfer' })
+    await assistant('propose_transfer')
+    expect(await gate('confirm_closing')).toBe(true)
+    await execute('apply_closing')
+    await assistant('check_transfer')
+  }
+  return {
+    project,
+    store,
+    service,
+    actor,
+    reviewer,
+    viewer,
+    gate,
+    work,
+    execute,
+    prepare,
+    assistant,
+    actions,
+    period,
+    state,
+    scope,
+    refs,
+    s,
+    graph,
+    t,
+    direct,
+    director,
+    start,
+    nextRound,
+    identities,
+    access
+  }
+}
+
+describe('Governed monthly close', () => {
+  it('registers the native graph, four empty positions and a live adapter for each descriptor', () => {
+    const defs = projectPipelineContributionSchema.parse(new MonthCloseContribution())
+    expect(
+      checkProjectPipelineConfiguration(configuration, [
+        ...defs.descriptors,
+        { kind: 'schema', ref: 'platform.human-decision@1' },
+        { kind: 'completion', ref: 'platform.output-validated@1' }
+      ]).issues
+    ).toEqual([])
+    expect(nodes).toHaveLength(26)
+    expect(nodes.filter((n) => n.kind === 'human_gate')).toHaveLength(5)
+    expect(defs.forms![0].assistantSlots).toHaveLength(4)
+    expect(defs.configurations[0].binding.executorBindings?.check_slot).toMatchObject({
+      kind: 'assistant',
+      appointmentId: null,
+      selectionKey: null
+    })
+    const registered = adapters.map((a) => Reflect.getMetadata('PROJECT_PIPELINE_RUNTIME_ADAPTER', a))
+    expect(new Set(registered).size).toBe(registered.length)
+    for (const d of defs.descriptors) expect(registered.some((v) => v.endsWith(':' + d.ref))).toBe(true)
+  })
+  it('requires another human for even an empty opening, then skips just the transfer branch', async () => {
+    const h = await harness(true)
+    await h.assistant('prepare_accounts')
+    await h.assistant('check_journals')
+    expect(await h.actions.route(h.work('ready'), 'ready')).toMatchObject({ outcome: 'clear' })
+    await h.assistant('final_check')
+    expect(await h.gate('confirm_close')).toBe(true)
+    await h.execute('apply_close')
+    await h.execute('load_reports')
+    expect(await h.gate('confirm_publish')).toBe(true)
+    await h.execute('apply_publish')
+    await h.execute('load_signed')
+    await h.assistant('analyze')
+    await h.assistant('brief')
+    expect((await h.period()).vouchers).toEqual([])
+    expect(monthCloseStatus(await h.period()).delivered).toBe(true)
+    expect((await h.state()).receipts.map((r) => r.command)).toEqual([
+      'access',
+      'opening',
+      'opening',
+      'close',
+      'publish'
+    ])
+  })
+  it('locates one active month, refusing duplicate rounds and unknown outcomes before a corrected restart', async () => {
+    const h = await harness()
+    const start = () => h.service.start(h.actor, h.director, { ...h.t, triggerKey: id() })
+    const active = await start()
+    expect(active.instanceId).toBe(h.graph.instance.id)
+    expect(h.start).toHaveBeenCalledTimes(1)
+    await expect(h.service.start(h.actor, id(), { ...h.t, triggerKey: id() })).rejects.toThrow(
+      'FINANCE_PROJECT_ACCESS_REQUIRED'
+    )
+    h.graph.round.state = 'awaiting_new_subject'
+    await expect(start()).rejects.toThrow('RECTIFICATION_REQUIRED')
+    expect(
+      await h.direct({ type: 'account', account: { code: '1999', name: '模拟待查项', category: 'asset' } })
+    ).toMatchObject({ ok: true })
+    h.graph.attentions.push({ kind: 'unknown', state: 'open' })
+    await expect(start()).rejects.toThrow('INSPECT_PREVIOUS_RECEIPT_FIRST')
+    h.graph.attentions = []
+    const next = await start()
+    expect(next.instanceId).toBe(active.instanceId)
+    expect(next.roundId).not.toBe(active.roundId)
+    expect(h.nextRound).toHaveBeenCalledTimes(1)
+    expect(h.start).toHaveBeenCalledTimes(1)
+  })
+  it('runs the signed path, separating creator and checker, preserving figures and hiding raw work', async () => {
+    const h = await harness()
+    expect(await h.direct({ type: 'closing' })).toMatchObject({ ok: false, code: 'domain_rejected' })
+    await h.prepare()
+    const v = (await h.period()).vouchers.at(-1)!
+    expect(v.status).toBe('pending')
+    expect(await h.direct({ type: 'approve', ids: [v.id] }, h.reviewer)).toMatchObject({ ok: false })
+    expect(await h.gate('confirm_approve')).toBe(false)
+    expect(await h.gate('confirm_approve', h.reviewer)).toBe(true)
+    await h.execute('apply_approve')
+    await h.execute('load_approved')
+    expect(await h.gate('confirm_post')).toBe(true)
+    await h.execute('apply_post')
+    await h.assistant('final_check')
+    expect(await h.gate('confirm_close')).toBe(true)
+    await h.execute('apply_close')
+    expect(await h.direct({ type: 'publish' })).toMatchObject({ ok: false })
+    expect((await h.period()).published).toBe(false)
+    await h.execute('load_reports')
+    expect(await h.gate('confirm_publish')).toBe(true)
+    await h.execute('apply_publish')
+    expect(monthCloseStatus(await h.period())).toEqual({ delivered: false })
+    await h.execute('load_signed')
+    await h.assistant('analyze')
+    expect(monthCloseStatus(await h.period())).toEqual({ delivered: false })
+    await h.assistant('brief')
+    const p = await h.period()
+    expect(p.reportRun?.statement).toMatchObject({ profit: 300000, bank: 5590000, assets: 6140000 })
+    expect(monthCloseStatus(p)).toMatchObject({ delivered: true, summary: expect.stringContaining('待决策') })
+    for (const who of [h.actor, h.reviewer, h.viewer]) {
+      const [book] = await h.store.list(who, true)
+      expect(book.periods[1].monthClose).toBeUndefined()
+      expect(book.periods[1].monthCloseStatus?.delivered).toBe(true)
+      expect(JSON.stringify(book)).not.toMatch(/operationId|appointmentId|executionId/)
+    }
+    const receipts = (await h.state()).receipts
+    expect(receipts.map((r) => r.command)).toEqual(['closing', 'approve', 'post', 'close', 'publish'])
+    expect(receipts[1].actorId).toBe(memberCode(h.reviewer))
+    expect(receipts[0].actorId).toBe(memberCode(h.actor))
+  })
+  it('rechecks a human reviewer after decision and rejects a different command from that decision', async () => {
+    const h = await harness()
+    await h.prepare()
+    expect(await h.gate('confirm_approve', h.reviewer)).toBe(true)
+    const bad = h.work('apply_reject')
+    await expect(h.actions.operation(bad, 'apply_reject', true)).rejects.toThrow('DECISION_MISMATCH')
+    expect(await h.direct({ type: 'access', code: memberCode(h.reviewer), role: 'revoke', expires: '' })).toMatchObject(
+      { ok: true }
+    )
+    await expect(h.actions.operation(h.work('apply_approve'), 'apply_approve', true)).rejects.toThrow(
+      'LEDGER_DUTY_REQUIRED'
+    )
+    expect((await h.period()).vouchers.at(-1)?.status).toBe('pending')
+    expect((await h.state()).receipts.map((r) => r.command)).toEqual(['closing', 'access'])
+  })
+  it('withdraws only a returned, unsigned transfer by the original maker and invalidates its round', async () => {
+    const h = await harness()
+    await h.prepare()
+    expect(await h.gate('confirm_approve', h.reviewer, 'decline')).toBe(true)
+    await h.execute('apply_reject')
+    const v = (await h.period()).vouchers.at(-1)!
+    expect(v.status).toBe('returned')
+    const command = { type: 'withdrawReturnedClosing', id: v.id, revision: v.revision } as const
+    expect(await h.direct({ ...command, revision: v.revision + 1 })).toMatchObject({ ok: false })
+    expect(await h.direct(command, h.reviewer)).toMatchObject({ ok: false })
+    expect(await h.direct(command)).toMatchObject({ ok: true })
+    expect((await h.period()).monthClose?.corrections[0].voucher).toEqual(v)
+    expect((await h.period()).vouchers).toHaveLength(10)
+    expect(await h.project.current(h.scope, h.s)).toBe(false)
+    expect(await h.direct(command)).toMatchObject({ ok: false })
+  })
+  it('fails closed when evidence, execution, project or appointment changes before accepting results', async () => {
+    const h = await harness()
+    await h.assistant('prepare_accounts')
+    const ref = h.refs.get('prepare_accounts')!
+    await expect(h.service.evidence(h.scope, { ...ref, digest: '0'.repeat(64) })).rejects.toThrow(
+      'INVALID_FINANCE_EVIDENCE'
+    )
+    await expect(h.service.evidence({ ...h.scope, projectId: id() }, ref)).rejects.toThrow(
+      'FINANCE_PROJECT_ACCESS_REQUIRED'
+    )
+    await expect(h.service.evidence({ ...h.scope, actor: h.viewer }, ref)).rejects.toThrow(
+      'SHARED_LEDGER_ACCESS_REQUIRED'
+    )
+    const old = h.work('check_journals')
+    h.graph.round.generation++
+    await expect(h.project.active(h.scope, old.work, 'check_journals')).rejects.toThrow('INACTIVE_MONTH_CLOSE_WORK')
+    const b = (await h.state()).book
+    const p = b.periods[1]
+    expect(subject(b, p)).toEqual(h.s)
+    p.vouchers[0].entries[0].debit++
+    expect(subject(b, p)).not.toEqual(h.s)
+  })
+})

@@ -3,6 +3,7 @@ import { digest as hash } from './digest.js'
 import { z } from 'zod/v3'
 import {
   ProjectPipelineCommandsRuntimeCapability,
+  ProjectPipelineCatalogRuntimeCapability,
   ProjectPipelineEvidenceRuntimeCapability,
   ProjectAccessRuntimeCapability,
   XPERT_RUNTIME_CAPABILITIES_TOKEN,
@@ -118,12 +119,14 @@ export class MotorRuntime {
     const roles = await this.store.provision(s, e),
       c = { actor: s, projectId: e.projectId }
     const api = this.caps.require(ProjectPipelineCommandsRuntimeCapability)
-    const b = await api.configure(c, {
-      requestId: e.id,
-      configuration: configuration(roles, e.data.variant ? processVersion : legacyVersion),
-    })
+    const ref = configuration({}, e.data.variant ? processVersion : legacyVersion).binding.templateRef
+    const saved = await this.caps.require(ProjectPipelineCatalogRuntimeCapability).bindings(c, { protocol: 3, limit: 100 })
+    const b = saved.items.find(item => item.configuration.binding.templateRef === ref)
+    if (!b || Object.values(b.configuration.binding.executorBindings ?? {}).some(slot =>
+      slot.kind === 'assistant' && (!slot.appointmentId || roles[slot.roleKey] !== slot.selectionKey)))
+      throw new ConflictException('project_appointments_required')
     const result = await api.start(c, {
-      bindingId: b.bindingId,
+      bindingId: b.id,
       context: e.id,
       triggerKey: e.id,
       title: e.data.code + ' · 驱动电机',

@@ -1,6 +1,7 @@
 import type { Book, Period, Draft, Voucher, Entry, CashRecord } from './types.js'
 import type { DraftRun } from './documents-bank.js'
 import { side } from './ledger.js'
+import { converted } from './banking-fx.js'
 
 type Movement = { code: string; transaction: string; date: string; amount: number }
 const key = (m: Movement) =>
@@ -27,13 +28,13 @@ export function registeredMovements(period: Period) {
 
 function movements(book: Book, period: Period) {
   const rows = new Map<string, Movement>()
-  const codes = new Map(book.banking?.accounts.map((a) => [a.id, a.code]))
+  const codes = new Map(book.banking?.accounts.map((a) => [a.id, a]))
   for (const batch of book.banking?.batches ?? []) {
-    const code = codes.get(batch.accountId)
-    if (batch.period !== period.id || !code) continue
+    const account = codes.get(batch.accountId)
+    if (batch.period !== period.id || !account) continue
     for (const r of batch.rows) {
-      if (!r.excluded && !r.duplicateOf && r.currency === 'CNY')
-        rows.set(r.id, { code, transaction: r.transaction, date: r.date, amount: r.amount })
+      const amount = converted(r, account.currency)
+      if (amount !== null) rows.set(r.id, { code: account.code, transaction: r.transaction, date: r.date, amount })
     }
   }
   return rows

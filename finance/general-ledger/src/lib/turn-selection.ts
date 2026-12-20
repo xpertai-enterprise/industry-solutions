@@ -10,13 +10,20 @@ export const activeSelection = new AsyncLocalStorage<Selected>()
 const addressed = z.object({ id: z.string(), text: z.string(), communication: z.object({}) })
 const groupFrame = '\n\nAddressed input to handle now: '
 
+function messageText(human: BaseMessage) {
+  return typeof human.content === 'string'
+    ? human.content
+    : human.content.map((b) => (b.type === 'text' && typeof b.text === 'string' ? b.text : '')).join('\n')
+}
+
+export function isGroupInput(human: BaseMessage) {
+  return messageText(human).includes(groupFrame)
+}
+
 export function selectionForTurn(messages: readonly BaseMessage[]): Selected {
   const human = [...messages].reverse().find((m) => m.getType() === 'human')
   if (!human) return
-  const content =
-    typeof human.content === 'string'
-      ? human.content
-      : human.content.map((b) => (b.type === 'text' && typeof b.text === 'string' ? b.text : '')).join('\n')
+  const content = messageText(human)
   const i = content.lastIndexOf(groupFrame)
   if (i < 0) return selectionFromText(content)
 

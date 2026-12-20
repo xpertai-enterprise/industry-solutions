@@ -1,9 +1,13 @@
 import { monthEnd } from './book.js'
+import { toBase, converted, nativePart } from './banking-fx.js'
+import type { BankRate } from './banking-model.js'
 import { balances, cashVouchers, value } from './ledger.js'
 import { emptyBanking, type BankAccount, type BankRow, type BankStatement, type BankNote } from './banking-model.js'
 import type { Book, Period } from './types.js'
 
 export type LedgerLeg = {
+  base: number
+  fx?: BankRate
   id: string
   date: string
   code: string
@@ -14,7 +18,7 @@ export type LedgerLeg = {
   accountId?: string
   originId?: string
 }
-export type ExternalLeg = BankRow & { accountId: string; batchId: string }
+export type ExternalLeg = BankRow & { accountId: string; batchId: string; base: number }
 const sum = (rows: { amount: number }[]) => rows.reduce((a, b) => a + b.amount, 0)
 export function enabledOn(account: BankAccount, date: string) {
   return date >= account.start && (!account.end || date <= account.end)
@@ -28,9 +32,14 @@ export function bankingContext(book: Book, period: Period) {
   const codes = [...new Set(accounts.map((a) => a.code))]
   const batches = state.batches.filter((b) => b.period <= period.id)
   const rows = batches.flatMap((b) => b.rows.map((r) => ({ ...r, accountId: b.accountId, batchId: b.id })))
-  const valid = rows.filter((r) => !r.duplicateOf && !r.excluded && r.currency === 'CNY')
+  const currencies = new Map(accounts.map((a) => [a.id, a.currency]))
+  const categories = new Map(state.categories?.map((c) => [c.bankId, c.category]))
+  const valid = rows.flatMap((r) => {
+    const base = converted(r, currencies.get(r.accountId))
+    return base === null ? [] : [{ ...r, base, category: categories.get(r.id) ?? r.category }]
+  })
   const byBank = new Map(valid.map((r) => [r.id, r]))
-  const assigned = new Map(state.assignments.map((x) => [x.ledgerId, x.accountId]))
+  const assigned = new Map(state.assignments.map((x) => [x.ledgerId, x]))
   const cashCodes = new Set(book.accounts.filter((a) => a.cash).map((a) => a.code))
   const owned = new Set<string>()
   const starts = new Map(
@@ -61,12 +70,17 @@ export function bankingContext(book: Book, period: Period) {
           ? source && origin.amount === value(entry)
             ? source.accountId
             : undefined
-          : assigned.get(id)
+          : assigned.get(id)?.accountId
         const account = accounts.find((a) => a.id === owner && a.code === entry.code && enabledOn(a, v.date))
+        const fx = source?.fx ?? assigned.get(id)?.fx
+        const base = value(entry)
+        const amount = source ? nativePart(base, source.base, source.amount) : (assigned.get(id)?.fx?.units ?? base)
         ledger.push({
           id,
           code: entry.code,
-          amount: value(entry),
+          base,
+          amount,
+          fx,
           date: v.date,
           summary: entry.memo || v.summary,
           voucherId: v.id,
@@ -82,7 +96,7 @@ export function bankingContext(book: Book, period: Period) {
   const stale = matches.filter(
     (m) => byLedger.get(m.ledgerId)?.accountId !== m.accountId || byBank.get(m.bankId)?.accountId !== m.accountId
   )
-  const pending = rows.filter((r) => !r.duplicateOf && !r.excluded && r.currency !== 'CNY')
+  const pending = rows.filter((r) => !r.duplicateOf && !r.excluded && !byBank.has(r.id))
   const totals = balances(book, period)
   const mapped = codes.map((code) => {
     const first = starts.get(code)!
@@ -91,10 +105,12 @@ export function bankingContext(book: Book, period: Period) {
     const initial = (first === period.id ? totals : balances(book, source)).find(
       (r) => r.account.code === code
     )!.opening
-    const difference = initial - accounts.filter((a) => a.code === code).reduce((s, a) => s + a.opening, 0)
+    const difference =
+      initial -
+      accounts.filter((a) => a.code === code).reduce((s, a) => s + (toBase(a.opening, a.currency, a.fx) ?? NaN), 0)
     const legs = ledger.filter((l) => l.code === code)
     const unassigned = legs.filter((l) => !l.accountId)
-    const allocated = initial - difference + sum(legs.filter((l) => !!l.accountId))
+    const allocated = initial - difference + legs.reduce((n, l) => n + (l.accountId ? l.base : 0), 0)
     return {
       code,
       first,
@@ -168,11 +184,26 @@ export function bankReport(ctx: BankContext, account: BankAccount, date: string)
       date: l.date,
       side,
       amount: l.amount,
+      ...(account.currency === 'CNY' ? {} : { fx: l.fx, base: l.base }),
       remaining: l.remaining,
       owner: l.explanation?.owner,
       reason: l.explanation?.reason
     }))
   const snapshot: BankStatement = {
+    ...(account.currency === 'CNY'
+      ? {}
+      : {
+          currency: account.currency,
+          openingRate: account.fx,
+          baseLedger: allLedger.reduce(
+            (n, l) => n + l.base,
+            toBase(account.opening, account.currency, account.fx) ?? NaN
+          ),
+          baseStatement: allBank.reduce(
+            (n, l) => n + l.base,
+            toBase(account.opening, account.currency, account.fx) ?? NaN
+          )
+        }),
     accountId: account.id,
     date,
     opening,
@@ -184,8 +215,19 @@ export function bankReport(ctx: BankContext, account: BankAccount, date: string)
     matches: links.map((m) => m.id)
   }
   const exact = [opening, bankNet, bookNet, bankAdjusted, ledgerAdjusted].every(Number.isSafeInteger)
+  // Reconcile both units independently. Opposite rounding differences must not disappear into a signature.
+  const baseGap =
+    account.currency === 'CNY'
+      ? 0
+      : (snapshot.baseStatement ?? NaN) -
+        (snapshot.baseLedger ?? NaN) +
+        ledgerOpen.reduce((n, l) => n + (toBase(l.remaining, account.currency, l.fx) ?? NaN), 0) -
+        bankOpen.reduce((n, l) => n + (toBase(l.remaining, account.currency, l.fx) ?? NaN), 0)
   const clear =
+    baseGap === 0 &&
     exact &&
+    (account.currency === 'CNY' ||
+      (Number.isSafeInteger(snapshot.baseLedger) && Number.isSafeInteger(snapshot.baseStatement))) &&
     !missing.length &&
     !scope.difference &&
     !pending.length &&
@@ -212,6 +254,7 @@ export function bankReport(ctx: BankContext, account: BankAccount, date: string)
     unexplained,
     bankOpening,
     snapshot,
+    baseGap,
     clear,
     signed,
     signatures
@@ -250,6 +293,7 @@ export function bankingEvidence(book: Book, period: Period) {
         .filter((e) => e.remaining)
         .map((e) => ({
           account: a.id,
+          currency: a.currency,
           code: a.code,
           side: e.side,
           id: e.id,
@@ -276,7 +320,10 @@ export function bankingDraftSources(book: Book, period: Period) {
         date: l.date,
         transaction: l.transaction,
         summary: l.summary,
-        amount: l.amount,
+        amount: l.base,
+        original: l.amount,
+        currency: l.currency,
+        fx: l.fx,
         kind: l.kind
       }
     ]

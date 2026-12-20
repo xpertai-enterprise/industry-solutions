@@ -5,8 +5,12 @@ import {
   activeRows,
   allocate,
   assetCard,
+  billState,
+  supplementalValue,
+  invoiceEvidence,
   label,
   settlementLimit,
+  settlementChoices,
   payrollBasis,
   recordStatus,
   refKey,
@@ -37,6 +41,13 @@ const vendor = (amount: number, party: string) => line('2202', amount, party)
 const gross = (v: Voucher) => v.entries.reduce((s, e) => s + e.debit, 0)
 const accounted = (book: Book, r: SubledgerRecord) => ['posted', 'linked'].includes(recordStatus(book, r))
 
+// Revisions share the same invoice number. A supplement may refer to its existing posting only.
+function invoiceAssignedElsewhere(book: Book, business: string, voucherId?: string) {
+  const key = refKey(business)
+  const files = new Set(book.documents?.files.filter((f) => refKey(f.business) === key).map((f) => f.id))
+  return book.documents?.allocations.some((a) => files.has(a.file) && !a.released && a.voucher !== voucherId)
+}
+
 // Only still-effective posted originals qualify. Never offer receipts, reversals or open corrections.
 export function supplementChoices(book: Book, p: Period) {
   const rows = activeRows(book, p)
@@ -58,9 +69,7 @@ export function supplementChoices(book: Book, p: Period) {
           )
         )
           return []
-        const used = rows
-          .filter((r) => r.event.kind === 'supplement' && r.voucherId === v.id)
-          .reduce((s, r) => s + r.amount, 0)
+        const used = supplementalValue(rows, v.id)
         const origin = rows.find((r) => r.voucherId === v.id && r.stock)
         const returned = origin
           ? related(rows, origin.id)
@@ -171,7 +180,9 @@ export function previewSubledger(book: Book, p: Period, event: SubledgerEvent, l
         const item = supplementChoices(book, p).find((x) => x.voucher.id === e.original)
         if (!item || item.party !== e.party || item.available < e.amount || item.voucher.date > e.date)
           return fail('请核对原凭证日期、往来单位与尚未补票金额', 'Check original date, party and remaining amount')
-        return add('invoice', e.amount, '', [], undefined, item.voucher)
+        const result = add('invoice', e.amount, '', [], undefined, item.voucher)
+        if (result.ok) result.row.invoiceSide = item.side === 'sale' ? 'sale' : 'purchase'
+        return result
       }
       if (e.route === 'expense') {
         if (!e.department) return fail('请填写费用承担部门', 'Enter an expense department')
@@ -185,6 +196,34 @@ export function previewSubledger(book: Book, p: Period, event: SubledgerEvent, l
         line('5001', e.tax - e.amount),
         ...(e.tax ? [line('2221', -e.tax)] : [])
       ])
+    }
+    case 'credit': {
+      if (!root || root.event.kind !== 'supplement' || !root.voucherId) return invalid()
+      const used = descendants.reduce((n, x) => n + x.amount, 0)
+      const netTax = root.event.tax - descendants.reduce((n, x) => n + (x.event.kind === 'credit' ? x.event.tax : 0), 0)
+      const balance = root.amount - used
+      if (
+        e.amount > balance ||
+        e.tax >= e.amount ||
+        e.tax > netTax ||
+        (e.amount === balance ? netTax !== e.tax : balance - e.amount <= netTax - e.tax)
+      )
+        return fail(
+          '红字价税、税额须与可冲余额相符，末次须结清尾差',
+          'Credit exceeds remaining gross or tax. Clear both amounts on final credit.'
+        )
+      if (
+        rows.some(
+          (x) =>
+            x.event.kind === 'return' &&
+            x.event.date > e.date &&
+            rows.find((parent) => x.event.kind === 'return' && parent.id === x.event.parent)?.voucherId ===
+              root.voucherId
+        )
+      )
+        return invalid()
+      // Late invoices never booked revenue. Their credits only free the original invoice budget.
+      return add('invoice', e.amount, '', [], undefined, voucherOf(book, root))
     }
     case 'red': {
       if (
@@ -207,24 +246,37 @@ export function previewSubledger(book: Book, p: Period, event: SubledgerEvent, l
         return invalid()
       if (e.amount > settlementLimit(book, p, rows, root))
         return fail('收付金额超过未结金额', 'Settlement exceeds the outstanding amount')
+      const candidates = settlementChoices(book, p, root, e.date)
+      const other = e.also ?? []
+      if (
+        new Set(other.map((x) => x.parent)).size !== other.length ||
+        other.some((x) => x.amount > (candidates.find((c) => c.id === x.parent)?.remaining ?? 0))
+      )
+        return fail(
+          '合并单据重复、跨往来方或超出未结金额',
+          'Check duplicate IDs, parties and open amounts of additional documents'
+        )
+      const total = other.reduce((s, x) => s + x.amount, e.amount)
+      if (total > MAX_LINE_FEN) return fail('收付合计超出金额范围', 'Combined settlement exceeds the supported amount')
       const src = root.event
       const received = src.kind === 'sale' || (src.kind === 'invoice' && src.route === 'sale')
-      const contra = src.kind === 'invoice' ? line('2241', e.amount) : vendor(e.amount, src.party)
-      if (!received && src.kind !== 'invoice' && -available('2202', src.party) < e.amount)
+      const contra = src.kind === 'invoice' ? line('2241', total) : vendor(total, src.party)
+      if (!received && src.kind !== 'invoice' && -available('2202', src.party) < total)
         return fail('该供应商应付余额不足，请核对既有付款', 'Check open payables and prior payments')
-      if (received && available('1122', src.party) < e.amount)
+      if (received && available('1122', src.party) < total)
         return fail('该客户应收余额不足，请核对既有收款及票据', 'Check open receivables and bills for this customer')
-      return add(
+      const result = add(
         root.group,
-        e.amount,
+        total,
         received ? t('收回货款', 'Customer payment') : t('支付款项', 'Settlement'),
         received
-          ? [bank(e.amount, 'sales'), customer(-e.amount, src.party)]
-          : [
-              contra,
-              bank(-e.amount, src.kind === 'asset' ? 'investOut' : src.kind === 'invoice' ? 'otherOut' : 'vendor')
-            ]
+          ? [bank(total, 'sales'), customer(-total, src.party)]
+          : [contra, bank(-total, src.kind === 'asset' ? 'investOut' : src.kind === 'invoice' ? 'otherOut' : 'vendor')]
       )
+      if (result.ok && result.row.draft && other.length)
+        result.row.draft.evidence +=
+          ' · ' + other.map((x) => candidates.find((c) => c.id === x.parent)!.ref).join(' / ')
+      return result
     }
     case 'payroll': {
       if (rows.some((r) => r.event.kind === 'payroll' && r.period === p.id))
@@ -276,46 +328,67 @@ export function previewSubledger(book: Book, p: Period, event: SubledgerEvent, l
           '请核对原值、残值和使用月数，每月折旧至少一分',
           'Check residual value and useful life. Each month must allocate at least one cent.'
         )
-      return add('asset', e.amount, t('固定资产购置', 'Asset purchase') + ' · ' + e.name, [
-        line('1601', e.amount),
-        vendor(-e.amount, e.party)
-      ])
+      return add(
+        'asset',
+        e.amount,
+        (e.category === 'intangible' ? t('购入无形资产', 'Intangible purchase') : t('固定资产购置', 'Asset purchase')) +
+          ' · ' +
+          e.name,
+        [line(e.category === 'intangible' ? '1701' : '1601', e.amount), vendor(-e.amount, e.party)]
+      )
     case 'depreciate':
     case 'retire':
+    case 'change':
     case 'transfer': {
       if (!root || root.event.kind !== 'asset') return invalid()
       const card = assetCard(rows, root)
+      const accumulated = card.intangible ? '1702' : '1602'
       if (card.retired) return invalid()
       if (e.kind === 'transfer') {
         if (e.department === card.department) return fail('请选择不同的使用部门', 'Choose a different department')
         return add('asset', 0, '', [])
       }
-      const months = (v: string) => Number(v.slice(0, 4)) * 12 + Number(v.slice(5, 7))
-      const elapsed = months(p.id) - months(root.period)
-      const count = card.months
+      const due = card.charge(p.id)
+      if (e.kind === 'change') {
+        if (due > 0 || card.change?.period === p.id)
+          return fail('先计提到本期，每期仅变更一次', 'Accrue through this period before changing the plan once.')
+        if (card.net - e.residual < e.months)
+          return fail('变更后每月可分摊金额须至少一分', 'Revised monthly amount must be at least one cent')
+        return add('asset', card.net, '', [])
+      }
       if (e.kind === 'retire') {
-        if (count < Math.min(elapsed, root.event.months))
-          return fail('请先计提本月折旧', 'Record depreciation through this period first')
+        if (due > 0) return fail('请先完成本期折旧或摊销', 'Accrue depreciation or amortization first')
         return add('asset', card.net, t('资产报废', 'Asset retirement'), [
-          ...(card.charged ? [line('1602', card.charged)] : []),
+          ...(card.charged ? [line(accumulated, card.charged)] : []),
           ...(card.net ? [line('5711', card.net)] : []),
-          line('1601', -root.amount)
+          line(card.intangible ? '1701' : '1601', -root.amount)
         ])
       }
-      if (elapsed < 1 || count >= root.event.months || card.charges.some((x) => x.period === p.id))
+      if (due <= 0 || card.charges.some((x) => x.period === p.id))
+        return fail('本期无应计金额或已计提', 'No charge due or already charged this period')
+      return add('asset', due, card.intangible ? t('计提摊销', 'Amortization') : t('计提折旧', 'Depreciation'), [
+        admin(due, card.department),
+        line(accumulated, -due)
+      ])
+    }
+    case 'count': {
+      const state = stockBalance(rows, e.sku, e.warehouse)
+      if (state.quantity < 1 || state.movements.some((x) => x.event.date > e.date || !accounted(book, x)))
         return fail(
-          '购入次月起计提，每月一次，到期停止',
-          'Start in the next month. Only one charge per month within useful life.'
+          '请先记账该商品的出入库，并确认有结存成本',
+          'Post prior movements for this SKU and verify its positive stock.'
         )
-      // Show missed months as a cumulative adjustment. No prior ledger is rewritten.
-      const charge =
-        allocate(root.amount - root.event.residual, Math.min(root.event.months, elapsed), root.event.months) -
-        card.charged
+      const delta = e.counted - state.quantity
+      const amount = allocate(state.value, Math.abs(delta), state.quantity)
+      if (amount > MAX_LINE_FEN || (delta < 0 && state.value - amount < e.counted))
+        return fail('盘点差异金额超出范围', 'Check stock count variance')
+      const signed = delta > 0 ? amount : -amount
       return add(
-        'asset',
-        charge,
-        elapsed > count + 1 ? t('补计累计折旧', 'Depreciation catch-up') : t('计提折旧', 'Depreciation'),
-        [admin(charge, card.department), line('1602', -charge)]
+        'stock',
+        amount,
+        delta > 0 ? t('盘盈', 'Count surplus') : t('盘亏', 'Count shortage'),
+        delta ? [line('1405', signed), admin(-signed, e.department)] : [],
+        { sku: e.sku, warehouse: e.warehouse, quantity: delta, value: signed }
       )
     }
     case 'receipt':
@@ -381,8 +454,7 @@ export function previewSubledger(book: Book, p: Period, event: SubledgerEvent, l
           '退货超过原单未结金额，请先核对收付款',
           'Return exceeds outstanding balance. Review settlements first.'
         )
-      const invoices = rows.filter((r) => r.event.kind === 'supplement' && r.voucherId === root.voucherId)
-      if (invoices.reduce((s, r) => s + r.amount, 0) > root.amount - allocate(root.amount, e.qty + returned, item.qty))
+      if (supplementalValue(rows, root.voucherId!) > root.amount - allocate(root.amount, e.qty + returned, item.qty))
         return fail(
           '退货后已关联发票超出原单净额，请先核对发票',
           'Invoiced amount would exceed the remaining order value'
@@ -427,15 +499,36 @@ export function previewSubledger(book: Book, p: Period, event: SubledgerEvent, l
     case 'discount':
     case 'endorse':
     case 'redeem':
+    case 'recover':
     case 'recourse': {
-      if (!root || root.event.kind !== 'bill' || descendants.length) return invalid()
-      if (available('1121') < root.amount)
-        return fail('票据科目余额不足，请核对台账', 'Check the notes receivable balance')
+      if (!root || root.event.kind !== 'bill') return invalid()
+      const ledger = billState(rows, root)
+      if (e.kind === 'recover') {
+        const claim = descendants.find((x) => x.event.kind === 'recourse')
+        if (
+          !claim ||
+          e.amount > ledger.claim ||
+          e.amount > settlementLimit(book, p, rows, claim) ||
+          available('1122', root.event.party) < e.amount
+        )
+          return fail(
+            '追索回款超过未收金额或客户应收余额',
+            'Recovery exceeds the outstanding claim or customer balance'
+          )
+        return add('bill', e.amount, t('追索回款', 'Claim recovery'), [
+          bank(e.amount, 'sales'),
+          customer(-e.amount, root.event.party)
+        ])
+      }
+      if (!ledger.held || (descendants.length && (e.kind === 'discount' || e.kind === 'endorse'))) return invalid()
+      const face = e.kind === 'redeem' ? e.amount : ledger.held
+      if (face > ledger.held || available('1121') < face)
+        return fail('兑付金额超过票据剩余面额或科目余额', 'Amount exceeds the remaining face value or notes balance')
       if ((e.kind === 'discount' || e.kind === 'endorse') && e.date >= root.event.due)
         return fail('到期后不可贴现或背书', 'Discounts and endorsements must precede maturity')
       if ((e.kind === 'redeem' || e.kind === 'recourse') && e.date < root.event.due)
         return fail('到期后才可登记兑付或拒付追索', 'Settlement and dishonor start at maturity')
-      const credit = line('1121', -root.amount)
+      const credit = line('1121', -face)
       if (e.kind === 'discount') {
         if (e.amount + e.fee !== root.amount)
           return fail('净到账与贴现息之和须等于票面金额', 'Net proceeds plus fees must equal face value')
@@ -451,12 +544,8 @@ export function previewSubledger(book: Book, p: Period, event: SubledgerEvent, l
         return add('bill', root.amount, t('背书支付', 'Endorsed payment'), [vendor(root.amount, e.supplier), credit])
       }
       if (e.kind === 'recourse')
-        return add('bill', root.amount, t('拒付转回客户应收', 'Dishonored bill'), [
-          customer(root.amount, root.event.party),
-          credit
-        ])
-      if (e.amount !== root.amount) return fail('兑付回款须与票面金额一致', 'Receipt must equal face value')
-      return add('bill', root.amount, t('到期兑付', 'Bill collected'), [bank(root.amount, 'sales'), credit])
+        return add('bill', face, t('拒付转回客户应收', 'Dishonored bill'), [customer(face, root.event.party), credit])
+      return add('bill', face, t('到期兑付', 'Bill collected'), [bank(face, 'sales'), credit])
     }
   }
   // Pending increases are not available. Pending reductions reserve the corresponding balance.
@@ -501,6 +590,23 @@ export function applySubledger(
   if (op.kind === 'record') {
     const result = previewSubledger(book, period, op.event, locale, actor)
     if (!result.ok) return result
+    const original = invoiceEvidence(book, result.row)
+    if (
+      result.row.group === 'invoice' &&
+      ['supplement', 'invoice', 'credit', 'red'].includes(op.event.kind) &&
+      original.current
+    ) {
+      if (original.status === 'amount' || original.status === 'rejected')
+        return fail(
+          '同票号原件金额不符或已退回，请先核对原件',
+          'Invoice original has a different total or was rejected'
+        )
+      if (!result.row.draft && original.status !== 'approved')
+        return fail('请先在原件页完成该补票或红字票核验', 'Review the supporting original before linking')
+      if (!result.row.draft && invoiceAssignedElsewhere(book, original.current.business, result.row.voucherId))
+        return fail('同票原件已分配至其他凭证，请先核对原件', 'This invoice is allocated to another voucher')
+      result.row.originalId = original.current.id
+    }
     const state = (book.subledger ??= { rows: [] })
     state.rows.push(result.row)
     return { ok: true, detail: [result.row.id, result.row.group, t('登记', 'Registered'), result.row.ref].join(' · ') }
@@ -509,10 +615,46 @@ export function applySubledger(
   if (!row) return fail('业务记录已变化，请刷新', 'Refresh the source record')
   if (op.kind === 'draft') {
     if (!row.draft || row.voucherId) return fail('已关联凭证或无需制证', 'Voucher already linked or unnecessary')
+    if (row.event.kind === 'invoice' || row.event.kind === 'red') {
+      const evidence = invoiceEvidence(book, row)
+      if (evidence.status !== 'missing' && evidence.status !== 'approved')
+        return fail('同号原件尚未核验通过，请先在原件页处理', 'Review the matching original in Documents first')
+      if (evidence.current) {
+        const file = evidence.current
+        if (invoiceAssignedElsewhere(book, file.business))
+          return fail('同票原件已分配，不能重复制证', 'This invoice is already allocated to a voucher')
+        row.originalId = file.id
+      }
+    }
     const error = validate(book, period, row.draft, locale)
     if (error) return { ok: false, message: error }
     row.voucherId = attach(row.draft).id
     return { ok: true, detail: row.id + ' · ' + t('生成凭证草稿', 'Draft created') + ' · ' + row.ref }
+  }
+  if (['change', 'transfer'].includes(row.event.kind) && 'parent' in row.event) {
+    const updates = related(activeRows(book, period), row.event.parent)
+    if (updates.at(-1)?.id !== row.id)
+      return fail('后续业务已引用该版本，不能撤销', 'A subsequent event uses this revision')
+  }
+  if (row.event.kind === 'credit') {
+    const original = activeRows(book, period).find(
+      (r) => r.id === row.voucherId || (r.stock && r.voucherId === row.voucherId)
+    )
+    const active = activeRows(book, period)
+    const revised = active.filter((x) => x.id !== row.id)
+    const base = original
+      ? original.amount -
+        related(active, original.id)
+          .filter((x) => x.event.kind === 'return')
+          .reduce((s, x) => s + x.amount, 0)
+      : undefined
+    const v = voucherOf(book, row)
+    const limit = base ?? v?.entries.find((x) => (x.code === '1122' && x.debit) || (x.code === '2202' && x.credit))
+    if (
+      !limit ||
+      supplementalValue(revised, row.voucherId!) > (typeof limit === 'number' ? limit : Math.abs(value(limit)))
+    )
+      return fail('额度已用于后续补票或退货，不能撤销', 'Later credits or returns have consumed this allocation')
   }
   const v = voucherOf(book, row)
   if (

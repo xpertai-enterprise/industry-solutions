@@ -77,7 +77,7 @@ describe("organization margin configuration", () => {
         settings: { queries, approvals },
       },
     });
-    const { binding } = configuration(roles, selected.config.approvalRules);
+    const { binding } = configuration({}, selected.config.approvalRules);
     expect(binding.roleBindings.approve.approval).toEqual(approvals.approve);
     expect(binding.roleBindings.accept.approval).toEqual(approvals.accept);
   });

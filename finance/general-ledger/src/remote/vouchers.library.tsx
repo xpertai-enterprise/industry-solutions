@@ -14,13 +14,14 @@ import { PrintDialog } from './vouchers.print'
 type Props = { p: FinanceProps; voucher: Voucher; disabled: boolean }
 export function FileLinks({ p, voucher, disabled }: Props) {
   const t = tr(p.locale)
+  if (p.book.team?.as && !p.book.documents) return null
   const count = p.book.documents?.allocations.filter((a) => a.voucher === voucher.id && !a.released).length ?? 0
   return (
     <>
       <Button variant="outline" size="sm" disabled={disabled} onClick={() => p.go('documents', voucher.id)}>
         {t('凭证原件', 'Documents')} ({count})
       </Button>
-      {voucher.bankOrigins && (
+      {!p.book.team?.as && voucher.bankOrigins && (
         <Button variant="outline" size="sm" disabled={disabled} onClick={() => p.go('documents', 'bank')}>
           {t('流水回执', 'Bank receipt')} ({voucher.bankOrigins.length})
         </Button>
@@ -32,6 +33,7 @@ export function SaveTemplate({ p, voucher: v, disabled }: Props) {
   const t = tr(p.locale)
   const [open, toggle] = useState(false)
   const [name, set] = useState('')
+  if (p.book.team?.as) return null
   const prior = [...(p.book.documents?.templates ?? [])]
     .reverse()
     .find((t) => normalizeDocument(name) === normalizeDocument(t.name))
@@ -203,7 +205,7 @@ function History({ p, close }: { p: FinanceProps; close: () => void }) {
     .sort((a, b) => a.voucher.date.localeCompare(b.voucher.date))
   const chosen = rows.filter((r) => selected.includes(r.voucher.id))
   const reset = () => mark([])
-  if (printing && chosen.length) {
+  if (printing && chosen.length && p.canExport !== false) {
     const { period, voucher } = chosen[0]
     return (
       <PrintDialog
@@ -232,9 +234,11 @@ function History({ p, close }: { p: FinanceProps; close: () => void }) {
       close={close}
       cancel={t('关闭', 'Close')}
       wide
-      disabled={!chosen.length}
+      disabled={!chosen.length || p.canExport === false}
       action={t('批量打印', 'Print selected') + ' (' + chosen.length + ')'}
-      submit={() => print(true)}
+      submit={async () => {
+        if (p.canExport !== false && (!p.authorizeExport || (await p.authorizeExport()))) print(true)
+      }}
     >
       <Input
         value={query}

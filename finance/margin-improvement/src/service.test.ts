@@ -10,7 +10,7 @@ import type {
 import { MarginService, digest } from "./service.js";
 import { resultSchema, MarginCase } from "./model.js";
 import { PROJECT_TYPE } from "./definition.js";
-import { configuration } from "./configuration.js";
+import { configuration, selectedAppointments } from "./configuration.js";
 const c: ProjectPipelineOperationContext = {
   context: {},
   actor: {
@@ -77,6 +77,15 @@ describe("governed margin workflow", () => {
     expect(
       f.template.edges.some((e) => e.from === "propose" && e.to === "execute"),
     ).toBe(false);
+  });
+  it("only starts from an explicitly selected appointment for every work role", () => {
+    expect(() => selectedAppointments(configuration().binding)).toThrow("project_appointments_required");
+    const terms = Object.fromEntries(["finance", "procurement", "execution"].map(key => [
+      key, { xpertId: randomUUID(), appointmentId: randomUUID() },
+    ]));
+    const bound = configuration(terms);
+    expect(selectedAppointments(bound.binding)).toEqual(terms);
+    expect(() => selectedAppointments(configuration({ finance: terms.finance! }).binding)).toThrow();
   });
   it.each([
     [true, "action"],

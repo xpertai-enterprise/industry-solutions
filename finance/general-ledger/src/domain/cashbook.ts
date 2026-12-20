@@ -1,6 +1,7 @@
 import { cashEntries, currentLinks, matchesCashRecord, sameMovement } from './cash-links.js'
 import { balances, cashVouchers, flowNames, validate } from './ledger.js'
 import { hasValidApproval } from './journal.js'
+import { refKey } from './subledger-model.js'
 import type { Book, CashInput, CashRecord, Locale, Period, Voucher } from './types.js'
 
 /** Amounts and balance are always from the selected account's perspective, including both sides of a transfer. */
@@ -44,7 +45,7 @@ export function validateCashInput(book: Book, period: Period, input: CashInput, 
   )
 }
 
-const documentKey = (document?: string) => document?.trim().normalize('NFKC').toUpperCase()
+const documentKey = (document?: string) => (document ? refKey(document) : undefined)
 const cashAccounts = (r: CashInput) => (r.flow === 'transfer' ? [r.account, r.counter] : [r.account])
 
 export function duplicateCashDocument(period: Period, input: CashInput, exceptId?: string) {
@@ -57,15 +58,18 @@ export function duplicateCashDocument(period: Period, input: CashInput, exceptId
 }
 
 // A known business document reserves both legs of a transfer. Do not infer IDs from editable evidence text.
-export function reservedCashSource(period: Period, input: CashInput) {
+export function reservedCashSource(book: Book, period: Period, input: CashInput) {
   const doc = documentKey(input.document)
   if (!doc) return
+  // Subledger numbers are book-wide, including pending settlements that do not yet have a draft.
+  const row = book.subledger?.rows.find((r) => !r.voidedBy && r.period <= period.id && refKey(r.ref) === doc)
+  if (row) return { doc, row }
   const scope = cashAccounts(input)
   if (
     period.sources.some((s) => documentKey(s.id) === doc && s.entries.some((e) => scope.includes(e.code))) ||
     period.vouchers.some((v) => documentKey(v.source) === doc && v.entries.some((e) => scope.includes(e.code)))
   )
-    return doc
+    return { doc }
   return undefined
 }
 
@@ -95,11 +99,14 @@ export function matchingVouchers(book: Book, period: Period, record: CashRecord)
   // Linking a soon-to-be-retired posting could strand an approved correction that can no longer be edited.
   const corrected = new Set(period.vouchers.map((v) => v.corrects).filter(Boolean))
   const correctedSources = new Set(period.sources.map((s) => s.corrects).filter(Boolean))
-  const source = reservedCashSource(period, record)
+  const source = reservedCashSource(book, period, record)
   // A posted replacement may no longer carry the original source number. Follow its verified lineage.
   const lineage = new Set<string>()
-  if (source) {
-    for (const v of period.vouchers) if (documentKey(v.source) === source) lineage.add(v.id)
+  if (source?.row) {
+    if (source.row.period !== period.id || !source.row.voucherId) return []
+    lineage.add(source.row.voucherId)
+  } else if (source) {
+    for (const v of period.vouchers) if (documentKey(v.source) === source.doc) lineage.add(v.id)
     for (const v of period.vouchers) {
       if (v.kind === 'replacement' && v.corrects && lineage.has(v.corrects)) lineage.add(v.id)
     }

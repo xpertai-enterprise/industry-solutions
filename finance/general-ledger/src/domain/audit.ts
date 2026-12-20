@@ -2,6 +2,9 @@ import type { CashCommand, Locale } from './types.js'
 import type { Step } from './receivables.js'
 
 export type AuditAction =
+  | 'payroll'
+  | 'controls'
+  | 'migration'
   | 'banking'
   | 'documents'
   | 'subledger'
@@ -19,6 +22,7 @@ export type AuditAction =
   | 'discard'
   | 'correct'
   | 'closing'
+  | 'withdrawReturnedClosing'
   | 'close'
   | 'publish'
   | 'submit'
@@ -37,6 +41,9 @@ export type Log = {
 
 const labels: Record<Locale, Record<AuditAction, string>> = {
   'zh-CN': {
+    payroll: '薪资档案已更新',
+    controls: '核算设置已更新',
+    migration: '迁移核对已更新',
     banking: '资金对账已更新',
     documents: '凭证资料已更新',
     subledger: '业务子账已更新',
@@ -59,6 +66,7 @@ const labels: Record<Locale, Record<AuditAction, string>> = {
     discard: '手工草稿已取消',
     correct: '已拟冲回、重制两张草稿，请核对重制内容',
     closing: '结转凭证已生成并送审',
+    withdrawReturnedClosing: '已撤回退回的结转凭证',
     close: '已结账 · 历史分录锁定',
     publish: '三张报表已签发',
     submit: '送审',
@@ -73,6 +81,10 @@ const labels: Record<Locale, Record<AuditAction, string>> = {
     defer: '暂缓跟进'
   },
   'en-US': {
+    withdrawReturnedClosing: 'Returned transfer withdrawn',
+    payroll: 'Payroll updated',
+    controls: 'Reporting settings changed',
+    migration: 'Migration updated',
     banking: 'Bank reconciliation updated',
     documents: 'Voucher resources updated',
     subledger: 'Subledger updated',

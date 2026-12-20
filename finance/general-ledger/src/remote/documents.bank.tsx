@@ -63,7 +63,7 @@ export function BankDrafts({ p, writable }: { p: FinanceProps; writable: boolean
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
         <div>
-          {t('未核对且未制证的人民币流水', 'Unmatched CNY movements without vouchers')} · {sources.length}
+          {t('未核对且未制证的流水，按人民币制证', 'Unmatched movements · amounts in CNY')} · {sources.length}
         </div>
         <Button variant="outline" size="sm" onClick={() => p.go('banking')}>
           {t('管理银行流水', 'Bank feeds')}
@@ -117,7 +117,8 @@ export function BankDrafts({ p, writable }: { p: FinanceProps; writable: boolean
                   <span className="min-w-0 flex-1 break-words">
                     {source.summary} · {source.transaction}
                     <small className="block text-muted-foreground">
-                      {source.date} · {source.code} · {source.accountId}
+                      {source.date} · {source.code} · {source.accountId}{' '}
+                      {source.fx && [source.currency, decimal(source.original), '×', source.fx.rate].join(' ')}
                     </small>
                   </span>
                   <span className="tabular-nums">{money(source.amount)}</span>

@@ -204,6 +204,30 @@ export function Books({
   ...p
 }: FinanceProps & { books: Book[]; switchBook: (id: string) => void; add: () => void }) {
   const t = tr(p.locale)
+  const [backfill, askBackfill] = useState(false),
+    [enable, askEnable] = useState(false),
+    [refresh, askRefresh] = useState(false)
+  const first = p.book.periods[0]
+  const prior = first
+    ? (() => {
+        const [year, month] = first.id.split('-').map(Number)
+        return new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7)
+      })()
+    : ''
+  const canBackfill =
+    p.book.sample &&
+    p.book.active &&
+    p.period.status === 'open' &&
+    !!first &&
+    !p.book.periods.some((period) => period.id === prior)
+  const canEnable = p.book.active && p.period.status === 'open' && !p.book.sample && !p.book.team?.as
+  const refreshFrom = p.book.periods.find(
+    (period, index) =>
+      period.status === 'closed' &&
+      period.published &&
+      p.book.periods.slice(index + 1).some((next) => next.status === 'closed' && next.published)
+  )
+  const canRefresh = !!refreshFrom && p.book.sample && p.book.active && p.period.status === 'open'
   return (
     <div className="space-y-5">
       <Partner {...p} role="director">
@@ -246,8 +270,74 @@ export function Books({
             {b.active ? t('进入账簿', 'Open book') : t('录入期初', 'Enter balances')}
             <Icon icon={ArrowRightIcon} />
           </Button>
+          {b.id === p.book.id && canEnable && (
+            <Button variant="outline" onClick={() => askEnable(true)}>
+              {t('启用模拟历史补录', 'Enable sample history')}
+            </Button>
+          )}
+          {b.id === p.book.id && canBackfill && (
+            <Button variant="outline" onClick={() => askBackfill(true)}>
+              {t('补录模拟历史月份', 'Backfill sample history')}
+            </Button>
+          )}
+          {b.id === p.book.id && canRefresh && (
+            <Button variant="outline" onClick={() => askRefresh(true)}>
+              {t('刷新后续冻结报表', 'Refresh later reports')}
+            </Button>
+          )}
         </section>
       ))}
+      {enable && (
+        <Confirm
+          locale={p.locale}
+          heading={t('启用这本账簿的模拟历史补录？', 'Enable synthetic history for this book?')}
+          approve={t('确认启用', 'Enable')}
+          close={() => askEnable(false)}
+          action={() => {
+            askEnable(false)
+            void p.run({ type: 'operations', op: { kind: 'enableDemoBackfill' } })
+          }}
+        >
+          {t(
+            '这会把当前共享验收账标记为演练账，后续只允许补录带有模拟依据的历史期间。',
+            'This marks the shared acceptance book as a practice book. Later backfills still require synthetic evidence.'
+          )}
+        </Confirm>
+      )}
+      {refresh && refreshFrom && (
+        <Confirm
+          locale={p.locale}
+          heading={t('刷新历史期间之后的冻结报表？', 'Refresh reports after the historical period?')}
+          approve={t('确认刷新', 'Refresh')}
+          close={() => askRefresh(false)}
+          action={() => {
+            askRefresh(false)
+            void p.run({ type: 'operations', op: { kind: 'refreshReports', from: refreshFrom.id } })
+          }}
+        >
+          {t(
+            `会按 ${refreshFrom.id} 期末余额重建后续已签发快照，不改凭证、审批或期间状态。`,
+            `Rebuild signed snapshots after ${refreshFrom.id} from its ending balances without changing journals, approvals or period status.`
+          )}
+        </Confirm>
+      )}
+      {backfill && (
+        <Confirm
+          locale={p.locale}
+          heading={t('补录一个模拟历史期间？', 'Backfill one sample history period?')}
+          approve={t('确认补录', 'Backfill period')}
+          close={() => askBackfill(false)}
+          action={() => {
+            askBackfill(false)
+            void p.run({ type: 'operations', op: { kind: 'backfillDemo', month: prior } })
+          }}
+        >
+          {t(
+            `将补录 ${prior} 的模拟收入、成本和回款，现有 ${first?.id ?? ''} 及之后期间保持不变。`,
+            `Adds synthetic revenue, cost and receipt for ${prior}. Existing periods from ${first?.id ?? ''} stay unchanged.`
+          )}
+        </Confirm>
+      )}
     </div>
   )
 }

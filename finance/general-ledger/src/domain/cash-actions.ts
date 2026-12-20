@@ -158,10 +158,10 @@ export function applyCashCommand(
       if (record.voucherId) return fail('已关联凭证，请刷新后仅选未关联记录', 'Select unlinked entries only')
       const error = check(record, record.id)
       if (error) return { ok: false, message: record.number + ' · ' + error }
-      if (reservedCashSource(period, record))
+      if (reservedCashSource(book, period, record))
         return fail(
-          record.number + ' 单据号已对应本期同一资金账户的业务单据，请核对并关联原单凭证',
-          record.number + ' has an existing document for this account and period. Review and link its voucher.'
+          record.number + ' 单据号已用于业务单据或子账，请核对原凭证，勿重复制证',
+          record.number + ' has an existing document or subledger record. Check the original voucher.'
         )
       if (candidates.some((v) => matchesCashRecord(record, v)) || missing.some((s) => matchesCashRecord(record, s)))
         return fail(

@@ -1,5 +1,5 @@
 import { roles, type FinanceRole } from './roles.js'
-import { FEATURE } from './workbench.js'
+
 
 export const roleKeys = ['director', 'accountant', 'reviewer', 'analyst'] as const
 
@@ -8,7 +8,7 @@ export const bindings = {
     agent: 'Agent_FinanceDirector',
     provider: 'FinanceTreasuryMiddleware',
     tool: 'finance_cash_headroom',
-    feature: FEATURE,
+    feature: 'finance-treasury',
     label: 'Cash headroom and ledger review',
     question: '沈知衡，请看我的演练账。哪笔应收最值得跟进？如果下周只能收回一半，对资金安排有什么影响？',
     prompt: [

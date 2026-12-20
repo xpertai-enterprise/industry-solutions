@@ -5,6 +5,7 @@ import { createBook } from '../simulation/fixtures.js'
 import { bindings, roleKeys } from './capabilities.js'
 import { calculators } from './calculators.js'
 import { ledgerDisplay, ledgerReference, ledgerTool, ledgerToolName } from './ledger-tools.js'
+import { selectLedgerTool } from './select-ledger-tool.js'
 import { financeTemplates } from './template.js'
 
 const example = (company = '宁松设计有限公司') =>
@@ -129,7 +130,7 @@ describe('Inline scope and ledger action presentation', () => {
       selection: async () => ({ status: 'pending' as const, widgetId: 'pending-card', search: '', page: 1 })
     }
     const query = ledgerTool('analyst', list, undefined, undefined, picker)
-    for (const input of [{ op: 'overview' as const }, { op: 'books' as const, choose: true }]) {
+    for (const input of [{ op: 'overview' as const }, { op: 'receivables' as const }]) {
       expect(JSON.parse(await query.invoke(input))).toMatchObject({
         status: 'awaiting_selection',
         widgetId: 'pending-card',
@@ -153,7 +154,7 @@ describe('Inline scope and ledger action presentation', () => {
     const empty = ledgerTool('director', async () => [], undefined, undefined, picker)
     expect(JSON.parse(await empty.invoke({ op: 'overview' })).error.code).toBe('NO_PRACTICE_BOOK')
     expect(picker.issue).not.toHaveBeenCalled()
-    expect(JSON.parse(await query.invoke({ op: 'books', choose: true })).widgetId).toBe('issued')
+    expect(query.schema.safeParse({ op: 'books', choose: true }).success).toBe(false)
   })
 
   it('withholds the card when live access cannot be verified', async () => {
@@ -182,7 +183,7 @@ describe('Inline scope and ledger action presentation', () => {
         zh_Hans: '查询经营概览',
         en_US: 'Review operating results'
       })
-      expect(display.title?.({ op: 'books', choose: true })).toMatchObject({ zh_Hans: '选择账簿与期间' })
+      expect(query.schema.safeParse({ op: 'overview', period: '2026-11' }).success).toBe(true)
       expect(display.title?.({ op: 'books' })).toMatchObject({ zh_Hans: '查询可用账簿' })
       expect(display.title?.({ op: 'receivables' })).toMatchObject({ zh_Hans: '查询客户欠款' })
       expect(display.title?.({ op: '__proto__' })).toBeUndefined()
@@ -504,5 +505,87 @@ describe('Operational evidence for authorized Finance Assistants', () => {
       expect(JSON.parse(await staff.invoke({ op: 'resources', period: p.id }))).not.toHaveProperty('originals')
     }
     expect(book).toEqual(before)
+  })
+})
+
+describe('Explicit ledger selection and directory isolation', () => {
+  const books = Array.from({ length: 14 }, (_, index) => example('演练企业' + (index + 1)))
+  const target = books[13]
+  const choice = { book: ledgerReference(target.entityId, target.id), period: '2026-10', revision: target.revision }
+  const issued = { widgetId: 'card', search: '', page: 4, toolCallId: 'pick-it' }
+  const submitted = { ...issued, status: 'submitted' as const, choice }
+  const issue = vi.fn(async () => ({ ok: true, widgetId: 'card' }))
+
+  it.each(roleKeys)(
+    'uses a dedicated server picker for %s without turning a partial directory into choices',
+    async (role) => {
+      const list = async () => books
+      const directory = ledgerTool(role, list)
+      const first = JSON.parse(await directory.invoke({ op: 'books' }))
+      expect(first).toMatchObject({ purpose: 'directory_only', total: 14, nextPage: 2 })
+      expect(first.items).toHaveLength(10)
+      expect(first.items[0]).not.toHaveProperty('selectionLabel')
+      const second = JSON.parse(await directory.invoke({ op: 'books', page: 2 }))
+      expect(second.items[3].ref).toBe(choice.book)
+      const select = selectLedgerTool(role, list, async () => true, { issue, selection: async () => undefined })
+      expect(select.name).toBe('finance_select_ledger')
+      expect(select.schema.safeParse({ options: first.items }).success).toBe(false)
+      const start = JSON.parse(await select.invoke({ period: '2026-11' }))
+      expect(start).toMatchObject({ ok: true, executed: false, status: 'awaiting_selection', widgetId: 'card' })
+      expect(start).not.toHaveProperty('items')
+      const resume = selectLedgerTool(role, list, async () => true, { issue, selection: async () => submitted })
+      const selected = JSON.parse(await resume.invoke({ period: '2026-11' }))
+      expect(selected).toMatchObject({
+        ok: true,
+        status: 'selected',
+        selectionOnly: true,
+        confirmation: `企业「${target.company}」 · 账簿「${target.name}」 · 会计期间 2026-10`,
+        role,
+        period: '2026-10',
+        book: { ref: choice.book },
+        followUp: choice
+      })
+      expect(selected).not.toHaveProperty('items')
+      expect(selected).not.toHaveProperty('revenue')
+    }
+  )
+
+  it('does not read or reissue during a pending or cancelled choice, or after role revocation', async () => {
+    const list = vi.fn(async () => books)
+    const publish = vi.fn(async () => ({ ok: true, widgetId: 'card' }))
+    for (const status of ['pending', 'cancelled'] as const) {
+      const tool = selectLedgerTool('analyst', list, async () => true, {
+        issue: publish,
+        selection: async () => ({ ...issued, status })
+      })
+      expect(JSON.parse(await tool.invoke({}))).toMatchObject({
+        executed: false,
+        status: status === 'pending' ? 'awaiting_selection' : 'cancelled'
+      })
+    }
+    const revoked = selectLedgerTool('analyst', list, async () => false, {
+      issue: publish,
+      selection: async () => submitted
+    })
+    expect(JSON.parse(await revoked.invoke({}))).toMatchObject({ error: 'FINANCE_OPERATION_DENIED', executed: false })
+    expect(publish).not.toHaveBeenCalled()
+    expect(list).not.toHaveBeenCalled()
+  })
+
+  it('checks actual book access, revision and period again when the selection resumes', async () => {
+    const cases: [typeof books, string][] = [
+      [books.slice(0, 1), 'BOOK_UNAVAILABLE'],
+      [[{ ...target, revision: target.revision + 1 }], 'REVISION_CHANGED'],
+      [[{ ...target, periods: [] }], 'PERIOD_UNAVAILABLE']
+    ]
+    for (const [available, error] of cases) {
+      const tool = selectLedgerTool(
+        'director',
+        async () => [...available],
+        async () => true,
+        { issue, selection: async () => submitted }
+      )
+      expect(JSON.parse(await tool.invoke({}))).toMatchObject({ ok: false, executed: false, error })
+    }
   })
 })

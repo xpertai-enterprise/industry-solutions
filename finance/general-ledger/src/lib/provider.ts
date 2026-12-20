@@ -2,6 +2,8 @@ import { monthCloseProviders, monthCloseToolName, MonthCloseService, monthCloseT
 import { viewAccess, projectBook, enforceAction } from './job-access.js'
 import type { IAgentMiddlewareContext } from '@xpert-ai/plugin-sdk'
 import { memberCode } from './platform/collaboration.js'
+import { selectLedgerName } from './ledger-interaction.js'
+import { selectLedgerTool } from './select-ledger-tool.js'
 import { withLedgerHistory } from './ledger-history.js'
 import { activeSelection, selectionForTurn } from './turn-selection.js'
 import { LedgerChoice, LedgerPicker, LedgerPickerActions } from './platform/ledger-picker.js'
@@ -75,7 +77,7 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
   }
 
   getToolNames() {
-    return [bindings[this.role].tool, ledgerToolName(this.role), monthCloseToolName(this.role)]
+    return [bindings[this.role].tool, ledgerToolName(this.role), selectLedgerName, monthCloseToolName(this.role)]
   }
   async createMiddleware(
     _options: Record<string, never>,
@@ -91,6 +93,8 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
       const live = await roles.resolve('finance')
       return (
         live?.appointmentId === current.appointmentId &&
+        live.roleKey === this.role &&
+        live.access.tools.some((t) => t.toolName === selectLedgerName && t.operations.includes('call')) &&
         live.access.tools.some((t) => t.toolName === ledgerToolName(this.role) && t.operations.includes('books'))
       )
     }
@@ -105,14 +109,17 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
         throw new ForbiddenException()
       return scope
     }
-    const query = ledgerTool(
-      this.role,
-      () => this.store.list(authorize()),
-      this.evidence ? { store: this.evidence, context, authorize } : undefined,
-      canSelect,
+    const readBooks = () => this.store.list(authorize())
+    const picker =
       this.picker && context.runtime && context.threadId && context.executionId
         ? this.picker.bindTurn({ ...context, runtime: context.runtime }, current.appointmentId, this.role)
         : undefined
+    const query = ledgerTool(
+      this.role,
+      readBooks,
+      this.evidence ? { store: this.evidence, context, authorize } : undefined,
+      canSelect,
+      picker
     )
     const role = this.role
     const privateChat =
@@ -122,6 +129,7 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
       tools: [
         calculators[this.role](),
         query,
+        ...(picker && privateChat ? [selectLedgerTool(role, readBooks, canSelect, picker)] : []),
         ...(this.close
           ? [
               monthCloseTool(this.role, this.close, context, async () => ({
@@ -137,7 +145,7 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
         return handler(messages ? { ...request, messages } : request)
       },
       wrapToolCall(request, handler) {
-        if (request.toolCall.name !== query.name) return handler(request)
+        if (request.toolCall.name !== query.name && request.toolCall.name !== selectLedgerName) return handler(request)
         return activeSelection.run(selectionForTurn(request.state.messages), () => handler(request))
       }
     }

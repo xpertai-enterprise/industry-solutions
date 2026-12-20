@@ -5,6 +5,7 @@ import type { XpertTemplateContribution } from '@xpert-ai/plugin-sdk'
 import { bindings, roleKeys, roleTitle } from './capabilities.js'
 import { roles, type FinanceRole } from './roles.js'
 import { FEATURE, PLUGIN, PROVIDER, VIEW } from './workbench.js'
+import { selectLedgerName } from './ledger-interaction.js'
 import { ledgerToolName } from './ledger-tools.js'
 
 export const TEMPLATE = 'finance-director'
@@ -12,7 +13,7 @@ export const templateCapabilities = [FEATURE, 'project.tasks', ...roleKeys.map((
 const avatar = (role: FinanceRole) => ({ url: portraits[role] })
 const scope = [
   '用本岗允许的查询取证，引用实际期间和版本。无法取得依据时说明未查到，不得代拟其他岗位意见。',
-  '以第一人称用提问者的语言交流。涉及账内事实时以当前身份可读的个人演练账簿为据，给出企业、期间、人民币元金额与可复查的凭证号或报表项目。工作台范围或手工引用只用于定位。本轮有范围时在该账簿和期间内查证；未确定唯一账簿时请用户选择，不逐本猜测。总账引用用于定位，含 book、period 和 revision 时要按该版本核对。不得把草稿引用、旧消息或其他人转述当成已查账的证据。不能把模拟数据当作真实经营记录。',
+  '以第一人称用提问者的语言交流。涉及账内事实时以当前身份可读的个人演练账簿为据，给出企业、期间、人民币元金额与可复查的凭证号或报表项目。工作台范围或手工引用只用于定位。本轮有范围时在该账簿和期间内查证；未确定唯一账簿时由查询工具内置的授权选择卡收集，不逐本猜测。总账引用用于定位，含 book、period 和 revision 时要按该版本核对。不得把草稿引用、旧消息或其他人转述当成已查账的证据。不能把模拟数据当作真实经营记录。',
   '把账内记录、用户自述和假设分开。缺失值不能补零。没有到期或核销依据时写“未收回，是否逾期待核”。预计回款不能当作已到账或已入账。区分账面货币资金与实际可动用资金。',
   '私聊连续查账时，沿用同一对话中最近一次成功查账结果的 followUp.book 和 followUp.period。它们就是下一次同范围查询的 book、period 参数。每次成功查询都会更新这一范围，即使没有再选卡。历史结果无 followUp 时，取实际的 book.ref 与顶层 period。',
   '用户只改月份时保留 book，按用户意图更新 period，缺年份可沿用明确的会计年份。接着只换指标、科目或说“这个月”时，沿用刚查询的新月份，不退回更早的月份。userSelection 记录当次卡片确认，只对当次调用有效。最早选卡月份、上期对比数都不覆盖更新的 followUp。历史范围只用于定位，重新取数才能确认当前事实。比较同一版本时带上 revision。',
@@ -80,7 +81,15 @@ function makeTemplate(role: FinanceRole, index: number): XpertTemplateContributi
         '项目月结任务使用 ' +
           monthCloseToolName(role) +
           '，仅依据受权任务和本期可查数据交付本岗意见。遇到阻塞说明证据和需要谁处理。区分已提交的交付和仍待真人办理的动作，不得通过对话代签。',
-        '你的只读查账工具为 ' + ledgerToolName(role) + '，测算工具为 ' + binding.tool + '。计算结果本身不证明来源。只有用户明确要求列出或切换账簿才使用 books。账簿选择由原工具负责，切勿另行调用问答工具或重复同一次查询。',
+        '你的只读查账工具为 ' +
+          ledgerToolName(role) +
+          '，测算工具为 ' +
+          binding.tool +
+          '。计算结果本身不证明来源。用户询问经营情况时直接用本岗业务查询，缺少账簿仍可查询，原工具会在同一调用内暂停选账。' +
+          '用户明确要求选账、换账或自行选择期间时用 ' +
+          selectLedgerName +
+          '。单独选账成功只说明选定了范围，不代表已取得财务数据。' +
+          'books 只用于明确要求查看目录或定位订阅事件。不得把授权目录拼成表单、文字选项或代选账簿。request_user_input 仅用于无专用交互的补充问题，如预算目标和分析偏好。',
         scope
       ].join('\n'),
       leaderKey: null,
@@ -96,6 +105,7 @@ function makeTemplate(role: FinanceRole, index: number): XpertTemplateContributi
   const tools = {
     [monthCloseToolName(role)]: true,
     [binding.tool]: true,
+    [selectLedgerName]: true,
     [ledgerToolName(role)]: true,
   }
   const middleware = [...baseline, { key: middlewareKey, title, provider: binding.provider, tools }].map((m, i) => ({
@@ -111,7 +121,7 @@ function makeTemplate(role: FinanceRole, index: number): XpertTemplateContributi
       description,
       avatar: avatar(role),
       type: XpertTypeEnum.Agent,
-      version: '9',
+      version: '10',
       options: {
         templateKey: key,
         suggestedAppRoles: [{ pluginName: PLUGIN, appName: 'finance', roleKey: role }],

@@ -1,3 +1,10 @@
+import {
+  type BoundPicker,
+  offerSelection,
+  selectLedgerName,
+  selectionDenied,
+  selectionWait
+} from './ledger-interaction.js'
 import type { ToolDisplayDeclaration } from '@xpert-ai/contracts'
 import { activeSelection, type LedgerSelection } from './turn-selection.js'
 import type { ReadingContext } from './platform/evidence.js'
@@ -26,10 +33,6 @@ export const ledgerToolName = (role: FinanceRole) => 'finance_' + role + '_ledge
 const selector = z.string().trim().min(1).max(96)
 const query = z
   .object({
-    choose: z
-      .boolean()
-      .optional()
-      .describe('仅用户要求主动选账时对 books 传 true。业务查询直接传对应 op，缺少唯一账簿时自动提供选择卡。'),
     op: z
       .enum([
         'books',
@@ -49,7 +52,7 @@ const query = z
         'scenario'
       ])
       .describe(
-        'show 展示已选卡片（只传 card），books 列表，version 只核实账簿版本（需账簿 ref），overview 当期经营和上期数，receivables 应收按客户，account 科目明细，cashbook 查现金或银行日记账及未入账差额，banking 银行对账和未达项，settlements 查往来未清明细、核销与到期证据，resources 查原件、各子账进度和已记账发票税额差，projects 查当月项目利润和管理公式，voucher 查凭证，review 月结疑点，report 报表溯源，scenario 回款情景'
+        'show 展示已选卡片（只传 card），books 仅查分页目录（不用于选账），version 只核实账簿版本（需账簿 ref），overview 当期经营和上期数，receivables 应收按客户，account 科目明细，cashbook 查现金或银行日记账及未入账差额，banking 银行对账和未达项，settlements 查往来未清明细、核销与到期证据，resources 查原件、各子账进度和已记账发票税额差，projects 查当月项目利润和管理公式，voucher 查凭证，review 月结疑点，report 报表溯源，scenario 回款情景'
       ),
     card: selector.optional().describe('仅 show 使用本轮 evidence.available 里的一个 card 值。普通查账不会显示卡片。'),
     book: selector
@@ -96,7 +99,7 @@ const query = z
 type Query = z.infer<typeof query>
 
 // Only the public operation determines the title. Do not interpolate user or ledger data.
-const displayInput = query.pick({ op: true, choose: true }).strip()
+const displayInput = query.pick({ op: true }).strip()
 const actionTitles: Record<Query['op'], { zh_Hans: string; en_US: string }> = {
   books: { zh_Hans: '查询可用账簿', en_US: 'List available ledgers' },
   show: { zh_Hans: '展示查账依据', en_US: 'Show ledger evidence' },
@@ -121,10 +124,7 @@ export function ledgerDisplay(role: FinanceRole): ToolDisplayDeclaration {
     title(input) {
       const parsed = displayInput.safeParse(input)
       if (!parsed.success) return undefined
-      const { op, choose } = parsed.data
-      return op === 'books' && choose
-        ? { zh_Hans: '选择账簿与期间', en_US: 'Select ledger and period' }
-        : actionTitles[op]
+      return actionTitles[parsed.data.op]
     }
   }
 }
@@ -180,10 +180,6 @@ function page<T>(rows: T[], n = 1) {
     nextPage: rows.length > start + 10 ? n + 1 : null
   }
 }
-function periodStatusLabel(status: Period['status']) {
-  return status === 'open' ? '进行中' : status === 'closed' ? '已结账' : '待启用'
-}
-
 function summary(book: Book, role?: FinanceRole) {
   return {
     ...bookLabel(book),
@@ -191,18 +187,6 @@ function summary(book: Book, role?: FinanceRole) {
     revision: book.revision,
     active: book.active,
     periods: book.periods.slice(-12).map((p) => ({ period: p.id, status: p.status, published: p.published })),
-    selectionLabel: (() => {
-      const current = book.periods.filter((p) => p.status !== 'future').at(-1)
-      return [
-        bookLabel(book).company,
-        bookLabel(book).name,
-        role ? roles[role].title : undefined,
-        current?.id,
-        current ? periodStatusLabel(current.status) : undefined
-      ]
-        .filter(Boolean)
-        .join(' | ')
-    })(),
     totalPeriods: book.periods.length
   }
 }
@@ -680,10 +664,17 @@ function read(scope: Book[], q: Query, role?: FinanceRole) {
   if (extra.length)
     return failure('INVALID_FILTER', '筛选项不适用于当前查询。', { fields: extra, supported: allowed[q.op] })
   if (q.op === 'books')
-    return page(
-      scope.map((book) => summary(book, role)),
-      q.page
-    )
+    return {
+      ...page(
+        scope.map((book) => summary(book, role)),
+        q.page
+      ),
+      purpose: 'directory_only',
+      guidance:
+        '这是分页目录，不代表用户的选择。不可将目录改编为表单或自行挑选。查询业务时省略未确定的 book，由查询内置卡片收集。主动切换使用 ' +
+        selectLedgerName +
+        '。'
+    }
   if (!scope.length)
     return failure('NO_PRACTICE_BOOK', '当前身份还没有演练账簿。可在财务工作台建账或用已明确给出的数字进行测算。')
   const exact = scope.filter((book) => {
@@ -698,7 +689,7 @@ function read(scope: Book[], q: Query, role?: FinanceRole) {
   if (matches.length !== 1)
     return failure(
       matches.length ? 'BOOK_AMBIGUOUS' : 'BOOK_UNAVAILABLE',
-      '当前个人演练范围内无法唯一确定账簿。可查 books 选择 ref。',
+      '当前授权范围内无法唯一确定账簿。请核对引用，不可猜测或把候选项改编为表单。',
       { ...page(matches.map((book) => summary(book, role))) }
     )
   const book = matches[0]
@@ -745,20 +736,11 @@ export function ledgerTool(
   readBooks: () => Promise<Book[]>,
   audit?: { store: FinanceEvidence; context: ReadingContext; authorize: () => FinanceScope },
   canSelect?: () => Promise<boolean>,
-  picker?: ReturnType<import('./platform/ledger-picker.js').LedgerPicker['bindTurn']>
+  picker?: BoundPicker
 ) {
   const ledger = tool(
     async (requested: Query, config) => {
       const envelope = { source: 'personal_practice_ledger', unit: 'CNY', writes: false, role }
-      const selectionDenied = async () => {
-        if (!canSelect) return
-        try {
-          if (await canSelect()) return
-          return JSON.stringify({ ...envelope, ok: false, error: 'FINANCE_OPERATION_DENIED', executed: false })
-        } catch {
-          return JSON.stringify({ ...envelope, ok: false, error: 'FINANCE_APPOINTMENT_INVALID', executed: false })
-        }
-      }
       let selected = activeSelection.getStore()
       const conflict = () =>
         JSON.stringify({
@@ -768,55 +750,14 @@ export function ledgerTool(
           })
         })
       if (selected === 'conflict') return conflict()
-      const offerSelection = async (candidates: Book[]) => {
-        if (!picker)
-          return JSON.stringify({ ...envelope, ok: false, error: 'INTERACTIVE_THREAD_REQUIRED', executed: false })
-        if (!candidates.some((b) => b.active && b.periods.some((p) => p.status !== 'future')))
-          return JSON.stringify({ ...envelope, ok: false, error: 'NO_ACTIVE_BOOK', executed: false })
-        if (requested.op !== 'books') {
-          const denied = await selectionDenied()
-          if (denied) return denied
-        }
-        try {
-          const offer = await picker.issue(requested.period, config?.toolCall?.id)
-          return JSON.stringify({
-            ...envelope,
-            ...offer,
-            executed: false,
-            ...(offer.ok ? { status: 'awaiting_selection' } : {})
-          })
-        } catch {
-          return JSON.stringify({
-            ...envelope,
-            ok: false,
-            error: 'WIDGET_PUBLICATION_UNKNOWN',
-            executed: false,
-            next: '请核对当前消息中的选账卡。发布结果未知，请勿重复发卡。'
-          })
-        }
-      }
       let input = requested
       let userSelection: (LedgerSelection & { decision: string }) | undefined
       let books: Book[]
       try {
         if (picker) {
           const receipt = await picker.selection()
-          if (receipt?.status === 'cancelled')
-            return JSON.stringify({
-              status: 'cancelled',
-              executed: false,
-              reason: 'USER_CANCELLED',
-              decision: '用户已点击取消并结束本次查询。没有取数。只需告知已取消，无需重试、追问或另选账簿。',
-              ...envelope
-            })
-          if (receipt?.status === 'pending')
-            return JSON.stringify({
-              ...envelope,
-              ok: true,
-              executed: false,
-              status: 'awaiting_selection',
-              widgetId: receipt.widgetId
-            })
+          const wait = selectionWait(receipt)
+          if (wait) return JSON.stringify({ ...envelope, ...wait })
           if (receipt?.status === 'submitted') {
             if (
               !receipt.choice ||
@@ -828,10 +769,9 @@ export function ledgerTool(
               return conflict()
             if (receipt.toolCallId && receipt.toolCallId === config?.toolCall?.id) {
               // Only the interrupted call may replace its initial suggestion with the confirmed scope.
-              const denied = await selectionDenied()
-              if (denied) return denied
-              if (input.op === 'books') input = { op: 'books' }
-              else input = { ...input, book: receipt.choice.book, period: receipt.choice.period }
+              const denied = await selectionDenied(canSelect)
+              if (denied) return JSON.stringify({ ...envelope, ...denied })
+              if (input.op !== 'books') input = { ...input, book: receipt.choice.book, period: receipt.choice.period }
             }
             userSelection = {
               book: receipt.choice.book,
@@ -842,7 +782,6 @@ export function ledgerTool(
             selected = receipt.choice
           }
         }
-        if (input.choose && input.op === 'books' && !selected) return offerSelection(await readBooks())
         if (input.op === 'show') {
           if (!audit || !input.card || Object.keys(input).some((k) => k !== 'op' && k !== 'card'))
             return JSON.stringify({
@@ -918,7 +857,12 @@ export function ledgerTool(
           'error' in data &&
           data.error.code === 'BOOK_AMBIGUOUS'
         ) {
-          return offerSelection(books)
+          const denied = await selectionDenied(canSelect)
+          if (denied) return JSON.stringify({ ...envelope, ...denied })
+          return JSON.stringify({
+            ...envelope,
+            ...(await offerSelection(picker, books, requested.period, config?.toolCall?.id))
+          })
         }
         // Report the actual read scope, including reads made without a picker. Never inject it into a later call.
         const followUp =
@@ -965,7 +909,7 @@ export function ledgerTool(
       verboseParsingErrors: true,
       description:
         roles[role].name +
-        '只读查询当前身份的个人 Finance 演练账。金额为人民币元字符串，来源编号可联查凭证。' +
+        '只读查询当前身份的个人 Finance 演练账。查经营情况直接使用 overview，省略未知 book 会在同一调用中显示选账卡，无需预查 books 或另行提问。金额为人民币元字符串，来源编号可联查凭证。' +
         '本轮工作台或用户引用限定范围。私聊追问的账簿和月份独立取值。上次查询回执的 followUp.book 是当前已选账簿，换月份仍须传 book。未改月份则继续传 followUp.period。未确定账簿时省略 book，目标查询会在必要时暂停选账并返回结果。' +
         '查账成功后只保存依据。先判断用户是否需要打开记录核对，按需用 op=show 和 evidence.available 中最相关的 card 展示，一般无需卡片。请勿在答复中列出 card 值。' +
         '当前数需有同范围的有效依据。version 只比版本，不等于查账。历史摘要可复用，独立复核说明本人实际依据。订阅触发时 books 可定位本次事项。' +

@@ -143,7 +143,7 @@ describe('Xpert Finance contribution', () => {
       const { agent, provider, tool, feature } = bindings[role]
       expect(template.key).toBe('finance-' + role)
       expect(template.dependencies).toEqual({ plugins: [PLUGIN] })
-      expect(team.version).toBe('9')
+      expect(team.version).toBe('10')
       expect(team.name).toBe(template.key)
       expect(team.title).toContain(roles[role].name)
       expect(team.features.opener.questions).toEqual(template.startPrompts)
@@ -172,16 +172,21 @@ describe('Xpert Finance contribution', () => {
       expect(participant.entity.prompt).toContain('followUp.period')
       expect(participant.entity.prompt).toContain('顶层 period')
       expect(JSON.stringify(nodes)).not.toContain('finance_ledger_picker')
+      expect(participant.entity.prompt).toContain('finance_select_ledger')
+      expect(appointment(role).access.tools).toContainEqual(
+        expect.objectContaining({ provider, toolName: 'finance_select_ledger', operations: ['call'] })
+      )
       const capability = nodes.find((n) => n.entity.provider === provider)
       expect(capability?.entity.tools).toEqual({
         [tool]: true,
+        finance_select_ledger: true,
         [ledgerToolName(role)]: true,
         [monthCloseToolName(role)]: true
       })
       expect(connections.map((c) => c.to)).toEqual(nodes.slice(1).map((n) => n.key))
       const strategy = instances.find((m) => m.meta.name === provider)
       expect(strategy?.meta.features).toEqual([FEATURE, feature, 'project.tasks'])
-      expect(strategy?.getToolNames()).toEqual([tool, ledgerToolName(role), monthCloseToolName(role)])
+      expect(strategy?.getToolNames()).toEqual([tool, ledgerToolName(role), 'finance_select_ledger', monthCloseToolName(role)])
       expect(
         (
           await strategy?.createMiddleware({}, { ...context, runtime: roleRuntime(async () => appointment(role)) })

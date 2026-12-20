@@ -1,5 +1,6 @@
 import { isAIMessage, isHumanMessage, isToolMessage, HumanMessage, type BaseMessage } from '@langchain/core/messages'
 import { z } from 'zod'
+import { selectLedgerName } from './ledger-interaction.js'
 import { ledgerToolName } from './ledger-tools.js'
 import type { FinanceRole } from './roles.js'
 import { isGroupInput, selectionForTurn } from './turn-selection.js'
@@ -24,22 +25,31 @@ export function withLedgerHistory(messages: readonly BaseMessage[], role: Financ
   if (start < 0 || isGroupInput(messages[start])) return
 
   const name = ledgerToolName(role)
+  const isScopeTool = (toolName?: string) => toolName === name || toolName === selectLedgerName
   const current = messages.slice(question + 1)
-  const queried = current.some((m) => isToolMessage(m) && m.name === name)
+  const queried = current.some((m) => isToolMessage(m) && isScopeTool(m.name))
   const source = queried ? current : messages.slice(start + 1, question)
-  const pending = new Set<string>()
+  const pending = new Map<string, string>()
   let scope: string | undefined
   for (const message of source) {
     if (isAIMessage(message)) {
       for (const call of message.tool_calls ?? []) {
-        if (call.name === name && call.id) pending.add(call.id)
+        if (isScopeTool(call.name) && call.id) pending.set(call.id, call.name)
       }
     }
-    if (!isToolMessage(message) || message.name !== name) continue
-    if (!pending.delete(message.tool_call_id) || message.status === 'error' || typeof message.content !== 'string')
+    if (!isToolMessage(message) || !message.name || !isScopeTool(message.name)) continue
+    if (
+      pending.get(message.tool_call_id) !== message.name ||
+      !pending.delete(message.tool_call_id) ||
+      message.status === 'error' ||
+      typeof message.content !== 'string'
+    )
       return
     try {
-      const result = receipt.safeParse(JSON.parse(message.content))
+      const payload = JSON.parse(message.content)
+      if (message.name === selectLedgerName && (payload?.status !== 'selected' || payload?.selectionOnly !== true))
+        return
+      const result = receipt.safeParse(payload)
       if (!result.success || result.data.role !== role) return
       const { book, period } = result.data
       const next = JSON.stringify({ book: book.ref, period })

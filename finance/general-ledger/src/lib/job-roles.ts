@@ -1,6 +1,7 @@
+import { selectLedgerName } from './ledger-interaction.js'
 import type { XpertAppRoleDefinition } from '@xpert-ai/contracts'
 
-export const jobRoles: readonly XpertAppRoleDefinition[] = [
+const baseRoles: readonly XpertAppRoleDefinition[] = [
   {
     key: 'director',
     title: {
@@ -464,3 +465,21 @@ export const jobRoles: readonly XpertAppRoleDefinition[] = [
     }
   }
 ]
+
+export const jobRoles: readonly XpertAppRoleDefinition[] = baseRoles.map((role) => {
+  return {
+    ...role,
+    access: {
+      ...role.access,
+      tools: [
+        ...role.access.tools,
+        {
+          provider: role.access.tools[0].provider,
+          toolName: selectLedgerName,
+          operations: ['call'],
+          projection: 'ledgerSelection.v1'
+        }
+      ]
+    }
+  }
+})

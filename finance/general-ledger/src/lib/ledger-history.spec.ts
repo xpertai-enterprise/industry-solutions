@@ -99,3 +99,25 @@ describe('private ledger follow-ups', () => {
     }
   })
 })
+
+it.each(roleKeys)(
+  'reuses a confirmed standalone selection for %s but never a directory or an unrelated receipt',
+  (role) => {
+    const name = 'finance_select_ledger'
+    const history = (result: object, calling = name) =>
+      withLedgerHistory(
+        [
+          new HumanMessage('切换账套'),
+          new AIMessage({ content: '', tool_calls: [{ name: calling, id: 'switch', args: {} }] }),
+          new ToolMessage({ name, tool_call_id: 'switch', content: JSON.stringify({ ...output, role, ...result }) }),
+          question
+        ],
+        role
+      )
+    const ok = { status: 'selected', selectionOnly: true }
+    expect(history(ok)?.at(-2)?.content).toContain(ref)
+    expect(history(ok, ledgerToolName(role))).toBeUndefined()
+    expect(history({ status: 'cancelled' })).toBeUndefined()
+    expect(history({ purpose: 'directory_only' })).toBeUndefined()
+  }
+)

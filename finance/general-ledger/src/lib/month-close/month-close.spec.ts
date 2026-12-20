@@ -310,7 +310,11 @@ async function harness(empty = false) {
       followUp: '由业务负责人核实合同进度',
       decision: '确定下月跟进计划'
     }
+    const changeSummary = '提交本月核查意见'
     if (exercise) {
+      expect(JSON.parse(await tool.invoke({ op: 'read', changeSummary }))).toMatchObject({ executed: false })
+      expect(JSON.parse(await tool.invoke({ op: 'submit', result }))).toMatchObject({ executed: false })
+      await expect(tool.invoke({ op: 'submit', result, changeSummary: ' ' })).rejects.toThrow()
       await expect(service.task(role, readContext, { ...live, appointmentId: id() })).rejects.toThrow(
         'WRONG_FINANCE_EXECUTOR'
       )
@@ -318,25 +322,31 @@ async function harness(empty = false) {
         'MANAGED_TASK_REQUIRED'
       )
       expect(
-        JSON.parse(await tool.invoke({ op: 'submit', result: { ...result, amounts: { profit: 1 } } }))
+        JSON.parse(await tool.invoke({ op: 'submit', changeSummary, result: { ...result, amounts: { profit: 1 } } }))
       ).toMatchObject({ ok: false, code: 'AMOUNT_MISMATCH' })
       expect(
-        JSON.parse(await tool.invoke({ op: 'submit', result: { ...result, sources: ['made_up'] } }))
+        JSON.parse(await tool.invoke({ op: 'submit', changeSummary, result: { ...result, sources: ['made_up'] } }))
       ).toMatchObject({ ok: false, code: 'INVALID_OR_STALE_BASIS' })
     }
-    expect(JSON.parse(await tool.invoke({ op: 'submit', result: { ...result, sources: [] } }))).toMatchObject({
+    expect(
+      JSON.parse(await tool.invoke({ op: 'submit', changeSummary, result: { ...result, sources: [] } }))
+    ).toMatchObject({
       ok: true,
       accepted: true,
       replayed: false
     })
-    expect(JSON.parse(await tool.invoke({ op: 'submit', result }))).toMatchObject({ ok: true, replayed: true })
+    expect(JSON.parse(await tool.invoke({ op: 'submit', changeSummary: 'Resubmit review', result }))).toMatchObject({
+      ok: true,
+      replayed: true
+    })
     if (exercise)
       expect(
-        JSON.parse(await tool.invoke({ op: 'submit', result: { ...result, summary: '已更改原有建议' } }))
+        JSON.parse(await tool.invoke({ op: 'submit', changeSummary, result: { ...result, summary: '已更改原有建议' } }))
       ).toMatchObject({ ok: false, code: 'ALREADY_SUBMITTED_DIFFERENT_RESULT' })
     const ref = (await service.collect(c, node))!.result
     const accepted = await service.evidence(op, ref)
     expect(outputSchema(node).parse(accepted)).toEqual(accepted)
+    expect(JSON.stringify(accepted)).not.toContain(changeSummary)
     refs.set(node, ref)
   }
   async function gate(node: string, human = actor, outcome = 'confirm') {

@@ -1,6 +1,7 @@
 import { tool } from '@langchain/core/tools'
 import { HttpException, ForbiddenException } from '@nestjs/common'
 import { z } from 'zod'
+import { changeSummary, displayFields } from '../tool-display.js'
 import type { FinanceRole } from '../roles.js'
 import type { ReadingContext } from '../platform/evidence.js'
 import { monthCloseToolName, type AppointmentScope, type MonthCloseService } from './service.js'
@@ -10,9 +11,17 @@ const params = z
   .object({
     op: z.enum(['read', 'submit', 'start']),
     period: targetSchema.shape.periodId.optional(),
-    result: submission.optional()
+    result: submission.optional(),
+    changeSummary: changeSummary.optional().describe('仅 submit 和 start 必填，read 省略。' + changeSummary.description)
   })
   .strict()
+const titles = {
+  read: { zh_Hans: '查询月结任务', en_US: 'Review month-end task' },
+  submit: { zh_Hans: '提交月结核查结果', en_US: 'Submit month-end findings' },
+  start: { zh_Hans: '启动月结流程', en_US: 'Start month-end close' }
+}
+const operation = params.pick({ op: true }).strip()
+
 export function monthCloseTool(
   role: FinanceRole,
   service: MonthCloseService,
@@ -20,8 +29,15 @@ export function monthCloseTool(
   authorize: (operation: string) => Promise<AppointmentScope>
 ) {
   return tool(
-    async (input: z.infer<typeof params>) => {
+    async ({ changeSummary: summary, ...input }: z.infer<typeof params>) => {
       const writes = input.op !== 'read'
+      if (writes !== (summary !== undefined))
+        return JSON.stringify({
+          ok: false,
+          code: 'INVALID_INPUT',
+          executed: false,
+          message: writes ? '请提供本次写入的 changeSummary。' : '读取月结任务时请省略 changeSummary。'
+        })
       let issued = false
       try {
         const identity = await authorize(input.op)
@@ -100,7 +116,10 @@ export function monthCloseTool(
       }
     },
     {
-      name: monthCloseToolName(role),
+      ...displayFields(monthCloseToolName(role), { zh_Hans: '月结任务', en_US: 'Month-end task' }, (input) => {
+        const result = operation.safeParse(input)
+        return result.success ? titles[result.data.op] : undefined
+      }),
       schema: role === 'director' ? params : params.extend({ op: z.enum(['read', 'submit']) }),
       description:
         (role === 'director'

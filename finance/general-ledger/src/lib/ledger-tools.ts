@@ -6,6 +6,7 @@ import {
   selectionWait
 } from './ledger-interaction.js'
 import type { ToolDisplayDeclaration } from '@xpert-ai/contracts'
+import { displayFields } from './tool-display.js'
 import { activeSelection, type LedgerSelection } from './turn-selection.js'
 import type { ReadingContext } from './platform/evidence.js'
 import type { FinanceEvidence } from './platform/evidence.js'
@@ -738,7 +739,8 @@ export function ledgerTool(
   canSelect?: () => Promise<boolean>,
   picker?: BoundPicker
 ) {
-  const ledger = tool(
+  const display = ledgerDisplay(role)
+  return tool(
     async (requested: Query, config) => {
       const envelope = { source: 'personal_practice_ledger', unit: 'CNY', writes: false, role }
       let selected = activeSelection.getStore()
@@ -904,7 +906,7 @@ export function ledgerTool(
       }
     },
     {
-      name: ledgerToolName(role),
+      ...displayFields(display.tool, { zh_Hans: '查询财务账簿', en_US: 'Query financial ledgers' }, display.title),
       schema: query,
       verboseParsingErrors: true,
       description:
@@ -916,6 +918,4 @@ export function ledgerTool(
         'revision 始终为账簿版本，单张凭证的版本为 voucherRevision，原始单号为 sourceNumber。相同条件和版本下结果相同。查询不会返回原始备注或凭据影像。报表仅含已记账数据。日记账 cashbook 的 closing 含在途收支，postedClosing 为总账余额，逐笔核实 voucher 状态。'
     }
   )
-  ledger.metadata = { ...ledger.metadata, toolDisplay: ledgerDisplay(role) }
-  return ledger
 }

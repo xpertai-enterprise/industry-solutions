@@ -1,6 +1,6 @@
 import { tool } from '@langchain/core/tools'
 import { z } from 'zod'
-import type { ToolDisplayDeclaration } from '@xpert-ai/contracts'
+import { displayFields } from './tool-display.js'
 import type { Book } from '../domain/types.js'
 import type { FinanceRole } from './roles.js'
 import { bookLabel } from './ledger-tools.js'
@@ -23,18 +23,13 @@ const schema = z
   })
   .strict()
 
-const display: ToolDisplayDeclaration = {
-  tool: selectLedgerName,
-  title: () => ({ zh_Hans: '选择账簿与期间', en_US: 'Select ledger and period' })
-}
-
 export function selectLedgerTool(
   role: FinanceRole,
   readBooks: () => Promise<Book[]>,
   canSelect: () => Promise<boolean>,
   picker: BoundPicker
 ) {
-  const select = tool(
+  return tool(
     async ({ period }, config) => {
       const reply = (data: object) =>
         JSON.stringify({ source: 'personal_practice_ledger', role, writes: false, ...data })
@@ -73,12 +68,10 @@ export function selectLedgerTool(
       }
     },
     {
-      name: selectLedgerName,
+      ...displayFields(selectLedgerName, { zh_Hans: '选择账簿与期间', en_US: 'Select ledger and period' }),
       schema,
       description:
         '用户主动要求选择、更换账套、账簿或会计期间时使用。展示可搜索、可翻页的授权选择卡并等待本人确认，只返回选定范围。告知用户选择结果时，按 confirmation 完整说明企业、账簿名称与期间。无需提供候选项或先列目录。用户直接要求查账时使用对应查询，查询自身支持缺少范围时发卡。'
     }
   )
-  select.metadata = { ...select.metadata, toolDisplay: display }
-  return select
 }

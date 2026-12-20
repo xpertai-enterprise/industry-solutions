@@ -1,6 +1,7 @@
 import { tool } from '@langchain/core/tools'
 import { z } from 'zod'
 import { bindings } from './capabilities.js'
+import { displayFields } from './tool-display.js'
 
 const yuan = z.string().regex(/^[0-9]{1,14}(?:\.[0-9]{1,2})?$/, '金额请使用非负元数字符串，最多两位小数。')
 const side = z.enum(['debit', 'credit'])
@@ -107,7 +108,7 @@ export const calculators = {
         })
       },
       {
-        name: bindings.director.tool,
+        ...displayFields(bindings.director.tool, { zh_Hans: '测算资金余量', en_US: 'Estimate cash headroom' }),
         schema: cashSchema,
         verboseParsingErrors: true,
         description:
@@ -126,7 +127,10 @@ export const calculators = {
         })
       },
       {
-        name: bindings.accountant.tool,
+        ...displayFields(bindings.accountant.tool, {
+          zh_Hans: '复算科目期末余额',
+          en_US: 'Recalculate the closing account balance'
+        }),
         schema: movementSchema,
         verboseParsingErrors: true,
         description: '从同一科目的期初余额及本期借贷发生额计算期末余额与方向。账面应收余额不能证明逾期。' + notes
@@ -160,7 +164,7 @@ export const calculators = {
         })
       },
       {
-        name: bindings.reviewer.tool,
+        ...displayFields(bindings.reviewer.tool, { zh_Hans: '复核凭证借贷平衡', en_US: 'Check journal balance' }),
         schema: journalSchema,
         verboseParsingErrors: true,
         description: '复算一张凭证借贷差额并标出零金额行、同科目双向行，行号从 1 起。疑点需复核原始依据。' + notes
@@ -187,7 +191,7 @@ export const calculators = {
         })
       },
       {
-        name: bindings.analyst.tool,
+        ...displayFields(bindings.analyst.tool, { zh_Hans: '分析毛利变动', en_US: 'Analyze gross profit changes' }),
         schema: marginSchema,
         verboseParsingErrors: true,
         description: '比较两期同口径收入与营业成本，计算毛利、变动贡献和毛利率百分点。收入为零时相关比率为空。' + notes

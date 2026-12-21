@@ -1,6 +1,9 @@
 /** Verify the installed team via the normal local login and read-only host APIs. No prompts or mutations. */
+import { isDeepStrictEqual } from 'node:util'
+import { compareAssistant } from './assistant-config.mjs'
 import { localGroupSession } from './local-group-session.mjs'
 import { bindings, roleKeys } from '../dist/lib/capabilities.js'
+import { jobRoles } from '../dist/lib/job-roles.js'
 import { portraits } from '../dist/lib/portraits.js'
 import { financeTemplates } from '../dist/lib/template.js'
 import { PLUGIN, PROVIDER, VIEW } from '../dist/lib/workbench.js'
@@ -9,6 +12,7 @@ let step = 'private group receipt'
 const requireCheck = (value) => {
   if (!value) throw Error('verification failed')
 }
+
 try {
   const { groupId, workspaceId, get } = await localGroupSession(process.argv.slice(2))
   step = 'current authoring workspace'
@@ -27,14 +31,12 @@ try {
   }
   step = 'one set of active roles'
   const live = workspace.filter((x) => x.latest && x.active && x.publishAt)
-  const people = live.filter(
-    (x) => roleKeys.some((k) => x.name.startsWith('finance-' + k)) || x.title?.includes('沈知衡')
-  )
-  requireCheck(people.length === roleKeys.length)
   step = 'team membership'
   const group = await get('ai/groups/' + groupId)
   const members = group.members.filter((m) => m.active && m.kind === 'assistant')
   requireCheck(members.length === roleKeys.length && new Set(members.map((m) => m.subjectId)).size === roleKeys.length)
+  const people = live.filter((x) => members.some((m) => m.subjectId === x.id))
+  requireCheck(people.length === roleKeys.length)
   const catalog = (await get('xpert-template/catalog?pluginName=' + encodeURIComponent(PLUGIN) + '&limit=50')).items
   for (const role of roleKeys) {
     step = role + ' identity'
@@ -58,9 +60,10 @@ try {
     requireCheck(!actor.agent.leaderKey && !actor.agent.collaboratorNames?.length)
     const expected = financeTemplates.find((t) => t.key === name)
     const template = JSON.parse(expected.dslContent)
-    requireCheck(actor.agent.prompt === template.nodes.find((n) => n.type === 'agent').entity.prompt)
-    const provider = actor.graph.nodes.find((n) => n.entity.provider === binding.provider)
-    requireCheck(provider && actor.agent.options.middlewares.order.includes(provider.key))
+    step = role + ' published prompt, middleware order and tools'
+    const match = compareAssistant(template, actor)
+    requireCheck(match.prompt && match.tools)
+    requireCheck(template.nodes.some((node) => node.entity.provider === binding.provider))
     step = role + ' shared portrait'
     const card = catalog.find(
       (c) => c.pluginName === PLUGIN && (c.key === name || c.name === name || c.title === expected.title)
@@ -77,9 +80,14 @@ try {
     ])
       requireCheck(icon?.url === portraits[role] && !icon.emoji && !icon.background)
     step = role + ' authorized view'
-    const view = await get('view-hosts/agent/' + item.id + '/views/' + PROVIDER + '__' + VIEW + '/data')
-    requireCheck(view.item.mode === 'platform' && Array.isArray(view.item.books))
-    if (role !== 'director') requireCheck(!view.item.books.length && !view.item.member)
+    const viewKey = PROVIDER + '__' + VIEW
+    const definition = jobRoles.find((r) => r.key === role)
+    const pages = definition.access.views.find((v) => v.viewKey === viewKey).pages
+    const { item: view } = await get('view-hosts/agent/' + item.id + '/views/' + viewKey + '/data')
+    requireCheck(view.mode === 'platform' && Array.isArray(view.books) && view.assistantRole === role)
+    requireCheck(view.homePage === definition.access.landing.pageKey && view.pageKey === view.homePage)
+    requireCheck(isDeepStrictEqual([...view.pageKeys].sort(), pages.map((p) => p.pageKey).sort()))
+    if (role !== 'director') requireCheck(!view.member && view.books.every((book) => !book.monthCloseProjectId))
     console.log(role, '· independent graph, profile, group and authorized view verified')
   }
   console.log('Four independent Assistants · one director · no changes')

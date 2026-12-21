@@ -5,8 +5,8 @@ import { FEATURE } from './workbench.js'
 import type { Book, Command } from '../domain/types.js'
 import type { FinanceRole } from './roles.js'
 import { runSchema } from './platform/schemas.js'
-import { statement } from '../domain/ledger.js'
-import { management, groupMovements } from '../domain/management.js'
+import { pageData } from '../domain/page-data.js'
+import { jobRoles } from './job-roles.js'
 import type { FinanceProjection } from './session.js'
 
 export function viewAccess(context: XpertResolvedViewHostContext) {
@@ -64,24 +64,38 @@ export function enforceAction(pages: readonly XpertAppPageGrant[], action: strin
 }
 
 /** A page receives only its own accounting material. Source blobs and pipeline work never leave the server. */
-export function projectBook(book: Book, role: FinanceRole, page: string): FinanceProjection {
+export function projectBook(book: Book, role: FinanceRole, page: string, grant?: XpertAppPageGrant): FinanceProjection {
+  const definition = jobRoles.find((d) => d.key === role)?.access.views[0].pages.find((p) => p.pageKey === page)
+  if (!definition || (grant && (grant.pageKey !== page || grant.projection !== definition.projection)))
+    throw new ForbiddenException('FINANCE_PROJECTION_DENIED')
+  const duties = book.team?.as
+  const operationsAllowed = (grant ?? definition).actions
+    .flatMap((a) => (a.actionKey === 'runCommand' ? a.operations : [a.actionKey]))
+    .filter((op) => {
+      if (op === 'briefRecovery' || op === 'supplementBrief')
+        return role === 'director' && page === 'close' && !!book.monthCloseProjectId && (!duties || duties === 'sign')
+      if (!duties) return true
+      if (duties === 'viewer') return false
+      if (['inspectBook', 'prepareSubscription', 'listSubscriptions', 'insightDecision', 'quote'].includes(op))
+        return true
+      if (['startMonthClose', 'reconcileFollowUps', 'close', 'publish'].includes(op)) return duties === 'sign'
+      if (['bindCloseProject', 'createBook', 'access.change', 'controls.formula'].includes(op) || page === 'setup')
+        return false
+      if (op === 'claimFollowUp') return duties === 'review' || duties === 'post'
+      if (['approve', 'reject', 'opening.activate'].includes(op)) return duties === 'review'
+      if (op === 'post') return duties === 'post'
+      if (op.startsWith('banking.') || ['cashAdd', 'cashEdit', 'cashDelete', 'cashBatch'].includes(op))
+        return duties === 'cashier'
+      return duties === 'prepare'
+    })
+
   const { id, entityId, revision, name, company, currency, sample, active } = book
   const viewer = book.team?.as === 'viewer'
   const detail = !viewer && (role === 'accountant' || role === 'reviewer')
   const summary = !viewer && ['overview', 'analysis', 'reports', 'close'].includes(page)
-  const entries = detail && !['documents', 'payroll', 'accounts', 'opening', 'audit'].includes(page)
+  const entries = detail && !summary && !['documents', 'payroll', 'accounts', 'opening', 'audit'].includes(page)
   const index = detail && ['documents', 'journal', 'review'].includes(page)
   const periods = book.periods.map((p) => {
-    const snapshot = summary && p.status !== 'future' && active ? statement(book, p) : undefined
-    const projects =
-      snapshot && page === 'analysis'
-        ? groupMovements(management(book, p, 'month').lines, 'project').map((g) => ({
-            project: g.row.project ?? '',
-            income: g.totals.income,
-            expense: g.totals.expense,
-            profit: g.totals.profit
-          }))
-        : undefined
     return {
       id: p.id,
       status: p.status,
@@ -90,9 +104,12 @@ export function projectBook(book: Book, role: FinanceRole, page: string): Financ
       vouchers: entries ? p.vouchers : [],
       sources: entries && ['journal', 'review', 'cashbook'].includes(page) ? p.sources : [],
       cashRecords: entries && ['cashbook', 'banking', 'journal'].includes(page) ? p.cashRecords : undefined,
-      monthCloseStatus: role === 'director' ? p.monthCloseStatus : undefined,
-      snapshot,
-      projects
+      monthCloseStatus:
+        role === 'director'
+          ? p.monthCloseStatus
+          : p.monthCloseStatus
+            ? { delivered: p.monthCloseStatus.delivered, completed: p.monthCloseStatus.completed }
+            : undefined
     }
   })
   return {
@@ -105,10 +122,20 @@ export function projectBook(book: Book, role: FinanceRole, page: string): Financ
     sample,
     active,
     periods,
-    accounts: detail ? book.accounts : [],
-    opening: detail ? book.opening : [],
+    operationsAllowed,
+    dashboard: summary
+      ? Object.fromEntries(
+          book.periods.filter((p) => p.status !== 'future' && active).map((p) => [p.id, pageData(book, p, page)])
+        )
+      : undefined,
+    accounts: detail && !summary ? book.accounts : [],
+    opening: detail && !summary ? book.opening : [],
     logs: detail && page === 'audit' ? book.logs : [],
-    team: !book.team ? undefined : viewer || page === 'team' ? book.team : { members: [], as: book.team.as },
+    team: !book.team
+      ? undefined
+      : viewer || page === 'team'
+        ? book.team
+        : { members: [], as: book.team.as, rights: book.team.rights },
     monthCloseProjectId: role === 'director' ? book.monthCloseProjectId : undefined,
     controls: page === 'controls' ? book.controls : undefined,
     banking: entries && ['banking', 'cashbook'].includes(page) ? book.banking : undefined,

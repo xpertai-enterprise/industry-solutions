@@ -1,3 +1,5 @@
+import { aggregateRange, dimensions } from '../domain/page-data.js'
+import type { FinanceProjection } from '../lib/session'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Button, Input } from '@xpert-ai/shadcn-ui'
 import { money } from '../domain/ledger.js'
@@ -16,7 +18,7 @@ import { download } from './cashbook.forms'
 import type { FinanceProps } from './view-types'
 
 type View = 'monthly' | 'pivot' | 'journal' | 'equity'
-type Line = { values: Cell[]; action: () => void }
+type Line = { values: Cell[]; action?: () => void }
 
 export function Analysis(p: FinanceProps) {
   const { locale, book, period } = p
@@ -28,7 +30,19 @@ export function Analysis(p: FinanceProps) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<{ label: string; keys: Set<string> }>()
   const [page, setPage] = useState(0)
-  const report = useMemo(() => management(book, period, range), [book, period, range])
+  const projected: FinanceProjection = book
+  const data = projected.dashboard
+  const report = useMemo(
+    () =>
+      data
+        ? aggregateRange(
+            Object.values(data).flatMap((row) => (row.analysis ? [row.analysis] : [])),
+            period.id,
+            range
+          )
+        : management(book, period, range),
+    [book, period, range, data]
+  )
   const axes: Record<Axis, string> = {
     project: t('项目', 'Project'),
     projectDept: t('项目 × 部门', 'Project × department'),
@@ -123,7 +137,7 @@ export function Analysis(p: FinanceProps) {
             ? t('已结账', 'Closed')
             : t('已记账草表', 'Provisional')
       ],
-      action: () => drill(m.id, m.lines)
+      action: data ? undefined : () => drill(m.id, m.lines)
     }))
   } else if (view === 'equity') {
     headings = [
@@ -149,11 +163,15 @@ export function Analysis(p: FinanceProps) {
         m.taxCredit,
         m.taxClosing
       ],
-      action: () =>
-        drill(
-          m.id,
-          m.lines.filter((r) => ['equity', 'income', 'expense'].includes(r.account.category) || r.entry.code === '2221')
-        )
+      action: data
+        ? undefined
+        : () =>
+            drill(
+              m.id,
+              m.lines.filter(
+                (r) => ['equity', 'income', 'expense'].includes(r.account.category) || r.entry.code === '2221'
+              )
+            )
     }))
   } else if (view === 'pivot') {
     headings = [
@@ -163,16 +181,38 @@ export function Analysis(p: FinanceProps) {
       t('借方合计', 'Debits'),
       t('贷方合计', 'Credits')
     ]
-    rows = groupMovements(selected, axis).map((g) => ({
-      values: [
-        name(g.row),
-        ...report.months.map((m) => g.monthly.get(m.id)?.[metric] ?? 0),
-        g.totals[metric],
-        g.totals.debit,
-        g.totals.credit
-      ],
-      action: () => drill(name(g.row), g.lines)
-    }))
+    if (data) {
+      const totals = new Map<string, number[]>()
+      const empty = t('未分配', 'Unallocated')
+      report.months.forEach((m, i) => {
+        for (const group of data[m.id].analysis?.groups ?? []) {
+          if (group.axis !== axis) continue
+          const label =
+            group.account ??
+            (axis === 'department'
+              ? group.department || empty
+              : (group.project || empty) + (axis === 'projectDept' ? ' · ' + (group.department || empty) : ''))
+          if (!label.toLowerCase().includes(query.toLowerCase().trim())) continue
+          const vals = totals.get(label) ?? Array(report.months.length + 3).fill(0)
+          vals[i] += group.totals[metric]
+          vals[vals.length - 3] += group.totals[metric]
+          vals[vals.length - 2] += group.totals.debit
+          vals[vals.length - 1] += group.totals.credit
+          totals.set(label, vals)
+        }
+      })
+      rows = Array.from(totals, ([label, amounts]) => ({ values: [label, ...amounts] }))
+    } else
+      rows = groupMovements(selected, axis).map((g) => ({
+        values: [
+          name(g.row),
+          ...report.months.map((m) => g.monthly.get(m.id)?.[metric] ?? 0),
+          g.totals[metric],
+          g.totals.debit,
+          g.totals.credit
+        ],
+        action: () => drill(name(g.row), g.lines)
+      }))
   } else {
     headings = [
       t('凭证号', 'Voucher'),
@@ -203,7 +243,7 @@ export function Analysis(p: FinanceProps) {
   const cells = rows.slice(offset, offset + size).map((line) =>
     line.values.map(
       (v, i): ReactNode =>
-        i === 0 ? (
+        i === 0 && line.action ? (
           <Button size="sm" variant="link" className="h-auto max-w-full p-0" onClick={line.action}>
             <span className="truncate">{v}</span>
           </Button>
@@ -258,15 +298,11 @@ export function Analysis(p: FinanceProps) {
           {span}
           {report.partial ? t(' · 按可用账期', ' · Available periods only') : ''}
         </span>
-        <Button
-          size="sm"
-          variant="outline"
-          className="ml-auto"
-          disabled={!rows.length || p.canExport === false}
-          onClick={exportView}
-        >
-          {t('导出 CSV', 'Export CSV')}
-        </Button>
+        {p.canExport !== false && (
+          <Button size="sm" variant="outline" className="ml-auto" disabled={!rows.length} onClick={exportView}>
+            {t('导出 CSV', 'Export CSV')}
+          </Button>
+        )}
       </div>
       <Stats
         data={[
@@ -276,19 +312,58 @@ export function Analysis(p: FinanceProps) {
           [cash, money(report.cash)]
         ]}
       />
+      {data && (
+        <div className="fi-trend-strip">
+          {report.months.map((m) => {
+            const item = data[m.id].analysis!
+            const top = Math.max(
+              ...report.months.flatMap((v) => [Math.abs(v.profit), Math.abs(data[v.id].analysis!.operating)]),
+              1
+            )
+            return (
+              <section key={m.id}>
+                <div className="flex justify-between">
+                  <strong>{m.id}</strong>
+                  <span>
+                    {t('应收 ', 'AR ')}
+                    {money(item.ar)} · {t('应付 ', 'AP ')}
+                    {money(item.ap)}
+                  </span>
+                </div>
+                {(
+                  [
+                    [profit, m.profit],
+                    [t('经营现金流', 'Operating cash'), item.operating]
+                  ] as const
+                ).map(([label, value]) => (
+                  <div key={label} className="fi-bar">
+                    <span>{label}</span>
+                    <div>
+                      <i style={{ width: (Math.abs(value) / top) * 100 + '%' }} data-negative={value < 0} />
+                    </div>
+                    <b>{money(value)}</b>
+                  </div>
+                ))}
+              </section>
+            )
+          })}
+        </div>
+      )}
       <section className="gl-panel">
         <div className="gl-toolbar">
-          {Object.entries(views).map(([id, label]) => (
-            <Button
-              key={id}
-              size="sm"
-              aria-pressed={view === id}
-              variant={view === id ? 'secondary' : 'ghost'}
-              onClick={() => pick(id as View)}
-            >
-              {label}
-            </Button>
-          ))}
+          {Object.entries(views)
+            .filter(([key]) => !data || key !== 'journal')
+            .map(([id, label]) => (
+              <Button
+                key={id}
+                size="sm"
+                aria-pressed={view === id}
+                variant={view === id ? 'secondary' : 'ghost'}
+                onClick={() => pick(id as View)}
+              >
+                {label}
+              </Button>
+            ))}
         </div>
         {(view === 'pivot' || view === 'journal') && (
           <div className="gl-toolbar">
@@ -296,7 +371,7 @@ export function Analysis(p: FinanceProps) {
               <>
                 <Choose
                   label={t('分组维度', 'Group by')}
-                  choices={Object.entries(axes)}
+                  choices={Object.entries(axes).filter(([key]) => !data || dimensions.some((dim) => dim === key))}
                   value={axis}
                   change={(v) => {
                     setAxis(v as Axis)
@@ -319,7 +394,11 @@ export function Analysis(p: FinanceProps) {
             <Input
               aria-label={t('搜索分录', 'Find lines')}
               className="h-9 min-w-36 flex-1"
-              placeholder={t('凭证号、摘要、科目、辅助项', 'Voucher, summary, account, auxiliary')}
+              placeholder={
+                data
+                  ? t('搜索汇总项', 'Filter groups')
+                  : t('凭证号、摘要、科目、辅助项', 'Voucher, summary, account, auxiliary')
+              }
               value={query}
               onChange={(e) => {
                 setPage(0)
@@ -362,7 +441,9 @@ export function Analysis(p: FinanceProps) {
                   ' 按分录辅助项归集，未标部门归入未分配。可在核算与项目中标注项目。',
                   ' Lines without a department remain unallocated. Assign projects in Projects & policies.'
                 )
-              : t(' 选择首列可追溯来源。', ' Select the first column to trace sources.')}
+              : data
+                ? t(' 当前岗位显示汇总口径。', ' Aggregate access only.')
+                : t(' 选择首列可追溯来源。', ' Select the first column to trace sources.')}
         </p>
       </section>
     </div>

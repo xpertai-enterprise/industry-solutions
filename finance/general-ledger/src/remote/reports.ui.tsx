@@ -47,6 +47,7 @@ export function VoucherLink({ p, voucher }: { p: FinanceProps; voucher: Voucher 
   const t = labels[p.locale]
   const id = voucher.number ?? voucher.id
   const historical = !voucher.date.startsWith(p.period.id + '-')
+  if (p.canVisit?.('journal') === false && p.canVisit?.('review') === false) return <span>{id}</span>
   const label = historical ? voucher.date.slice(0, 7) + ' · ' + id : id
   return (
     <Button
@@ -54,7 +55,7 @@ export function VoucherLink({ p, voucher }: { p: FinanceProps; voucher: Voucher 
       className={linkStyle}
       aria-label={t.inspect + ' ' + label}
       title={historical ? t.earlier : undefined}
-      onClick={() => p.go('journal', voucher.id)}
+      onClick={() => p.go(p.canVisit?.('journal') === false ? 'review' : 'journal', voucher.id)}
     >
       {label}
     </Button>
@@ -119,10 +120,12 @@ export function Frame({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">{controls}</div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={download} disabled={disabled || p.canExport === false}>
-            <Icon icon={Download01Icon} aria-hidden />
-            {t.export}
-          </Button>
+          {p.canExport !== false && (
+            <Button variant="outline" size="sm" onClick={download} disabled={disabled}>
+              <Icon icon={Download01Icon} aria-hidden />
+              {t.export}
+            </Button>
+          )}
           {actions}
         </div>
       </div>

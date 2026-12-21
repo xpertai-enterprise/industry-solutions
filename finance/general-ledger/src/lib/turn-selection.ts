@@ -7,6 +7,13 @@ type Selected = LedgerSelection | 'conflict' | undefined
 
 // A selector only narrows an authenticated read. Quoting a selector is never a capability.
 export const activeSelection = new AsyncLocalStorage<Selected>()
+// A group frame or absent human input can only narrow the already authorized scope.
+export const privateLedgerTurn = new AsyncLocalStorage<boolean>()
+export function hasPrivateQuestion(messages: readonly BaseMessage[]) {
+  const human = [...messages].reverse().find((m) => m.getType() === 'human')
+  return !!human && !isGroupInput(human)
+}
+
 const addressed = z.object({ id: z.string(), text: z.string(), communication: z.object({}) })
 const groupFrame = '\n\nAddressed input to handle now: '
 

@@ -68,8 +68,8 @@ try {
   period = '2026-11'
   await run(await generate(['R03']))
   const criterion = { bookId: book.id }
-  const baseline = await db.manager.countBy(DomainFact, criterion)
-  assert(baseline > 0)
+  const beforeReview = await db.manager.countBy(DomainFact, criterion)
+  assert(beforeReview > 0)
   const conversationId = randomUUID(),
     workspaceId = randomUUID()
   const bind = async (mode, types, overrides = {}) => {
@@ -103,17 +103,22 @@ try {
   const stale = await bind('inbox', [ar])
   await events.configure({ ...stale, bindingRevision: 2 }, false)
   const ctx = { ...owner, inputMessageId: randomUUID(), executionId: randomUUID(), conversationId }
-  const agent = ledgerTool('accountant', () => store.list(owner), {
+  const audit = {
     store: evidence,
     context: ctx,
     authorize: () => owner
-  })
-  const ask = async (input) => JSON.parse(await agent.invoke(input))
+  }
+  const agent = ledgerTool('accountant', () => store.list(owner), audit)
+  const analyst = ledgerTool('analyst', () => store.list(owner), audit)
+  const ask = async (input) => JSON.parse(await (input.op === 'overview' ? analyst : agent).invoke(input))
   const q = { op: 'receivables', period, customer: '领航信息' }
   const old = await ask(q)
   assert.equal(old.items[0].closing, '9000.00')
   const initial = await ask({ op: 'overview', period })
   const post = args(await generate(['R03-P']))
+  // Submission and approval are committed events, independent of the posting transaction below.
+  const baseline = await db.manager.countBy(DomainFact, criterion)
+  assert.equal(baseline, beforeReview + 2)
   // Simulate a crash after CAS by failing just after the domain-fact INSERT inside the same database transaction.
   const subscriber = {
     afterInsert(e) {

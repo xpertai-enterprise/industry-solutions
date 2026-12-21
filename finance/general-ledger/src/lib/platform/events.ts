@@ -17,10 +17,13 @@ import {
 import type { EntityManager, Repository } from 'typeorm'
 import { In, IsNull } from 'typeorm'
 import { z } from 'zod'
-import { financeEvents, postingEvents, postingBalance } from '../../domain/events.js'
+import { authorizedBook } from './authorized-book.js'
+import { roleIn } from './collaboration.js'
+import type { FinanceRole } from '../roles.js'
+import { financeEvents, businessEvents, eventLabels, topics, postingBalance } from '../../domain/events.js'
 import { exposures } from '../../domain/receivables.js'
 import type { Book } from '../../domain/types.js'
-import { FinanceLedgerEntity } from './finance-ledger.entity.js'
+
 import { DomainFact, Intent, JournalFact, Subscription, journalPrefix, type Policy } from './activity.entity.js'
 import type { FinanceScope } from './schemas.js'
 
@@ -44,7 +47,7 @@ const digest = (values: string[]) => agentEventDigest(values)
 export const subscriptionSchema = z
   .object({
     bookId: z.string().uuid(),
-    types: z.array(z.enum(financeEvents)).min(1).max(2),
+    types: z.array(z.enum(financeEvents)).min(1).max(financeEvents.length),
     mode: z.enum(['inbox', 'digest', 'immediate', 'group']).default('inbox'),
     quietStart: z.number().int().min(0).max(23).default(22),
     quietEnd: z.number().int().min(0).max(23).default(8),
@@ -66,6 +69,20 @@ export function schedule(time: number, policy: Policy) {
   return instant
 }
 
+// The platform drains enabled event sources. Materialize one review per local
+// window, even when the worker is restarted or a previous delivery is pending.
+export function reviewWindow(now: number, types: Policy['types']) {
+  const local = new Date(now + 8 * 3600000)
+  if (local.getUTCHours() < 9) return
+  const type: Policy['types'][number] | undefined = types.includes('finance.check.daily')
+    ? 'finance.check.daily'
+    : types.includes('finance.check.weekly') && local.getUTCDay() === 1
+      ? 'finance.check.weekly'
+      : undefined
+  if (!type) return
+  return { type, day: local.toISOString().slice(0, 10) }
+}
+
 export async function captureChanges(
   tx: EntityManager,
   scope: FinanceScope,
@@ -73,8 +90,27 @@ export async function captureChanges(
   after: Book,
   command: string
 ) {
-  const events = postingEvents(before, after)
+  const events = businessEvents(before, after)
   if (!events.length) return
+  // One fact per authorized recipient, irrespective of which member posted.
+  const recipients = new Set([scope.userId])
+  if (after.team) {
+    const { tenantId, organizationId } = scope
+    const subs = await tx.findBy(Subscription, { tenantId, organizationId, bookId: after.id, enabled: true })
+    for (const sub of subs) {
+      const duty = roleIn({ ...scope, book: after }, sub)
+      if (duty && duty !== 'viewer') recipients.add(sub.userId)
+    }
+  }
+  for (const userId of recipients) await captureFor(tx, { ...scope, userId }, after, command, events)
+}
+async function captureFor(
+  tx: EntityManager,
+  scope: FinanceScope,
+  after: Book,
+  command: string,
+  events: ReturnType<typeof businessEvents>
+) {
   const occurredAt = new Date().toISOString()
   const key = { ...owner(scope), bookId: after.id }
   const facts = events.map((payload, ordinal) => ({
@@ -136,10 +172,7 @@ export class FinanceEvents implements PluginAgentEventSource {
   constructor(@InjectRepository(Subscription) private readonly routes: Repository<Subscription>) {}
   async subscriptions(scope: FinanceScope, assistant: string, project: string, raw: unknown) {
     const { bookId } = z.object({ bookId: z.string().uuid() }).strict().parse(raw)
-    if (
-      !assistant ||
-      !(await this.routes.manager.existsBy(FinanceLedgerEntity, { ...owner(scope), bookId, memberIndex: IsNull() }))
-    )
+    if (!assistant || !(await authorizedBook(this.routes.manager, scope, bookId)))
       throw new Error('invalid_subscription_scope')
     const rows = await this.routes.find({
       where: { ...owner(scope), bookId, assistant, project },
@@ -162,15 +195,27 @@ export class FinanceEvents implements PluginAgentEventSource {
   async register(
     scope: FinanceScope,
     target: { assistant: string; workspace: string; project: string; conversationId?: string },
-    input: unknown
+    input: unknown,
+    role: FinanceRole = 'director'
   ) {
     const { bookId, ...policy } = subscriptionSchema.parse(input)
+    const ledger = await authorizedBook(this.routes.manager, scope, bookId)
+    if (
+      !ledger ||
+      (policy.types.includes('finance.check.daily') && policy.types.includes('finance.check.weekly')) ||
+      policy.types.some((t) => !topics[role].some((allowed) => allowed === t)) ||
+      (policy.mode === 'group' &&
+        (role !== 'director' ||
+          !!ledger.book.team ||
+          policy.types.some((type) => type !== 'finance.voucher.posted' && type !== 'finance.receivable.changed')))
+    )
+      throw new Error('invalid_subscription_scope')
     const { conversationId, ...address } = target
     if (
       !target.assistant ||
       !target.workspace ||
       (!conversationId && policy.mode !== 'inbox' && policy.mode !== 'group') ||
-      !(await this.routes.manager.existsBy(FinanceLedgerEntity, { ...owner(scope), bookId, memberIndex: IsNull() }))
+      !(await authorizedBook(this.routes.manager, scope, bookId))
     )
       throw new Error('invalid_subscription_scope')
     const id = randomUUID()
@@ -184,6 +229,7 @@ export class FinanceEvents implements PluginAgentEventSource {
       enabled: false,
       policy: {
         ...policy,
+        role,
         conversationId: policy.mode === 'inbox' || policy.mode === 'group' ? undefined : conversationId
       }
     })
@@ -194,7 +240,7 @@ export class FinanceEvents implements PluginAgentEventSource {
       const sub = await tx.findOne(Subscription, { where: scopeOf(c), lock: { mode: 'pessimistic_write' } })
       if (
         !sub ||
-        !(await tx.existsBy(FinanceLedgerEntity, { ...owner(c), bookId: sub.bookId })) ||
+        (enabled && !(await authorizedBook(tx, c, sub.bookId))) ||
         sub.generation > c.bindingRevision ||
         (sub.binding && sub.binding !== c.bindingId) ||
         (sub.generation === c.bindingRevision && sub.enabled !== enabled)
@@ -211,10 +257,68 @@ export class FinanceEvents implements PluginAgentEventSource {
       await tx.update(Subscription, sub.id, { binding: c.bindingId, generation: c.bindingRevision, enabled })
     })
   }
+  private async scheduled(sub: Subscription, book: Book) {
+    const window = reviewWindow(Date.now(), sub.policy.types)
+    const period = book.periods.filter((p) => p.status !== 'future').at(-1)
+    if (!window || !period || !book.active || sub.policy.mode === 'group') return
+    const db = this.routes.manager
+    const id = digest([sub.id, String(sub.generation), window.day])
+    if (await db.existsBy(JournalFact, { binding: sub.binding, source: id })) return
+    const scope = { ...owner(sub), bookId: book.id }
+    const route = await journal.route(db, refOf(sub))
+    if (!route?.enabled || route.revision !== sub.generation || route.binding !== sub.binding) return
+    const payload: DomainFact['payload'] = {
+      type: window.type,
+      period: period.id,
+      revision: book.revision,
+      voucher: '',
+      postingSeq: 0
+    }
+    const occurredAt = new Date().toISOString()
+    await db
+      .createQueryBuilder()
+      .insert()
+      .into(DomainFact)
+      .values({ ...scope, id, command: id, ordinal: 0, payload, occurredAt })
+      .orIgnore()
+      .execute()
+    const fact = await db.findOneByOrFail(DomainFact, { ...scope, id })
+    const subject = { kind: 'period', key: digest([book.id, fact.payload.period]) }
+    if (sub.policy.mode !== 'inbox') {
+      await db
+        .createQueryBuilder()
+        .insert()
+        .into(Intent)
+        .values({
+          id: digest([sub.id, id]),
+          subscription: sub.id,
+          generation: sub.generation,
+          subject: subject.key,
+          revision: fact.payload.revision,
+          due: new Date(schedule(Date.parse(fact.occurredAt), sub.policy)).toISOString(),
+          day: '',
+          state: 'waiting',
+          reason: 'scheduled'
+        })
+        .orIgnore()
+        .execute()
+    }
+    await journal.capture(
+      db,
+      route,
+      { sourceEventId: id, subject, type: fact.payload.type, schemaVersion: 1, occurredAt: fact.occurredAt },
+      fact.payload,
+      id,
+      String(fact.payload.revision)
+    )
+  }
   async drain(c: AgentEventContext, publisher: AgentEventPublisher, limit: number) {
     const sub = await this.routes.findOneBy(active(c))
     const db = this.routes.manager
-    if (!sub || !(await db.existsBy(FinanceLedgerEntity, { ...owner(c), bookId: sub.bookId }))) return { more: false }
+    const ledger = sub && (await authorizedBook(db, c, sub.bookId))
+    if (!sub || !ledger) return { more: false }
+    c.signal.throwIfAborted()
+    await this.scheduled(sub, ledger.book)
     if (sub.policy.mode === 'inbox') return journal.drain(db, c, publisher, limit)
     // Defer intake instead of exhausting Inbox retries while waiting for the agreed window.
     for (let i = 0; i < limit; i++) {
@@ -242,11 +346,11 @@ export class FinanceEvents implements PluginAgentEventSource {
       !fact ||
       agentEventDigest(fact.payload) !== e.fact.sha256 ||
       !sub.policy.types.includes(fact.payload.type) ||
-      !(await this.routes.manager.existsBy(FinanceLedgerEntity, scope))
+      !(await authorizedBook(this.routes.manager, c, sub.bookId))
     )
       return null
     if (sub.policy.mode === 'group') {
-      const ledger = await this.routes.manager.findOneBy(FinanceLedgerEntity, scope)
+      const ledger = await authorizedBook(this.routes.manager, c, sub.bookId)
       const voucher = ledger?.book.periods
         .find((p) => p.id === fact.payload.period)
         ?.vouchers.find((v) => v.id === fact.payload.voucher && v.status === 'posted')
@@ -288,7 +392,7 @@ export class FinanceEvents implements PluginAgentEventSource {
       }
     }
     return {
-      title: fact.payload.change ? '客户应收变动' : '凭证已过账',
+      title: eventLabels[fact.payload.type][0],
       fields: [
         { label: { zh_Hans: '会计期间', en_US: 'Period' }, value: fact.payload.period },
         { label: { zh_Hans: '账簿版本', en_US: 'Ledger revision' }, value: String(fact.payload.revision) }
@@ -310,7 +414,7 @@ export class FinanceEvents implements PluginAgentEventSource {
       if (!sub || !sub.policy.types.some((t) => t === d.event.type)) return { decision: blocked }
       const key = { ...owner(c), bookId: sub.bookId }
       const fact = await tx.findOneBy(DomainFact, { ...key, id: d.event.sourceEventId })
-      const ledger = await tx.findOneBy(FinanceLedgerEntity, key)
+      const ledger = await authorizedBook(tx, c, sub.bookId)
       if (
         !ledger ||
         !fact ||
@@ -366,10 +470,8 @@ export class FinanceEvents implements PluginAgentEventSource {
         if (error !== validated) throw error
       }
       await tx.update(Intent, id, { state: 'sending', reason: 'requested', day })
-      const period = ledger.book.periods.find((p) => p.id === fact.payload.period)
-      const voucher = period?.vouchers.find((v) => v.id === fact.payload.voucher)
-      const detail = fact.payload.change ? '应收余额变动，评估是否仍有未清款项' : '新凭证过账，判断对经营或资金的影响'
-      const purpose = fact.payload.period + '，' + (voucher?.number ?? '已入账凭证') + '，' + detail
+      const detail = eventLabels[fact.payload.type][0]
+      const purpose = fact.payload.period + '，' + detail
       return { conversationId: sub.policy.conversationId, purpose }
     })
     if (planned.decision) return planned.decision
@@ -381,7 +483,7 @@ export class FinanceEvents implements PluginAgentEventSource {
         prompt:
           '已授权的账务跟进。' +
           planned.purpose +
-          '。请独立完成本次核查，并按重要性决定是否向负责人简报。事件所属账簿及凭证可从个人账簿列表的 trigger 核实。没有相符证据时说明缺口，勿推断逾期、签署或对外联系。'
+          '。请独立完成本次核查，并按重要性决定是否向负责人简报。仅限从本岗 books 的 trigger 确认本次账簿与期间。若无 trigger 就停止。查证后用本岗 submit_insight 工具以 evidence.observationRefs 提交结论和必要的待办。没有相符证据时说明缺口，勿推断逾期、签署或对外联系。'
       })
     } catch (error) {
       await db.update(Intent, { id, state: 'sending' }, { state: 'review', reason: 'wake_outcome_unknown' })

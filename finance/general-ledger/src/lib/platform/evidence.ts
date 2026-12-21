@@ -1,3 +1,4 @@
+import { authorizedBook } from './authorized-book.js'
 import { observation as resource, observationActions } from './observation-actions.js'
 import { randomUUID } from 'node:crypto'
 import { Injectable } from '@nestjs/common'
@@ -121,6 +122,43 @@ export function summarise(result: object, op: string): Summary[] {
         ]
       }
     ]
+  }
+  if (op === 'review') {
+    const r = z
+      .object({
+        unposted: z.number(),
+        missingSources: z.number(),
+        unlinkedCashRecords: z.number(),
+        correctionGroups: z.number()
+      })
+      .safeParse(result)
+    if (r.success)
+      return [
+        {
+          title: '复核检查',
+          kind: 'other',
+          rows: [
+            ['未记账', String(r.data.unposted)],
+            ['待制证', String(r.data.missingSources)],
+            ['未关联流水', String(r.data.unlinkedCashRecords)],
+            ['冲回组数', String(r.data.correctionGroups)]
+          ]
+        }
+      ]
+  }
+  if (op === 'projects') {
+    const r = z.object({ profit: amount, total: z.number() }).safeParse(result)
+    if (r.success)
+      return [
+        {
+          title: '项目经营',
+          kind: 'other',
+          rows: [
+            ['利润', r.data.profit],
+            ['分组数', String(r.data.total)]
+          ]
+        }
+      ]
   }
   const entry = invoice.safeParse(result)
   if (op === 'voucher' && entry.success) {
@@ -395,7 +433,7 @@ export class FinanceEvidence implements IResourceCardProvider {
       })
     ].map(({ bookId, entityId, revision }) => ({ bookId, entityId, revision }))
   }
-  async trigger(scope: FinanceScope, c: ReadingContext) {
+  async trigger(scope: FinanceScope, c: ReadingContext, role?: FinanceRole) {
     if (!c.eventReceiptId || !c.xpertId) return
     const db = this.evidence.manager
     const fact = await db.findOneBy(JournalFact, { receipt: c.eventReceiptId })
@@ -408,19 +446,21 @@ export class FinanceEvidence implements IResourceCardProvider {
       generation: fact.event.bindingRevision,
       enabled: true
     })
-    if (!sub) return
-    const ledger = await db.findOneBy(FinanceLedgerEntity, { ...scope, bookId: sub.bookId })
+    if (!sub || (sub.policy.role && sub.policy.role !== role)) return
+    const ledger = await authorizedBook(db, scope, sub.bookId)
     const v = ledger?.book.periods
       .find((p) => p.id === fact.snapshot.period)
       ?.vouchers.find((v) => v.id === fact.snapshot.voucher)
-    if (!v || v.status !== 'posted') return
+    if (!ledger || (fact.snapshot.voucher && !v)) return
+    if (fact.event.type === 'finance.voucher.submitted' && v?.status !== 'pending') return
+    if (fact.event.type === 'finance.voucher.rejected' && v?.status !== 'returned') return
     return {
       bookId: sub.bookId,
       period: fact.snapshot.period,
       revision: fact.snapshot.revision,
       type: fact.event.type,
-      voucher: v.number,
-      postingSeq: v.postingSeq
+      voucher: v?.number,
+      postingSeq: v?.postingSeq
     }
   }
   async emitDraft(
@@ -456,8 +496,15 @@ export class FinanceEvidence implements IResourceCardProvider {
         conversation = c.conversationId ?? ''
       const fingerprint = agentEventDigest({ query, source, summary })
       const id =
-        execution && inputAnchor
-          ? agentEventDigest([scope, role, execution, inputAnchor, conversation, fingerprint])
+        execution && (inputAnchor || c.eventReceiptId)
+          ? agentEventDigest([
+              scope,
+              role,
+              execution,
+              inputAnchor || ['event', c.eventReceiptId],
+              conversation,
+              fingerprint
+            ])
           : randomUUID()
       const rows: [string, string][] = [
         ['企业', source.book.company],
@@ -494,6 +541,7 @@ export class FinanceEvidence implements IResourceCardProvider {
       kind: query.op === 'scenario' ? 'scenario' : 'ledger_read',
       turnBound: !!(c.inputMessageId && c.executionId),
       cards: 0,
+      observationRefs: entries.map((e) => e.id).slice(0, 8),
       available
     }
   }

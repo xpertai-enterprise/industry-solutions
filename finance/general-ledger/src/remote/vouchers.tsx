@@ -30,6 +30,7 @@ import type { Voucher } from '../domain/types'
 import { money, parseAmount, validate } from '../domain/ledger'
 import { currentLinks } from '../domain/cash-links'
 import { Partner } from './shared'
+import { FollowUps, mayHandleVoucher } from './follow-ups'
 import { Decide, SourcePicker, type Request } from './vouchers.actions'
 import { VoucherEditor } from './vouchers.editor'
 import { Choice, Mark, editable, total } from './vouchers.ui'
@@ -49,7 +50,14 @@ function Journal({ context }: { context: FinanceProps }) {
   const { page, period, book, focus, go, locale } = context
   const t = voucherText[locale]
   const review = page === 'review'
-  const open = book.active && period.status === 'open'
+  const open =
+    book.active &&
+    period.status === 'open' &&
+    (!context.client || (review ? context.allows?.('approve') || context.allows?.('post') : context.allows?.('save')))
+  const permitted = (v: Voucher) =>
+    mayHandleVoucher(context, v.id) &&
+    !(period.monthCloseStatus && v.kind === 'closing') &&
+    (!book.team || !context.client || v.author !== context.collaborationCode)
   const sorted = [...period.vouchers].sort((a, b) => a.date.localeCompare(b.date))
   const closing = sorted.some((v) => v.kind === 'closing')
   const links = currentLinks(period)
@@ -103,8 +111,8 @@ function Journal({ context }: { context: FinanceProps }) {
   })
   const scope = chosen.length ? visible.filter((v) => chosen.includes(v.id)) : visible
   const edit = scope.filter(editable),
-    pending = scope.filter((v) => v.status === 'pending')
-  const approved = scope.filter((v) => v.status === 'approved')
+    pending = scope.filter((v) => v.status === 'pending' && permitted(v))
+  const approved = scope.filter((v) => v.status === 'approved' && mayHandleVoucher(context, v.id) && !(v.kind === 'closing' && period.monthCloseStatus))
   const toReview = sorted.filter((v) => v.status === 'pending' || v.status === 'approved')
   const drafts = sorted.filter(editable)
   const posted = sorted.filter((v) => v.status === 'posted')
@@ -141,11 +149,19 @@ function Journal({ context }: { context: FinanceProps }) {
   const newDraft = active === 'new' && open && !review && !closing
   const list = current && !visible.includes(current) ? sorted : visible
   const index = list.findIndex((v) => v.id === current?.id)
-  const available = visible.filter((v) => (review ? v.status === 'pending' || v.status === 'approved' : editable(v)))
+  const available = visible.filter((v) =>
+    review
+      ? (v.status === 'pending' && permitted(v) && context.allows?.('approve') !== false) ||
+        (v.status === 'approved' && mayHandleVoucher(context, v.id) &&
+          context.allows?.('post') !== false &&
+          !(v.kind === 'closing' && period.monthCloseStatus))
+      : editable(v)
+  )
   const all = chosen.length > 0 && chosen.length === available.length
   const earlier = filters.kind !== 'all' || filters.min || filters.max || filters.from || filters.to
   return (
     <div ref={top} className="@container min-w-0 text-sm">
+      {!newDraft&&<FollowUps context={context} view={view} selected={current?.id}/>}
       {current || newDraft ? (
         <VoucherEditor
           key={[active, current?.revision, sequence].join('/')}
@@ -165,9 +181,11 @@ function Journal({ context }: { context: FinanceProps }) {
         />
       ) : (
         <div className="space-y-3">
-          <Partner locale={locale} role={role}>
-            {hint}
-          </Partner>
+          {!context.client && (
+            <Partner locale={locale} role={role}>
+              {hint}
+            </Partner>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="mr-auto flex items-center gap-2 font-semibold">
               {review ? t.checklist : t.current}
@@ -203,7 +221,7 @@ function Journal({ context }: { context: FinanceProps }) {
                     {t.bulkSubmit} ({edit.length})
                   </Button>
                 )}
-                {!!toReview.length && (
+                {context.canVisit?.('review') !== false && !!toReview.length && (
                   <Button variant={edit.length ? 'outline' : 'default'} onClick={() => go('review')}>
                     {t.handoff} ({toReview.length})<Icon icon={ArrowRightIcon} />
                   </Button>
@@ -212,24 +230,24 @@ function Journal({ context }: { context: FinanceProps }) {
             )}
             {open && review && (
               <>
-                {!!drafts.length && (
+                {context.canVisit?.('journal') !== false && !!drafts.length && (
                   <Button variant="outline" onClick={() => go('journal', drafts[0].id)}>
                     {t.write} ({drafts.length})
                   </Button>
                 )}
-                {!!chosen.length && !!pending.length && (
+                {context.allows?.('reject') !== false && !!chosen.length && !!pending.length && (
                   <Button variant="outline" onClick={() => requestRows('reject', pending)}>
                     <Icon icon={Undo02Icon} />
                     {t.reject}
                   </Button>
                 )}
-                {!!pending.length && (
+                {context.allows?.('approve') !== false && !!pending.length && (
                   <Button onClick={() => requestRows('approve', pending)}>
                     <Icon icon={TickDouble01Icon} />
                     {t.bulkApprove} ({pending.length})
                   </Button>
                 )}
-                {!!approved.length && (
+                {context.allows?.('post') !== false && !!approved.length && (
                   <Button
                     variant={pending.length ? 'outline' : 'default'}
                     onClick={() => requestRows('post', approved)}

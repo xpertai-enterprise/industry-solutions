@@ -2,6 +2,10 @@
 
 Xpert Finance 将获授权的演练账和四位独立发布的 Assistant 接入 Xpert Chat Group。沈知衡负责财务部群聊的总账视图。林溪、顾言、程澄各自通过独立的查账和测算工具提供依据。
 
+[月结整改与复验](docs/close-follow-up.mdx) 说明如何查看顾言的跟进、由真人认领、退回补正、记账并进入新一轮复验。
+
+[经营简报中断后如何交付](docs/brief-recovery.mdx) 说明如何检查原交付、由有权真人补交，并回到原轮核验。
+
 **只使用虚构资料。** 个人账簿由一名用户模拟不同岗位。在平台中可另建协作账，按岗位分工，单独授予原件、工资条和导出权限。暂不提供法定电子签章、支付、税务申报、法定档案或银行直连。
 
 | 使用方式 | 账簿与进度 | 财务助手 |
@@ -33,7 +37,7 @@ Xpert Finance 将获授权的演练账和四位独立发布的 Assistant 接入 
 - [银行对账](docs/banking.mdx) · [凭证原件与制证](docs/originals.mdx) · [往来、调汇和交接](docs/operations.mdx)
 - [五类业务子账与管理报表](docs/subledgers.mdx) · [协作账簿与岗位授权](docs/collaboration.mdx)
 - [人员与工资条](docs/payroll.mdx) · [核算与项目](docs/controls.mdx) · [旧账迁移](docs/migration.mdx)
-- [后续功能路线图](docs/roadmap.mdx) · 0.6.0 的交付范围、各阶段验收条件和 Assistant 分工。P3 仅作预留。
+- [后续功能路线图](docs/roadmap.mdx) · 0.7.0 的交付范围、各阶段验收条件和 Assistant 分工。P3 仅作预留。
 - [开始使用和数据范围](docs/index.mdx) · [两个月的账务练习与参考结果](docs/practice.mdx)
 - [Assistant 分工、工具和证据边界](docs/assistant.mdx) · [集成、构建、验证与故障处理](docs/integration.mdx)
 - 仓库内另有[产品与核算设计](design/README.md)、[领域模型和 ER 图](design/05-domain.md)与[独立验算样本](design/03-case.md)。
@@ -79,4 +83,4 @@ corepack pnpm run verify:ui
 
 [工作台事件订阅与群内复核](./docs/integration.mdx)说明了如何设置目标、授权候选成员和查看决策依据。
 
-插件按 tenant 级安装。四个模板在组织内单独发布，只有主管的 finance-ledger 激活总账。套件初始化和群聊验收详见[群聊协作](design/08-chat-group.md)。群消息对全体成员可见，限虚构资料，禁止邀请无关人员。
+插件按 tenant 级安装。四位助手按各自任职进入总账。更新已有组织应用时，请使用[四岗模板同步脚本](docs/integration.mdx)，预检后再发布。套件初始化和群聊验收详见[群聊协作](design/08-chat-group.md)。群消息对全体成员可见，限虚构资料，禁止邀请无关人员。

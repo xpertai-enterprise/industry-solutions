@@ -1,3 +1,4 @@
+import { insightToolName } from './insight-model.js'
 import { roleRuntime } from '../testing/role-runtime.js'
 import { jobRoles } from './job-roles.js'
 import { monthCloseToolName } from './month-close/index.js'
@@ -18,6 +19,8 @@ function viewGrant(role: string) {
   return { appName, roleKey, landingPage: access.landing?.pageKey, pages: view.pages }
 }
 import 'reflect-metadata'
+import { UserType } from '@xpert-ai/contracts'
+import { MonthCloseService } from './month-close/service.js'
 import { readFileSync } from 'node:fs'
 import type { XpertResolvedViewHostContext } from '@xpert-ai/contracts'
 import { describe, expect, it } from 'vitest'
@@ -182,6 +185,7 @@ describe('Xpert Finance contribution', () => {
         finance_select_ledger: true,
         ...(role === 'accountant' ? { finance_prepare_voucher: true } : {}),
         [ledgerToolName(role)]: true,
+        [insightToolName(role)]: true,
         [monthCloseToolName(role)]: true
       })
       expect(connections.map((c) => c.to)).toEqual(nodes.slice(1).map((n) => n.key))
@@ -192,6 +196,7 @@ describe('Xpert Finance contribution', () => {
         ledgerToolName(role),
         'finance_select_ledger',
         monthCloseToolName(role),
+        insightToolName(role),
         ...(role === 'accountant' ? ['finance_prepare_voucher'] : [])
       ])
       expect(
@@ -229,6 +234,64 @@ describe('Xpert Finance contribution', () => {
       identity.mockReturnValue('another')
       await query.invoke({ op: 'books' })
       expect(store.list).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('keeps brief read and human submission separate, bound to the director page and live principal', async () => {
+    const read = vi.fn(async () => ({ state: 'missing' }))
+    const submit = vi.fn(async () => ({ registered: true }))
+    const close = Object.assign(Object.create(MonthCloseService.prototype), {
+      briefRecovery: read,
+      supplementBrief: submit
+    })
+    const view = new FinanceViewProvider(store, undefined, undefined, close)
+    const request = { parameters: { pageKey: 'close' }, input: { periodId: '2026-12' } }
+    const run = (ctx: XpertResolvedViewHostContext = context) =>
+      view.executeViewAction(ctx, VIEW, 'supplementBrief', request)
+    try {
+      const tenant = vi.spyOn(RequestContext, 'currentTenantId').mockReturnValue(context.tenantId)
+      const org = vi.spyOn(RequestContext, 'getOrganizationId').mockReturnValue(context.organizationId!)
+      const user = vi.spyOn(RequestContext, 'currentUserId').mockReturnValue(context.userId)
+      vi.spyOn(RequestContext, 'currentUser')
+      const person = vi.mocked(RequestContext.currentUser, { partial: true })
+      person.mockReturnValue({ type: UserType.USER })
+      const readonly = viewGrant('director')
+      readonly.pages = readonly.pages.map((p) => ({
+        ...p,
+        actions: p.actions.filter((a) => a.actionKey !== 'supplementBrief')
+      }))
+      const reader = { ...context, appAccess: readonly }
+      await expect(view.executeViewAction(reader, VIEW, 'briefRecovery', request)).resolves.toMatchObject({
+        success: true,
+        data: { state: 'missing' }
+      })
+      await expect(run(reader)).rejects.toThrow()
+      await expect(
+        view.executeViewAction(context, VIEW, 'supplementBrief', { ...request, parameters: { pageKey: 'overview' } })
+      ).rejects.toThrow()
+      await expect(
+        run({
+          ...context,
+          appAccess: viewGrant('reviewer'),
+          capabilities: { features: [FEATURE, bindings.reviewer.feature] }
+        })
+      ).rejects.toThrow()
+      user.mockReturnValueOnce('different')
+      await expect(run()).rejects.toThrow()
+      org.mockReturnValueOnce('other')
+      await expect(run()).rejects.toThrow()
+      tenant.mockReturnValueOnce('other')
+      await expect(run()).rejects.toThrow()
+      const apiUser = { type: UserType.USER, principalType: 'api_key' }
+      person.mockReturnValue(apiUser)
+      await expect(run()).rejects.toThrow()
+      expect(submit).not.toHaveBeenCalled()
+      person.mockReturnValue({ type: UserType.USER })
+      await expect(run()).resolves.toMatchObject({ success: true, data: { registered: true } })
+      expect(read).toHaveBeenCalledTimes(1)
+      expect(submit).toHaveBeenCalledTimes(1)
     } finally {
       vi.restoreAllMocks()
     }
@@ -281,7 +344,13 @@ describe('Xpert Finance contribution', () => {
       view: { type: 'remote_component', component: { isolation: 'iframe', entry: ENTRY } }
     })
     expect(manifests[0].actions?.map((a) => a.key)).toEqual([
+      'readInsights',
+      'insightDecision',
       'bindCloseProject',
+      'reconcileFollowUps',
+      'briefRecovery',
+      'supplementBrief',
+      'claimFollowUp',
       'startMonthClose',
       'inspectBook',
       'listSubscriptions',
@@ -291,6 +360,9 @@ describe('Xpert Finance contribution', () => {
       'runCommand'
     ])
     expect(manifests[0].clientCommands?.map((c) => c.key)).toEqual([
+      'assistant.chat.send_message',
+      'assistant.composer.insert',
+      'workbench.navigation.open',
       'event-subscription.open',
       'assistant.composer.append_references'
     ])

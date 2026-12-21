@@ -3,6 +3,7 @@ import type {
   AssistantComposerReference,
   XpertRemoteComponentInvokeClientCommandRequest,
   XpertRemoteViewContextChangedEvent,
+  XpertViewQuery,
   XpertViewScalar,
   ASSISTANT_COMPOSER_APPEND_REFERENCES_COMMAND
 } from '@xpert-ai/contracts'
@@ -47,6 +48,22 @@ type RunInput = {
   locale: WorkbenchLocale
 }
 type WriteRequest = { actionKey: 'createBook'; input: CreateBookInput } | { actionKey: 'runCommand'; input: RunInput }
+type CloseItem = { entityId: string; bookId: string; periodId: string }
+export type BriefForm = {
+  summary: string
+  risk: string
+  followUp: string
+  decision: string
+  responsible: string
+  dueDate: string
+  reason: string
+}
+type Recovery = import('../domain/month-close').BriefRecovery
+type Supplement = BriefForm & { basis: string; expectedRevision: number; requestId: string }
+type Ticket = Pick<import('../domain/follow-up-view').FollowUpCard, 'id' | 'version'>
+type FollowUpRequest =
+  | { actionKey: 'reconcileFollowUps'; input: CloseItem & { retry?: Ticket } }
+  | { actionKey: 'claimFollowUp'; input: CloseItem & Ticket }
 type Lookup = { bookId: string; entityId: string; revision: number; lookup?: string }
 type Inspection = {
   revision: number
@@ -72,6 +89,19 @@ export type SubscriptionRow = Omit<PolicyForm, 'bookId'> & {
   enabled: boolean
 }
 export interface PlatformClient {
+  briefRecovery: (book: Book, periodId: string) => Promise<Recovery>
+  supplementBrief: (book: Book, periodId: string, input: Supplement) => Promise<void>
+  followUp: (book: Book, periodId: string, ticket?: Ticket & { operation: 'claim' | 'retry' }) => Promise<number>
+  readInsights: (book: Book) => Promise<import('../lib/insight-model').InsightView[] | null>
+  openPipeline: (projectId: string) => Promise<boolean>
+  analyze: (book: Book, month: string, label: string, discuss?: string) => Promise<boolean>
+  decideInsight: (
+    book: Book,
+    id: string,
+    decision: import('../lib/insight-model').Resolution,
+    observed: string
+  ) => Promise<boolean>
+  homePage?: string
   pageKeys?: string[]
   pageKey?: string
   loadPage: (key: string) => Promise<Book[] | null>
@@ -85,14 +115,14 @@ export interface PlatformClient {
   member?: PlatformSession['member']
   selection?: PlatformSession['selection']
   books: Book[]
-  focus?: { bookId: string; month: string }
+  focus?: { bookId: string; month: string; fromNode?: boolean }
   selectContext: (book: Book, period: string) => () => void
-  quote: (input: QuoteRequest, current: () => boolean) => Promise<'added' | 'stale' | 'unknown'>
+  quote: (input: QuoteRequest, current: () => boolean) => Promise<'added' | 'stale' | 'denied' | 'failed' | 'unavailable' | 'unknown'>
   write: (request: WriteRequest) => Promise<Receipt>
   reload: () => void
 }
 interface HostMessage extends HostContext {
-  initialQuery?: { selectionId?: string }
+  initialQuery?: XpertViewQuery
   viewState?: Record<string, XpertViewScalar> | null
   channel: string
   protocolVersion: number
@@ -105,6 +135,11 @@ interface HostMessage extends HostContext {
     success: boolean
     message?: string
     data?:
+      | { insights: import('../lib/insight-model').InsightView[] }
+      | Recovery
+      | { registered: true; replayed: boolean }
+      | { updated: boolean }
+      | { ok: true; count: number }
       | Receipt
       | { projectId: string; instanceId?: string }
       | { inspection: Inspection | null }
@@ -232,6 +267,20 @@ export function startSession(render: (state: SessionRender) => void) {
               periodId?: string
             }
           }
+        | { actionKey: 'readInsights'; input: { bookId: string; revision: number } }
+        | {
+            actionKey: 'insightDecision'
+            input: {
+              bookId: string
+              revision: number
+              id: string
+              decision: import('../lib/insight-model').Resolution
+              observed: string
+            }
+          }
+        | { actionKey: 'briefRecovery'; input: CloseItem }
+        | { actionKey: 'supplementBrief'; input: CloseItem & Supplement }
+        | FollowUpRequest
         | WriteRequest
         | { actionKey: 'inspectBook'; input: Lookup }
         | { actionKey: 'listSubscriptions'; input: { bookId: string } }
@@ -246,6 +295,7 @@ export function startSession(render: (state: SessionRender) => void) {
   let loading = false
   let restored: HostMessage['viewState']
   let renderScope = ''
+  let nodeQuery: XpertViewQuery['parameters']
   let focus: PlatformClient['focus']
   const pending = new Map<string, { expect: HostMessage['type']; resolve: (message?: HostMessage) => void }>()
 
@@ -298,6 +348,98 @@ export function startSession(render: (state: SessionRender) => void) {
     const selectors = new Map(Object.entries(refs ?? {}))
     return {
       books,
+      async briefRecovery(book, periodId) {
+        const response = await request(scope, {
+          type: 'executeAction',
+          actionKey: 'briefRecovery',
+          input: { bookId: book.id, entityId: book.entityId, periodId }
+        })
+        const result = response?.result
+        if (result?.success && result.data && 'basis' in result.data) return result.data
+        throw new Error('BRIEF_UNCONFIRMED')
+      },
+      async supplementBrief(book, periodId, input) {
+        const result = (await request(scope, {
+          type: 'executeAction',
+          actionKey: 'supplementBrief',
+          input: { ...input, bookId: book.id, entityId: book.entityId, periodId }
+        }))?.result
+        if (!result?.success || !result.data || !('registered' in result.data) || !result.data.registered)
+          throw new Error(labels[locale].uncertain)
+      },
+      async followUp(book, periodId, ticket) {
+        const input = { bookId: book.id, entityId: book.entityId, periodId }
+        const action: FollowUpRequest = !ticket
+          ? { actionKey: 'reconcileFollowUps', input }
+          : ticket.operation === 'retry'
+            ? { actionKey: 'reconcileFollowUps', input: { ...input, retry: { id: ticket.id, version: ticket.version } } }
+            : { actionKey: 'claimFollowUp', input: { ...input, id: ticket.id, version: ticket.version } }
+        const response = await request(scope, { type: 'executeAction', ...action })
+        const result = response?.result
+        if (!result) throw new Error(labels[locale].uncertain)
+        if (result.success && result.data && 'count' in result.data && result.data.ok && Number.isSafeInteger(result.data.count))
+          return result.data.count
+        throw new Error(
+          locale === 'zh-CN'
+            ? '未能确认整改任务的处理结果，请刷新并核对当前授权与任务状态。'
+            : 'Task update unconfirmed. Refresh to check current access and status.'
+        )
+      },
+      async readInsights(book) {
+        const result = (
+          await request(scope, {
+            type: 'executeAction',
+            actionKey: 'readInsights',
+            input: { bookId: book.id, revision: book.revision }
+          })
+        )?.result
+        return result?.success && result.data && 'insights' in result.data ? result.data.insights : null
+      },
+      async openPipeline(projectId) {
+        const reply = await request(scope, {
+          type: 'invokeClientCommand',
+          commandKey: 'workbench.navigation.open',
+          payload: { target: 'project.pipelines', projectId }
+        })
+        return reply?.result?.success === true
+      },
+      async decideInsight(book, id, decision, observed) {
+        const reply = await request(scope, {
+          type: 'executeAction',
+          actionKey: 'insightDecision',
+          input: { bookId: book.id, revision: book.revision, id, decision, observed }
+        })
+        return !!(
+          reply?.result?.success &&
+          reply.result.data &&
+          'updated' in reply.result.data &&
+          reply.result.data.updated
+        )
+      },
+      async analyze(book, month, label, discuss) {
+        const ref = selectors.get(book.id)
+        if (!ref || scope !== current) return false
+        const instructions =
+          locale === 'zh-CN'
+            ? '请以当前财务岗位独立查证 ' +
+              month +
+              ' 的' +
+              label +
+              '。核对本期事实和异常，说明依据及信息缺口，给出建议和可执行待办。请用本岗位的提交分析工具保存工作台结论，不做财务写入或对外发送。'
+            : 'Independently review ' +
+              label +
+              ' for ' +
+              month +
+              ' in your assigned role. Verify facts and gaps, propose actions, and save a supported insight to the workbench. Do not change accounts or contact anyone.'
+        const text =
+          (discuss ? discuss + ' · ' + month : instructions) + ' [book.ref=' + ref + ', revision=' + book.revision + ']'
+        const reply = await request(scope, {
+          type: 'invokeClientCommand',
+          commandKey: discuss ? 'assistant.composer.insert' : 'assistant.chat.send_message',
+          payload: { text }
+        })
+        return reply?.result?.success === true
+      },
       async loadPage(pageKey) {
         if (!this.pageKeys?.includes(pageKey)) return null
         const reply = await request(scope, { type: 'requestData', query: { parameters: { pageKey } } })
@@ -311,6 +453,7 @@ export function startSession(render: (state: SessionRender) => void) {
         )
           return null
         this.pageKey = pageKey
+        this.pageKeys = item.pageKeys
         this.books = item.books
         for (const [id, ref] of Object.entries(item.bookRefs ?? {})) selectors.set(id, ref)
         return item.books
@@ -396,12 +539,18 @@ export function startSession(render: (state: SessionRender) => void) {
         const resolved = await request(scope, { type: 'executeAction', actionKey: 'quote', input })
         if (scope !== current || !stillSelected()) return 'stale'
         const data = resolved?.result?.data
-        if (!resolved?.result?.success || !data || !('reference' in data)) return 'unknown'
+        if (resolved?.type === 'error' && 'status' in resolved && (resolved.status === 403 || resolved.status === 401))
+          return 'denied'
+        if (!resolved?.result?.success || !data || !('reference' in data)) return 'failed'
         if (!data.reference || data.reference.type !== 'quote') return 'stale'
         const payload: AssistantComposerAppendReferencesPayload = { references: [data.reference] }
         const commandKey: typeof ASSISTANT_COMPOSER_APPEND_REFERENCES_COMMAND = 'assistant.composer.append_references'
         const ack = await request(scope, { type: 'invokeClientCommand', commandKey, payload })
-        return ack?.result?.success === true ? 'added' : 'unknown'
+        if (ack?.result?.success === true) return 'added'
+        // An unavailable composer cannot have inserted anything. A lost acknowledgement is ambiguous.
+        const code = ack?.result && 'code' in ack.result ? ack.result.code : undefined
+        if (code === 'unsupported' || code === 'inactive') return 'unavailable'
+        return code === 'bad_request' ? 'failed' : 'unknown'
       },
       async write(action) {
         let check: Lookup | undefined
@@ -416,7 +565,7 @@ export function startSession(render: (state: SessionRender) => void) {
         })
         const result = reply?.result,
           receipt = result?.data
-        if (result?.success === true && receipt && 'ok' in receipt) {
+        if (result?.success === true && receipt && 'ok' in receipt && !('count' in receipt)) {
           if (receipt.ok === false) return { ...receipt, check }
           if (
             receipt.ok === true &&
@@ -445,7 +594,7 @@ export function startSession(render: (state: SessionRender) => void) {
     if (scope !== current || loading) return
     loading = true
     platform = undefined
-    const key = JSON.stringify(scope)
+    const key = JSON.stringify([scope,nodeQuery?.pipelineNodeId,nodeQuery?.pipelineRoundId,nodeQuery?.bookId,nodeQuery?.periodId])
     if (!previous) render({ locale, scope: key, status: labels[locale].loading })
     const response = await request(scope, { type: 'requestData', query: requested ? { selectionId: requested } : {} })
     if (scope !== current) return
@@ -468,6 +617,7 @@ export function startSession(render: (state: SessionRender) => void) {
     platform.assistantRole = item.assistantRole
     platform.pageKey = item.pageKey
     platform.pageKeys = item.pageKeys
+    platform.homePage = item.homePage
     // Starting a new conversation changes the host revision in the same frame.
     // Keep editor state only if the newly authorized books have identical versions.
     const sameBooks =
@@ -481,6 +631,20 @@ export function startSession(render: (state: SessionRender) => void) {
         return next?.entityId === book.entityId && next.id === book.id && next.revision === book.revision
       })
     if (!sameBooks) renderScope = key
+    // Node parameters only locate a period within the books the host actually returned.
+    if (nodeQuery && !focus && item.member === undefined) {
+      const { entityId, bookId, periodId } = nodeQuery
+      const selected = item.books.find(b => b.entityId === entityId && b.id === bookId)
+      if (!selected?.active || typeof periodId !== 'string' ||
+          !selected.periods.some(p=>p.id===periodId && p.status!=='future')) {
+        platform = undefined
+        render({ locale, scope:key, status: locale==='zh-CN'
+          ? '此月结节点的账簿或期间不可用，请核对当前账号授权。'
+          : 'The period or book for this close is unavailable. Check account access.', retry:()=>void read(scope) })
+        return
+      }
+      focus = { bookId:selected.id, month:periodId, fromNode:true }
+    }
     if (restored && !focus && item.member === undefined) {
       const { ledger, month } = restored
       const match =
@@ -547,6 +711,16 @@ export function startSession(render: (state: SessionRender) => void) {
         restored = msg.viewState
         loading = false
         current = { instanceId: msg.instanceId, scopeRevision: msg.scopeRevision }
+      }
+      const params = msg.initialQuery?.parameters
+      const target = params?.pipelineNodeId || params?.pipelineInstanceId ? params : undefined
+      if (target?.pipelineNodeId !== nodeQuery?.pipelineNodeId ||
+          target?.pipelineRoundId !== nodeQuery?.pipelineRoundId ||
+          target?.periodId !== nodeQuery?.periodId || target?.bookId !== nodeQuery?.bookId ||
+          target?.entityId !== nodeQuery?.entityId) {
+        nodeQuery = target
+        platform = undefined
+        focus = undefined
       }
       requested = msg.initialQuery?.selectionId
       locale = installContext(msg)

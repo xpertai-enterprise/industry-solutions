@@ -26,8 +26,14 @@ export type Page =
 export type FinanceProps = {
   locale: Locale
   book: Book
+  followUps?: import('../domain/follow-up-view').FollowUpCard[]
   period: Period
   page: Page
+  client?: import('./bridge').PlatformClient
+  data?: import('../domain/page-data').PageData
+  refresh?: (silent?: boolean) => Promise<void>
+  allows?: (operation: string) => boolean
+  canVisit?: (key: Page) => boolean
   collaborationCode?: string
   canExport?: boolean
   authorizeExport?: () => Promise<boolean>

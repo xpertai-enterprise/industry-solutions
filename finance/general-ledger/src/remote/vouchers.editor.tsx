@@ -39,6 +39,7 @@ import { documentCount, voucherLabel } from './vouchers.model'
 import { ShortcutDialog, TemplateDialog } from './vouchers.tools'
 import { PrintDialog } from './vouchers.print'
 import { SaveTemplate, FileLinks } from './vouchers.library'
+import { mayHandleVoucher } from './follow-ups'
 import { numberRule } from '../domain/documents-number'
 
 type EditorProps = {
@@ -58,9 +59,9 @@ export function VoucherEditor({ context, voucher: v, prev, next, back, view, res
   const { locale, book, period, page, go, run } = context
   const t = voucherText[locale]
   const review = page === 'review'
-  const open = book.active && period.status === 'open'
+  const open = book.active && period.status === 'open' && !(v?.kind === 'closing' && period.monthCloseStatus)
   const closing = period.vouchers.some((row) => row.kind === 'closing')
-  const canEdit = !review && open && !closing && (!v || editable(v))
+  const canEdit = context.allows?.('save') !== false && !review && open && !closing && (!v || editable(v))
   const direct = v && period.cashRecords?.find((row) => row.voucherId === v.id)
   const linked =
     direct ??
@@ -73,7 +74,7 @@ export function VoucherEditor({ context, voucher: v, prev, next, back, view, res
   const parent = period.vouchers.find((item) => item.id === v?.corrects)
   const children = period.vouchers.filter((item) => item.corrects && item.corrects === (v?.corrects ?? v?.id))
   const related = [parent ?? v, ...children].filter((item): item is Voucher => !!item && item !== v)
-  const canCorrect = open && v && canStartCorrection(period, v)
+  const canCorrect = context.allows?.('correct') !== false && open && v && canStartCorrection(period, v)
   const initial: Draft = v ?? {
     date: newDate || period.id + '-01',
     summary: '',
@@ -211,7 +212,15 @@ export function VoucherEditor({ context, voucher: v, prev, next, back, view, res
     }
     setRequest({ action, rows: batch })
   }
-  const audience = book.team?(locale==='zh-CN'?'当前授权成员':'Signed-in member'):v?.status === 'approved' ? people.post : v?.status === 'pending' ? people.review : people.prepare
+  const audience = book.team
+    ? locale === 'zh-CN'
+      ? '当前授权成员'
+      : 'Signed-in member'
+    : v?.status === 'approved'
+      ? people.post
+      : v?.status === 'pending'
+        ? people.review
+        : people.prepare
   const nextTarget =
     v &&
     period.vouchers.find(
@@ -489,7 +498,7 @@ export function VoucherEditor({ context, voucher: v, prev, next, back, view, res
       />
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
         {[
-          [t.author, v?.author ?? (book.team?'—':people.prepare)],
+          [t.author, v?.author ?? (book.team ? '—' : people.prepare)],
           [t.reviewer, v?.reviewer],
           [t.postedBy, v?.postedBy],
           ...(v?.approval ? [[locale === 'zh-CN' ? '审签版本' : 'Approved revision', 'v' + v.approval.revision]] : []),
@@ -558,6 +567,7 @@ export function VoucherEditor({ context, voucher: v, prev, next, back, view, res
             v && (
               <>
                 {open &&
+                  context.allows?.('submit') !== false &&
                   editable(v) &&
                   (v.kind === 'closing' ? (
                     <Button onClick={() => decide('submit')}>
@@ -570,8 +580,11 @@ export function VoucherEditor({ context, voucher: v, prev, next, back, view, res
                       <Icon icon={ArrowRightIcon} />
                     </Button>
                   ))}
-                {open &&
-                  (v.status === 'pending' || v.status === 'approved') &&
+                {open && mayHandleVoucher(context, v.id) &&
+                  ((v.status === 'pending' &&
+                    context.allows?.('approve') !== false &&
+                    (!book.team || v.author !== context.collaborationCode)) ||
+                    (v.status === 'approved' && context.allows?.('post') !== false)) &&
                   (!review ? (
                     <Button onClick={() => go('review', v.id)}>
                       {t.handoff}

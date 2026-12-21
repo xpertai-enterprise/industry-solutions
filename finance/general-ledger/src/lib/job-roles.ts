@@ -1,4 +1,5 @@
 import { prepareVoucherName, selectLedgerName } from './ledger-interaction.js'
+import { quoteKinds } from '../domain/reference.js'
 import type { XpertAppRoleDefinition } from '@xpert-ai/contracts'
 
 const baseRoles: readonly XpertAppRoleDefinition[] = [
@@ -20,7 +21,7 @@ const baseRoles: readonly XpertAppRoleDefinition[] = [
         {
           provider: 'FinanceTreasuryMiddleware',
           toolName: 'finance_director_ledger',
-          operations: ['books', 'version', 'overview', 'receivables', 'scenario', 'report'],
+          operations: ['books', 'version', 'overview', 'receivables', 'scenario', 'report', 'close_status'],
           projection: 'management.v1'
         },
         {
@@ -28,7 +29,7 @@ const baseRoles: readonly XpertAppRoleDefinition[] = [
           toolName: 'finance_director_month_close',
           operations: ['start', 'read', 'submit'],
           projection: 'monthClose.v1'
-        },
+        }
       ],
       views: [
         {
@@ -57,6 +58,9 @@ const baseRoles: readonly XpertAppRoleDefinition[] = [
               pageKey: 'close',
               projection: 'closing.v1',
               actions: [
+                { actionKey: 'reconcileFollowUps', operations: ['call'] },
+                { actionKey: 'briefRecovery', operations: ['call'] },
+                { actionKey: 'supplementBrief', operations: ['call'] },
                 {
                   actionKey: 'runCommand',
                   operations: ['close', 'publish']
@@ -182,7 +186,7 @@ const baseRoles: readonly XpertAppRoleDefinition[] = [
           toolName: 'finance_accountant_month_close',
           operations: ['read', 'submit'],
           projection: 'monthClose.v1'
-        },
+        }
       ],
       views: [
         {
@@ -351,7 +355,7 @@ const baseRoles: readonly XpertAppRoleDefinition[] = [
           toolName: 'finance_reviewer_month_close',
           operations: ['read', 'submit'],
           projection: 'monthClose.v1'
-        },
+        }
       ],
       views: [
         {
@@ -361,6 +365,7 @@ const baseRoles: readonly XpertAppRoleDefinition[] = [
               pageKey: 'review',
               projection: 'reviewQueue.v1',
               actions: [
+                { actionKey: 'claimFollowUp', operations: ['call'] },
                 {
                   actionKey: 'runCommand',
                   operations: ['approve', 'reject', 'post']
@@ -440,7 +445,7 @@ const baseRoles: readonly XpertAppRoleDefinition[] = [
           toolName: 'finance_analyst_month_close',
           operations: ['read', 'submit'],
           projection: 'monthClose.v1'
-        },
+        }
       ],
       views: [
         {
@@ -472,7 +477,19 @@ const baseRoles: readonly XpertAppRoleDefinition[] = [
   }
 ]
 
+const commonActions = ['listSubscriptions', 'prepareSubscription', 'readInsights', 'insightDecision'].map(
+  (actionKey) => ({ actionKey, operations: ['call'] })
+)
 export const jobRoles: readonly XpertAppRoleDefinition[] = baseRoles.map((role) => {
+  const extra =
+    role.key === 'director'
+      ? [{ pageKey: 'analysis', projection: 'projectSummary.v1', actions: [] }]
+      : role.key === 'analyst'
+        ? [{ pageKey: 'close', projection: 'closing.v1', actions: [] }]
+        : [
+            { pageKey: 'close', projection: 'closing.v1', actions: [] },
+            { pageKey: 'reports', projection: 'financial.v1', actions: [] }
+          ]
   return {
     ...role,
     access: {
@@ -484,8 +501,25 @@ export const jobRoles: readonly XpertAppRoleDefinition[] = baseRoles.map((role) 
           toolName: selectLedgerName,
           operations: ['call'],
           projection: 'ledgerSelection.v1'
+        },
+        {
+          provider: role.access.tools[0].provider,
+          toolName: 'finance_' + role.key + '_submit_insight',
+          operations: ['call'],
+          projection: 'insight.v1'
         }
-      ]
+      ],
+      views: role.access.views.map((view) => ({
+        ...view,
+        pages: [...view.pages, ...extra].map((page) => ({
+          ...page,
+          actions: [
+            ...page.actions,
+            ...(quoteKinds(page.pageKey, role.key).length ? [{ actionKey: 'quote', operations: ['call'] }] : []),
+            ...commonActions.filter((a) => !page.actions.some((x) => x.actionKey === a.actionKey))
+          ]
+        }))
+      }))
     }
   }
 })

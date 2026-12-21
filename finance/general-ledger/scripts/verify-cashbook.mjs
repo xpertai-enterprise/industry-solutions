@@ -87,8 +87,12 @@ try {
       await credit.press('=')
       assert.equal(await credit.inputValue(), '100.01')
       await credit.press('Space')
+      // The entry editor restores focus on the next animation frame after swapping sides.
+      await field('分录 2 · 借方').and(page.locator(':focus')).waitFor()
       assert.equal(await field('分录 2 · 借方').inputValue(), '100.01')
       await field('分录 2 · 借方').press('Space')
+      await credit.and(page.locator(':focus')).waitFor()
+      assert.equal(await credit.inputValue(), '100.01')
       await see('壹佰元零壹分')
       await field('凭证摘要').fill('示例工资计提')
       await shot('voucher-entry')

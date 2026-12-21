@@ -3,7 +3,7 @@ import { ConflictException } from '@nestjs/common'
 import { z } from 'zod/v3'
 import type { ProjectPipelineEvidenceRef } from '@xpert-ai/contracts'
 import type { Book, Period, Statement } from '../../domain/types.js'
-import type { CloseOutput, CloseWork } from '../../domain/month-close.js'
+import { closeResult, type CloseOutput, type CloseWork } from '../../domain/month-close.js'
 import { hasValidApproval } from '../../domain/journal.js'
 import { checkPeriod, posted, statement, decimal } from '../../domain/ledger.js'
 import { numberRule } from '../../domain/documents-number.js'
@@ -230,13 +230,14 @@ export function actuals(b: Book, p: Period, node: string) {
   }
 }
 export function reference(key: string, w: CloseWork): ProjectPipelineEvidenceRef {
-  if (!w.accepted) throw new ConflictException('MISSING_ACCEPTED_RESULT')
+  const output = closeResult(w)
+  if (!output) throw new ConflictException('MISSING_ACCEPTED_RESULT')
   return {
     objectKey: key,
     version: w.operationId,
     schemaRef: resultRef(w.node),
     resolverRef: evidenceRef,
-    digest: digest(w.accepted),
+    digest: digest(output),
     producerOperationId: w.operationId
   }
 }

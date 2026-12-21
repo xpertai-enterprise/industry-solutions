@@ -70,7 +70,15 @@ export function usePending(changed: boolean) {
     }
   }, [flag, changed])
 }
+export const PlatformView = createContext(false)
 export function Partner({ locale, role, children }: { locale: Locale; role: Role; children: ReactNode }) {
+  if (useContext(PlatformView))
+    return (
+      <div className="fi-basis">
+        <strong>{tr(locale)('业务提示', 'Guidance')}</strong>
+        <div>{children}</div>
+      </div>
+    )
   return (
     <div className="fn-partner">
       <Face role={role} />

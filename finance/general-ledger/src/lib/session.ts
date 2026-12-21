@@ -7,11 +7,16 @@ export type Selection = {
   focus?: string
   revision: number
 }
-export type FinanceProjection=Omit<Book,"periods"> & {periods:Array<import('../domain/types.js').Period & {snapshot?:import('../domain/types.js').Statement,projects?:{project:string,income:number,expense:number,profit:number}[]}>}
+export type FinanceProjection = Book & {
+  followUps?: import('../domain/follow-up-view.js').FollowUpCard[]
+  dashboard?: Record<string, import('../domain/page-data.js').PageData>
+  operationsAllowed?: string[]
+  insights?: import('./insight-model.js').InsightView[]
+}
 export type PlatformSession = {
-  pageKeys?:string[]
-  pageKey?:string
-  homePage?:string
+  pageKeys?: string[]
+  pageKey?: string
+  homePage?: string
   /** Presentation only. Never used as a user grant or as an actor in the ledger. */
   assistantRole?: import('./roles.js').FinanceRole
   collaborationCode?: string
@@ -22,7 +27,7 @@ export type PlatformSession = {
   version: 1
   /** Public ledger selectors for the active frame. No grant of access. */
   bookRefs?: Record<string, string>
-  books: Book[]
+  books: FinanceProjection[]
 }
 /** Only the separate offline build accepts a session-local exercise. */
 export const SIMULATION = {

@@ -7,6 +7,9 @@ import { calculators } from './calculators.js'
 import { ledgerDisplay, ledgerReference, ledgerTool, ledgerToolName } from './ledger-tools.js'
 import { selectLedgerTool } from './select-ledger-tool.js'
 import { financeTemplates } from './template.js'
+import { jobRoles } from './job-roles.js'
+import { activeSelection } from './turn-selection.js'
+import { isToolMessage } from '@langchain/core/messages'
 
 const example = (company = '宁松设计有限公司') =>
   demoBook('zh-CN', {
@@ -130,7 +133,7 @@ describe('Inline scope and ledger action presentation', () => {
       selection: async () => ({ status: 'pending' as const, widgetId: 'pending-card', search: '', page: 1 })
     }
     const query = ledgerTool('analyst', list, undefined, undefined, picker)
-    for (const input of [{ op: 'overview' as const }, { op: 'receivables' as const }]) {
+    for (const input of [{ op: 'overview' as const }, { op: 'projects' as const }]) {
       expect(JSON.parse(await query.invoke(input))).toMatchObject({
         status: 'awaiting_selection',
         widgetId: 'pending-card',
@@ -148,7 +151,7 @@ describe('Inline scope and ledger action presentation', () => {
     expect(JSON.parse(await query.invoke({ op: 'overview', book: books[0].company, period: '2026-11' })).ok).toBe(true)
     expect(JSON.parse(await query.invoke({ op: 'overview', book: '不存在的公司' })).error.code).toBe('BOOK_UNAVAILABLE')
     expect(JSON.parse(await query.invoke({ op: 'overview', revision: 1 })).error.code).toBe('BOOK_AMBIGUOUS')
-    expect(JSON.parse(await query.invoke({ op: 'overview', account: '1002' })).error.code).toBe('INVALID_FILTER')
+    expect(JSON.parse(await query.invoke({ op: 'overview', metric: 'profit' })).error.code).toBe('INVALID_FILTER')
     const unique = ledgerTool('director', async () => books.slice(0, 1), undefined, undefined, picker)
     expect(JSON.parse(await unique.invoke({ op: 'overview' })).ok).toBe(true)
     const empty = ledgerTool('director', async () => [], undefined, undefined, picker)
@@ -179,16 +182,240 @@ describe('Inline scope and ledger action presentation', () => {
       const query = ledgerTool(role, async () => books)
       expect(query.metadata?.toolDisplay).toMatchObject({ tool: query.name, title: expect.any(Function) })
       expect(display.tool).toBe(query.name)
-      expect(display.title?.({ op: 'overview', book: 'sensitive' })).toEqual({
-        zh_Hans: '查询经营概览',
-        en_US: 'Review operating results'
-      })
-      expect(query.schema.safeParse({ op: 'overview', period: '2026-11' }).success).toBe(true)
-      expect(display.title?.({ op: 'books' })).toMatchObject({ zh_Hans: '查询可用账簿' })
-      expect(display.title?.({ op: 'receivables' })).toMatchObject({ zh_Hans: '查询客户欠款' })
+      const declared = jobRoles
+        .find((j) => j.key === role)!
+        .access.tools.find((t) => t.toolName === query.name)!.operations
+      expect(query.schema.shape.op.options.slice().sort()).toEqual(
+        declared.filter((op) => op !== 'close_status').sort()
+      )
+      for (const op of declared.filter((op) => op !== 'close_status')) {
+        expect(display.title?.({ op, book: 'sensitive' })).toMatchObject({
+          zh_Hans: expect.any(String),
+          en_US: expect.any(String)
+        })
+      }
+      expect(display.title?.({ op: 'show' })).toBeUndefined()
+      expect(query.description).not.toMatch(/show|evidence.available/)
+      expect(query.schema.safeParse({ op: 'show', card: 'test' }).success).toBe(false)
       expect(display.title?.({ op: '__proto__' })).toBeUndefined()
       expect(display.title?.(null)).toBeUndefined()
     }
+  })
+})
+
+describe('Ledger operations are scoped to the current appointment', () => {
+  const book = example()
+  const target = { book: ledgerReference(book.entityId, book.id), period: '2026-11', revision: book.revision }
+  const load = async () => [book]
+
+  it('exposes only the granted public operations, fields, labels and descriptions', async () => {
+    const current = ledgerTool('director', load)
+    expect(current.schema.shape.op.options.slice().sort()).toEqual(
+      ['books', 'version', 'overview', 'receivables', 'scenario', 'report'].sort()
+    )
+    expect(Object.keys(current.schema.shape).sort()).toEqual(
+      ['op', 'book', 'period', 'revision', 'customer', 'metric', 'comparison', 'collection', 'page'].sort()
+    )
+    const description = [
+      current.description,
+      current.schema.shape.op.description,
+      ...Object.values(current.schema.shape).map((field) => field.description)
+    ].join('')
+    expect(description).not.toMatch(/account|voucher|cashbook|show|card|日记账|1001|1122|close_status|凭证联查/)
+    expect(current.schema.safeParse({ op: 'account', account: '1002' }).success).toBe(false)
+    const reduced = ledgerTool('director', load, undefined, undefined, undefined, {
+      operations: ['report', 'account', 'show', 'close_status']
+    })
+    expect(reduced.schema.shape.op.options).toEqual(['report'])
+    expect(Object.keys(reduced.schema.shape).sort()).toEqual(
+      ['op', 'book', 'period', 'revision', 'metric', 'comparison'].sort()
+    )
+    expect([reduced.description, reduced.schema.shape.op.description].join('')).not.toMatch(
+      /overview|account|voucher|cashbook|close_status|show|选账卡/
+    )
+    expect(reduced.schema.safeParse({ op: 'overview' }).success).toBe(false)
+    await expect(reduced.invoke({ op: 'report', metric: 'ar', page: 2 })).rejects.toThrow()
+    expect(current.schema.shape.op.options).toContain('overview')
+    expect(() => ledgerTool('director', load, undefined, undefined, undefined, { operations: [] })).toThrow(
+      'NO_AUTHORIZED_LEDGER_OPERATIONS'
+    )
+    const reviewer = ledgerTool('reviewer', load, undefined, undefined, undefined, { operations: ['account'] })
+    const detail = JSON.parse(await reviewer.invoke({ op: 'account', account: '1122' }))
+    expect(detail.scope).not.toContain('receivables')
+  })
+
+  it.each(['director', 'analyst'] as const)(
+    'distinguishes all ten report lookups without leaking detail for %s',
+    async (role) => {
+      const t = ledgerTool(role, load)
+      const display = ledgerDisplay(role)
+      const titles = new Set<string>()
+      const english = new Set<string>()
+      for (const metric of ['profit', 'ar', 'operating', 'sales', 'cost']) {
+        for (const comparison of [false, true]) {
+          const input = { op: 'report' as const, metric, comparison }
+          const label = display.title?.({ ...input, book: 'private', customer: 'paid', changeSummary: '99999' })
+          const text = JSON.stringify(label)
+          expect(text).not.toMatch(/private|paid|99999/)
+          const localized = JSON.parse(text)
+          titles.add(localized.zh_Hans)
+          english.add(localized.en_US)
+          expect(localized.zh_Hans).toContain(
+            metric === 'ar' ? (comparison ? '期初' : '期末') : comparison ? '启用以来累计' : '本期'
+          )
+          const result = JSON.parse(await t.invoke(input))
+          expect(result).toMatchObject({
+            ok: true,
+            metric,
+            column: metric === 'ar' ? (comparison ? 'opening' : 'closing') : comparison ? 'since_activation' : 'current'
+          })
+          for (const key of ['items', 'total', 'page', 'nextPage', 'openingContributions'])
+            expect(result).not.toHaveProperty(key)
+        }
+      }
+      expect(titles.size).toBe(10)
+      expect(english.size).toBe(10)
+      for (const metric of ['unknown', 'constructor', '__proto__', '<账簿>'])
+        expect(display.title?.({ op: 'report', metric })).toEqual({
+          zh_Hans: '核对报表项目',
+          en_US: 'Check financial statement item'
+        })
+      expect(JSON.parse(await t.invoke({ op: 'report', metric: 'profit', page: 2 }))).toMatchObject({
+        ok: false,
+        error: { code: 'INVALID_FILTER' }
+      })
+    }
+  )
+
+  it('resolves a close against one selected book and period without using the generic audit write path', async () => {
+    const followUp = { stage: 'review', attempts: ['failed', 'succeeded'], humanReview: 'pending' }
+    const status = vi.fn(async () => ({
+      ok: true as const,
+      followUp,
+      round: 1,
+      stage: 'awaiting_new_subject',
+      canContinue: false
+    }))
+    const t = ledgerTool('director', load, undefined, undefined, undefined, {
+      operations: ['close_status'],
+      closeStatus: status
+    })
+    expect(Object.keys(t.schema.shape).sort()).toEqual(['op', 'book', 'period', 'revision'].sort())
+    for (const key of ['projectId', 'appointmentId', 'userId', 'executionId', 'task', 'account', 'customer', 'card']) {
+      expect(t.schema.safeParse({ op: 'close_status', [key]: 'untrusted' }).success).toBe(false)
+    }
+    const out = await activeSelection.run(target, () => t.invoke({ op: 'close_status' }))
+    expect(JSON.parse(out)).toMatchObject({
+      ok: true,
+      role: 'director',
+      writes: false,
+      followUp,
+      book: { ref: target.book },
+      period: target.period,
+      revision: target.revision,
+      round: 1,
+      stage: 'awaiting_new_subject',
+      canContinue: false
+    })
+    expect(JSON.parse(out).followUp).toEqual(followUp)
+    expect(ledgerDisplay('director').title?.({ op: 'close_status' })).toMatchObject({ zh_Hans: '核对月结进度' })
+    expect(out).not.toContain(book.id)
+    expect(out).not.toContain(book.entityId)
+    expect(status).toHaveBeenCalledTimes(1)
+    expect(status).toHaveBeenCalledWith({
+      bookId: book.id,
+      entityId: book.entityId,
+      periodId: target.period,
+      revision: target.revision
+    })
+    const other = ledgerTool('analyst', load, undefined, undefined, undefined, {
+      operations: ['overview', 'close_status'],
+      closeStatus: status
+    })
+    expect(other.schema.safeParse({ op: 'close_status' }).success).toBe(false)
+    const notGranted = ledgerTool('director', load, undefined, undefined, undefined, {
+      operations: ['overview'],
+      closeStatus: status
+    })
+    expect(notGranted.schema.safeParse({ op: 'close_status' }).success).toBe(false)
+  })
+
+  it('rejects mismatched references before resolving the project and returns one error ToolMessage per call', async () => {
+    const closeStatus = vi.fn(async () => ({ ok: true as const }))
+    const t = ledgerTool('director', load, undefined, undefined, undefined, {
+      operations: ['close_status', 'report'],
+      closeStatus
+    })
+    const check = async (args: object, code: string) => {
+      const out = await t.invoke({ id: 'call', name: t.name, type: 'tool_call', args: { op: 'close_status', ...args } })
+      expect(isToolMessage(out)).toBe(true)
+      expect(out).toMatchObject({ tool_call_id: 'call', status: 'error', name: t.name })
+      expect(JSON.parse(out.content)).toMatchObject({ ok: false, executed: false, writes: false, error: { code } })
+    }
+    await check({ ...target, revision: target.revision - 1 }, 'REVISION_CHANGED')
+    await check({ ...target, book: '宁松设计' }, 'BOOK_UNAVAILABLE')
+    await check({ ...target, period: '2027-02' }, 'PERIOD_UNAVAILABLE')
+    await check({ ...target, metric: 'ar' }, 'INVALID_FILTER')
+    await activeSelection.run(target, () => check({ ...target, period: '2026-10' }, 'SELECTION_CONFLICT'))
+    expect(closeStatus).not.toHaveBeenCalled()
+  })
+
+  it('requires a valid picker when ambiguous and does not mislabel a pending or cancelled choice as a failure', async () => {
+    const closeStatus = vi.fn(async () => ({ ok: true as const }))
+    const list = async () => [book, example('云杉设计')]
+    const issue = vi.fn(async () => ({ ok: true, widgetId: 'choice' }))
+    for (const state of ['new', 'pending', 'cancelled'] as const) {
+      const picker = {
+        issue,
+        selection: async () =>
+          state === 'new' ? undefined : { status: state, widgetId: 'choice', search: '', page: 1 }
+      }
+      const t = ledgerTool('director', list, undefined, async () => true, picker, {
+        operations: ['books', 'close_status'],
+        closeStatus
+      })
+      const result = await t.invoke({
+        type: 'tool_call',
+        name: t.name,
+        id: 'lookup',
+        args: { op: 'close_status', period: target.period }
+      })
+      expect(result.status).not.toBe('error')
+      expect(JSON.parse(result.content)).toMatchObject({
+        executed: false,
+        status: state === 'cancelled' ? 'cancelled' : 'awaiting_selection'
+      })
+      expect(result.content).not.toContain(book.company)
+    }
+    expect(issue).toHaveBeenCalledTimes(1)
+    expect(closeStatus).not.toHaveBeenCalled()
+  })
+
+  it('preserves a domain denial with a safe reason, suppresses thrown details and keeps a later legal query available', async () => {
+    const closeStatus = vi.fn(async () => ({
+      ok: false as const,
+      code: 'PROJECT_ACCESS_REQUIRED',
+      message: '无法核实管理范围',
+      executed: false as const
+    }))
+    const t = ledgerTool('director', load, undefined, undefined, undefined, {
+      operations: ['overview', 'close_status'],
+      closeStatus
+    })
+    const call = { id: 'progress', type: 'tool_call' as const, name: t.name, args: { op: 'close_status', ...target } }
+    const denied = await t.invoke(call)
+    expect(denied).toMatchObject({ status: 'error', tool_call_id: 'progress' })
+    expect(JSON.parse(denied.content)).toMatchObject({
+      ok: false,
+      executed: false,
+      error: { code: 'PROJECT_ACCESS_REQUIRED', reason: '无法核实管理范围' }
+    })
+    expect(denied.content).not.toContain(book.company)
+    closeStatus.mockRejectedValueOnce(new Error('confidential secret'))
+    const failed = await t.invoke({ ...call, id: 'progress2' })
+    expect(failed.status).toBe('error')
+    expect(failed.content).not.toContain('confidential')
+    expect((await t.invoke({ ...call, id: 'normal', args: { op: 'overview', ...target } })).status).toBe('success')
   })
 })
 
@@ -203,6 +430,12 @@ describe('Read-only personal Finance tools', () => {
       names.add(t.name)
       names.add(calculators[role]().name)
       expect(t.name).toBe(ledgerToolName(role))
+      if (role === 'accountant' || role === 'reviewer') {
+        const account = JSON.parse(await t.invoke({ op: 'account', account: '1122' }))
+        expect(account).toMatchObject({ ok: true, role, writes: false, closing: '5500.00', revision: book.revision })
+        expect(t.schema.safeParse({ op: 'overview' }).success).toBe(false)
+        continue
+      }
       const result = JSON.parse(await t.invoke({ op: 'overview' }))
       expect(result).toMatchObject({
         ok: true,
@@ -327,7 +560,7 @@ describe('Read-only personal Finance tools', () => {
       complete = resolve
     })
     let calls = 0
-    const t = ledgerTool('reviewer', async () => (++calls === 1 ? pending : [second]))
+    const t = ledgerTool('analyst', async () => (++calls === 1 ? pending : [second]))
     const a = t.invoke({ op: 'overview' })
     await vi.waitFor(() => expect(calls).toBe(1))
     const b = await t.invoke({ op: 'overview' })
@@ -339,7 +572,7 @@ describe('Read-only personal Finance tools', () => {
   it('distinguishes missing books, future periods, stale data, unsupported filters and scope failures without echoing errors', async () => {
     const inactive = createBook('x', 'Example', 'Book', false)
     const fresh = example()
-    const q = ledgerTool('accountant', async () => [fresh])
+    const q = ledgerTool('director', async () => [fresh])
     expect(JSON.parse(await q.invoke({ op: 'overview', revision: String(fresh.revision) }))).toMatchObject({
       ok: true,
       revision: fresh.revision
@@ -355,7 +588,7 @@ describe('Read-only personal Finance tools', () => {
     })
     expect(JSON.parse(await q.invoke({ op: 'overview', period: '2027-01' })).error.code).toBe('PERIOD_UNAVAILABLE')
     expect(JSON.parse(await q.invoke({ op: 'report' })).error.code).toBe('METRIC_UNRESOLVED')
-    expect(JSON.parse(await q.invoke({ op: 'review', customer: 'unknown' })).error.code).toBe('INVALID_FILTER')
+    expect(JSON.parse(await q.invoke({ op: 'report', customer: 'unknown' })).error.code).toBe('INVALID_FILTER')
     const setup = ledgerTool('director', async () => [inactive])
     expect(JSON.parse(await setup.invoke({ op: 'overview' })).error.code).toBe('BOOK_INACTIVE')
     const denied = ledgerTool('director', async () => {
@@ -382,10 +615,13 @@ describe('Read-only personal Finance tools', () => {
   })
 
   it('reconstructs customer balances and supports both delayed and partial receipts without asserting settlement or new profit', async () => {
-    const t = ledgerTool('analyst', async () => [example()])
+    const book = example()
+    const t = ledgerTool('director', async () => [book])
+    const accountant = ledgerTool('accountant', async () => [book])
     const old = JSON.parse(await t.invoke({ op: 'receivables', period: '2026-10', customer: '青禾文化' }))
     expect(old).toMatchObject({ reportVersion: 1, cutoffSeq: 6, items: [{ closing: '12000.00' }] })
-    const current = JSON.parse(await t.invoke({ op: 'receivables', book: '宁松设计', customer: '领航信息' }))
+    expect(old.items[0].sources).toEqual([])
+    const current = JSON.parse(await accountant.invoke({ op: 'receivables', book: '宁松设计', customer: '领航信息' }))
     expect(current).toMatchObject({
       customerNet: '5500.00',
       items: [
@@ -409,9 +645,14 @@ describe('Read-only personal Finance tools', () => {
   it('traces a statement to the replacement and its correction pair without returning evidence text, actors or signatures', async () => {
     const book = example()
     const t = ledgerTool('reviewer', async () => [book])
-    const trace = JSON.parse(await t.invoke({ op: 'report', metric: 'cost' }))
-    expect(trace).toMatchObject({ amount: '1800.00', total: 1, items: [{ source: 'C01-B', contribution: '1800.00' }] })
-    const result = await t.invoke({ op: 'voucher', voucher: trace.items[0].ref })
+    const analyst = ledgerTool('analyst', async () => [book])
+    const report = JSON.parse(await analyst.invoke({ op: 'report', metric: 'cost' }))
+    expect(report).toMatchObject({ amount: '1800.00', column: 'current' })
+    expect(report).not.toHaveProperty('items')
+    const accountDetail = JSON.parse(await t.invoke({ op: 'account', account: '5401' }))
+    const source = accountDetail.items.find((line: { source: string }) => line.source === 'C01-B')
+    expect(source.debit).toBe('1800.00')
+    const result = await t.invoke({ op: 'voucher', voucher: source.ref })
     const record = book.periods[1].vouchers.find((v) => v.source === 'C01-B')!
     for (const privateText of [
       record.author,
@@ -443,8 +684,10 @@ describe('Read-only personal Finance tools', () => {
       pendingClosingBalances: 3,
       checks: { profit: true, corrections: true }
     })
-    const prior = JSON.parse(await t.invoke({ op: 'report', metric: 'ar', comparison: true }))
-    expect(prior).toMatchObject({ amount: '12000.00', items: [{ source: 'R01' }, { source: 'R02' }] })
+    const prior = JSON.parse(await analyst.invoke({ op: 'report', metric: 'ar', comparison: true }))
+    expect(prior).toMatchObject({ amount: '12000.00', column: 'opening' })
+    const opening = JSON.parse(await t.invoke({ op: 'account', account: '1122', period: '2026-10' }))
+    expect(opening.items.map((line: { source: string }) => line.source)).toEqual(expect.arrayContaining(['R01', 'R02']))
     const account = JSON.parse(await t.invoke({ op: 'account', account: '1122' }))
     expect(account).toMatchObject({ opening: '12000.00', debit: '9000.00', credit: '15500.00', closing: '5500.00' })
   })
@@ -488,6 +731,11 @@ describe('Operational evidence for authorized Finance Assistants', () => {
     const before = structuredClone(book)
     for (const role of roleKeys) {
       const t = ledgerTool(role, async () => [book])
+      if (role !== 'accountant') {
+        for (const op of ['settlements', 'banking']) expect(t.schema.safeParse({ op }).success).toBe(false)
+        expect(t.schema.safeParse({ op: 'resources' }).success).toBe(role === 'reviewer')
+        continue
+      }
       const result = JSON.parse(await t.invoke({ op: 'settlements', period: p.id }))
       expect(result).toMatchObject({ ok: true, writes: false, revision: book.revision, allocations: 1, valid: true })
       const line = result.items.find((row: { source: string }) => row.source === 'R03')

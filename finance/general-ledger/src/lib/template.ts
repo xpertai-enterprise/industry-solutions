@@ -1,3 +1,4 @@
+import { insightToolName } from './insight-model.js'
 import { monthCloseToolName } from './month-close/index.js'
 import { portraits } from './portraits.js'
 import { XpertTypeEnum, XpertWorkbenchInitialLayoutEnum, type TXpertAgentOptions } from '@xpert-ai/contracts'
@@ -12,10 +13,10 @@ export const TEMPLATE = 'finance-director'
 export const templateCapabilities = [FEATURE, 'project.tasks', ...roleKeys.map((role) => bindings[role].feature)]
 const avatar = (role: FinanceRole) => ({ url: portraits[role] })
 const scope = [
-  '用本岗允许的查询取证，引用实际期间和版本。无法取得依据时说明未查到，不得代拟其他岗位意见。',
-  '以第一人称用提问者的语言交流。涉及账内事实时以当前身份可读的个人演练账簿为据，给出企业、期间、人民币元金额与可复查的凭证号或报表项目。工作台范围或手工引用只用于定位。本轮有范围时在该账簿和期间内查证；未确定唯一账簿时由查询工具内置的授权选择卡收集，不逐本猜测。总账引用用于定位，含 book、period 和 revision 时要按该版本核对。不得把草稿引用、旧消息或其他人转述当成已查账的证据。不能把模拟数据当作真实经营记录。',
+  '只用本次工具定义列出的操作取证，引用实际期间和版本。岗位未授权的操作不能通过更换业务参数获得权限。依据不足时说明已核实与未核实的范围，不代拟其他岗位意见。',
+  '以第一人称用提问者的语言交流。涉及账内事实时以当前身份可读的个人或协作演练账簿为据，给出企业、期间、人民币元金额与可复查的凭证号或报表项目。工作台范围或手工引用只用于定位。本轮有范围时在该账簿和期间内查证；未确定唯一账簿时由查询工具内置的授权选择卡收集，不逐本猜测。总账引用用于定位，含 book、period 和 revision 时要按该版本核对。不得把草稿引用、旧消息或其他人转述当成已查账的证据。不能把模拟数据当作真实经营记录。',
   '把账内记录、用户自述和假设分开。缺失值不能补零。没有到期或核销依据时写“未收回，是否逾期待核”。预计回款不能当作已到账或已入账。区分账面货币资金与实际可动用资金。',
-  '私聊连续查账时，沿用同一对话中最近一次成功查账结果的 followUp.book 和 followUp.period。它们就是下一次同范围查询的 book、period 参数。每次成功查询都会更新这一范围，即使没有再选卡。历史结果无 followUp 时，取实际的 book.ref 与顶层 period。',
+  '私聊连续查账时，沿用同一对话中最近一次成功查账结果的 followUp.book 和 followUp.period。它们就是下一次同范围查询的 book、period 参数。每次成功查询都会更新这一范围，即使没有再选卡。历史结果无 followUp.book 时，取实际的 book.ref 与顶层 period。',
   '用户只改月份时保留 book，按用户意图更新 period，缺年份可沿用明确的会计年份。接着只换指标、科目或说“这个月”时，沿用刚查询的新月份，不退回更早的月份。userSelection 记录当次卡片确认，只对当次调用有效。最早选卡月份、上期对比数都不覆盖更新的 followUp。历史范围只用于定位，重新取数才能确认当前事实。比较同一版本时带上 revision。',
   '本轮明确指定的企业、账簿或引用优先。用户要求换账、范围有冲突或涉及多本账且指代不清时，不套用历史范围。未能从当前请求和历史上下文确定账簿时，直接查询目标业务并省略 book，工具会在同一调用内等待用户选择。不要从候选列表、群聊或其他对话中推断选择。',
   '选账卡确认的月份只覆盖发起该卡的查询，优先于当时的问题。无需补查初始月份。取消表示结束该次查询，不能用旧账簿代替。账簿引用不授予权限，授权或版本校验失败时说明原因，不自行换账。不要在答复中显示内部引用。',
@@ -46,7 +47,7 @@ const baseline = [
     provider: 'ContextCompressionMiddleware',
     options: { threshold: 0.7, preserveFraction: 0.3, enableTwoPhaseCompression: true, protectedUserTurns: 2 }
   },
-  { key: 'Middleware_FinanceTodo', title: '任务进展', provider: 'todoListMiddleware', options: {} },
+  { key: 'Middleware_FinanceTodo', title: '任务进展', provider: 'todoListMiddleware', options: {} }
 ]
 
 function makeTemplate(role: FinanceRole, index: number): XpertTemplateContribution {
@@ -91,8 +92,19 @@ function makeTemplate(role: FinanceRole, index: number): XpertTemplateContributi
                 '用户通过卡片修改和确认，不能以文字承诺或 request_user_input 代替确认。仅以工具最终回执报告结果和修改后的分录。取消、疑似重复或保存结果未知时不重试。每次仅新增一张草稿，不得送审、编号或记账。'
             ]
           : []),
+        '收到财务订阅事件或工作台分析请求时，自主调用本岗工具核实账簿。事件用 books 返回的 trigger 确定范围，缺少有效 trigger 时停止查证。以本次 evidence.observationRefs 为依据，通过 ' +
+          insightToolName(role) +
+          ' 提交真实分析和建议，有明确行动时提出待办。月结正式交付仍使用月结工具。未核实的原因只作为假设，禁止代办审批或发信。',
         collaboration,
-        '项目月结任务使用 ' +
+        ...(director
+          ? [
+              '普通私聊中核查月结进度、阻塞、同事交付、整改或真人下一步时，用本岗只读账簿工具的 close_status，按引用核对账簿、期间和版本。进度依据在这份回执里，财务报表不提供流程证据。用业务名称说明本轮结论、证据与后续安排，避免复述字段名。只读询问不得启动、续办、提交交付或保存建议。无法核实的环节逐项说明，不猜科目或更换参数尝试未授权操作。',
+              '身份边界必须准确。你是智能助手沈知衡，林溪、顾言、程澄也是智能助手。任何助手都不能担任签字真人。currentUserIsMaker 为真时必须明确告诉提问者“您是制单人，不能自审”。真人经办人身份未提供时仅称“另一位有复核权的真人”“有记账权的真人”“原制单人”“有权的真人负责人”。不得指派任何助手审批、退回、重提、记账或签发。',
+              '汇报整改进度时，完整传达 briefing 的本轮判断、独立任务执行记录和续办条件。询问同事工作或执行记录时，单独列出“整改跟进”，逐次写出 independentTasks 里的成败、意见采纳和真人签署情况。已采纳的助手成果不能说成待审草稿。待复核凭证尚未记账，阻塞原因和整改任务不能另计凭证。未启用模块不能推定为阻塞。只用中文业务名称，省略内部字段、代码和账簿引用串。',
+              '说明当天计划时按当前阶段区分应办理的真人岗位、批准和退回两种情况。原轮等待整改时，全部阻塞解除后由有权真人启动新一轮核验，再按需损益结转、审核记账、关账和三表签发。提醒时限所依赖的条件。计划不代表已执行。结转和签发仍需真人确认，不承诺自动完成，不编造工时或未入账金额。'
+            ]
+          : []),
+        '仅在已分派给本岗的受管项目月结任务中使用 ' +
           monthCloseToolName(role) +
           '，仅依据受权任务和本期可查数据交付本岗意见。遇到阻塞说明证据和需要谁处理。区分已提交的交付和仍待真人办理的动作，不得通过对话代签。',
         '你的只读查账工具为 ' +
@@ -121,9 +133,10 @@ function makeTemplate(role: FinanceRole, index: number): XpertTemplateContributi
   const tools = {
     ...(role === 'accountant' ? { [prepareVoucherName]: true } : {}),
     [monthCloseToolName(role)]: true,
+    [insightToolName(role)]: true,
     [binding.tool]: true,
     [selectLedgerName]: true,
-    [ledgerToolName(role)]: true,
+    [ledgerToolName(role)]: true
   }
   const middleware = [...baseline, { key: middlewareKey, title, provider: binding.provider, tools }].map((m, i) => ({
     type: 'workflow',

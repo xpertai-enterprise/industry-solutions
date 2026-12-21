@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import type { AssistantComposerReference } from '@xpert-ai/contracts'
 import type { Book } from '../domain/types.js'
-import type { QuoteRequest } from '../domain/reference.js'
+import { ForbiddenException } from '@nestjs/common'
+import { quoteKinds, type QuoteRequest } from '../domain/reference.js'
 import { periodsTo, statementRows } from '../domain/report-run.js'
 import { posted } from '../domain/ledger.js'
 import { bookLabel, brief, party } from './ledger-tools.js'
@@ -31,14 +32,34 @@ const schema: z.ZodType<QuoteRequest> = z
 
 export type QuoteResult = { reference: AssistantComposerReference | null }
 
+/** Resolve only against freshly authorized books, never the iframe's snapshot or its claimed actor. */
+export async function resolvePageQuote(
+  role: string,
+  page: string,
+  input: unknown,
+  read: () => Promise<Book[]>
+): Promise<QuoteResult> {
+  const parsed = schema.safeParse(input)
+  if (!parsed.success || !quoteKinds(page, role).includes(parsed.data.selection.kind))
+    throw new ForbiddenException('FINANCE_ACTION_DENIED')
+  const q = parsed.data
+  const book = (await read()).find((b) => b.id === q.bookId && b.entityId === q.entityId)
+  if (!book || book.team?.as === 'viewer') throw new ForbiddenException('FINANCE_ACTION_DENIED')
+  return { reference: resolveSelection(book, q) }
+}
+
 /** Resolve on a fresh, already authorized list. Never include private labels, notes, amounts or raw storage keys. */
 export function ledgerQuote(books: Book[], input: unknown): AssistantComposerReference | null {
   const parsed = schema.safeParse(input)
   if (!parsed.success) return null
   const q = parsed.data
   const book = books.find((b) => b.id === q.bookId && b.entityId === q.entityId)
-  const period = book?.periods.find((p) => p.id === q.periodId)
-  if (!book?.active || book.revision !== q.expectedRevision || !period || period.status === 'future') return null
+  return book ? resolveSelection(book, q) : null
+}
+
+function resolveSelection(book: Book, q: QuoteRequest): AssistantComposerReference | null {
+  const period = book.periods.find((p) => p.id === q.periodId)
+  if (!book.active || book.revision !== q.expectedRevision || !period || period.status === 'future') return null
   const s = q.selection
   const zh = q.locale === 'zh-CN'
   let subject: string,

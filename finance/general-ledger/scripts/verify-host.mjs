@@ -3,6 +3,7 @@ import { createRequire } from 'node:module'
 import { readFile } from 'node:fs/promises'
 import { parse } from 'yaml'
 import plugin from '../dist/index.js'
+import { projectBook } from '../dist/lib/job-access.js'
 import { SLOT, workbenchManifests } from '../dist/lib/workbench.js'
 import { createBook } from '../dist/simulation/fixtures.js'
 import { demoBook } from '../dist/simulation/actions.js'
@@ -19,10 +20,16 @@ const { chromium } = createRequire(import.meta.url)('playwright')
 const [manifest] = workbenchManifests('agent', SLOT)
 const html = await readFile(new URL('../dist/remote-components/finance/frame.html', import.meta.url), 'utf8')
 assert.ok(!html.includes('window.financePreview = '))
-assert.deepEqual(manifest.clientCommands.map((c) => c.key), [
-  'event-subscription.open',
-  'assistant.composer.append_references'
-])
+assert.deepEqual(
+  manifest.clientCommands.map((c) => c.key),
+  [
+    'assistant.chat.send_message',
+    'assistant.composer.insert',
+    'workbench.navigation.open',
+    'event-subscription.open',
+    'assistant.composer.append_references'
+  ]
+)
 const sample = demoBook('zh-CN')
 const fullPages = [
   'overview',
@@ -57,7 +64,7 @@ const data = (books, pageKey = 'overview') => ({
       mode: 'platform',
       persistence: 'database',
       version: 1,
-      books,
+      books: books.map((b) => (['overview', 'reports'].includes(pageKey) ? projectBook(b, 'director', pageKey) : b)),
       bookRefs: Object.fromEntries(books.map((book) => [book.id, selector(book)])),
       assistantRole: 'director',
       pageKey,
@@ -110,13 +117,25 @@ try {
   const navigation = frame.getByRole('navigation')
   const button = (name, scope = frame) => scope.getByRole('button', { name, exact: true })
   const next = async (type, actionKey) => {
-    await page.waitForFunction(({ type, actionKey }) => window.requests.some((x) => x.type === type && (!actionKey || x.actionKey === actionKey)), { type, actionKey })
-    return page.evaluate(({ type, actionKey }) => {
-      const index = window.requests.findIndex((x) => x.type === type && (!actionKey || x.actionKey === actionKey))
-      return window.requests.splice(index, 1)[0]
-    }, { type, actionKey })
+    await page.waitForFunction(
+      ({ type, actionKey }) =>
+        window.requests.some((x) => x.type === type && (!actionKey || x.actionKey === actionKey)),
+      { type, actionKey }
+    )
+    return page.evaluate(
+      ({ type, actionKey }) => {
+        const index = window.requests.findIndex((x) => x.type === type && (!actionKey || x.actionKey === actionKey))
+        return window.requests.splice(index, 1)[0]
+      },
+      { type, actionKey }
+    )
   }
-  const respond = (request, body) => page.evaluate(({ request, body }) => window.send({ requestId: request.requestId, scopeRevision: request.scopeRevision, ...body }), { request, body })
+  const respond = (request, body) =>
+    page.evaluate(
+      ({ request, body }) =>
+        window.send({ requestId: request.requestId, scopeRevision: request.scopeRevision, ...body }),
+      { request, body }
+    )
   const first = await next('requestData')
   assert.equal(first.scopeRevision, 1)
   await respond(first, data([sample], 'overview'))
@@ -139,10 +158,50 @@ try {
   assert.ok(reference)
   await respond(quote, action({ reference }))
   await page.waitForFunction(() => window.commands.some((x) => x.commandKey === 'assistant.composer.append_references'))
-  const command = await page.evaluate(() => window.commands.find((x) => x.commandKey === 'assistant.composer.append_references'))
+  const command = await page.evaluate(() =>
+    window.commands.find((x) => x.commandKey === 'assistant.composer.append_references')
+  )
   assert.deepEqual(command.payload.references, [reference])
-  await page.evaluate((requestId) => window.send({ requestId, scopeRevision: 1, type: 'clientCommandResult', result: { success: true, status: 'appended' } }), command.requestId)
+  await page.evaluate(
+    (requestId) =>
+      window.send({
+        requestId,
+        scopeRevision: 1,
+        type: 'clientCommandResult',
+        result: { success: true, status: 'appended' }
+      }),
+    command.requestId
+  )
   await frame.getByText(/已加入对话草稿/).waitFor()
+  const appendKey = 'assistant.composer.append_references'
+  const appended = () => page.evaluate((key) => window.commands.filter((x) => x.commandKey === key), appendKey)
+  for (const [reply, notice] of [
+    [{ type: 'error', status: 403, message: 'FINANCE_ACTION_DENIED' }, /账号或岗位无权/],
+    [{ type: 'error', status: 500, message: 'Unavailable' }, /未能生成引用/],
+    [action({ reference: null }), /账簿版本或选择已变化/]
+  ]) {
+    await button('引用到对话').click()
+    await respond(await next('executeAction', 'quote'), reply)
+    await frame.getByText(notice).waitFor()
+    assert.equal((await appended()).length, 1)
+  }
+  for (const [code, notice] of [
+    ['unsupported', /聊天输入框尚未就绪/],
+    ['composer_update_failed', /未收到聊天草稿的写入确认/]
+  ]) {
+    const before = (await appended()).length
+    await button('引用到对话').click()
+    await respond(await next('executeAction', 'quote'), action({ reference }))
+    await page.waitForFunction(
+      ({ key, before }) => window.commands.filter((x) => x.commandKey === key).length === before + 1,
+      { key: appendKey, before }
+    )
+    await respond((await appended()).at(-1), { type: 'clientCommandResult', result: { success: false, code } })
+    await frame.getByText(notice).waitFor()
+    assert.equal((await appended()).length, before + 1)
+  }
+  assert.ok(!(await page.evaluate(() => window.commands.some((x) => x.commandKey === 'assistant.chat.send_message'))))
+
 
   await button('账簿管理', navigation).click()
   const setup = await next('requestData')

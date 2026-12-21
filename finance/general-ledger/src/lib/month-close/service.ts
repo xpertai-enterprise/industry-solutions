@@ -1,3 +1,20 @@
+import type { Book } from '../../domain/types.js'
+import { closeResult } from '../../domain/month-close.js'
+import {
+  briefEvent,
+  briefRecovery,
+  observeBrief,
+  reconcileBrief,
+  saveBrief,
+  signedBasis,
+  supplementBrief
+} from './brief-recovery.js'
+import { FollowUpAssistant } from '../follow-up/assistant.js'
+import { FollowUpWake } from '../follow-up/wake.js'
+import { InjectRepository } from '@nestjs/typeorm'
+import type { Repository } from 'typeorm'
+import { FollowUpEntity } from '../follow-up/entity.js'
+import { readStatus, directorIdentity, type DirectorContext, type StatusTarget } from './status.js'
 import { Inject, Injectable, ConflictException, ForbiddenException } from '@nestjs/common'
 import type { ProjectPipelineAssistantContext as Assistant, ProjectPipelineContext } from '@xpert-ai/plugin-sdk'
 import type { ProjectPipelineEvidenceRef } from '@xpert-ai/contracts'
@@ -38,12 +55,60 @@ const goals: Record<string, string> = {
 
 @Injectable()
 export class MonthCloseService {
-  constructor(@Inject(CloseProject) readonly project: CloseProject) {}
+  constructor(
+    @Inject(CloseProject) readonly project: CloseProject,
+    @Inject(FollowUpAssistant) private readonly followups?: FollowUpAssistant,
+    @Inject(FollowUpWake) private readonly wake?: FollowUpWake,
+    @InjectRepository(FollowUpEntity) private readonly records?: Repository<FollowUpEntity>
+  ) {}
   bind(actor: FinanceScope, xpertId: string, raw: unknown) {
     return this.project.bind(actor, xpertId, raw)
   }
   start(actor: FinanceScope, xpertId: string, raw: unknown) {
     return this.project.start(actor, xpertId, raw)
+  }
+
+  briefRecovery(actor: FinanceScope, xpertId: string, raw: unknown, explicitProject?: string) {
+    return briefRecovery(this.project, actor, xpertId, raw, explicitProject)
+  }
+
+  supplementBrief(actor: FinanceScope, xpertId: string, raw: unknown, explicitProject?: string) {
+    return observeBrief('supplement', () => supplementBrief(this.project, actor, xpertId, raw, explicitProject))
+  }
+
+  reconcileBrief(c: Assistant) {
+    return observeBrief('reconcile', () => reconcileBrief(this.project, c))
+  }
+
+  async isFollowUp(context: ReadingContext) {
+    return (await this.followups?.restricted(context)) ?? false
+  }
+
+  async status(
+    context: DirectorContext,
+    identity: AppointmentScope,
+    input: StatusTarget,
+    reauthorize: () => Promise<AppointmentScope>
+  ) {
+    return readStatus(this.project, this.records, context, identity, input, reauthorize)
+  }
+
+  async canStart(context: DirectorContext, identity: AppointmentScope) {
+    if (!context.projectId || !(context.inputMessageId || context.executionId)) return false
+    try {
+      const { actor, chosen } = directorIdentity(context, identity)
+      const book = await this.project.projectBook(actor, context.projectId)
+      await this.project.directorLedger(
+        actor,
+        { bookId: book.id, entityId: book.entityId },
+        chosen,
+        context.projectId,
+        true
+      )
+      return true
+    } catch {
+      return false
+    }
   }
 
   async prepare(c: Assistant, node: string) {
@@ -131,24 +196,21 @@ export class MonthCloseService {
       w.target !== targetDigest(p)
     )
       throw new ConflictException('FINANCE_TASK_CHANGED')
+    if (node === 'check_journals') await this.wake?.reviewed(scope(c), parseKey(s.objectKey), c.work.roundId)
     return { result: reference(s.objectKey, w) }
   }
 
   async evidence(c: ProjectPipelineContext, ref: ProjectPipelineEvidenceRef) {
-    const { p } = await this.project.visible(c, parseKey(ref.objectKey))
+    const { row, p } = await this.project.visible(c, parseKey(ref.objectKey))
     const w = p.monthClose?.work.find((w) => w.operationId === ref.producerOperationId)
-    if (!w?.accepted || digest(reference(ref.objectKey, w)) !== digest(ref))
+    if (w?.manualBrief && signedBasis(row.book, p).work !== w) throw new ForbiddenException('INVALID_FINANCE_EVIDENCE')
+    const result = w && closeResult(w)
+    if (!w || !result || digest(reference(ref.objectKey, w)) !== digest(ref))
       throw new ForbiddenException('INVALID_FINANCE_EVIDENCE')
-    return w.accepted
+    return result
   }
 
-  async task(
-    role: FinanceRole,
-    context: ReadingContext,
-    identity: AppointmentScope,
-    input?: Submission,
-    requestedPeriod?: string
-  ) {
+  private execution(context: ReadingContext, identity: AppointmentScope) {
     const { appointmentId, ...actor } = identity
     const { projectId, executionId, xpertId, conversationId } = context
     if (
@@ -157,11 +219,28 @@ export class MonthCloseService {
       !xpertId ||
       !conversationId ||
       !appointmentId ||
+      context.eventReceiptId ||
       actor.userId !== context.userId ||
       actor.organizationId !== context.organizationId ||
       actor.tenantId !== context.tenantId
     )
       throw new ForbiddenException('MANAGED_TASK_REQUIRED')
+    return { actor, appointmentId, projectId, executionId, xpertId, conversationId }
+  }
+
+  /** Discovery observes the same live assignment as task(), without reading facts or submitting work. */
+  async isManaged(context: ReadingContext, role: FinanceRole, identity: AppointmentScope) {
+    if (!context.projectId || !context.conversationId || !context.executionId || !context.xpertId) return false
+    try {
+      await this.managedWork(role, this.execution(context, identity))
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  private async managedWork(role: FinanceRole, execution: ReturnType<MonthCloseService['execution']>) {
+    const { actor, appointmentId, projectId, executionId, xpertId, conversationId } = execution
     const book = await this.project.projectBook(actor, projectId)
     const c = { actor, projectId }
     const row = await this.project.store.closeRow(actor, { entityId: book.entityId, bookId: book.id })
@@ -192,6 +271,20 @@ export class MonthCloseService {
       .at(-1)
     if (latest !== w || (known.length && !known.some((e) => e.agentExecutionId === executionId)))
       throw new ForbiddenException('INACTIVE_FINANCE_EXECUTION')
+    return { row, p, w }
+  }
+
+  async task(
+    role: FinanceRole,
+    context: ReadingContext,
+    identity: AppointmentScope,
+    input?: Submission,
+    requestedPeriod?: string
+  ) {
+    const execution = this.execution(context, identity)
+    const follow = await this.followups?.task(role, context, identity, input, requestedPeriod)
+    if (follow) return follow
+    const { row, p, w } = await this.managedWork(role, execution)
     if (requestedPeriod && requestedPeriod !== p.id) throw new ConflictException('MONTH_CLOSE_PERIOD_MISMATCH')
     if (!input) {
       const prerequisites = w.inputs.map((id) => {
@@ -210,17 +303,25 @@ export class MonthCloseService {
         prerequisites
       }
     }
-    const parsed = submission.parse(input)
-    const data = parsed.sources.length ? parsed : { ...parsed, sources: actuals(row.book, p, w.node).sources }
-    const hash = digest(data)
-    if (w.accepted && w.submissionDigest !== hash) throw new ConflictException('ALREADY_SUBMITTED_DIFFERENT_RESULT')
-    if (!w.accepted)
-      await this.project.store.saveClose(row, (b) => {
-        const month = b.periods.find((m) => m.id === p.id)!
-        const saved = month.monthClose!.work.find((m) => m.operationId === w.operationId)!
-        saved.accepted = acceptance(b, month, saved, data)
-        saved.submissionDigest = hash
-      })
-    return { node: w.node, period: p.id, accepted: true, replayed: !!w.accepted }
+    const submit = async () => {
+      if (w.node === 'brief') briefEvent(execution.executionId, 'submit', 'entered')
+      if (w.manualBrief) throw new ConflictException('BRIEF_RECOVERY_CONFLICT')
+      const parsed = submission.parse(input)
+      const data = parsed.sources.length ? parsed : { ...parsed, sources: actuals(row.book, p, w.node).sources }
+      const hash = digest(data)
+      if (w.accepted && w.submissionDigest !== hash) throw new ConflictException('ALREADY_SUBMITTED_DIFFERENT_RESULT')
+      if (!w.accepted) {
+        const change = (b: Book) => {
+          const month = b.periods.find((m) => m.id === p.id)!
+          const saved = month.monthClose!.work.find((m) => m.operationId === w.operationId)!
+          saved.accepted = acceptance(b, month, saved, data)
+          saved.submissionDigest = hash
+        }
+        if (w.node === 'brief') await saveBrief(this.project, w, 'submit', row, change)
+        else await this.project.store.saveClose(row, change)
+      }
+      return { node: w.node, period: p.id, accepted: true, replayed: !!w.accepted }
+    }
+    return w.node === 'brief' ? observeBrief('submit', submit) : submit()
   }
 }

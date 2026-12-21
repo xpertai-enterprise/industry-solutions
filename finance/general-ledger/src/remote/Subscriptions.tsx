@@ -1,3 +1,4 @@
+import { topics, eventLabels, financeEvents } from '../domain/events'
 import { useState } from 'react'
 import {
   Add01Icon,
@@ -12,18 +13,18 @@ import type { Book, Locale } from '../domain/types'
 import type { PlatformClient, SubscriptionRow, PolicyForm } from './bridge'
 import { Choose, tr } from './shared'
 
-const posted = 'finance.voucher.posted',
-  changed = 'finance.receivable.changed'
 export function Subscriptions({ platform, book, locale }: { platform: PlatformClient; book: Book; locale: Locale }) {
   const t = tr(locale)
+  const events = topics[platform.assistantRole ?? 'director']
+  const groupAllowed = platform.assistantRole === 'director' && !book.team
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [rows, setRows] = useState<SubscriptionRow[]>([])
   const [form, edit] = useState<PolicyForm>({
     bookId: book.id,
-    types: [posted],
-    mode: 'group',
+    types: [events[0]],
+    mode: 'digest',
     dailyLimit: 4,
     quietStart: 22,
     quietEnd: 8,
@@ -37,7 +38,7 @@ export function Subscriptions({ platform, book, locale }: { platform: PlatformCl
     digest: t('个人会话摘要', 'Personal digest')
   }
   const topic = (type: string) =>
-    type === posted ? t('凭证过账', 'Voucher posted') : t('客户应收变动', 'Receivables changed')
+    eventLabels[financeEvents.find((e) => e === type) ?? 'finance.voucher.posted'][locale === 'zh-CN' ? 0 : 1]
   const message = (i: PolicyForm | SubscriptionRow) => i.types.map(topic).join(' / ') + ' · ' + modes[i.mode]
   const account = book.company + ' · ' + book.name
   const refresh = async () => {
@@ -129,18 +130,36 @@ export function Subscriptions({ platform, book, locale }: { platform: PlatformCl
             <div className="mb-5 space-y-4 rounded-xl border bg-muted/40 p-4 text-sm">
               <div className="space-y-2">
                 <strong>{t('关注事项', 'Events')}</strong>
+                <p className="text-xs text-muted-foreground">
+                  {t(
+                    '定时检查采用北京时间，9 点后由平台轮询触发。个人会话须先打开对话，选择提醒或摘要才会唤醒助手。',
+                    'Schedules use China time. The platform checks after 09:00. Open a private chat and select alerts or digest to wake the assistant.'
+                  )}
+                </p>
                 <div className="flex flex-wrap gap-2">
-                  {[posted, changed].map((id) => (
+                  {events.map((id) => (
                     <Button
                       key={id}
-                      disabled={busy}
+                      disabled={
+                        busy ||
+                        (form.mode === 'group' &&
+                          id !== 'finance.voucher.posted' &&
+                          id !== 'finance.receivable.changed')
+                      }
                       size="sm"
                       variant={form.types.includes(id) ? 'default' : 'outline'}
                       aria-pressed={form.types.includes(id)}
                       onClick={() =>
                         edit({
                           ...form,
-                          types: form.types.includes(id) ? form.types.filter((k) => k !== id) : [...form.types, id]
+                          types: form.types.includes(id)
+                            ? form.types.filter((k) => k !== id)
+                            : [
+                                ...form.types.filter(
+                                  (k) => !id.startsWith('finance.check.') || !k.startsWith('finance.check.')
+                                ),
+                                id
+                              ]
                         })
                       }
                     >
@@ -153,9 +172,10 @@ export function Subscriptions({ platform, book, locale }: { platform: PlatformCl
                 label={t('跟进方式', 'Handling')}
                 cls="w-full"
                 value={form.mode}
-                choices={Object.entries(modes)}
+                choices={Object.entries(modes).filter(([id]) => id !== 'group' || groupAllowed)}
                 change={(v) => {
-                  if (v === 'group' || v === 'inbox' || v === 'digest' || v === 'immediate') edit({ ...form, mode: v })
+                  if (v === 'group' || v === 'inbox' || v === 'digest' || v === 'immediate')
+                    edit({ ...form, mode: v, types: v === 'group' ? ['finance.voucher.posted'] : form.types })
                 }}
               />
               {form.mode === 'group' && (

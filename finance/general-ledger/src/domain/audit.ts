@@ -25,6 +25,7 @@ export type AuditAction =
   | 'withdrawReturnedClosing'
   | 'close'
   | 'publish'
+  | 'supplementBrief'
   | 'submit'
   | 'approve'
   | 'reject'
@@ -69,6 +70,7 @@ const labels: Record<Locale, Record<AuditAction, string>> = {
     withdrawReturnedClosing: '已撤回退回的结转凭证',
     close: '已结账 · 历史分录锁定',
     publish: '三张报表已签发',
+    supplementBrief: '真人补交经营简报已登记',
     submit: '送审',
     approve: '审核通过',
     reject: '退回',
@@ -109,6 +111,7 @@ const labels: Record<Locale, Record<AuditAction, string>> = {
     closing: 'Closing voucher submitted for review',
     close: 'Period closed · entries locked',
     publish: 'Three statements published',
+    supplementBrief: 'Human brief registered',
     submit: 'Submitted for review',
     approve: 'Approved',
     reject: 'Returned',

@@ -24,6 +24,7 @@ import { scopeSchema } from '../platform/schemas.js'
 import { monthCloseStatus } from '../../domain/month-close.js'
 import { configuration, nodeSpec, projectType, slots, subjectRef, templateRef } from './configuration.js'
 import {
+  check,
   closeState,
   digest,
   keySchema,
@@ -144,6 +145,32 @@ export class CloseProject {
     return { row, p: period(row.book, key.periodId) }
   }
 
+  /** Resolve an existing binding from the authorized ledger, never from a model-supplied project. */
+  async directorLedger(
+    actor: FinanceScope,
+    key: Pick<Target, 'bookId' | 'entityId'>,
+    chosen: { xpertId: string; appointmentId: string },
+    explicitProject?: string,
+    forStart = false
+  ) {
+    const row = await this.store.closeRow(actor, key)
+    permits(row, actor)
+    const projectId = row.book.monthCloseProjectId
+    if (explicitProject && projectId !== explicitProject) throw forbidden()
+    if (!projectId) return row
+    const c = { actor, projectId }
+    const access = validateAccess(c, await this.projects.assertManage({ ...c, includeApplicationBindings: forStart }))
+    if (!access.canManage || access.role === 'assistant' || (forStart && !access.applicationBindings)) throw forbidden()
+    const saved = await this.binding(c)
+    const director = selection(saved, 'director_slot')
+    if (director.xpertId !== chosen.xpertId || director.appointmentId !== chosen.appointmentId) throw forbidden()
+    const participants = forStart ? Object.keys(slots).map((slot) => selection(saved, slot)) : [director]
+    if (new Set(participants.map((p) => p.xpertId)).size !== participants.length) throw invalid()
+    for (const member of participants)
+      validateAccess(c, await this.projects.assertAssistant({ ...c, assistantId: member.xpertId }))
+    return row
+  }
+
   private async binding(c: ProjectPipelineContext) {
     let after: string | undefined
     do {
@@ -155,16 +182,55 @@ export class CloseProject {
     throw invalid()
   }
 
-  private async graph(c: ProjectPipelineContext, key: string) {
+  async followUpSelection(c: ProjectPipelineContext, role: 'reviewer' | 'director' | 'accountant') {
+    return selection(
+      await this.binding(c),
+      role === 'reviewer' ? 'check_slot' : role === 'director' ? 'director_slot' : 'accounting_slot'
+    )
+  }
+
+  async followUpScope(actor: FinanceScope, target: Target) {
+    const row = await this.store.closeRow(actor, target)
+    permits(row, actor)
+    const c = { actor, projectId: uuid.parse(row.book.monthCloseProjectId) }
+    validateAccess(c, await this.projects.assertManage(c))
+    const p = period(row.book, target.periodId)
+    if (!p.monthClose) throw invalid()
+    const graph = await this.graph(c, objectKey(target))
+    if (!graph || graph.historical) throw invalid()
+    return { c, row, p, graph }
+  }
+
+  private async checkBeforeRecheck(c: ProjectPipelineContext, row: FinanceLedgerEntity, target: Target) {
+    const p = period(row.book, target.periodId)
+    if (!p.monthClose?.work.some((w) => w.node === 'check_journals' && w.accepted)) return
+    const previous = await this.graph(c, objectKey(target))
+    if (previous?.round.state !== 'awaiting_new_subject') return
+    if (previous.attentions.some((a) => a.kind === 'unknown' && a.state === 'open'))
+      throw new ConflictException('INSPECT_PREVIOUS_RECEIPT_FIRST')
+    if (
+      previous.nodes.some((n) => n.projection.nodeKey === 'ready' && n.projection.state.applicability === 'selected') &&
+      check(row.book, p).errors.length
+    )
+      throw new ConflictException('RECTIFICATION_REQUIRED')
+  }
+  async graph(c: ProjectPipelineContext, key: string) {
     let after: string | undefined
     const sourceKey = JSON.stringify([configuration.template.key, subjectRef, key])
+    let instanceId: string | undefined
     do {
       const page = await this.pipelines.list(c, { after, limit: 100 })
-      const entry = page.items.find((i) => i.authority === 'platform' && i.sourceKey === sourceKey)
-      if (entry) return this.pipelines.graph(c, entry.id)
+      for (const item of page.items) {
+        if (item.authority !== 'platform' || item.sourceKey !== sourceKey) continue
+        if (instanceId) throw invalid()
+        instanceId = item.id
+      }
       after = page.next ?? undefined
     } while (after)
-    return
+    if (!instanceId) return
+    const graph = await this.pipelines.graph(c, instanceId)
+    if (graph.instance.id !== instanceId) throw invalid()
+    return graph
   }
   async start(actor: FinanceScope, xpertId: string, raw: unknown, appointmentId?: string) {
     const { triggerKey, ...target } = startInput.parse(raw)
@@ -195,6 +261,19 @@ export class CloseProject {
     const p = period(row.book, target.periodId)
     closeState(row.book, p)
     const previous = await this.graph(c, objectKey(target))
+    // A signed-period supplement belongs only to its existing run. Neither registration
+    // nor platform verification permits a fresh dispatch of the Assistant.
+    const registered = p.monthClose?.work.find((w) => w.node === 'brief' && w.manualBrief)
+    if (registered) {
+      if (
+        !previous ||
+        previous.instance.id !== registered.instanceId ||
+        previous.runId !== registered.runId ||
+        previous.roundId !== registered.roundId
+      )
+        throw new ConflictException('BRIEF_RECOVERY_CONFLICT')
+      return { projectId, instanceId: previous.instance.id, roundId: previous.roundId }
+    }
     const commands = this.runtime.require(ProjectPipelineCommandsRuntimeCapability)
     if (previous) {
       const { instance, roundId, runState, round } = previous
@@ -206,6 +285,7 @@ export class CloseProject {
         if (!changed) throw new ConflictException('RECTIFICATION_REQUIRED')
         if (previous.attentions.some((a) => a.kind === 'unknown' && a.state === 'open'))
           throw new ConflictException('INSPECT_PREVIOUS_RECEIPT_FIRST')
+        await this.checkBeforeRecheck(c, row, target)
         const next = await commands.nextRound(c, {
           instanceId: instance.id,
           requestId: triggerKey,
@@ -239,8 +319,10 @@ export class CloseProject {
     if (!access.applicationBindings) throw invalid()
     const saved = await this.catalog.binding(c, target.bindingId, { protocol: 3 })
     if (new Set(Object.keys(slots).map((slot) => selection(saved, slot).xpertId)).size !== 4) throw invalid()
-    if (!p.monthClose || monthCloseStatus(p).delivered) throw new BadRequestException('USE_FINANCE_MONTH_CLOSE_START')
+    if (!p.monthClose || monthCloseStatus(p).delivered || p.monthClose.work.some((w) => w.manualBrief))
+      throw new BadRequestException('USE_FINANCE_MONTH_CLOSE_START')
     closeState(row.book, p)
+    await this.checkBeforeRecheck(c, row, target)
     return subject(row.book, p)
   }
   async current(c: ProjectPipelineContext, v: ProjectPipelineSubjectVersion) {

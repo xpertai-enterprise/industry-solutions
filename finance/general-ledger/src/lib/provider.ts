@@ -1,17 +1,26 @@
+import { resolvePageQuote, type QuoteResult } from './quote.js'
+import { FinanceInsights } from './platform/insights.js'
+import { insightToolName } from './insight-model.js'
 import { monthCloseProviders, monthCloseToolName, MonthCloseService, monthCloseTool } from './month-close/index.js'
 import { viewAccess, projectBook, enforceAction } from './job-access.js'
+import { SecretTokenBindingType, UserType } from '@xpert-ai/contracts'
 import type { IAgentMiddlewareContext } from '@xpert-ai/plugin-sdk'
 import { memberCode } from './platform/collaboration.js'
 import { VoucherPreview, VoucherPreviews, VoucherPreviewActions } from './platform/voucher-preview.js'
 import { prepareVoucherName, selectLedgerName } from './ledger-interaction.js'
 import { selectLedgerTool } from './select-ledger-tool.js'
 import { withLedgerHistory } from './ledger-history.js'
-import { activeSelection, selectionForTurn } from './turn-selection.js'
+import { activeSelection, selectionForTurn, hasPrivateQuestion, privateLedgerTurn } from './turn-selection.js'
 import { LedgerChoice, LedgerPicker, LedgerPickerActions } from './platform/ledger-picker.js'
 import { FinanceCardActions } from './platform/card-handler.js'
 import { FinanceEvidence } from './platform/evidence.js'
 import type { ReadingContext } from './platform/evidence.js'
 import { activityEntities } from './platform/activity.entity.js'
+import { FollowUpEntity } from './follow-up/entity.js'
+import { FollowUpProjection, FollowUpWorker } from './follow-up/provider.js'
+import { FollowUpWake } from './follow-up/wake.js'
+import { FollowUps } from './follow-up/service.js'
+import { FollowUpAssistant } from './follow-up/assistant.js'
 import { FinanceEvents } from './platform/events.js'
 import { TypeOrmModule } from '@nestjs/typeorm'
 import { Inject, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
@@ -84,6 +93,7 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
     private readonly evidence?: FinanceEvidence,
     protected readonly close?: MonthCloseService,
     private readonly picker?: LedgerPicker,
+    private readonly insights?: FinanceInsights,
     private readonly previews?: VoucherPreviews
   ) {
     const binding = bindings[role]
@@ -106,12 +116,13 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
       ledgerToolName(this.role),
       selectLedgerName,
       monthCloseToolName(this.role),
+      insightToolName(this.role),
       ...(this.role === 'accountant' ? [prepareVoucherName] : [])
     ]
   }
   async createMiddleware(
     _options: Record<string, never>,
-    context: ReadingContext & Partial<Pick<IAgentMiddlewareContext, 'threadId' | 'runtime' | 'callerType'>>
+    context: ReadingContext & Partial<Pick<IAgentMiddlewareContext, 'threadId' | 'runtime' | 'callerType' | 'tools'>>
   ): Promise<AgentMiddleware> {
     const roles = context.runtime?.capabilities?.get(AppRoleRuntimeCapability)
     const current = await roles?.resolve('finance')
@@ -139,28 +150,104 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
         throw new ForbiddenException()
       return scope
     }
-    const readBooks = () => this.store.list(authorize())
+    const { role, close } = this
+    const operations = (name: string) =>
+      current.access.tools.find((t) => t.provider === this.meta.name && t.toolName === name)?.operations ?? []
+    const monthOps = operations(monthCloseToolName(role))
+    const allowTask = monthOps.includes('read') && monthOps.includes('submit')
+    const invocation = { ...scopeOf(context), appointmentId: current.appointmentId }
+    const liveIdentity = async (name: string, op: string) => {
+      const live = await roles.resolve('finance')
+      if (
+        live?.roleKey !== role ||
+        live.appointmentId !== current.appointmentId ||
+        !live.access.tools.some(
+          (t) => t.provider === this.meta.name && t.toolName === name && t.operations.includes(op)
+        )
+      )
+        throw new ForbiddenException('WRONG_FINANCE_EXECUTOR')
+      return { ...authorize(), appointmentId: live.appointmentId }
+    }
+    const monthIdentity = (op: string) => liveIdentity(monthCloseToolName(role), op)
+    if (close && (await close.isFollowUp(context))) {
+      return {
+        name: this.meta.name,
+        tools: allowTask ? [monthCloseTool(role, close, context, monthIdentity, 'followUp')] : []
+      }
+    }
+    const managed = !!(close && context.projectId && (await close.isManaged(context, role, invocation)))
+    // Group delivery injects this tool before building plugin middleware. Its
+    // presence can only narrow the scope. Check the turn again at invocation.
+    const privateChat = !!(
+      context.conversationId &&
+      !context.tools?.has('send_group_message') &&
+      !context.eventReceiptId &&
+      (!context.callerType || context.callerType === 'xpert') &&
+      !managed
+    )
+    const startAllowed = !!(
+      close &&
+      privateChat &&
+      role === 'director' &&
+      monthOps.includes('start') &&
+      context.projectId &&
+      (await close.canStart(context, invocation))
+    )
+    const queryOps = operations(ledgerToolName(role))
+    const statusIdentity = () => liveIdentity(ledgerToolName(role), 'close_status')
+    const canReadStatus =
+      privateChat && role === 'director' && !!context.executionId && queryOps.includes('close_status')
+    const readBooks = async () => {
+      const actor = authorize()
+      if (!context.eventReceiptId) return this.store.list(actor)
+      const trigger = await this.evidence?.trigger(actor, context, this.role)
+      if (!trigger) return []
+      return (await this.store.list(actor)).filter((b) => b.id === trigger.bookId)
+    }
     const picker =
-      this.picker && context.runtime && context.threadId && context.executionId
+      this.picker && !context.eventReceiptId && context.runtime && context.threadId && context.executionId
         ? this.picker.bindTurn({ ...context, runtime: context.runtime }, current.appointmentId, this.role)
         : undefined
-    const query = ledgerTool(
-      this.role,
-      readBooks,
-      this.evidence ? { store: this.evidence, context, authorize } : undefined,
-      canSelect,
-      picker
-    )
-    const role = this.role
-    const privateChat =
-      context.conversationId && !context.eventReceiptId && (!context.callerType || context.callerType === 'xpert')
+    const applicable = queryOps.filter((op) => op !== 'close_status' || (canReadStatus && close))
+    const query = applicable.length
+      ? ledgerTool(
+          this.role,
+          readBooks,
+          this.evidence ? { store: this.evidence, context, authorize } : undefined,
+          canSelect,
+          picker,
+          {
+            operations: applicable,
+            closeStatus:
+              canReadStatus && close
+                ? async (target) => {
+                    if (!privateLedgerTurn.getStore())
+                      return {
+                        ok: false,
+                        executed: false,
+                        code: 'PRIVATE_TURN_REQUIRED',
+                        message: '月结管理进度仅供本人在授权私聊中查询。'
+                      }
+                    return close.status(context, await statusIdentity(), target, statusIdentity)
+                  }
+                : undefined
+          }
+        )
+      : undefined
     return {
       name: this.meta.name,
       tools: [
-        calculators[this.role](),
-        query,
-        ...(picker && privateChat ? [selectLedgerTool(role, readBooks, canSelect, picker)] : []),
-        ...(this.previews && picker && privateChat && role === 'accountant' && context.runtime
+        ...(operations(bindings[role].tool).includes('call') ? [calculators[this.role]()] : []),
+        ...(query ? [query] : []),
+        ...(picker && privateChat && operations(selectLedgerName).includes('call') && applicable.includes('books')
+          ? [selectLedgerTool(role, readBooks, canSelect, picker)]
+          : []),
+        ...(this.previews &&
+        operations(prepareVoucherName).includes('call') &&
+        picker &&
+        privateChat &&
+        role === 'accountant' &&
+        context.runtime
           ? [
               this.previews.tool({ ...context, runtime: context.runtime }, current.appointmentId, picker, async () => {
                 authorize()
@@ -169,12 +256,33 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
               })
             ]
           : []),
-        ...(this.close
+        ...(this.insights && operations(insightToolName(role)).includes('call')
           ? [
-              monthCloseTool(this.role, this.close, context, async () => ({
-                ...authorize(),
-                appointmentId: current.appointmentId
-              }))
+              this.insights.tool(role, context, async () => {
+                const live = await roles.resolve('finance')
+                if (
+                  live?.appointmentId !== current.appointmentId ||
+                  live.roleKey !== role ||
+                  !live.access.tools.some((t) => t.toolName === insightToolName(role) && t.operations.includes('call'))
+                )
+                  throw new ForbiddenException()
+                return { scope: authorize(), appointment: current.appointmentId }
+              })
+            ]
+          : []),
+        ...(close && managed && allowTask ? [monthCloseTool(role, close, context, monthIdentity, 'task')] : []),
+        ...(close && startAllowed
+          ? [
+              monthCloseTool(
+                role,
+                close,
+                context,
+                async (op) => {
+                  if (!privateLedgerTurn.getStore()) throw new ForbiddenException('PRIVATE_TURN_REQUIRED')
+                  return monthIdentity(op)
+                },
+                'start'
+              )
             ]
           : [])
       ],
@@ -185,12 +293,15 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
       },
       wrapToolCall(request, handler) {
         if (
-          request.toolCall.name !== query.name &&
+          request.toolCall.name !== query?.name &&
           request.toolCall.name !== selectLedgerName &&
-          request.toolCall.name !== prepareVoucherName
+          request.toolCall.name !== prepareVoucherName &&
+          !(startAllowed && request.toolCall.name === monthCloseToolName(role))
         )
           return handler(request)
-        return activeSelection.run(selectionForTurn(request.state.messages), () => handler(request))
+        return privateLedgerTurn.run(privateChat && hasPrivateQuestion(request.state.messages), () =>
+          activeSelection.run(selectionForTurn(request.state.messages), () => handler(request))
+        )
       }
     }
   }
@@ -203,9 +314,10 @@ export class FinanceTreasuryMiddleware extends FinanceCalculation {
     @Inject(FinanceStore) store: Pick<FinanceStore, 'list'>,
     @Inject(FinanceEvidence) evidence?: FinanceEvidence,
     @Inject(MonthCloseService) close?: MonthCloseService,
-    @Inject(LedgerPicker) picker?: LedgerPicker
+    @Inject(LedgerPicker) picker?: LedgerPicker,
+    @Inject(FinanceInsights) insights?: FinanceInsights
   ) {
-    super('director', store, evidence, close, picker)
+    super('director', store, evidence, close, picker, insights)
   }
 }
 
@@ -217,9 +329,10 @@ export class FinanceLedgerMiddleware extends FinanceCalculation {
     @Inject(FinanceEvidence) evidence?: FinanceEvidence,
     @Inject(MonthCloseService) close?: MonthCloseService,
     @Inject(LedgerPicker) picker?: LedgerPicker,
+    @Inject(FinanceInsights) insights?: FinanceInsights,
     @Inject(VoucherPreviews) previews?: VoucherPreviews
   ) {
-    super('accountant', store, evidence, close, picker, previews)
+    super('accountant', store, evidence, close, picker, insights, previews)
   }
 }
 
@@ -230,9 +343,10 @@ export class FinanceReviewMiddleware extends FinanceCalculation {
     @Inject(FinanceStore) store: Pick<FinanceStore, 'list'>,
     @Inject(FinanceEvidence) evidence?: FinanceEvidence,
     @Inject(MonthCloseService) close?: MonthCloseService,
-    @Inject(LedgerPicker) picker?: LedgerPicker
+    @Inject(LedgerPicker) picker?: LedgerPicker,
+    @Inject(FinanceInsights) insights?: FinanceInsights
   ) {
-    super('reviewer', store, evidence, close, picker)
+    super('reviewer', store, evidence, close, picker, insights)
   }
 }
 
@@ -243,9 +357,10 @@ export class FinanceMarginMiddleware extends FinanceCalculation {
     @Inject(FinanceStore) store: Pick<FinanceStore, 'list'>,
     @Inject(FinanceEvidence) evidence?: FinanceEvidence,
     @Inject(MonthCloseService) close?: MonthCloseService,
-    @Inject(LedgerPicker) picker?: LedgerPicker
+    @Inject(LedgerPicker) picker?: LedgerPicker,
+    @Inject(FinanceInsights) insights?: FinanceInsights
   ) {
-    super('analyst', store, evidence, close, picker)
+    super('analyst', store, evidence, close, picker, insights)
   }
 }
 
@@ -262,7 +377,9 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
     @Inject(FinanceStore) private readonly store: Access,
     @Inject(FinanceEvents) private readonly events?: FinanceEvents,
     @Inject(FinanceEvidence) private readonly evidence?: FinanceEvidence,
-    @Inject(MonthCloseService) private readonly close?: MonthCloseService
+    @Inject(MonthCloseService) private readonly close?: MonthCloseService,
+    @Inject(FinanceInsights) private readonly insights?: FinanceInsights,
+    @Inject(FollowUps) private readonly followups?: FollowUps
   ) {}
   supports(context: XpertResolvedViewHostContext) {
     return context.hostType === 'agent'
@@ -296,6 +413,11 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
       requested && access.role === 'accountant' && page.pageKey === 'journal'
         ? await this.evidence?.locate(owner, principal.project, requested, books, access.role)
         : undefined
+    const insights = await this.insights?.list(
+      principal,
+      books.filter((b) => b.team?.as !== 'viewer').map((b) => b.id)
+    )
+    const followUps = await this.followups?.cards(owner, books, access.role, page.pageKey, principal.project)
     const bookRefs = Object.fromEntries(books.map((b) => [b.id, ledgerReference(b.entityId, b.id)]))
     return {
       item: {
@@ -307,7 +429,11 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
         pageKey: page.pageKey,
         homePage: access.home,
         pageKeys: access.pages.map((p) => p.pageKey),
-        books: books.map((book) => projectBook(book, access.role, page.pageKey)),
+        books: books.map((book) => ({
+          ...projectBook(book, access.role, page.pageKey, page),
+          ...(followUps?.has(book.id) ? { followUps: followUps.get(book.id) } : {}),
+          insights: insights?.get(book.id) ?? []
+        })),
         bookRefs,
         collaborationCode: memberCode(owner)
       }
@@ -320,8 +446,14 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
     request: XpertViewActionRequest
   ): Promise<
     XpertViewActionResult<
+      | Awaited<ReturnType<MonthCloseService['briefRecovery']>>
+      | Awaited<ReturnType<MonthCloseService['supplementBrief']>>
       | Awaited<ReturnType<FinanceStore['inspect']>>
       | FinanceResult
+      | QuoteResult
+      | { ok: boolean; count: number }
+      | { updated: boolean }
+      | Awaited<ReturnType<FinanceInsights['read']>>
       | { projectId: string; instanceId?: string; roundId?: string }
       | Awaited<ReturnType<FinanceEvents['subscriptions']>>
       | { sourceBindingRef: string; enabled: boolean }
@@ -329,6 +461,58 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
   > {
     const access = this.assertView(context, viewKey)
     const page = enforceAction(access.pages, actionKey, request)
+    if (actionKey === 'briefRecovery' || actionKey === 'supplementBrief') {
+      const actor = scopeOf(context)
+      const principal = RequestContext.currentApiPrincipal()
+      if (
+        !this.close ||
+        access.role !== 'director' ||
+        page !== 'close' ||
+        RequestContext.currentUser()?.type !== UserType.USER ||
+        RequestContext.currentUserId() !== actor.userId ||
+        RequestContext.currentTenantId() !== actor.tenantId ||
+        RequestContext.getOrganizationId() !== actor.organizationId ||
+        (principal &&
+          (principal.principalType !== 'client_secret' ||
+            principal.clientSecretBindingType !== SecretTokenBindingType.USER_XPERT ||
+            principal.resourceScope?.kind !== 'assistant' ||
+            principal.resourceScope.xpertId !== context.hostId))
+      ) throw new ForbiddenException('FINANCE_INTERACTIVE_DIRECTOR_REQUIRED')
+      const project = context.runtimeScope?.projectId ?? undefined
+      const data = actionKey === 'briefRecovery'
+        ? await this.close.briefRecovery(actor, context.hostId, request.input, project)
+        : await this.close.supplementBrief(actor, context.hostId, request.input, project)
+      return { success: true, refresh: false, data }
+    }
+    if (this.followups && (actionKey === 'claimFollowUp' || actionKey === 'reconcileFollowUps')) {
+      const actor = scopeOf(context)
+      const data =
+        actionKey === 'claimFollowUp'
+          ? await this.followups.claim(actor, request.input)
+          : await this.followups.reconcile(actor, context.hostId, request.input)
+      return { success: true, refresh: false, data }
+    }
+    if (actionKey === 'quote') {
+      const owner = scopeOf(context)
+      const data = await resolvePageQuote(access.role, page, request.input, () => this.store.list(owner))
+      return { success: true, refresh: false, data }
+    }
+    if (this.insights && (actionKey === 'insightDecision' || actionKey === 'readInsights')) {
+      const actor = {
+        ...scopeOf(context),
+        assistant: context.hostId,
+        role: access.role,
+        project: context.runtimeScope?.projectId ?? ''
+      }
+      return {
+        success: true,
+        refresh: false,
+        data:
+          actionKey === 'insightDecision'
+            ? await this.insights.decide(actor, request.input)
+            : await this.insights.read(actor, request.input)
+      }
+    }
     if (actionKey === 'bindCloseProject' && this.close)
       return {
         success: true,
@@ -365,7 +549,7 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
         project: context.runtimeScope?.projectId ?? '',
         conversationId: context.runtimeScope?.conversationId ?? undefined
       }
-      const data = await this.events.register(scopeOf(context), target, request.input)
+      const data = await this.events.register(scopeOf(context), target, request.input, access.role)
       return { success: true, data, refresh: false }
     }
     if (actionKey !== 'createBook' && actionKey !== 'runCommand') throw new NotFoundException()
@@ -373,7 +557,12 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
     const receipt = data.ok
       ? {
           ...data,
-          book: projectBook(data.book, access.role, page),
+          book: projectBook(
+            data.book,
+            access.role,
+            page,
+            access.pages.find((p) => p.pageKey === page)
+          ),
           bookRef: ledgerReference(data.book.entityId, data.book.id)
         }
       : data
@@ -400,10 +589,13 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
 }
 
 @XpertServerPlugin({
-  imports: [TypeOrmModule.forFeature([FinanceLedgerEntity, LedgerChoice, VoucherPreview, ...activityEntities])],
-  entities: [FinanceLedgerEntity, LedgerChoice, VoucherPreview, ...activityEntities],
+  imports: [
+    TypeOrmModule.forFeature([FinanceLedgerEntity, LedgerChoice, VoucherPreview, FollowUpEntity, ...activityEntities])
+  ],
+  entities: [FinanceLedgerEntity, LedgerChoice, VoucherPreview, FollowUpEntity, ...activityEntities],
   providers: [
     FinanceStore,
+    FinanceInsights,
     FinanceEvidence,
     FinanceCardActions,
     LedgerPicker,
@@ -411,6 +603,11 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
     VoucherPreviews,
     VoucherPreviewActions,
     FinanceEvents,
+    FollowUps,
+    FollowUpAssistant,
+    FollowUpProjection,
+    FollowUpWake,
+    FollowUpWorker,
     ...monthCloseProviders,
     ...financeMiddlewares,
     FinanceViewProvider

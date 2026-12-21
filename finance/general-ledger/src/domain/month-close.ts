@@ -1,6 +1,6 @@
 import type { Command, Period, Voucher } from './types.js'
 
-export type MonthCloseStatus = { delivered: boolean; summary?: string }
+export type MonthCloseStatus = { delivered: boolean; summary?: string; completed?: string[] }
 export type CloseOutput = {
   node: string
   period: string
@@ -15,6 +15,34 @@ export type CloseOutput = {
   amounts: Record<string, number>
   reportVersion?: number
 }
+export type BriefRecovery = {
+  state: 'missing' | 'registered' | 'accepted' | 'delivered'
+  basis: string
+  revision: number
+  reportVersion: number
+  generation: number
+  analysis: string
+  amounts: Record<string, number>
+  source?: 'human' | 'assistant'
+  summary?: string
+  submittedAt?: string
+}
+
+/** Private ledger receipt. Never overwrite the failed Assistant's identity or submission. */
+export type ManualBrief = {
+  actor: string
+  submittedAt: string
+  requestId: string
+  basis: string
+  expectedRevision: number
+  reason: string
+  responsible: string
+  dueDate: string
+  result: CloseOutput
+  submissionDigest: string
+  receiptDigest: string
+}
+
 export type CloseWork = {
   instanceId: string
   runId: string
@@ -36,9 +64,16 @@ export type CloseWork = {
     conversationId: string
   }
   accepted?: CloseOutput
+  manualBrief?: ManualBrief
   submissionDigest?: string
   decisionId?: string
   receipt?: string
+}
+/** A human receipt is independently verifiable, but only the platform can confirm delivery. */
+export function closeResult(w: CloseWork) {
+  if (!w.manualBrief) return w.accepted
+  if (w.node === 'brief' && !w.accepted && !w.submissionDigest) return w.manualBrief.result
+  return undefined
 }
 export type MonthClose = {
   work: CloseWork[]
@@ -112,6 +147,10 @@ export function monthCloseStatus(p: Period): MonthCloseStatus {
 
 export function projectMonthClose(period: Period) {
   if (!period.monthClose) return
-  period.monthCloseStatus = monthCloseStatus(period)
+  const current = period.monthClose.work.at(-1)?.roundId
+  period.monthCloseStatus = {
+    ...monthCloseStatus(period),
+    completed: period.monthClose.work.filter((w) => w.roundId === current && w.accepted).map((w) => w.node)
+  }
   delete period.monthClose
 }

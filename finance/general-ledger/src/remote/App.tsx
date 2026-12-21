@@ -1,5 +1,8 @@
-import { JobSummary } from './job-summary'
-import { roleGuidance, roleHome } from './role-home'
+import { roleHome } from './role-home'
+import { PlatformView } from './shared'
+import { FollowUps } from './follow-ups'
+import { AssistantInsights } from './assistant-insights'
+import type { FinanceProjection } from '../lib/session'
 import { Banking } from './banking'
 import { Documents } from './documents'
 import { Subledger } from './subledger'
@@ -107,20 +110,25 @@ function initialRoute(book: Book | undefined, home: Page): Route {
 export function App({ locale, platform }: { locale: Locale; platform?: PlatformClient }) {
   const t = tr(locale)
   const activeRole = platform ? platform.assistantRole : 'director'
-  if(!activeRole||!team.includes(activeRole))return <div role="alert">{t('当前助手未任职','No active appointment')}</div>
-  const assistant=activeRole
-  const home = roleHome(assistant)
+  if (!activeRole || !team.includes(activeRole))
+    return <div role="alert">{t('当前助手未任职', 'No active appointment')}</div>
+  const assistant = activeRole
+  const home = roleHome(assistant, platform?.homePage)
   const [session, restart] = useState(() => (platform ? undefined : new PracticeSession(locale)))
   const [books, store] = useState<Book[]>(() => (platform ? platform.books : [session!.initial]))
   const [route, navigate] = useState<Route>(() => {
     const focus = platform?.focus
     const selected = focus && books.find((book) => book.id === focus.bookId)
     const initial = initialRoute(selected || books[0], home)
-    if(platform)initial.page=home
+    if (platform) initial.page = home
     if (focus && selected?.active && selected.periods.some((p) => p.id === focus.month && p.status !== 'future'))
       return { ...initial, month: focus.month }
     return initial
   })
+  useEffect(() => {
+    if (platform?.focus?.fromNode && assistant === 'director' && platform.pageKeys?.includes('close'))
+      void jump({ ...route, page: 'close' })
+  }, [])
   const { write, feedback } = usePlatformWrite(locale, platform)
   const [selection, select] = useState(platform?.selection)
   useEffect(() => {
@@ -227,7 +235,9 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
         )?.book
     if (!b) return
     update([b, ...books.filter((existing) => existing.id !== b.id)])
-    jump(initialRoute(b, home))
+    const next = initialRoute(b, home)
+    if (platform && !platform.pageKeys?.includes(next.page)) next.page = home
+    jump(next)
   }
   const newBook = dialog === 'add' && (
     <NewBook
@@ -236,7 +246,13 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
       close={() => open(undefined)}
     />
   )
-  if (!books.length && platform && assistant!=='director')return <div className="p-6">{t('暂无可用账簿，请由财务负责人建账或授权。','Ask the director to create or share a book.')}<CollaborationCode locale={locale} code={platform.collaborationCode??''} /></div>
+  if (!books.length && platform && assistant !== 'director')
+    return (
+      <div className="p-6">
+        {t('暂无可用账簿，请由财务负责人建账或授权。', 'Ask the director to create or share a book.')}
+        <CollaborationCode locale={locale} code={platform.collaborationCode ?? ''} />
+      </div>
+    )
   if (!books.length)
     return (
       <>
@@ -250,7 +266,28 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
         {feedback}
       </>
     )
-  const book = currentBook!
+  const book: FinanceProjection = currentBook!
+  const canVisit = (key: Page) => !platform || !!platform.pageKeys?.includes(key)
+  const allows = (operation: string) => !platform || !!book.operationsAllowed?.includes(operation)
+  async function refresh(silent = false) {
+    if (!platform || fetching.current || pending.current) {
+      if (!silent) notify(t('请先保存当前编辑', 'Save changes before refreshing'))
+      return
+    }
+    const before = snapshot.current
+    fetching.current = true
+    try {
+      const result = await platform.loadPage(page)
+      if (snapshot.current !== before || pending.current) return
+      if (!result?.some((b) => b.id === id && b.periods.some((p) => p.id === month))) {
+        if (!silent) platform.reload()
+        return
+      }
+      update(result)
+    } finally {
+      fetching.current = false
+    }
+  }
   const period = book.periods.find((p) => p.id === month)!
   const selectedBook = books.find(
     (b) => b.id === selection?.bookId && b.periods.some((p) => p.id === selection?.period)
@@ -270,9 +307,11 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
     }
     jump({ id, month: next, page: page === 'opening' || page === 'close' ? home : page })
   }
-  function selectBook(next: string) {
-    const b = books.find((b) => b.id === next)!
-    jump(initialRoute(b, home))
+  function selectBook(target: string) {
+    const b = books.find((b) => b.id === target)!
+    const next = initialRoute(b, home)
+    if (platform && !platform.pageKeys?.includes(next.page)) next.page = home
+    jump(next)
   }
   function reset() {
     if (platform) return
@@ -307,7 +346,8 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
       return false
     }
     if (command.type === 'opening' || command.type === 'save' || command.type === 'discard') pending.current = false
-    update(books.map((b) => (b.id === id ? result.book : b)))
+    const saved: FinanceProjection = result.book
+    update(books.map((b) => (b.id === id ? { ...saved, insights: book.insights, followUps: saved.followUps ?? book.followUps } : b)))
     notify('receipt' in result ? result.receipt.message : result.message)
     return true
   }
@@ -323,7 +363,13 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
     collaborationCode: platform?.collaborationCode,
     canExport: !platform,
     authorizeExport: async () => !platform,
-    quote: platform?.quote
+    client: platform,
+    refresh,
+    canVisit,
+    allows,
+    data: book.dashboard?.[month],
+    followUps: book.followUps?.filter(item => item.period === month),
+    quote: allows('quote') ? platform?.quote : undefined
   }
   if (book.team?.as === 'viewer')
     return (
@@ -358,38 +404,45 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
           </span>
         </div>
         <nav className="fn-nav" aria-label={t('财务导航', 'Finance navigation')}>
-          {groups.map(([label, keys]) => (!platform||keys.some(key=>platform.pageKeys?.includes(key)))&&(
-            <div key={label}>
-              <h2>{label}</h2>
-              {keys.map((key) => {
-                if (platform&&!platform.pageKeys?.includes(key)) return null
-                if (key === 'documents' && book.team?.as && !book.team.rights?.originals) return null
-                if (key === 'payroll' && book.team?.as && (!book.team.rights || book.team.rights.payroll === 'none'))
-                  return null
-                if (key === 'migration' && book.team?.as) return null
-                const glyph = icons[key],
-                  n = pageTitle(key, locale)
-                return (
-                  <Button
-                    variant="ghost"
-                    key={key}
-                    className="fn-nav-btn"
-                    aria-label={n}
-                    title={n}
-                    aria-current={page === key ? 'page' : undefined}
-                    onClick={() => go(key)}
-                  >
-                    <Icon icon={glyph} strokeWidth={1.8} />
-                    <span>{n}</span>
-                    {!!counts[key] && <small>{counts[key]}</small>}
-                  </Button>
-                )
-              })}
-            </div>
-          ))}
+          {groups.map(
+            ([label, keys]) =>
+              (!platform || keys.some((key) => platform.pageKeys?.includes(key))) && (
+                <div key={label}>
+                  <h2>{label}</h2>
+                  {keys.map((key) => {
+                    if (platform && !platform.pageKeys?.includes(key)) return null
+                    if (key === 'documents' && book.team?.as && !book.team.rights?.originals) return null
+                    if (
+                      key === 'payroll' &&
+                      book.team?.as &&
+                      (!book.team.rights || book.team.rights.payroll === 'none')
+                    )
+                      return null
+                    if (key === 'migration' && book.team?.as) return null
+                    const glyph = icons[key],
+                      n = pageTitle(key, locale)
+                    return (
+                      <Button
+                        variant="ghost"
+                        key={key}
+                        className="fn-nav-btn"
+                        aria-label={n}
+                        title={n}
+                        aria-current={page === key ? 'page' : undefined}
+                        onClick={() => go(key)}
+                      >
+                        <Icon icon={glyph} strokeWidth={1.8} />
+                        <span>{n}</span>
+                        {!!counts[key] && <small>{counts[key]}</small>}
+                      </Button>
+                    )
+                  })}
+                </div>
+              )
+          )}
         </nav>
         <div className="fn-end">
-          {platform && assistant === 'director' && book && !book.team && (
+          {platform && allows('prepareSubscription') && (
             <Subscriptions key={book.id} book={book} platform={platform} locale={locale} />
           )}
           {!platform && (
@@ -415,7 +468,10 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
     )
   }
   function render() {
-    if(platform && ['overview','close','reports','analysis'].includes(page))return <JobSummary {...props} client={platform} refresh={async()=>{const next=await platform.loadPage(page);if(next)update(next)}}/>
+    if (platform && ['overview', 'close', 'reports', 'analysis'].includes(page) && !props.data)
+      return (
+        <p className="p-5 text-muted-foreground">{t('本期尚未启用或没有可用数据。', 'No data for this period.')}</p>
+      )
     switch (page) {
       case 'overview':
         return <Overview {...props} />
@@ -581,8 +637,11 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
                   </Button>
                 )}
                 <h1>{pageTitle(page, locale)}</h1>
-                {['overview', 'close', 'balance'].includes(page) && (
-                  <Quote p={props} selection={{ kind: page === 'close' ? 'review' : 'overview' }} />
+                {['overview', 'close', 'balance', 'analysis'].includes(page) && (
+                  <Quote
+                    p={props}
+                    selection={{ kind: page === 'close' && assistant === 'reviewer' ? 'review' : 'overview' }}
+                  />
                 )}
                 {inBook && (
                   <span className="fn-state">
@@ -596,6 +655,11 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
                   </span>
                 )}
               </div>
+              {platform && (
+                <Button variant="outline" size="sm" onClick={() => void refresh()}>
+                  {t('刷新', 'Refresh')}
+                </Button>
+              )}
               {!platform && page === 'overview' && (
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" onClick={create}>
@@ -623,21 +687,24 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
                 </Button>
               )}
             </div>
-            {platform?.assistantRole && page === home && !focus && (
-              <div className="mb-3 flex min-w-0 items-start gap-2 text-sm text-muted-foreground" role="note">
-                <Face role={assistant} size={24} />
-                <p className="min-w-0 leading-6">
-                  <strong className="mr-2 font-medium text-foreground">{name(assistant, locale)}</strong>
-                  {roleGuidance[assistant][locale]}
-                </p>
-              </div>
+            {platform && book.active && (page === 'close' || page === 'overview') && (
+              <FollowUps key={[id,month,page].join('/')} context={props} />
+            )}
+            {platform && !focus && book.active && (
+              <AssistantInsights
+                key={[id, month, page, assistant].join('/')}
+                p={props}
+                role={assistant}
+                book={book}
+                platform={platform}
+              />
             )}
             <PendingChanges.Provider value={pending}>
               <div
                 key={[generation, id, month, page, focus].join('/')}
                 className={cn('min-w-0', page !== 'overview' && 'fn-surface')}
               >
-                {render()}
+                <PlatformView.Provider value={!!platform}>{render()}</PlatformView.Provider>
               </div>
             </PendingChanges.Provider>
           </div>

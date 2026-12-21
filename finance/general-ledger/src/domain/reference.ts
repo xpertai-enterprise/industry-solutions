@@ -14,3 +14,30 @@ export type QuoteRequest = {
   locale: 'zh-CN' | 'en-US'
   selection: LedgerSelection
 }
+
+/** Page grants and selection validation share this allowlist. A reference never grants read access. */
+export function quoteKinds(page: string, role: string): readonly LedgerSelection['kind'][] {
+  switch (page) {
+    case 'overview':
+    case 'analysis':
+      return ['overview']
+    case 'close':
+      return role === 'reviewer' ? ['review'] : ['overview']
+    case 'reports':
+      return ['report']
+    case 'journal':
+      return ['voucher']
+    case 'review':
+      return ['review', 'voucher']
+    case 'ledger':
+      return ['account', 'receivables']
+    case 'balance':
+      return ['overview', 'account']
+    case 'cashbook':
+      return ['cashbook']
+    case 'settlement':
+      return ['receivables']
+    default:
+      return []
+  }
+}

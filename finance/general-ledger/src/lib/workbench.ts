@@ -34,15 +34,28 @@ export function workbenchManifests(hostType: string, slot: string): XpertExtensi
       order: 32,
       refreshable: true,
       clientCommands: [
+        { key: 'assistant.chat.send_message', label: { zh_Hans: '请助手分析', en_US: 'Request analysis' } },
+        { key: 'assistant.composer.insert', label: { zh_Hans: '继续讨论', en_US: 'Discuss' } },
+        { key: 'workbench.navigation.open', label: { zh_Hans: '查看月结流水线', en_US: 'Open pipeline' } },
         { key: 'event-subscription.open', label: { zh_Hans: '管理订阅授权', en_US: 'Manage subscription access' } },
         { key: ASSISTANT_COMPOSER_APPEND_REFERENCES_COMMAND, label: { zh_Hans: '引用到对话', en_US: 'Quote in chat' } }
       ],
       actions: [
+        { key: 'readInsights', actionType: 'invoke', label: { zh_Hans: '查看财务建议', en_US: 'Read insights' } },
+        { key: 'insightDecision', actionType: 'invoke', label: { zh_Hans: '处理财务建议', en_US: 'Review insight' } },
         {
           key: 'bindCloseProject',
           actionType: 'invoke',
           label: { zh_Hans: '启用月结项目', en_US: 'Enable monthly close' }
         },
+        {
+          key: 'reconcileFollowUps',
+          actionType: 'invoke',
+          label: { zh_Hans: '核查并生成整改任务', en_US: 'Check and create follow-ups' }
+        },
+        { key: 'briefRecovery', actionType: 'invoke', label: { zh_Hans: '核对简报交付', en_US: 'Check brief delivery' } },
+        { key: 'supplementBrief', actionType: 'invoke', label: { zh_Hans: '真人补交经营简报', en_US: 'Submit a human brief' } },
+        { key: 'claimFollowUp', actionType: 'invoke', label: { zh_Hans: '认领整改任务', en_US: 'Claim follow-up' } },
         { key: 'startMonthClose', actionType: 'invoke', label: { zh_Hans: '启动月结', en_US: 'Start monthly close' } },
         {
           key: 'inspectBook',

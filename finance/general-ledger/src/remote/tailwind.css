@@ -6,6 +6,7 @@
 @import './documents.css';
 @import './subledger.css';
 @import './operations.css';
+@import './insights.css';
 
 @source "./**/*.{ts,tsx}";
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));

@@ -10,15 +10,17 @@ import {
 import type { FinanceProps, Page } from './view-types'
 import { checkPeriod, closingOnlyMessage, money, statement, posted } from '../domain/ledger'
 import { Confirm, Partner, tr, pageTitle } from './shared'
+import { CloseProgress } from './close-progress'
 import { priority } from './team'
 export function Close(p: FinanceProps & { next: () => void }) {
   const { period, book, locale, run, go } = p,
     t = tr(locale),
-    state = checkPeriod(book, period),
+    preview = p.data?.closing,
+    state = preview ?? checkPeriod(book, period),
     note = priority(p)
   const [confirm, set] = useState<'closing' | 'close' | null>(null)
   const closed = period.status === 'closed'
-  const s = statement(book, period)
+  const s = p.data?.snapshot ?? statement(book, period)
   const checkRows: [string, boolean, Page, string][] = [
     [t('期初审核', 'Opening'), state.checks.active, 'opening', t('启用日 ', 'Enabled ') + book.periods[0].id + '-01'],
     [
@@ -57,19 +59,19 @@ export function Close(p: FinanceProps & { next: () => void }) {
       t('业务原件已制证', 'Evidence covered'),
       state.checks.sources,
       'journal',
-      state.missing.length + t(' 笔待制证', ' remaining')
+      (typeof state.missing === 'number' ? state.missing : state.missing.length) + t(' 笔待制证', ' remaining')
     ],
     [
       t('有效凭证全部记账', 'All vouchers posted'),
       state.checks.posted,
       'review',
-      posted(period).length + ' / ' + period.vouchers.length
+      (preview?.posted ?? posted(period).length) + ' / ' + (preview?.total ?? period.vouchers.length)
     ],
     [
       t('冲回与重制完整', 'Correction integrity'),
       state.checks.corrections,
       'journal',
-      period.vouchers.filter((v) => v.kind === 'reversal').length + t(' 组', ' sets')
+      (preview?.reversals ?? period.vouchers.filter((v) => v.kind === 'reversal').length) + t(' 组', ' sets')
     ],
     [
       t('资产与负债权益勾稽', 'Balance sheet'),
@@ -91,17 +93,22 @@ export function Close(p: FinanceProps & { next: () => void }) {
     ],
     [
       t('损益结转', 'Close profit and loss'),
-      !state.remaining.length && state.ready,
+      !(typeof state.remaining === 'number' ? state.remaining : state.remaining.length) && state.ready,
       'journal',
-      state.remaining.length / 2 + t(' 个待结转余额', ' pending balances')
+      (typeof state.remaining === 'number' ? state.remaining : state.remaining.length) / 2 +
+        t(' 个待结转余额', ' pending balances')
     ]
   ]
   const transfer = period.vouchers.find((v) => v.kind === 'closing')
   return (
     <div className="space-y-5">
-      <Partner {...p} role={note.role}>
-        {note.message}
-      </Partner>
+      {p.client ? (
+        <CloseProgress p={p} />
+      ) : (
+        <Partner {...p} role={note.role}>
+          {note.message}
+        </Partner>
+      )}
       <div className="flex flex-wrap justify-between items-center gap-2">
         <h2 className="text-base font-semibold flex items-center gap-2">
           {t('月结检查', 'Period checks')}
@@ -110,7 +117,11 @@ export function Close(p: FinanceProps & { next: () => void }) {
           </span>
         </h2>
         <div className="flex flex-wrap items-center gap-2">
-          {closed ? (
+          {p.client ? (
+            <Button variant="outline" onClick={() => go('reports')}>
+              {t('查看财务报表', 'View statements')}
+            </Button>
+          ) : closed ? (
             <>
               {!!book.periods[book.periods.indexOf(period) + 1] && (
                 <Button variant="outline" onClick={p.next}>
@@ -151,17 +162,19 @@ export function Close(p: FinanceProps & { next: () => void }) {
               )}
               <span className="mr-auto text-[13px]">{k}</span>
               <span className="text-xs text-muted-foreground tabular-nums">{detail}</span>
-              <Button size="sm" variant="link" className="px-0" onClick={() => go(link)}>
-                {pageTitle(link, locale)}
-                <Icon icon={ArrowRightIcon} />
-              </Button>
+              {p.canVisit?.(link) !== false && (
+                <Button size="sm" variant="link" className="px-0" onClick={() => go(link)}>
+                  {pageTitle(link, locale)}
+                  <Icon icon={ArrowRightIcon} />
+                </Button>
+              )}
             </div>
           ))}
         </section>
         <section className="fn-card overflow-hidden self-start">
           <div className="p-4 flex flex-wrap gap-2 justify-between">
             <h3 className="font-semibold">
-              {transfer ? t('结转凭证', 'Closing voucher') : t('损益结转预览', 'Closing preview')}
+              {transfer || preview?.transfer ? t('结转凭证', 'Closing voucher') : t('损益结转预览', 'Closing preview')}
             </h3>
             {transfer && (
               <Button variant="link" className="p-0 h-auto" onClick={() => go('journal', transfer.id)}>
@@ -179,15 +192,18 @@ export function Close(p: FinanceProps & { next: () => void }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(transfer?.entries ?? state.remaining).map((r, i) => (
-                <TableRow key={i}>
-                  <TableCell>
-                    {book.accounts.find((a) => a.code === r.code)?.name} {r.aux}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{r.debit ? money(r.debit) : '—'}</TableCell>
-                  <TableCell className="text-right tabular-nums">{r.credit ? money(r.credit) : '—'}</TableCell>
-                </TableRow>
-              ))}
+              {(preview?.rows ?? transfer?.entries ?? (typeof state.remaining === 'number' ? [] : state.remaining)).map(
+                (r, i) => (
+                  <TableRow key={i}>
+                    <TableCell>
+                      {preview?.rows[i]?.name ?? book.accounts.find((a) => a.code === r.code)?.name ?? r.code}{' '}
+                      {'aux' in r ? r.aux : null}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{r.debit ? money(r.debit) : '—'}</TableCell>
+                    <TableCell className="text-right tabular-nums">{r.credit ? money(r.credit) : '—'}</TableCell>
+                  </TableRow>
+                )
+              )}
             </TableBody>
           </Table>
           <div className="p-4 space-y-3">

@@ -11,7 +11,7 @@
     "groups": [
       {
         "group": "开始使用",
-        "pages": ["index", "practice", "assistant", "collaboration"]
+        "pages": ["index", "practice", "assistant", "assistant-insights", "collaboration", "blocking-ledger-selection-plan"]
       },
       {
         "group": "日常核算与期末处理",
@@ -23,7 +23,7 @@
       },
       {
         "group": "插件开发",
-        "pages": ["integration"]
+        "pages": ["integration", "month-close", "close-follow-up", "brief-recovery"]
       }
     ]
   }

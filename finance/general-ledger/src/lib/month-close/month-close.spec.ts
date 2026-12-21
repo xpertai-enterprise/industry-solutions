@@ -1,5 +1,7 @@
+import { toolReceipt } from '../../testing/tool-receipt.js'
 import 'reflect-metadata'
-import { randomUUID as id } from 'node:crypto'
+import { createHash, randomUUID as id } from 'node:crypto'
+import { Logger } from '@nestjs/common'
 import { DataSource } from 'typeorm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -155,6 +157,7 @@ async function harness(empty = false) {
   const access = {
     ...projectType,
     role: 'owner',
+    canManage: true,
     projectId: '',
     archived: false,
     applicationBindings: { coordinatorId: identities.director_slot.xpertId },
@@ -287,8 +290,8 @@ async function harness(empty = false) {
     const readContext = { ...actor, ...c.executor, projectId }
     const live = { ...actor, appointmentId: who.appointmentId }
     const tool = monthCloseTool(role, service, readContext, async () => live)
-    const r = JSON.parse(await tool.invoke({ op: 'read' }))
-    expect(JSON.parse(await tool.invoke({ op: 'read', period: t.periodId }))).toMatchObject({ ok: true })
+    const r = toolReceipt(await tool.invoke({ op: 'read' }))
+    expect(toolReceipt(await tool.invoke({ op: 'read', period: t.periodId }))).toMatchObject({ ok: true })
     expect(r).toMatchObject({
       ok: true,
       node,
@@ -312,8 +315,8 @@ async function harness(empty = false) {
     }
     const changeSummary = '提交本月核查意见'
     if (exercise) {
-      expect(JSON.parse(await tool.invoke({ op: 'read', changeSummary }))).toMatchObject({ executed: false })
-      expect(JSON.parse(await tool.invoke({ op: 'submit', result }))).toMatchObject({ executed: false })
+      expect(toolReceipt(await tool.invoke({ op: 'read', changeSummary }))).toMatchObject({ executed: false })
+      expect(toolReceipt(await tool.invoke({ op: 'submit', result }))).toMatchObject({ executed: false })
       await expect(tool.invoke({ op: 'submit', result, changeSummary: ' ' })).rejects.toThrow()
       await expect(service.task(role, readContext, { ...live, appointmentId: id() })).rejects.toThrow(
         'WRONG_FINANCE_EXECUTOR'
@@ -322,26 +325,28 @@ async function harness(empty = false) {
         'MANAGED_TASK_REQUIRED'
       )
       expect(
-        JSON.parse(await tool.invoke({ op: 'submit', changeSummary, result: { ...result, amounts: { profit: 1 } } }))
+        toolReceipt(await tool.invoke({ op: 'submit', changeSummary, result: { ...result, amounts: { profit: 1 } } }))
       ).toMatchObject({ ok: false, code: 'AMOUNT_MISMATCH' })
       expect(
-        JSON.parse(await tool.invoke({ op: 'submit', changeSummary, result: { ...result, sources: ['made_up'] } }))
+        toolReceipt(await tool.invoke({ op: 'submit', changeSummary, result: { ...result, sources: ['made_up'] } }))
       ).toMatchObject({ ok: false, code: 'INVALID_OR_STALE_BASIS' })
     }
     expect(
-      JSON.parse(await tool.invoke({ op: 'submit', changeSummary, result: { ...result, sources: [] } }))
+      toolReceipt(await tool.invoke({ op: 'submit', changeSummary, result: { ...result, sources: [] } }))
     ).toMatchObject({
       ok: true,
       accepted: true,
       replayed: false
     })
-    expect(JSON.parse(await tool.invoke({ op: 'submit', changeSummary: 'Resubmit review', result }))).toMatchObject({
+    expect(toolReceipt(await tool.invoke({ op: 'submit', changeSummary: 'Resubmit review', result }))).toMatchObject({
       ok: true,
       replayed: true
     })
     if (exercise)
       expect(
-        JSON.parse(await tool.invoke({ op: 'submit', changeSummary, result: { ...result, summary: '已更改原有建议' } }))
+        toolReceipt(
+          await tool.invoke({ op: 'submit', changeSummary, result: { ...result, summary: '已更改原有建议' } })
+        )
       ).toMatchObject({ ok: false, code: 'ALREADY_SUBMITTED_DIFFERENT_RESULT' })
     const ref = (await service.collect(c, node))!.result
     const accepted = await service.evidence(op, ref)
@@ -605,5 +610,313 @@ describe('Governed monthly close', () => {
     expect(subject(b, p)).toEqual(h.s)
     p.vouchers[0].entries[0].debit++
     expect(subject(b, p)).not.toEqual(h.s)
+  })
+})
+
+/** End-to-end ledger fixtures retain the historical v1 Work shape, without any recovery-only fields. */
+async function failedBrief(saved = false) {
+  const h = await harness(true)
+  await h.assistant('prepare_accounts')
+  await h.assistant('check_journals')
+  await h.assistant('final_check')
+  await h.gate('confirm_close')
+  await h.execute('apply_close')
+  await h.execute('load_reports')
+  await h.gate('confirm_publish')
+  await h.execute('apply_publish')
+  await h.execute('load_signed')
+  await h.assistant('analyze')
+  const op = h.work('brief')
+  const executor = {
+    executionId: op.work.operationId,
+    conversationId: id(),
+    xpertId: h.director,
+    userId: h.actor.userId,
+    workspaceId: id(),
+    publishedVersion: 'original'
+  }
+  const task = { ...op, executor }
+  await h.service.prepare(task, 'brief')
+  const submit = () =>
+    h.service.task(
+      'director',
+      { ...h.actor, ...executor, projectId: h.scope.projectId },
+      {
+        ...h.actor,
+        appointmentId: h.identities.director_slot.appointmentId
+      },
+      {
+        summary: '签发结果已核实',
+        risk: '无客户资料',
+        followUp: '核对账龄',
+        decision: '确认收款计划',
+        sources: ['signed_report', 'analysis']
+      }
+    )
+  if (saved) await submit()
+  const node = (key: string) => h.graph.nodes.find((n) => n.projection.nodeKey === key)!
+  const brief = node('brief')
+  for (const key of ['load_signed', 'analyze']) {
+    const item = node(key)
+    item.projection.state.lifecycle = 'completed'
+    Object.assign(item.projection, { evidence: [h.refs.get(key)] })
+  }
+  const attempt = {
+    id: id(),
+    taskId: id(),
+    agentExecutionId: executor.executionId,
+    conversationId: executor.conversationId,
+    xpertId: executor.xpertId,
+    status: 'failed',
+    runtimeStatus: 'interrupted',
+    sourceKey: op.work.operationId,
+    completedAt: new Date(),
+    attempt: 1,
+    error: 'ASSISTANT_OWNER_LOST_UNCONFIRMED'
+  }
+  Object.assign(brief, { taskIds: [attempt.taskId], executionIds: [attempt.id] })
+  Object.assign(brief.projection, { evidence: [] })
+  Object.assign(brief.projection.state, { lifecycle: 'failed', readiness: 'blocked', runtime: 'waiting' })
+  Object.assign(h.graph.instance, {
+    authority: 'platform',
+    sourceKey: JSON.stringify([configuration.template.key, 'finance.book_period@1', h.s.objectKey])
+  })
+  Object.assign(h.graph, {
+    actions: { retries: [] },
+    tasks: { projectId: h.scope.projectId, executions: [attempt] },
+    attentions: [
+      {
+        kind: 'blocked',
+        nodeInstanceId: brief.id,
+        state: 'open',
+        generation: op.work.generation,
+        inputDigest: op.work.inputDigest
+      }
+    ]
+  })
+  const inspect = () => h.service.briefRecovery(h.actor, h.director, h.t, h.scope.projectId)
+  const supplement = (raw: unknown) => h.service.supplementBrief(h.actor, h.director, raw, h.scope.projectId)
+  const original = await inspect()
+  const raw = {
+    ...h.t,
+    requestId: id(),
+    basis: original.basis,
+    expectedRevision: original.revision,
+    summary: '核对本月利润和现金变化',
+    risk: '尚需核对',
+    followUp: '跟进回款',
+    decision: '确认后安排付款',
+    responsible: '财务负责人',
+    dueDate: '2027-01-15',
+    reason: '简报缺失且已确认执行中断'
+  }
+  return { ...h, raw, inspect, supplement, attempt, submit, node, task, original }
+}
+
+describe('Monthly briefing recovery', () => {
+  it('advertises read-only recovery exclusively on brief', () => {
+    const operations = adapters.filter((a) =>
+      Reflect.getMetadata('PROJECT_PIPELINE_RUNTIME_ADAPTER', a).startsWith('assistant_operation:')
+    )
+    const recoveryAdapters = operations.filter((a) => 'reconcile' in a.prototype)
+    expect(recoveryAdapters).toHaveLength(1)
+    expect(Reflect.getMetadata('PROJECT_PIPELINE_RUNTIME_ADAPTER', recoveryAdapters[0])).toBe(
+      'assistant_operation:finance.brief@1'
+    )
+  })
+
+  it('recovers an existing accepted result without resubmitting, changing the ledger or invoking the Assistant', async () => {
+    const h = await failedBrief(true)
+    const before = await h.state()
+    expect(h.original).toMatchObject({ state: 'accepted', source: 'assistant', reportVersion: 1 })
+    const receipt = await h.service.reconcileBrief(h.task)
+    expect(receipt).toEqual(await h.service.reconcileBrief(h.task))
+    expect(receipt).toEqual(await h.service.collect(h.task, 'brief'))
+    expect(await h.service.evidence(h.scope, receipt!.result)).toMatchObject({
+      summary: expect.stringContaining('签发结果已核实'),
+      sources: ['signed_report', 'analysis']
+    })
+    await expect(h.supplement(h.raw)).rejects.toThrow('BRIEF_RECOVERY_CONFLICT')
+    h.node('brief').projection.state.lifecycle = 'completed'
+    Object.assign(h.node('brief').projection, { evidence: [receipt!.result] })
+    h.node('delivered').projection.state.lifecycle = 'completed'
+    h.graph.round.state = h.graph.runState = 'completed'
+    h.graph.attentions = []
+    expect(await h.inspect()).toMatchObject({ state: 'delivered', source: 'assistant' })
+    expect(await h.state()).toEqual(before)
+  })
+
+  it('allows a single attributed human record and leaves the original failure intact until host delivery', async () => {
+    const h = await failedBrief()
+    const before = await h.state()
+    const prior = await h.period()
+    expect(h.original).toMatchObject({
+      state: 'missing',
+      analysis: expect.stringContaining('据账核对'),
+      reportVersion: 1
+    })
+    expect(await h.service.reconcileBrief(h.task)).toBeNull()
+    expect((await h.state()).revision).toBe(before.revision)
+    expect(await h.supplement(h.raw)).toEqual({ registered: true, replayed: false })
+    expect(await h.supplement(h.raw)).toEqual({ registered: true, replayed: true })
+    await expect(h.supplement({ ...h.raw, reason: '已改动原因' })).rejects.toThrow('BRIEF_RECOVERY_CONFLICT')
+    await expect(h.supplement({ ...h.raw, requestId: id() })).rejects.toThrow('BRIEF_RECOVERY_CONFLICT')
+    await expect(h.submit()).rejects.toThrow()
+    const saved = await h.period()
+    const logs = (await h.state()).book.logs.filter((entry) => entry.action === 'supplementBrief')
+    expect(logs).toEqual([expect.objectContaining({ actor: memberCode(h.actor), period: saved.id })])
+    expect(logs[0].detail).toBe('V1 · ' + saved.monthClose?.work.at(-1)?.manualBrief?.submittedAt)
+    expect(saved.monthClose?.work.at(-1)?.manualBrief).toMatchObject({
+      actor: memberCode(h.actor),
+      requestId: h.raw.requestId,
+      basis: h.raw.basis,
+      reason: h.raw.reason,
+      responsible: h.raw.responsible,
+      dueDate: h.raw.dueDate,
+      result: { node: 'brief', sources: ['signed_report', 'analysis'], reportVersion: 1 }
+    })
+    expect(saved.monthClose?.work.at(-1)?.accepted).toBeUndefined()
+    expect(saved.monthClose?.work.at(-1)?.executor).toEqual(prior.monthClose?.work.at(-1)?.executor)
+    expect(saved.reportRun).toEqual(prior.reportRun)
+    expect(saved.closeRun).toEqual(prior.closeRun)
+    expect(saved.vouchers).toEqual(prior.vouchers)
+    expect(monthCloseStatus(saved).delivered).toBe(false)
+    expect(await h.service.collect(h.task, 'brief')).toBeNull()
+    const receipt = await h.service.reconcileBrief(h.task)
+    const result = await h.service.evidence(h.scope, receipt!.result)
+    expect(result.summary).toContain('真人补交')
+    expect(result.summary).toContain('2027-01-15')
+    expect(JSON.stringify(result)).not.toContain(h.raw.reason)
+    expect(JSON.stringify(result)).not.toContain(memberCode(h.actor))
+    expect(await h.inspect()).toMatchObject({ state: 'registered', source: 'human' })
+    h.node('brief').projection.state.lifecycle = 'completed'
+    Object.assign(h.node('brief').projection, { evidence: [receipt!.result] })
+    expect(await h.inspect()).toMatchObject({ state: 'registered' })
+    h.node('delivered').projection.state.lifecycle = 'completed'
+    h.graph.round.state = h.graph.runState = 'completed'
+    expect((await h.inspect()).state).toBe('registered')
+    h.graph.attentions = []
+    expect(await h.inspect()).toMatchObject({ state: 'delivered', source: 'human', summary: result.summary })
+    expect((await h.state()).revision).toBe(before.revision + 1)
+    expect((await h.state()).receipts).toEqual(before.receipts)
+    expect(h.attempt.status).toBe('failed')
+    await expect(h.service.start(h.actor, h.director, { ...h.t, triggerKey: id() })).resolves.toMatchObject({
+      roundId: h.graph.roundId
+    })
+    expect(h.start).toHaveBeenCalledTimes(1)
+    expect(h.nextRound).not.toHaveBeenCalled()
+  })
+
+  it('deduplicates concurrent identical requests without replay and rejects a changed receipt on all read paths', async () => {
+    const h = await failedBrief()
+    const before = await h.state()
+    const outcomes = await Promise.all([h.supplement(h.raw), h.supplement(h.raw)])
+    expect(outcomes.map((r) => r.replayed).sort()).toEqual([false, true])
+    expect((await h.state()).revision).toBe(before.revision + 1)
+    const receipt = await h.service.reconcileBrief(h.task)
+    await h.store.saveClose(await h.state(), (b) => {
+      const p = b.periods.find((p) => p.id === h.t.periodId)!
+      p.monthClose!.work.at(-1)!.manualBrief!.reason = '原补交原因被篡改'
+    })
+    await expect(h.service.evidence(h.scope, receipt!.result)).rejects.toThrow('BRIEF_RECOVERY_CONFLICT')
+    await expect(h.service.reconcileBrief(h.task)).rejects.toThrow('BRIEF_RECOVERY_CONFLICT')
+  })
+
+  it('rejects stale requests, unprivileged operators, external amounts, unconfirmed attempts and conflicting input evidence', async () => {
+    const h = await failedBrief()
+    const before = await h.state()
+    await expect(h.service.supplementBrief(h.reviewer, h.director, h.raw)).rejects.toThrow()
+    await expect(h.service.supplementBrief(h.actor, id(), h.raw)).rejects.toThrow()
+    await expect(h.service.supplementBrief(h.actor, h.director, h.raw, id())).rejects.toThrow()
+    await expect(h.supplement({ ...h.raw, expectedRevision: h.raw.expectedRevision - 1 })).rejects.toThrow('STALE_BOOK')
+    await expect(h.supplement({ ...h.raw, basis: '0'.repeat(64) })).rejects.toThrow()
+    await expect(h.supplement({ ...h.raw, amounts: { profit: 20 } })).rejects.toThrow()
+    await expect(h.supplement({ ...h.raw, summary: '利润为 10' })).rejects.toThrow('USE_STRUCTURED_AMOUNTS_ONLY')
+    await expect(h.supplement({ ...h.raw, dueDate: '2027-02-31' })).rejects.toThrow()
+    await expect(h.supplement({ ...h.raw, reason: '' })).rejects.toThrow()
+    h.access.canManage = false
+    await expect(h.supplement(h.raw)).rejects.toThrow('FINANCE_PROJECT_ACCESS_REQUIRED')
+    h.access.canManage = true
+    h.attempt.runtimeStatus = 'unknown'
+    await expect(h.supplement(h.raw)).rejects.toThrow('BRIEF_RECOVERY_UNAVAILABLE')
+    h.attempt.runtimeStatus = 'running'
+    await expect(h.supplement(h.raw)).rejects.toThrow('BRIEF_RECOVERY_UNAVAILABLE')
+    h.attempt.runtimeStatus = 'interrupted'
+    h.graph.historical = true
+    await expect(h.supplement(h.raw)).rejects.toThrow()
+    h.graph.historical = false
+    h.graph.attentions.push({ kind: 'unknown', state: 'open' })
+    await expect(h.supplement(h.raw)).rejects.toThrow()
+    h.graph.attentions.pop()
+    Object.assign(h.node('analyze').projection, { evidence: [] })
+    await expect(h.supplement(h.raw)).rejects.toThrow('BRIEF_RECOVERY_CONFLICT')
+    expect(await h.state()).toEqual(before)
+  })
+
+  it('fences an in-flight Assistant save behind a completed manual registration and correlates diagnostics without disclosing content', async () => {
+    const h = await failedBrief()
+    const before = await h.state()
+    const state = h.node('brief').projection.state
+    const save = h.store.saveClose.bind(h.store)
+    let signal!: () => void, resume!: () => void
+    const entered = new Promise<void>((resolve) => {
+      signal = resolve
+    })
+    const released = new Promise<void>((resolve) => {
+      resume = resolve
+    })
+    const writer = vi.spyOn(h.store, 'saveClose').mockImplementationOnce(async (...params) => {
+      signal()
+      await released
+      return save(...params)
+    })
+    const log = vi.spyOn(Logger, 'log').mockImplementation(() => {})
+    const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => {})
+    try {
+      // Admit the submission while the original operation is still active, then simulate losing its lease before commit.
+      state.lifecycle = 'active'
+      const submission = h.submit()
+      await entered
+      state.lifecycle = 'failed'
+      expect(await h.supplement(h.raw)).toEqual({ registered: true, replayed: false })
+      resume()
+      await expect(submission).rejects.toThrow('MONTH_CLOSE_RELOAD_REQUIRED')
+      const after = await h.state()
+      expect(after.revision).toBe(before.revision + 1)
+      const registered = await h.inspect()
+      expect(registered).toMatchObject({ state: 'registered', source: 'human' })
+      const trace = [...log.mock.calls, ...warn.mock.calls].map((args) => args[0]).join(' ')
+      const key = createHash('sha256').update(h.task.executor.executionId).digest('hex').slice(0, 16)
+      expect(trace).toContain('submit stale execution=' + key + ' affected=0')
+      expect(trace).toContain('supplement saved execution=' + key + ' affected=1')
+      for (const field of [h.task.executor.executionId, h.actor.userId, h.raw.reason, h.raw.summary, h.raw.requestId])
+        expect(trace).not.toContain(field)
+    } finally {
+      resume()
+      writer.mockRestore()
+      log.mockRestore()
+      warn.mockRestore()
+    }
+  })
+
+  it('accepts exactly one concurrent supplement and refuses stale or altered recovery identities', async () => {
+    const h = await failedBrief()
+    const saved = await Promise.allSettled([h.supplement(h.raw), h.supplement({ ...h.raw, requestId: id() })])
+    expect(saved.filter((x) => x.status === 'fulfilled')).toHaveLength(1)
+    const before = await h.state()
+    for (const replacement of [
+      { work: { ...h.task.work, roundId: id() } },
+      { executor: { ...h.task.executor, executionId: id() } },
+      { inputs: { ...h.task.inputs, analysis: h.task.inputs.report } },
+      { executor: { ...h.task.executor, conversationId: id() } }
+    ]) {
+      await expect(h.service.reconcileBrief({ ...h.task, ...replacement })).rejects.toThrow()
+    }
+    expect((await h.state()).revision).toBe(before.revision)
+    await h.store.saveClose(before, (b) => {
+      const p = b.periods.find((p) => p.id === h.t.periodId)!
+      p.monthClose!.work.at(-1)!.manualBrief!.result.summary = '修改简报'
+    })
+    await expect(h.service.reconcileBrief(h.task)).rejects.toThrow('BRIEF_RECOVERY_CONFLICT')
   })
 })

@@ -41,6 +41,10 @@ describe('Cashbook read tools and group evidence', () => {
     const before = structuredClone(b)
     for (const role of roleKeys) {
       const t = ledgerTool(role, async () => [b])
+      if (role !== 'accountant') {
+        expect(t.schema.safeParse(query).success).toBe(false)
+        continue
+      }
       const raw = await t.invoke(query)
       expect(raw).not.toMatch(/SECRET-CB|非公开说明|private-unit|private-book/)
       const data = JSON.parse(raw)

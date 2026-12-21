@@ -1,5 +1,8 @@
+import { toolReceipt } from '../testing/tool-receipt.js'
 import 'reflect-metadata'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi, afterEach } from 'vitest'
+import { HumanMessage } from '@langchain/core/messages'
+import { hasPrivateQuestion } from './turn-selection.js'
 import { DataSource } from 'typeorm'
 import { z } from 'zod'
 import { DefaultRuntimeCapabilityRegistry } from '@xpert-ai/plugin-sdk'
@@ -56,10 +59,16 @@ describe('Finance ChatKit titles', () => {
       .map((M) => new M(store, undefined, close, picker, insights, previews))
       .find((m) => m.meta.name === bindings[role].provider)!
     const { tools = [] } = await strategy.createMiddleware({}, { ...context, runtime })
-    expect(tools.map((t) => t.name).sort()).toEqual(strategy.getToolNames().sort())
-    expect(tools).toHaveLength(role === 'accountant' ? 6 : 5)
+    expect(tools.map((t) => t.name).sort()).toEqual(
+      strategy
+        .getToolNames()
+        .filter((name) => name !== monthCloseToolName(role))
+        .sort()
+    )
+    expect(tools).toHaveLength(role === 'accountant' ? 5 : 4)
+    expect(tools.map((t) => t.name)).not.toContain(monthCloseToolName(role))
     const event = await strategy.createMiddleware({}, { ...context, runtime, eventReceiptId: 'event' })
-    expect(event.tools?.some(t => t.name === 'finance_prepare_voucher')).toBe(false)
+    expect(event.tools?.some((t) => t.name === 'finance_prepare_voucher')).toBe(false)
     for (const t of tools) {
       const display = metadata.parse(t.metadata)
       expect(display.toolDisplay.tool).toBe(t.name)
@@ -69,8 +78,7 @@ describe('Finance ChatKit titles', () => {
         const resolved = display.toolDisplay.title({ op, book: 'private', changeSummary: 'private', title: 'private' })
         expect(JSON.stringify(resolved)).not.toMatch(/private|finance_/)
         if (t.name === ledgerToolName(role) && op === 'overview') expect(resolved.zh_Hans).toBe('查询经营概览')
-        if (t.name === monthCloseToolName(role))
-          expect(resolved.zh_Hans).toBe({ read: '查询月结任务', submit: '提交月结核查结果', start: '启动月结流程' }[op])
+
         if (t.name === insightToolName(role)) expect(resolved.en_US).toBe('Save financial insights')
         if (t.name === bindings.analyst.tool) expect(resolved.zh_Hans).toBe('分析毛利变动')
       }
@@ -82,14 +90,85 @@ describe('Finance ChatKit titles', () => {
     const authorize = async () => {
       throw Error('should not reach the service')
     }
-    const director = monthCloseTool('director', close, context, authorize)
+    const director = monthCloseTool('director', close, context, authorize, 'start')
     const analyst = monthCloseTool('analyst', close, context, authorize)
     const start = { op: 'start' as const, period: '2026-11' }
-    expect(JSON.parse(await director.invoke(start))).toMatchObject({ executed: false, code: 'INVALID_INPUT' })
+    expect(toolReceipt(await director.invoke(start))).toMatchObject({ executed: false, code: 'INVALID_INPUT' })
+    const error = await director.invoke({ type: 'tool_call', id: 'wrong-start', name: director.name, args: start })
+    expect(error).toMatchObject({ status: 'error', tool_call_id: 'wrong-start' })
+    expect(toolReceipt(error)).toMatchObject({ executed: false, code: 'INVALID_INPUT' })
     for (const changeSummary of ['  ', 'x'.repeat(161), 'A\nB']) {
       await expect(director.invoke({ ...start, changeSummary })).rejects.toThrow()
     }
     expect(director.schema.safeParse({ ...start, changeSummary: 'Start the November close' }).success).toBe(true)
     expect(analyst.schema.safeParse({ ...start, changeSummary: 'Start the November close' }).success).toBe(false)
+  })
+})
+
+describe('Finance scopes tool definitions to this execution', () => {
+  afterEach(() => vi.restoreAllMocks())
+  const strategy = financeMiddlewares
+    .map((M) => new M(store, undefined, close, picker, insights, previews))
+    .find((m) => m.meta.name === bindings.director.provider)!
+  const def = jobRoles.find((j) => j.key === 'director')!
+  function instance(tools = def.access.tools) {
+    return roleRuntime(async () => ({
+      pluginName: '@xpert-ai/plugin-finance',
+      appName: 'finance',
+      roleKey: 'director',
+      appointmentId: 'appointment',
+      access: { ...def.access, tools }
+    }))
+  }
+  const runtime = instance()
+  const ledger = ledgerToolName('director')
+  const monthly = monthCloseToolName('director')
+  async function offered(extra: Partial<Parameters<typeof strategy.createMiddleware>[1]> = {}) {
+    const { tools = [] } = await strategy.createMiddleware({}, { ...context, runtime, ...extra })
+    return (name: string) => {
+      const t = tools.find((t) => t.name === name)
+      if (!t) return []
+      const schema = z.object({ shape: z.object({ op: z.object({ options: z.array(z.string()) }) }) }).parse(t.schema)
+      return schema.shape.op.options
+    }
+  }
+  it('offers progress for a private question, start only with specific project authorization', async () => {
+    expect((await offered())(ledger)).toContain('close_status')
+    const projectId = 'project'
+    vi.spyOn(close, 'isManaged').mockResolvedValue(false)
+    const start = vi.spyOn(close, 'canStart').mockResolvedValue(false)
+    expect((await offered({ projectId }))(monthly)).toEqual([])
+    start.mockResolvedValue(true)
+    const visible = await offered({ projectId })
+    expect(visible(monthly)).toEqual(['start'])
+    expect(visible(ledger)).toContain('close_status')
+  })
+  it('limits SOP work to read and submit, without a private progress query', async () => {
+    vi.spyOn(close, 'isManaged').mockResolvedValue(true)
+    const start = vi.spyOn(close, 'canStart')
+    const visible = await offered({ projectId: 'managed' })
+    expect(visible(monthly)).toEqual(['read', 'submit'])
+    expect(visible(ledger)).not.toContain('close_status')
+    expect(start).not.toHaveBeenCalled()
+  })
+  it('omits management operations on event, group, and non-personal invocations', async () => {
+    const tools = new Map([['send_group_message', calculators.director()]])
+    for (const scoped of [
+      await offered({ tools }),
+      await offered({ eventReceiptId: 'event' }),
+      await offered({ callerType: 'project_agent' }),
+      await offered({ conversationId: undefined })
+    ]) {
+      expect(scoped(ledger)).not.toContain('close_status')
+      expect(scoped(ledger)).toContain('overview')
+      expect(scoped(monthly)).toEqual([])
+    }
+    expect(hasPrivateQuestion([])).toBe(false)
+    expect(hasPrivateQuestion([new HumanMessage('progress')])).toBe(true)
+    expect(hasPrivateQuestion([new HumanMessage('group\n\nAddressed input to handle now: {}')])).toBe(false)
+  })
+  it('does not construct an empty schema after context filtering', async () => {
+    const grants = def.access.tools.map((t) => (t.toolName === ledger ? { ...t, operations: ['close_status'] } : t))
+    expect((await offered({ eventReceiptId: 'event', runtime: instance(grants) }))(ledger)).toEqual([])
   })
 })

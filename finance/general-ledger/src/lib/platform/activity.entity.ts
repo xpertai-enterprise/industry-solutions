@@ -23,6 +23,7 @@ export class DomainFact extends Owned {
 }
 
 export interface Policy {
+  role?: FinanceRole
   types: FinanceEvent['type'][]
   mode: 'inbox' | 'digest' | 'immediate' | 'group'
   conversationId?: string
@@ -107,4 +108,24 @@ export class Evidence extends Owned {
   @Column('varchar') fingerprint!: string
   @Column('simple-json') summary!: Summary
 }
-export const activityEntities = [DomainFact, Subscription, EventRoute, JournalFact, Intent, Evidence]
+@Entity(table('insight'))
+@Index(['tenantId', 'organizationId', 'userId', 'assistant', 'role', 'bookId', 'period'])
+export class FinanceInsight extends Owned {
+  @Column('varchar') assistant!: string
+  @Column('varchar') role!: FinanceRole
+  @Column('varchar') appointment!: string
+  @Column('varchar') project!: string
+  @Column('varchar') period!: string
+  @Column('integer') revision!: number
+  @Column('varchar') execution!: string
+  @Column('varchar') subject!: string
+  @Column('varchar') status!: 'open' | import('../insight-model.js').Resolution
+  @Column('varchar') observed!: string
+  @Column('varchar') updated!: string
+  @Column('simple-json') evidence!: string[]
+  @Column('simple-json') content!: Pick<
+    import('../insight-model.js').InsightView,
+    'title' | 'finding' | 'recommendation' | 'priority' | 'proposedTask'
+  >
+}
+export const activityEntities = [FinanceInsight, DomainFact, Subscription, EventRoute, JournalFact, Intent, Evidence]

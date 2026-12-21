@@ -5,7 +5,7 @@ import { FinanceStore, FinanceLedgerEntity, type FinanceScope, type FinanceResul
 import { memberCode } from './collaboration.js'
 import { FinanceEvidence } from './evidence.js'
 import { FinanceEvents } from './events.js'
-import { Subscription, Evidence } from './activity.entity.js'
+import { Subscription, Evidence, FinanceInsight } from './activity.entity.js'
 import { financeEvents } from '../../domain/events.js'
 import type { Book, Command } from '../../domain/types.js'
 import { openingExample } from '../../simulation/fixtures.js'
@@ -21,7 +21,11 @@ const prep = scope('preparer'),
 const setup = { company: '协作演练', name: '测试账', start: '2027-12', sample: false, shared: true, requestId: 'open' }
 let db: DataSource, store: FinanceStore, b: Book, n: number
 beforeEach(async () => {
-  db = await new DataSource({ type: 'sqljs', entities: [FinanceLedgerEntity], synchronize: true }).initialize()
+  db = await new DataSource({
+    type: 'sqljs',
+    entities: [FinanceLedgerEntity, Subscription, Evidence, FinanceInsight],
+    synchronize: true
+  }).initialize()
   store = new FinanceStore(db.getRepository(FinanceLedgerEntity))
   b = success(await store.act(owner, 'createBook', setup))
   n = 0
@@ -62,13 +66,23 @@ describe('authenticated collaboration on opt-in books', () => {
       { entityId: b.entityId, bookId: b.id, revision: b.revision }
     ])
     expect(await evidence.versions(prep, ['other'])).toEqual([])
+    const listen = (actor: FinanceScope) =>
+      subscriptions.register(
+        actor,
+        { assistant: 'one', workspace: 'test', project: '' },
+        { bookId: b.id, types: [financeEvents[0]] }
+      )
+    await expect(listen(owner)).resolves.toMatchObject({ enabled: false })
+    await expect(listen(prep)).resolves.toMatchObject({ enabled: false })
+    await expect(listen(review)).rejects.toThrow('invalid_subscription_scope')
     await grant(prep, 'viewer')
+    await expect(listen(prep)).rejects.toThrow('invalid_subscription_scope')
     expect(await evidence.versions(prep, [b.id])).toEqual([])
     await grant(prep, 'revoke')
     expect(await evidence.versions(prep, [b.id])).toEqual([])
     await expect(
       subscriptions.register(
-        owner,
+        prep,
         { assistant: 'one', workspace: 'test', project: '' },
         { bookId: b.id, types: [financeEvents[0]] }
       )
@@ -172,6 +186,10 @@ describe('authenticated collaboration on opt-in books', () => {
     for (const role of ['accountant', 'director', 'reviewer', 'analyst'] as const) {
       const tool = ledgerTool(role, async () => [book])
       for (const op of ['banking', 'settlements', 'resources', 'projects'] as const) {
+        const allowed =
+          op === 'projects' ? role === 'analyst' : role === 'accountant' || (role === 'reviewer' && op === 'resources')
+        expect(tool.schema.safeParse({ op }).success).toBe(allowed)
+        if (!allowed) continue
         const raw = await tool.invoke({ op, period: '2026-11' })
         if (typeof raw !== 'string') throw Error('Unexpected chat envelope')
         const data = JSON.parse(raw)

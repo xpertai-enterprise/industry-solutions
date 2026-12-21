@@ -124,17 +124,23 @@ describe('Current Finance selection', () => {
   it('pins reads in each role and never widens an unavailable or conflicting selector', async () => {
     for (const role of roleKeys) {
       const t = ledgerTool(role, async () => [a, b])
+      const query =
+        role === 'accountant'
+          ? { op: 'cashbook' as const, account: '1002' }
+          : role === 'reviewer'
+            ? { op: 'review' as const }
+            : { op: 'overview' as const }
       const read = async (book: typeof a) =>
         activeSelection.run(scope(book), async () => {
           const list = JSON.parse(await t.invoke({ op: 'books' }))
           expect(list.total).toBe(1)
-          return JSON.parse(await t.invoke({ op: 'cashbook', account: '1002' })).book.company
+          return JSON.parse(await t.invoke(query)).book.company
         })
       expect(await Promise.all([read(a), read(b)])).toEqual([a.company, b.company])
       expect(JSON.parse(await t.invoke({ op: 'books' })).total).toBe(2)
       await activeSelection.run(scope(a), async () => {
         for (const q of [{ book: bookLabel(b).ref }, { period: '2026-10' }, { revision: 1 }]) {
-          const result = JSON.parse(await t.invoke({ op: 'overview', ...q }))
+          const result = JSON.parse(await t.invoke({ ...query, ...q }))
           expect(result.error).toMatchObject({ code: 'SELECTION_CONFLICT', executed: false })
           expect(JSON.stringify(result)).not.toContain(b.company)
         }
@@ -142,7 +148,7 @@ describe('Current Finance selection', () => {
         expect(JSON.parse(await filtered.invoke({ op: 'books' })).error.code).toBe('BOOK_UNAVAILABLE')
       })
       await activeSelection.run({ ...scope(a), revision: 1 }, async () => {
-        expect(JSON.parse(await t.invoke({ op: 'overview' })).error.code).toBe('REVISION_CHANGED')
+        expect(JSON.parse(await t.invoke(query)).error.code).toBe('REVISION_CHANGED')
       })
     }
   })
@@ -167,39 +173,44 @@ describe('Current Finance selection', () => {
       const context = { ...user, executionId: 'run', conversationId: 'chat', inputMessageId: 'turn' }
       const audit = { store: evidence, context, authorize: () => user }
       const tool = ledgerTool('accountant', () => store.list(user), audit)
-      const result = JSON.parse(await tool.invoke({ op: 'overview' }))
-      expect(result.evidence).toMatchObject({ cards: 0, available: [{ title: '利润表' }, { title: '现金流量表' }] })
-      const [profit, cash] = result.evidence.available
+      const analyst = ledgerTool('analyst', () => store.list(user), audit)
+      const result = JSON.parse(await analyst.invoke({ op: 'overview' }))
+      expect(result.evidence).not.toHaveProperty('available')
+      expect(result.evidence).toMatchObject({ cards: 0, observationRefs: [expect.any(String), expect.any(String)] })
+      const [profit, cash] = result.evidence.observationRefs
       const detail = JSON.parse(await tool.invoke({ op: 'cashbook', account: '1002' }))
-      expect(detail.evidence.available).toHaveLength(1)
+      expect(detail.evidence).not.toHaveProperty('available')
+      expect(detail.evidence.observationRefs).toHaveLength(1)
       expect(display).not.toHaveBeenCalled()
       expect(await db.getRepository(Evidence).count()).toBe(3)
-      const show = { op: 'show' as const, card: cash.card }
+      expect(analyst.schema.safeParse({ op: 'show', card: cash }).success).toBe(false)
+      // The display service independently checks card ownership and delivery.
+      const show = (
+        card: string,
+        patch: Partial<typeof context> & { projectId?: string } = {},
+        role: 'analyst' | 'accountant' | 'director' = 'analyst',
+        selected?: ReturnType<typeof scope>
+      ) => evidence.show(user, Object.keys(patch).length ? { ...context, ...patch } : context, role, card, selected, {})
       for (const patch of [
         { inputMessageId: 'another' },
         { conversationId: 'other' },
         { executionId: 'old' },
         { projectId: 'private' }
       ]) {
-        const other = ledgerTool('accountant', async () => [], { ...audit, context: { ...context, ...patch } })
-        expect(JSON.parse(await other.invoke(show)).error.code).toBe('CARD_UNAVAILABLE')
+        expect(await show(cash, patch)).toMatchObject({ error: { code: 'CARD_UNAVAILABLE' } })
       }
-      const foreign = ledgerTool('director', async () => [], audit)
-      expect(JSON.parse(await foreign.invoke(show)).error.code).toBe('CARD_UNAVAILABLE')
-      await activeSelection.run(scope(b), async () =>
-        expect(JSON.parse(await tool.invoke(show)).error.code).toBe('CARD_UNAVAILABLE')
-      )
+      expect(await show(cash, {}, 'director')).toMatchObject({ error: { code: 'CARD_UNAVAILABLE' } })
+      expect(await show(cash, {}, 'analyst', scope(b))).toMatchObject({ error: { code: 'CARD_UNAVAILABLE' } })
       expect(display).not.toHaveBeenCalled()
-      expect(JSON.parse(await tool.invoke(show))).toMatchObject({ ok: true, cards: 1 })
-      expect(JSON.parse(await tool.invoke(show))).toMatchObject({ ok: true, cards: 0 })
+      expect(await show(cash)).toMatchObject({ ok: true, cards: 1 })
+      expect(await show(cash)).toMatchObject({ ok: true, cards: 0 })
       expect(display).toHaveBeenCalledTimes(1)
       expect(display).toHaveBeenCalledWith(
-        expect.objectContaining({ resource: expect.objectContaining({ id: cash.card }) }),
+        expect.objectContaining({ resource: expect.objectContaining({ id: cash }) }),
         expect.anything()
       )
       display.mockRejectedValueOnce(new Error('interrupted'))
-      for (let i = 0; i < 2; i++)
-        expect(JSON.parse(await tool.invoke({ op: 'show', card: profit.card })).error.code).toBe('DISPLAY_UNKNOWN')
+      for (let i = 0; i < 2; i++) expect(await show(profit)).toMatchObject({ error: { code: 'DISPLAY_UNKNOWN' } })
       expect(display).toHaveBeenCalledTimes(2)
       const { book } = created
       const changed = await store.act(user, 'runCommand', {
@@ -211,9 +222,9 @@ describe('Current Finance selection', () => {
         command: { type: 'closing' }
       })
       expect(changed.ok).toBe(true)
-      expect(JSON.parse(await tool.invoke({ op: 'show', card: detail.evidence.available[0].card })).error.code).toBe(
-        'REVISION_CHANGED'
-      )
+      expect(await show(detail.evidence.observationRefs[0], {}, 'accountant')).toMatchObject({
+        error: { code: 'REVISION_CHANGED' }
+      })
       expect(display).toHaveBeenCalledTimes(2)
     } finally {
       await db.destroy()

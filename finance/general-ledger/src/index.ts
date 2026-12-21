@@ -4,6 +4,7 @@ import type { XpertPlugin } from '@xpert-ai/plugin-sdk'
 import { z } from 'zod'
 import { bindings, roleKeys, roleTitle } from './lib/capabilities.js'
 import { roles } from './lib/roles.js'
+import { FOLLOW_UP_SCOPE } from './lib/follow-up/wake.js'
 import { FinanceModule } from './lib/provider.js'
 import { financeTemplates, templateCapabilities } from './lib/template.js'
 import { DESCRIPTION, ICON, PLUGIN, PROVIDER, TITLE, VIEW } from './lib/workbench.js'
@@ -26,11 +27,12 @@ const plugin: XpertPlugin<z.infer<typeof schema>> = {
     targetApps: ['xpert'],
     targetAppMeta: {
       xpert: {
-        types: ['business-app','workbench-view', 'assistant-template', 'assistant-tool'],
+        types: ['business-app', 'workbench-view', 'assistant-template', 'assistant-tool'],
         capabilities: templateCapabilities,
         marketplace: {
           category: 'finance',
-          contents: [financeApp,
+          contents: [
+            financeApp,
             { type: 'view', name: VIEW, displayName: TITLE, description: DESCRIPTION },
             ...financeTemplates.map((template) => ({
               type: 'assistant-template' as const,
@@ -55,8 +57,8 @@ const plugin: XpertPlugin<z.infer<typeof schema>> = {
   },
   config: { schema },
   templates: financeTemplates,
-  register() {
-    return { module: FinanceModule }
+  register(ctx) {
+    return { module: FinanceModule, providers: [{ provide: FOLLOW_UP_SCOPE, useValue: ctx?.scopeKey ?? null }] }
   }
 }
 

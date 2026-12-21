@@ -1,6 +1,69 @@
 import type { Book, Voucher } from './types.js'
 
-export const financeEvents = ['finance.voucher.posted', 'finance.receivable.changed'] as const
+export const financeEvents = [
+  'finance.voucher.posted',
+  'finance.receivable.changed',
+  'finance.voucher.submitted',
+  'finance.voucher.approved',
+  'finance.voucher.rejected',
+  'finance.bank.imported',
+  'finance.reconciliation.changed',
+  'finance.payable.changed',
+  'finance.period.closed',
+  'finance.report.published',
+  'finance.check.daily',
+  'finance.check.weekly'
+] as const
+export const topics = {
+  director: [
+    'finance.receivable.changed',
+    'finance.payable.changed',
+    'finance.voucher.posted',
+    'finance.period.closed',
+    'finance.report.published',
+    'finance.check.daily',
+    'finance.check.weekly'
+  ],
+  accountant: [
+    'finance.voucher.rejected',
+    'finance.bank.imported',
+    'finance.reconciliation.changed',
+    'finance.receivable.changed',
+    'finance.payable.changed',
+    'finance.voucher.posted',
+    'finance.check.daily',
+    'finance.check.weekly'
+  ],
+  reviewer: [
+    'finance.voucher.submitted',
+    'finance.voucher.approved',
+    'finance.voucher.posted',
+    'finance.reconciliation.changed',
+    'finance.check.daily',
+    'finance.check.weekly'
+  ],
+  analyst: [
+    'finance.report.published',
+    'finance.period.closed',
+    'finance.voucher.posted',
+    'finance.check.daily',
+    'finance.check.weekly'
+  ]
+} as const
+export const eventLabels: Record<(typeof financeEvents)[number], [string, string]> = {
+  'finance.check.daily': ['每日查账 · 09:00', 'Daily review · 09:00'],
+  'finance.check.weekly': ['每周一查账 · 09:00', 'Monday review · 09:00'],
+  'finance.voucher.posted': ['凭证过账', 'Voucher posted'],
+  'finance.receivable.changed': ['客户应收变动', 'Receivables changed'],
+  'finance.voucher.submitted': ['凭证送审', 'Submitted for review'],
+  'finance.voucher.approved': ['复核通过，待记账', 'Approved for posting'],
+  'finance.voucher.rejected': ['凭证退回', 'Returned entry'],
+  'finance.bank.imported': ['银行流水导入', 'Bank import'],
+  'finance.reconciliation.changed': ['勾对变动', 'Match changed'],
+  'finance.payable.changed': ['应付变化', 'Payables changed'],
+  'finance.period.closed': ['账期结账', 'Period closed'],
+  'finance.report.published': ['三表签发', 'Reports signed']
+}
 export type FinanceEvent = {
   type: (typeof financeEvents)[number]
   period: string
@@ -61,4 +124,33 @@ export function postingEvents(previous: Book, next: Book): FinanceEvent[] {
     }
   }
   return events.sort((a, b) => a.postingSeq - b.postingSeq)
+}
+
+export function businessEvents(previous: Book, next: Book): FinanceEvent[] {
+  const events = postingEvents(previous, next)
+  for (const p of next.periods) {
+    const old = previous.periods.find((m) => m.id === p.id)
+    if (!old) continue
+    const emit = (type: FinanceEvent['type'], v?: Voucher) =>
+      events.push({ type, period: p.id, voucher: v?.id ?? '', postingSeq: v?.postingSeq ?? 0, revision: next.revision })
+    if (p.published && !old.published) emit('finance.report.published')
+    if (p.status === 'closed' && old.status !== 'closed') emit('finance.period.closed')
+    const before = new Map(old.vouchers.map((v) => [v.id, v.status]))
+    for (const v of p.vouchers) {
+      if (before.get(v.id) === v.status) continue
+      if (v.status === 'pending') emit('finance.voucher.submitted', v)
+      if (v.status === 'approved') emit('finance.voucher.approved', v)
+      if (v.status === 'returned') emit('finance.voucher.rejected', v)
+      if (v.status === 'posted' && v.entries.some((e) => e.code === '2202')) emit('finance.payable.changed', v)
+    }
+    if (next.banking?.batches.some((b) => b.period === p.id && !previous.banking?.batches.some((x) => x.id === b.id)))
+      emit('finance.bank.imported')
+    if (
+      next.banking?.matches.some(
+        (m) => m.period === p.id && !previous.banking?.matches.some((x) => x.id === m.id && x.undone === m.undone)
+      )
+    )
+      emit('finance.reconciliation.changed')
+  }
+  return events
 }

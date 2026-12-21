@@ -8,14 +8,29 @@ description: "区分工作台、Assistant、TypeORM 持久化、离线预览和�
 | 入口 | 用途 |
 |---|---|
 | `package.json` 与 `src/index.ts` | 声明 `@xpert-ai/plugin-finance`，安装层级 `tenant`，命名空间 `finance`。插件本身无需填写财税服务配置 |
-| `src/lib/workbench.ts` | `agent.workbench` 中的固定视图 `finance-workbench`，兼容 `agent.workbench.fixed`。主管完整入口由 `finance-ledger` 激活，三位成员按各自财务特性激活只读入口 |
+| `src/lib/workbench.ts` | `agent.workbench` 中的固定视图 `finance-workbench`，兼容 `agent.workbench.fixed`。四位助手均有入口，页面及操作按任职和真人账簿授权分别校验 |
 | `src/lib/provider.ts` | 注册工作台提供方、TypeORM 实体、存储服务和四个角色的工具中间件 |
-| `src/lib/template.ts` 与 `finance-suite.json` | 生成四个单角色模板，主管负责群工作台。成员之间通过群消息协作 |
+| `src/lib/template.ts` 与 `src/lib/finance-app.ts` | 定义四个岗位模板和组织应用内的角色关联 |
 | `src/remote/bridge.ts` | React 18 隔离 iframe 通过宿主协议读取账簿和提交账务操作 |
 
-安装插件与发布助手分开处理。先按租户级别安装，确认服务进程加载了提供方、模板和实体，数据库按宿主流程准备就绪。再在有权编辑的组织工作空间用套件清单创建四名助手，逐一确认模型、工具与发布状态，再建立 Chat Group。模板不预置特定模型、组织或账号。更新插件后，单独核实已安装助手的图、模型与发布版本。
+安装插件与发布助手分开处理。先按租户级别安装并确认本地服务已加载新插件，再在组织内初始化 Finance 应用并核对四位助手的任职。更新插件后，单独核实已安装助手的运行图、工具、模型与发布版本。
 
-用工作台前确认当前身份、目标组织和可访问空间。遇到访问拒绝时先核实范围，不能用手填主体或用户标识代替授权。
+### 更新本地组织应用的四位助手
+
+在总账插件目录执行。环境变量 `XPERT_ROOT` 指向本地 Xpert 源码目录，`XPERT_API_URL` 使用本地 API 的 HTTP 源地址，`APP_RECEIPT` 指向当前用户的私有安装回执。回执包含本次已验证的 `scope.tenantId`、`scope.organizationId`、`scope.workspaceId` 和 `installationId`。只使用受信的组织安装上下文，文件权限设为 `0600`，不要提交回执或凭据。旧群的回执只适用于 `verify-team.mjs`。
+
+```sh
+corepack pnpm build
+corepack pnpm run test:sync
+corepack pnpm run sync:assistants "$XPERT_ROOT" "$APP_RECEIPT" "$XPERT_API_URL"
+corepack pnpm run sync:assistants "$XPERT_ROOT" "$APP_RECEIPT" "$XPERT_API_URL" --apply
+```
+
+默认仅比较。脚本从组织应用的负责人和三位关联助手定位目标，核实插件加载版本、四份注册模板、岗位、工作空间和草稿状态。发现未发布编辑时先在 Studio 中处理。若注册模板与构建不符，先检查本地插件加载状态。
+
+加 `--apply` 后，仅在存在提示词或中间件差异时调用平台的应用更新接口。平台按模板同步整套助手，保留实例绑定。脚本不会拼接旧工具清单，也不会删除模板提示词。发布后逐人核查主 Agent、已发布运行图、完整工具配置和中间件顺序，并核对身份、任职、环境和模型。请求结果不确定时对照同一次操作的进度查询，未确认完成前不要重复发布。
+
+在程澄的新私聊中进入管理报表，选定账簿和月份，点击「请助手分析」或「重新分析」。核验本次保存时间、查账依据及跟进事项。已有建议留在原处不能证明新一轮已提交。详见[四岗查账与建议](/assistant-insights)。
 
 ## 个人账与协作账如何保存
 
@@ -30,7 +45,7 @@ description: "区分工作台、Assistant、TypeORM 持久化、离线预览和�
 
 0.7.0 新增视图只读动作 `inspectBook`。只在当前身份和当前账簿范围内返回导出许可、最新版本、最多十次版本变化的期间和动作，以及本人的成功回执摘要。结果未知时使用 **核对回执与变更**，重新打开前先保留未提交输入。查不到回执不能认定失败，不自动重放。工资、迁移和带附加权限的命令只在回执中保留请求内容摘要。
 
-0.8.27 采用消息内的阻塞式账簿选择卡。卡片随当前助手消息滚动，普通问答保留原有输入方式。
+0.8.27 采用[消息内的阻塞式账簿选择卡](/blocking-ledger-selection-plan)。卡片随当前助手消息滚动，普通问答保留原有输入方式。
 
 选择卡通过 A2UI 的标题、正文和辅助文字样式继承 ChatKit 字号。间距、圆角、强调色和前景色取自当前宿主主题。账簿列表按可用宽度显示一列或两列，切换主题无需重新查询账簿。已存入历史消息的旧版卡片可能仍带有原来的内联样式。
 

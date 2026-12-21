@@ -1,4 +1,6 @@
 import { memberCode, memberIndex, canAct, presentBook, roleIn } from './collaboration.js'
+import { FollowUpWake } from '../follow-up/wake.js'
+import { Inject } from '@nestjs/common'
 import { captureChanges } from './events.js'
 import { randomUUID } from 'node:crypto'
 import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common'
@@ -109,7 +111,32 @@ function usable(row: FinanceLedgerEntity) {
 /** A private practice book belongs to a single tenant, organization and authenticated page user. */
 @Injectable()
 export class FinanceStore {
-  constructor(@InjectRepository(FinanceLedgerEntity) private readonly ledgers: Repository<FinanceLedgerEntity>) {}
+  private async saveWithEvents(
+    row: FinanceLedgerEntity,
+    after: Book,
+    key: string,
+    update: (repo: Repository<FinanceLedgerEntity>) => Promise<import('typeorm').UpdateResult>
+  ) {
+    const manager = this.ledgers.manager
+    if (manager.connection.options.type !== 'postgres') return update(this.ledgers)
+    return manager.transaction(async (tx) => {
+      const result = await update(tx.getRepository(FinanceLedgerEntity))
+      if (result.affected === 1)
+        await captureChanges(
+          tx,
+          { tenantId: row.tenantId, organizationId: row.organizationId, userId: row.userId },
+          row.book,
+          after,
+          key
+        )
+      return result
+    })
+  }
+
+  constructor(
+    @InjectRepository(FinanceLedgerEntity) private readonly ledgers: Repository<FinanceLedgerEntity>,
+    @Inject(FollowUpWake) private readonly wake?: FollowUpWake
+  ) {}
 
   /** Internal only. The caller must also verify the specific project's membership and type. */
   async closeRow(scope: FinanceScope, target: LedgerKey) {
@@ -155,10 +182,12 @@ export class FinanceStore {
     }
     change(book)
     const { tenantId, organizationId, userId, bookId, entityId, revision } = row
-    const result = await this.ledgers.update(
-      { tenantId, organizationId, userId, bookId, entityId, revision },
-      { revision: book.revision, book, receipts }
-    )
+    const update = (repo: Repository<FinanceLedgerEntity>) =>
+      repo.update(
+        { tenantId, organizationId, userId, bookId, entityId, revision },
+        { revision: book.revision, book, receipts }
+      )
+    const result = decision ? await this.saveWithEvents(row, book, decision.id, update) : await update(this.ledgers)
     if (result.affected === 0) throw new ConflictException('MONTH_CLOSE_RELOAD_REQUIRED')
     if (result.affected !== 1) throw new Error('MONTH_CLOSE_WRITE_UNKNOWN')
     return book
@@ -309,21 +338,18 @@ export class FinanceStore {
     const { book } = outcome
     const message = outcome.receipt.message
     if (outcome.replayed) return { ok: true, book: presentBook(book, role, principal), message }
+    if (this.wake && !(await this.wake.writable(scope, row, input.periodId, input.command)))
+      return failure('forbidden', '请刷新整改任务，核对认领人、凭证版本及经办权限。')
     const update = (repo: Repository<FinanceLedgerEntity>) =>
       repo.update(
         { ...key, revision: input.expectedRevision },
         { revision: book.revision, book, memberIndex: memberIndex(book), receipts: [...row.receipts, receipt] }
       )
-    const manager = this.ledgers.manager
-    const result =
-      !row.book.team && manager.connection.options.type === 'postgres'
-        ? await manager.transaction(async (tx) => {
-            const result = await update(tx.getRepository(FinanceLedgerEntity))
-            if (result.affected === 1) await captureChanges(tx, scope, row.book, book, input.requestId)
-            return result
-          })
-        : await update(this.ledgers)
-    if (result.affected === 1) return { ok: true, book: presentBook(book, role, principal), message }
+    const result = await this.saveWithEvents(row, book, principal + '-' + input.requestId, update)
+    if (result.affected === 1) {
+      await this.wake?.changed(row, input.command.type === 'access' ? undefined : input.periodId, scope)
+      return { ok: true, book: presentBook(book, role, principal), message }
+    }
     if (result.affected !== 0) return uncertain()
     const latest = await this.ledgers.findOneBy(key)
     if (!latest || !usable(latest)) return uncertain()

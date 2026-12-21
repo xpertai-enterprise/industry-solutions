@@ -73,7 +73,8 @@ describe('Private financial observations', () => {
   it('keeps sensitive values out of the persisted shell, builds distinct statements and a read-only balanced voucher', async () => {
     const book = demoBook('zh-CN')
     const q = ledgerTool('reviewer', async () => [book])
-    const report = JSON.parse(await q.invoke({ op: 'overview', period: '2026-11' }))
+    const analysis = ledgerTool('analyst', async () => [book])
+    const report = JSON.parse(await analysis.invoke({ op: 'overview', period: '2026-11' }))
     expect(summarise(report, 'overview').map((x) => x.kind)).toEqual(['profit', 'cash'])
     const result = JSON.parse(await q.invoke({ op: 'voucher', period: '2026-11', voucher: 'R03-P' }))
     const [summary] = summarise(result, 'voucher')

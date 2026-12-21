@@ -121,7 +121,7 @@ describe('Verified finance insights', () => {
       authorize: () => actor
     })
     const result = JSON.parse(await query.invoke({ op: 'overview', period: '2026-11' }))
-    expect(result.evidence.available).toEqual([])
+    expect(result.evidence).not.toHaveProperty('available')
     const input = {
       subject: 'performance',
       period: '2026-11',

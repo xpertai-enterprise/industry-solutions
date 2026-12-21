@@ -67,8 +67,11 @@ export function Statements(p: FinanceProps) {
   const [tab, setTab] = useState<Report>(tabs.find((x) => x === focus) ?? 'assets')
   const [selection, select] = useState<Selection>()
   const start = periodsTo(book, period)[0].id
-  const result = statement(book, period)
-  const items = statementRows(book, period, tab).map((row) => ({
+  const projected = p.data?.statements
+  const result = p.data?.snapshot ?? statement(book, period)
+  const items = (
+    projected ? projected[tab].map((row) => ({ ...row, accounts: () => false })) : statementRows(book, period, tab)
+  ).map((row) => ({
     ...row,
     title: metricName(locale, row.id, tab === 'cash')
   }))
@@ -76,7 +79,7 @@ export function Statements(p: FinanceProps) {
   const cash =
     period.reportRun?.rows.find((row) => row.report === 'cash' && row.id === 'operating')?.current ??
     amount(result, 'operating')
-  const bridge = tab === 'cash' && cashBridge(book, period, result)
+  const bridge = tab === 'cash' && (projected ? projected.bridge : cashBridge(book, period, result))
   const signed = (n: number) => (n > 0 ? '+' : '') + money(n)
   const advice =
     tab === 'assets'
@@ -134,7 +137,14 @@ export function Statements(p: FinanceProps) {
           </TabsList>
         }
         actions={
-          period.status !== 'closed' ? (
+          p.client ? (
+            p.canVisit?.('close') && !period.published ? (
+              <Button variant="outline" size="sm" onClick={() => p.go('close')}>
+                {t.toClose}
+                <Icon icon={ArrowRight01Icon} />
+              </Button>
+            ) : null
+          ) : period.status !== 'closed' ? (
             <Button variant="outline" size="sm" onClick={() => p.go('close')}>
               {t.toClose}
               <Icon icon={ArrowRight01Icon} aria-hidden />
@@ -169,7 +179,11 @@ export function Statements(p: FinanceProps) {
                         onClick={() => select({ id, comparison: false })}
                       >
                         {title}
-                        <Icon icon={ArrowRight01Icon} aria-hidden className="size-3.5 text-muted-foreground group-hover:text-primary" />
+                        <Icon
+                          icon={ArrowRight01Icon}
+                          aria-hidden
+                          className="size-3.5 text-muted-foreground group-hover:text-primary"
+                        />
                       </Button>
                     </TableCell>
                     {[n, otherAmount].map((amt, i) => (
@@ -266,7 +280,9 @@ function Provenance({
   const { book, period, locale } = p
   const t = labels[locale]
   const [dimension, setDimension] = useState<string>()
-  const accounts = trace(book, period, report, row, comparison)
+  const item = p.data?.statements?.[report].find((x) => x.id === row.id)
+  const parts = item && (comparison ? item.previousParts : item.currentParts)
+  const accounts = parts ? [] : trace(book, period, report, row, comparison)
   const openingOnly = row.basis === 'opening' || (report === 'assets' && comparison)
   const position = row.basis === 'closing' || row.basis === 'opening'
   const formula = openingOnly
@@ -280,7 +296,7 @@ function Provenance({
           : row.id === 'result'
             ? t.formulaResult
             : t.formulaClosing
-  const all = accounts.reduce((n, a) => n + a.contribution, 0)
+  const all = parts ? parts.reduce((n, a) => n + a.contribution, 0) : accounts.reduce((n, a) => n + a.contribution, 0)
   return (
     <Sheet
       open
@@ -321,7 +337,21 @@ function Provenance({
               </p>
             )}
           </div>
-          {!accounts.length && <div className="text-muted-foreground">{t.noAccount}</div>}
+          {parts?.map((a) => (
+            <div key={a.code} className="flex flex-wrap items-center justify-between gap-2 border-b py-3">
+              <span>
+                {p.canVisit?.('ledger') ? (
+                  <Button variant="link" size="sm" onClick={() => p.go('ledger', a.code)}>
+                    {a.code} · {a.name}
+                  </Button>
+                ) : (
+                  a.code + ' · ' + a.name
+                )}
+              </span>
+              <strong className="tabular-nums">{money(a.contribution)}</strong>
+            </div>
+          ))}
+          {!parts?.length && !accounts.length && <div className="text-muted-foreground">{t.noAccount}</div>}
           {accounts.map(({ account, contribution, opening, entries, previous, initial }) => {
             const groups =
               account.aux && accounts.length === 1 && position && !openingOnly

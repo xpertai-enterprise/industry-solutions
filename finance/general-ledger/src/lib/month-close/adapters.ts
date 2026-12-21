@@ -91,6 +91,19 @@ function assistantAdapter(node: string, ref: string) {
       return this.service.collect(c, node)
     }
   }
+  if (node === 'brief') {
+    @Injectable()
+    @Adapter('assistant_operation', ref)
+    class BriefTask extends AccountingTask {
+      constructor(@Inject(MonthCloseService) service: MonthCloseService) {
+        super(service)
+      }
+      reconcile(c: Assistant) {
+        return this.service.reconcileBrief(c)
+      }
+    }
+    return BriefTask
+  }
   return AccountingTask
 }
 function ledgerAdapter(node: string, ref: string) {

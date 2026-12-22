@@ -8,6 +8,7 @@ import { activeSelection } from './turn-selection.js'
 import {
   type BoundPicker,
   offerSelection,
+  periodScope,
   selectionDenied,
   selectionWait,
   selectLedgerName
@@ -56,6 +57,7 @@ export function selectLedgerTool(
           ok: true,
           status: 'selected',
           selectionOnly: true,
+          decision: periodScope(choice.period, role === 'analyst' || role === 'director'),
           book: selected,
           confirmation: `企业「${selected.company}」 · 账簿「${selected.name}」 · 会计期间 ${choice.period}`,
           period: choice.period,
@@ -74,7 +76,7 @@ export function selectLedgerTool(
         (role === 'accountant'
           ? '私聊拟制凭证时直接用 finance_prepare_voucher 查候选和出预览，除非用户明确要手选，否则不要打开本卡。'
           : '') +
-        '用户主动要求选择、更换账套、账簿或会计期间时使用。展示可搜索、可翻页的授权选择卡并等待本人确认，只返回选定范围。告知用户选择结果时，按 confirmation 完整说明企业、账簿名称与期间。无需提供候选项或先列目录。用户直接要求查账时使用对应查询，查询自身支持缺少范围时发卡。'
+        '仅当用户主动要求选择、更换账簿或期间时使用。卡片确认后本轮固定，跨月分析时不调用此工具。展示可搜索、可翻页的授权选择卡并等待本人确认，只返回选定范围。告知用户选择结果时，按 confirmation 完整说明企业、账簿名称与期间。无需提供候选项或先列目录。用户直接要求查账时使用对应查询，查询自身支持缺少范围时发卡。'
     }
   )
 }

@@ -17,6 +17,7 @@ import { memberCode } from '../platform/collaboration.js'
 import type { ReadingContext } from '../platform/evidence.js'
 import { configuration, slots, assistantNodes, subjectRef } from './configuration.js'
 import { check, closeState, digest, objectKey, period, reference, subject, targetSchema } from './facts.js'
+import { managementFollowUp, pendingManagementFollowUp } from './management-follow-up.js'
 import type { CloseProject } from './project.js'
 import type { AppointmentScope } from './service.js'
 
@@ -65,6 +66,7 @@ function ledgerChecks(book: Book, p: Period) {
   return {
     totalVouchers: p.vouchers.length,
     posted: p.vouchers.length - state.open.length,
+    postedUnit: '已记账凭证张数（张）',
     otherUnposted,
     pendingReview,
     awaitingPosting,
@@ -380,7 +382,8 @@ async function snapshot(
   c: ProjectPipelineContext,
   book: Book,
   p: Period,
-  checks: ReturnType<typeof ledgerChecks>
+  checks: ReturnType<typeof ledgerChecks>,
+  chosen: ReturnType<typeof directorIdentity>['chosen']
 ) {
   const key = objectKey({ bookId: book.id, entityId: book.entityId, periodId: p.id })
   const sources = ['ledger_check']
@@ -456,6 +459,9 @@ async function snapshot(
       ...(rework
         ? { route: 'rework', stageLabel: '待更正后重新核验', briefing: reworkBrief(g.round.sequence, work, followUps) }
         : {}),
+      ...(p.published && work.some((w) => w.node === 'brief' && w.attempts)
+        ? { managementFollowUp: managementFollowUp(book, p, current, chosen) }
+        : {}),
       inputsChanged: changed,
       work,
       ...(followUps.length === 1 ? { followUp: followUps[0] } : followUps.length ? { followUps } : {}),
@@ -497,7 +503,7 @@ export async function readStatus(
     const checks = ledgerChecks(row.book, p)
     const projectId = row.book.monthCloseProjectId
     const info = projectId
-      ? await snapshot(project, records, { actor, projectId }, row.book, p, checks)
+      ? await snapshot(project, records, { actor, projectId }, row.book, p, checks, chosen)
       : { stage: 'unbound', canContinue: false, sources: ['ledger_check'], unverified: [] }
     const final = await project.directorLedger(actor, target, chosen, context.projectId, info.canContinue)
     if (final.book.monthCloseProjectId !== projectId) return denied()
@@ -511,6 +517,7 @@ export async function readStatus(
       authority:
         '您指提问的真人用户。所有岗位助手只提供核查和建议，无权代替真人审签、退回、记账、关账、签发或启动新一轮。',
       checks,
+      ...(p.published ? { managementFollowUp: pendingManagementFollowUp } : {}),
       ...info
     }
   } catch (error) {

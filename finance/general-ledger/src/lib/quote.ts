@@ -104,7 +104,12 @@ function resolveSelection(book: Book, q: QuoteRequest): AssistantComposerReferen
       break
     }
   }
-  const label = 'Finance · ' + period.id + ' · ' + subject + ' · v' + book.revision
+  const revision = (zh ? '账簿修订号 v' : 'Ledger revision v') + book.revision
+  const signed =
+    period.published && period.reportRun
+      ? (zh ? ' · 已签发三表 V' : ' · Signed statements V') + period.reportRun.version
+      : ''
+  const label = 'Finance · ' + period.id + ' · ' + subject + ' · ' + revision + signed
   const selector =
     'book=' + bookLabel(book).ref + ' period=' + period.id + ' revision=' + book.revision + ' op=' + s.kind + fields
   return { type: 'quote', label, source: 'Xpert Finance', text: label + '\n' + selector }

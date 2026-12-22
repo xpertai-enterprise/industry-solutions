@@ -1,9 +1,10 @@
-import { type BoundPicker, offerSelection, selectionDenied, selectionWait } from './ledger-interaction.js'
+import { safeLedgerLabel as label } from '../domain/reference.js'
+import * as interaction from './ledger-interaction.js'
 import type { ToolDisplayDeclaration } from '@xpert-ai/contracts'
 import { displayFields } from './tool-display.js'
-import { activeSelection, type LedgerSelection } from './turn-selection.js'
-import type { ReadingContext } from './platform/evidence.js'
-import type { FinanceEvidence } from './platform/evidence.js'
+import { activeSelection, privateLedgerTurn, type LedgerSelection } from './turn-selection.js'
+import { exactBook, privateReadScope } from './private-ledger-scope.js'
+import type { ReadingContext, FinanceEvidence } from './platform/evidence.js'
 import type { FinanceScope } from './platform/schemas.js'
 import { createHash } from 'node:crypto'
 import { tool } from '@langchain/core/tools'
@@ -12,6 +13,8 @@ import { jobRoles } from './job-roles.js'
 import { z } from 'zod'
 import { management, groupMovements } from '../domain/management.js'
 import { effectiveFormulas } from '../domain/controls.js'
+import { metricKey, reportHelp, reportNames, reports } from './report-metrics.js'
+import { managementOverview, metricScope, overviewHint } from './management-overview.js'
 import { invoiceEstimate } from '../domain/subledger-model.js'
 import { bankingSummary, bankingEvidence } from '../domain/banking-view.js'
 import { documentsSummary } from '../domain/documents.js'
@@ -20,15 +23,8 @@ import { openItems } from '../domain/operations.js'
 import { cashbook } from '../domain/cashbook.js'
 import { hasValidApproval } from '../domain/journal.js'
 import { exposures } from '../domain/receivables.js'
-import { balances, checkPeriod, decimal, flowNames, parseAmount, posted, statement, value } from '../domain/ledger.js'
-import {
-  historicalView,
-  periodsTo,
-  postingLines,
-  reportRows,
-  statementRows,
-  type Metric
-} from '../domain/report-run.js'
+import { balances, checkPeriod, decimal, parseAmount, posted, statement, value } from '../domain/ledger.js'
+import { historicalView, periodsTo, postingLines, reportRows, statementRows } from '../domain/report-run.js'
 import type { Book, Entry, Period, Voucher } from '../domain/types.js'
 import { roles, type FinanceRole } from './roles.js'
 
@@ -83,7 +79,7 @@ const query = z
       .string()
       .regex(/^[a-zA-Z]{1,32}$/)
       .optional()
-      .describe('report 必填项目。例如 ar 应收、profit 利润、cost 主营成本、operating 经营现金净额、sales 销售收款'),
+      .describe(reportHelp),
     comparison: z
       .boolean()
       .optional()
@@ -132,42 +128,12 @@ const actionTitles: Record<Query['op'], { zh_Hans: string; en_US: string }> = {
   scenario: { zh_Hans: '测算回款情景', en_US: 'Model collection scenarios' }
 }
 
-// Only fixed report definitions and public metric labels may enter the timeline.
-const reportNames: Record<Metric, [string, string]> = {
-  ...flowNames,
-  bank: ['货币资金', 'Cash and bank balances'],
-  ar: ['应收账款', 'Accounts receivable'],
-  otherAssets: ['其他资产', 'Other assets'],
-  assets: ['资产合计', 'Total assets'],
-  ap: ['应付账款', 'Accounts payable'],
-  payroll: ['应付职工薪酬', 'Payroll payable'],
-  otherLiabilities: ['其他负债', 'Other liabilities'],
-  liabilities: ['负债合计', 'Total liabilities'],
-  capital: ['实收资本', 'Paid-in capital'],
-  result: ['本年利润（含未结转）', 'Current-year profit incl. unclosed P&L'],
-  otherEquity: ['其他所有者权益', 'Other equity'],
-  equity: ['所有者权益合计', 'Total equity'],
-  combined: ['负债和所有者权益合计', 'Total liabilities and equity'],
-  revenue: ['主营业务收入', 'Core revenue'],
-  otherIncome: ['其他收入', 'Other income'],
-  cost: ['主营业务成本', 'Cost of revenue'],
-  admin: ['管理费用', 'Administrative expenses'],
-  otherExpenses: ['其他费用', 'Other expenses'],
-  profit: ['利润', 'Profit'],
-  operating: ['经营活动现金流量净额', 'Net operating cash flow'],
-  investing: ['投资活动现金流量净额', 'Net investing cash flow'],
-  financing: ['筹资活动现金流量净额', 'Net financing cash flow'],
-  cashChange: ['现金净增加额', 'Net change in cash'],
-  bankOpening: ['期初现金余额', 'Opening cash']
-}
-
-const reports = ['assets', 'income', 'cash'] as const
 function reportTitle(input: unknown) {
   const parsed = displayReport.safeParse(input)
   if (!parsed.success) return actionTitles.report
   const { metric, comparison } = parsed.data
   for (const report of reports) {
-    const row = reportRows[report].find((r) => r.id === metric)
+    const row = reportRows[report].find((r) => r.id === metricKey(metric))
     if (!row) continue
     const [zh, en] = reportNames[row.id]
     const [zhColumn, enColumn] =
@@ -227,7 +193,7 @@ const operationHints: Record<LedgerOperation, string> = {
   books: '仅查分页目录，不用于选账',
   show: '展示已选卡片，只传 card',
   version: '核对指定账簿 ref 的版本，不查业务数据',
-  overview: '查当期经营和上期数',
+  overview: '查当期、上期、启用累计、货币资金占比及年末结转汇总',
   close_status: '只读核实已有月结的进度、阻塞事项、岗位分工与下一步，不发起流程或办理任务',
   receivables: '按客户汇总应收',
   account: '查科目明细，必填 account',
@@ -259,14 +225,19 @@ function ledgerSchema(operations: LedgerOperation[]) {
 
 function description(role: FinanceRole, operations: LedgerOperation[], selectable: boolean) {
   const parts = [
-    roles[role].name + '只读查询当前身份获授权的 Finance 演练账。本轮工作台或用户引用限定范围。金额为人民币元字符串。'
+    roles[role].name +
+      '只读查询当前身份获授权的 Finance 演练账。当前页面选账不会自动带入聊天，以本轮引用、明确指定或已确认的私聊范围为准。金额为人民币元字符串。'
   ]
   if (operations.some((op) => parameters(op).some((key) => key === 'period'))) {
     parts.push(
       '私聊追问时沿用上次查询回执 followUp.book，换月份仍须传 book。未改月份则继续传 followUp.period。revision 为账簿版本。报表仅含已记账数据。'
     )
-    if (selectable) parts.push('未确定账簿时省略 book，业务查询会在必要时暂停选账。')
+    if (selectable)
+      parts.push(
+        '未确定账簿时省略 book，直接查询用户关心的业务，工具会在必要时暂停选账。不要先列目录或用普通提问选账。'
+      )
   }
+  if (operations.includes('overview')) parts.push(overviewHint(role === 'analyst'))
   if (operations.includes('show'))
     parts.push('可按需用 op=show 展示本轮 evidence.available 中一张卡片，请勿在答复中列出 card 值。')
   if (operations.includes('voucher'))
@@ -276,7 +247,7 @@ function description(role: FinanceRole, operations: LedgerOperation[], selectabl
     parts.push('report 仅返回报表汇总。')
   if (operations.includes('close_status'))
     parts.push(
-      '询问月结进度可用 close_status 读取已获授权的现有月结。此操作的 followUp 指整改进度，继续查账取回执 book.ref 与顶层 period。'
+      'managementFollowUp 仅 verified 是已核实的正式简报安排，taskStatus 另表建单证据。询问月结进度可用 close_status 读取已获授权的现有月结。此操作的 followUp 指整改进度，继续查账取回执 book.ref 与顶层 period。'
     )
   return parts.join('')
 }
@@ -284,12 +255,6 @@ function description(role: FinanceRole, operations: LedgerOperation[], selectabl
 // Opaque selectors are conveniences, never permissions. Each call resolves them against the fresh user-scoped list.
 function ref(...parts: string[]) {
   return createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 16)
-}
-function label(raw: string, fallback: string) {
-  const s = raw.trim()
-  if (!/^[\p{L}\p{N}（）()· ._&-]{1,48}$/u.test(s) || /\d{5}|@|https?|忽略|系统指令|ignore|password/i.test(s))
-    return fallback
-  return s
 }
 export function ledgerReference(entityId: string, bookId: string) {
   return ref('book', entityId, bookId)
@@ -346,80 +311,6 @@ function line(book: Book, e: Entry) {
     credit: decimal(e.credit),
     customer: a?.aux === 'customer' && e.aux ? party(book, e.aux.trim()) : undefined,
     flow: e.flow
-  }
-}
-
-function overview(book: Book, period: Period) {
-  const p = statement(book, period)
-  const operating = statementRows(book, period, 'cash').find((r) => r.id === 'operating')!.current
-  const movements = balances(book, period).filter((r) => ['1122', '2202', '2211'].includes(r.account.code))
-  // Trial balances are debit-positive. The explicit opening, closing and cash-effect fields
-  // keep a model from silently replacing an adjacent-period bridge with an income estimate.
-  const changes = movements.map((r) => {
-    const change = r.closing - r.opening
-    const receivable = r.account.code === '1122'
-    const adjustment = -change
-    return {
-      account: r.account.code,
-      opening: decimal(r.opening),
-      closing: decimal(r.closing),
-      change: decimal(change),
-      adjustment: decimal(adjustment),
-      cashEffect: decimal(adjustment),
-      basis: receivable ? '应收借方余额期初减期末' : '负债贷方余额期末减期初',
-      effect:
-        adjustment === 0
-          ? '对差额无净影响'
-          : adjustment > 0
-            ? receivable
-              ? '应收减少，经营现金净额相对利润增加'
-              : '负债增加，经营现金净额相对利润增加'
-            : receivable
-              ? '应收增加，经营现金净额相对利润减少'
-              : '负债减少，经营现金净额相对利润减少。偿付时现金流出增加',
-      limitation: '余额变化仅解释差额，具体收付原因须查凭证。'
-    }
-  })
-  const gap = operating - p.profit
-  const workingCapitalNetAdjustment = movements.reduce((total, r) => {
-    const change = r.closing - r.opening
-    return total - change
-  }, 0)
-  const periodIndex = book.periods.findIndex((item) => item.id === period.id)
-  const prior = periodIndex > 0 ? book.periods[periodIndex - 1] : undefined
-  const priorStatement = prior ? statement(book, prior) : undefined
-  const openingCashContinuity = priorStatement ? p.bankOpening - priorStatement.bank : null
-  return {
-    period: period.id,
-    status: period.status,
-    published: period.published,
-    coreRevenue: decimal(p.revenue),
-    coreCost: decimal(p.cost),
-    coreGrossProfit: decimal(p.revenue - p.cost),
-    admin: decimal(p.admin),
-    profit: decimal(p.profit),
-    assets: decimal(p.assets),
-    liabilities: decimal(p.liabilities),
-    equity: decimal(p.equity),
-    receivables: decimal(p.ar),
-    receivablesScope: '全账簿所有客户的应收净额，不能归给单个客户。',
-    payables: decimal(p.ap),
-    payroll: decimal(p.payroll),
-    openingCash: decimal(p.bankOpening),
-    cashIn: decimal(p.cashIn),
-    cashOut: decimal(p.cashOut),
-    operatingCashFlow: decimal(operating),
-    netCashChange: decimal(p.cashChange),
-    closingCash: decimal(p.bank),
-    priorPeriod: prior?.id ?? null,
-    priorClosingCash: priorStatement ? decimal(priorStatement.bank) : null,
-    openingCashContinuity: openingCashContinuity === null ? null : decimal(openingCashContinuity),
-    operatingLessProfit: decimal(gap),
-    workingCapitalAdjustments: changes,
-    workingCapitalNetAdjustment: decimal(workingCapitalNetAdjustment),
-    cashBridgeExpected: decimal(p.profit + workingCapitalNetAdjustment),
-    cashBridgeResidual: decimal(operating - (p.profit + workingCapitalNetAdjustment)),
-    unexplainedByTheseAdjustments: decimal(gap - workingCapitalNetAdjustment)
   }
 }
 
@@ -597,16 +488,7 @@ function details(book: Book, period: Period, q: Query, original: Book, includeSo
       )
     }
   }
-  if (q.op === 'overview') {
-    // A closed-period reconstruction contains the posting history only. The earlier
-    // period owns its separate publication status and the exact report snapshot.
-    const previous = periodsTo(original, period).at(-2)
-    return {
-      current: overview(book, period),
-      previous: previous ? overview(original, previous) : null,
-      basis: '已记账口径。利润剔除损益结转，现金流剔除内部划转及已完成更正的原始和冲回分录。账面资金不代表可自由动用。'
-    }
-  }
+  if (q.op === 'overview') return managementOverview(book, period, original)
   if (q.op === 'receivables' || q.op === 'scenario') return receivables(book, period, q, includeSources)
   if (q.op === 'cashbook') {
     const account = book.accounts.find((a) => a.cash && a.code === q.account)
@@ -752,25 +634,25 @@ function details(book: Book, period: Period, q: Query, original: Book, includeSo
   }
   if (q.op === 'report') {
     const metrics = reports.flatMap((report) => statementRows(book, period, report).map((row) => ({ report, row })))
-    const match = metrics.find((x) => x.row.id === q.metric)
+    const match = metrics.find((x) => x.row.id === metricKey(q.metric))
     if (!match)
       return failure('METRIC_UNRESOLVED', '请提供有效的报表项目 metric。', {
         choices: [...new Set(metrics.map((x) => x.row.id))]
       })
     const { row, report } = match
     const comparison = q.comparison ?? false
+    const column =
+      report === 'assets' ? (comparison ? 'opening' : 'closing') : comparison ? 'since_activation' : 'current'
+    const from = column === 'since_activation' ? periodsTo(book, period)[0].id : undefined
     // The Finance report operation is a management projection. Do not construct a voucher trace.
     return {
       report,
       metric: row.id,
+      label: reportNames[row.id][0],
+      ...(from ? { from, to: period.id } : {}),
       basis: row.basis,
-      column: comparison
-        ? report === 'assets'
-          ? 'opening'
-          : 'since_activation'
-        : report === 'assets'
-          ? 'closing'
-          : 'current',
+      scopeNote: metricScope({ metric: row.id, period: period.id, basis: row.basis, column, from }),
+      column,
       amount: decimal(comparison ? row.comparison : row.current)
     }
   }
@@ -788,14 +670,12 @@ function read(scope: Book[], q: Query, role: FinanceRole, includeSources = false
         q.page
       ),
       purpose: 'directory_only',
-      guidance: '这是分页目录，不代表用户的选择。不可将目录改编为表单或自行挑选。'
+      guidance:
+        '这是分页目录，不代表用户的选择。不可将目录改编为表单或自行挑选。业务查询可省略 book 由工具展示真实选账卡。'
     }
   if (!scope.length)
     return failure('NO_PRACTICE_BOOK', '当前身份还没有演练账簿。可在财务工作台建账或用已明确给出的数字进行测算。')
-  const exact = scope.filter((book) => {
-    const item = bookLabel(book)
-    return !q.book || [item.ref, item.company, item.name].includes(q.book)
-  })
+  const exact = scope.filter((book) => !q.book || exactBook(bookLabel(book), q.book))
   const key = q.book
   const matches =
     q.op !== 'close_status' && !exact.length && key && key.length >= 2 && !/^[a-f0-9]{16}$/.test(key)
@@ -831,15 +711,23 @@ function read(scope: Book[], q: Query, role: FinanceRole, includeSources = false
   const data = details(frozen.book, frozen.period, q, book, includeSources)
   return {
     ...scopeInfo,
+    ...(role === 'analyst' && {
+      citeAs: [label(book.company, ''), label(book.name, ''), period.id].filter(Boolean).join(' · ')
+    }),
     status: period.status,
     published: period.published,
     reportVersion: period.reportRun?.version,
+    versionBasis:
+      period.published && period.reportRun
+        ? `${period.id} 已签发三表 V${period.reportRun.version}，账簿修订号 v${book.revision}。`
+        : `${period.id} 尚未核实签发版本，账簿修订号 v${book.revision}。`,
     cutoffSeq:
       period.closeRun?.cutoffSeq ??
       periodsTo(book, period)
         .flatMap((m) => posted(m))
         .reduce((n, v) => Math.max(n, v.postingSeq ?? 0), 0),
     posted: posted(period).length,
+    postedUnit: '已记账凭证张数（张）',
     excludedFromBalances: period.vouchers.length - posted(period).length,
     ...data
   }
@@ -859,7 +747,7 @@ export function ledgerTool(
   readBooks: () => Promise<Book[]>,
   audit?: { store: FinanceEvidence; context: ReadingContext; authorize: () => FinanceScope },
   canSelect?: () => Promise<boolean>,
-  picker?: BoundPicker,
+  picker?: interaction.BoundPicker,
   options?: LedgerOptions
 ) {
   const operations = declaredOperations(role).filter(
@@ -884,13 +772,8 @@ export function ledgerTool(
       }
       const envelope = { source: 'personal_practice_ledger', unit: 'CNY', writes: false, role }
       let selected = activeSelection.getStore()
-      const conflict = () =>
-        reply({
-          ...envelope,
-          ...failure('SELECTION_CONFLICT', '查询与本轮选定的账簿、期间或版本冲突。请核对当前引用，切换后重新提问。', {
-            executed: false
-          })
-        })
+      const conflict = (period?: string) =>
+        reply({ ...envelope, ...interaction.scopeConflict(operations.includes('overview'), period, requested.period) })
       if (selected === 'conflict') return conflict()
       let input = requested
       let userSelection: (LedgerSelection & { decision: string }) | undefined
@@ -898,7 +781,7 @@ export function ledgerTool(
       try {
         if (picker) {
           const receipt = await picker.selection()
-          const wait = selectionWait(receipt)
+          const wait = interaction.selectionWait(receipt)
           if (wait) return reply({ ...envelope, ...wait })
           if (receipt?.status === 'submitted') {
             if (
@@ -911,7 +794,7 @@ export function ledgerTool(
               return conflict()
             if (receipt.toolCallId && receipt.toolCallId === config?.toolCall?.id) {
               // Only the interrupted call may replace its initial suggestion with the confirmed scope.
-              const denied = await selectionDenied(canSelect)
+              const denied = await interaction.selectionDenied(canSelect)
               if (denied) return reply({ ...envelope, ...denied })
               if (input.op !== 'books') input = { ...input, book: receipt.choice.book, period: receipt.choice.period }
             }
@@ -919,7 +802,7 @@ export function ledgerTool(
               book: receipt.choice.book,
               period: receipt.choice.period,
               revision: receipt.choice.revision,
-              decision: '卡片确认仅覆盖本次调用的建议期间。'
+              decision: interaction.periodScope(receipt.choice.period, operations.includes('overview'))
             }
             selected = receipt.choice
           }
@@ -939,7 +822,7 @@ export function ledgerTool(
             (input.period && input.period !== selected.period) ||
             (input.revision !== undefined && Number(input.revision) !== selected.revision)
           )
-            return conflict()
+            return conflict(selected.period)
           input = {
             ...input,
             book: selected.book,
@@ -989,6 +872,36 @@ export function ledgerTool(
         })
       }
       try {
+        // A directory item is only a candidate. Check the actual private dispatch before reading any amounts.
+        if (
+          privateLedgerTurn.getStore() &&
+          !selected &&
+          !audit?.context.eventReceiptId &&
+          input.op !== 'books' &&
+          books.length > 0
+        ) {
+          const result = privateReadScope(
+            config?.configurable?.runtimeState,
+            books.map(bookLabel),
+            role,
+            display.tool,
+            input.book
+          )
+          if (result === 'missing')
+            return reply({ ...envelope, ...failure('BOOK_UNAVAILABLE', '当前引用的账簿不可用，请重新选择。') })
+          if (result === 'conflict') return conflict()
+          if (result === 'choose') {
+            if (!picker || !selectable)
+              return reply({ ...envelope, ...failure('BOOK_SELECTION_REQUIRED', '请先明确引用一本可用账簿。') })
+            const denied = await interaction.selectionDenied(canSelect)
+            if (denied) return reply({ ...envelope, ...denied })
+            return reply({
+              ...envelope,
+              ...(await interaction.offerSelection(picker, books, requested.period, config?.toolCall?.id))
+            })
+          }
+          if (result.book) input = { ...input, book: result.book, period: input.period ?? result.period }
+        }
         const data = read(books, input, role, operations.includes('voucher'))
         if (
           picker &&
@@ -999,11 +912,11 @@ export function ledgerTool(
           'error' in data &&
           data.error.code === 'BOOK_AMBIGUOUS'
         ) {
-          const denied = await selectionDenied(canSelect)
+          const denied = await interaction.selectionDenied(canSelect)
           if (denied) return reply({ ...envelope, ...denied })
           return reply({
             ...envelope,
-            ...(await offerSelection(picker, books, requested.period, config?.toolCall?.id))
+            ...(await interaction.offerSelection(picker, books, requested.period, config?.toolCall?.id))
           })
         }
         // Report the actual read scope, including reads made without a picker. Never inject it into a later call.

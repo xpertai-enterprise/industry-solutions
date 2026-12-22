@@ -1,6 +1,5 @@
 import { roles, type FinanceRole } from './roles.js'
 
-
 export const roleKeys = ['director', 'accountant', 'reviewer', 'analyst'] as const
 
 export const bindings = {
@@ -43,8 +42,12 @@ export const bindings = {
     feature: 'finance-margin-bridge',
     label: 'Margin, profit and collection scenarios',
     question: '请程澄比较两个月的主营毛利，并解释本月经营现金净额与利润为何不同。哪些变化还能进一步核实？',
-    prompt:
-      '注明比较口径，分开金额、比率和百分点。现金与利润的差额按应收、应付、薪酬及未解释项拆开。没有销量、价格或组合证据时不要断言根因。说明情景改变了哪些数字，建议下一期验证一个指标。'
+    prompt: [
+      '普通经营问答中，查账或复查即使同账同月也要在本轮调用只读查账工具。未取得新结果就说明缺口。仅解释旧答时可注明沿用历史。',
+      '跨期同口径比较金额、占比和百分点。分列销售收款、经营现金净额、现金余额。用各项净变动核对差额，列出未解释部分。无逐笔核销依据，明确收款归属及哪笔未收均待核。',
+      '余额保留科目和时点，累计注明实查起止。结转按凭证张数、分组方向、单边合计和转后余额解释。连续期数逐月核实，零值不能证明漏记。',
+      '先给事实，再谈假设。建议列行动和指标，注明安排和期限是否核实。未核实可用资金和到期日，偿付能力待核。'
+    ].join('\n')
   }
 } as const
 

@@ -920,3 +920,62 @@ describe('Monthly briefing recovery', () => {
     await expect(h.service.reconcileBrief(h.task)).rejects.toThrow('BRIEF_RECOVERY_CONFLICT')
   })
 })
+
+describe('Private director brief commitments', () => {
+  it('reports only delivered, verified follow-up facts, including legacy human receipts', async () => {
+    const h = await failedBrief()
+    const raw = {
+      ...h.raw,
+      responsible: '业务负责人',
+      dueDate: '2027-01-08',
+      followUp: '核对应收明细、客户付款计划与预计到账日期'
+    }
+    await h.supplement(raw)
+    const identity = { ...h.actor, appointmentId: h.identities.director_slot.appointmentId }
+    const context = { ...h.actor, xpertId: h.director, conversationId: id(), executionId: id() }
+    const target = { ...h.t, revision: (await h.state()).revision }
+    const read = () => h.service.status(context, identity, target, async () => identity)
+    const unknown = { managementFollowUp: { status: 'unverified' } }
+    const expected = {
+      managementFollowUp: {
+        status: 'verified',
+        responsible: raw.responsible,
+        dueDate: raw.dueDate,
+        action: raw.followUp,
+        reportVersion: 1,
+        taskStatus: 'unverified'
+      }
+    }
+    expect(await read()).toMatchObject(unknown)
+    const receipt = await h.service.reconcileBrief(h.task)
+    h.node('brief').projection.state.lifecycle = 'completed'
+    Object.assign(h.node('brief').projection, { evidence: [receipt!.result] })
+    h.node('delivered').projection.state.lifecycle = 'completed'
+    h.graph.round.state = h.graph.runState = 'completed'
+    h.graph.attentions = []
+    const before = await h.state()
+    const outcome = await read()
+    expect(outcome).toMatchObject(expected)
+    expect(JSON.stringify(outcome)).not.toMatch(
+      /核对本月利润和现金变化|简报缺失且已确认执行中断|确认后安排付款|receiptDigest/
+    )
+    const original = h.project.directorLedger.bind(h.project)
+    let altered = false
+    vi.spyOn(h.project, 'directorLedger').mockImplementation(async (...args) => {
+      const row = await original(...args)
+      const brief = row.book.periods.find((p) => p.id === target.periodId)!.monthClose!.work.at(-1)!.manualBrief!
+      delete brief.followUp
+      const { receiptDigest, ...rest } = brief
+      brief.receiptDigest = digest(rest)
+      if (altered) brief.dueDate = '2027-01-15'
+      return row
+    })
+    expect(await read()).toMatchObject(expected)
+    altered = true
+    expect(await read()).toMatchObject(unknown)
+    altered = false
+    Object.assign(h.node('analyze').projection, { evidence: [] })
+    expect(await read()).toMatchObject(unknown)
+    expect((await h.state()).book).toEqual(before.book)
+  })
+})

@@ -143,9 +143,12 @@ export class LedgerPicker implements IMessageWidgetProvider {
     @Inject(FinanceStore) private readonly store: Pick<FinanceStore, 'list'>
   ) {}
   bindTurn(ctx: PickerContext, appointmentId: string, role: FinanceRole) {
+    // Parallel reads and the explicit selector share the same publication for this execution.
+    let issued: ReturnType<LedgerPicker['issue']> | undefined
     return {
       selection: () => this.forTurn(ctx, appointmentId, role),
-      issue: (period?: string, toolCallId?: string) => this.issue(ctx, appointmentId, role, period, toolCallId)
+      issue: (period?: string, toolCallId?: string) =>
+        (issued ??= this.issue(ctx, appointmentId, role, period, toolCallId))
     }
   }
   async forTurn(ctx: PickerContext, appointmentId: string, role: FinanceRole) {

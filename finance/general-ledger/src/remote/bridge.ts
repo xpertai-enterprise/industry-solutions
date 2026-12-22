@@ -7,7 +7,7 @@ import type {
   XpertViewScalar,
   ASSISTANT_COMPOSER_APPEND_REFERENCES_COMMAND
 } from '@xpert-ai/contracts'
-import type { QuoteRequest } from '../domain/reference'
+import { draftCaption, type QuoteRequest } from '../domain/reference'
 import { installShadcnThemeVars } from '@xpert-ai/shadcn-ui/theme'
 import type { Book, Command } from '../domain/types.js'
 import {
@@ -117,7 +117,7 @@ export interface PlatformClient {
   books: Book[]
   focus?: { bookId: string; month: string; fromNode?: boolean }
   selectContext: (book: Book, period: string) => () => void
-  quote: (input: QuoteRequest, current: () => boolean) => Promise<'added' | 'stale' | 'denied' | 'failed' | 'unavailable' | 'unknown'>
+  quote: (input: QuoteRequest, current: () => boolean, selected: { company: string; name: string }) => Promise<'added' | 'stale' | 'denied' | 'failed' | 'unavailable' | 'unknown'>
   write: (request: WriteRequest) => Promise<Receipt>
   reload: () => void
 }
@@ -535,7 +535,7 @@ export function startSession(render: (state: SessionRender) => void) {
         })
         return ack?.result?.success === true
       },
-      async quote(input, stillSelected) {
+      async quote(input, stillSelected, selected) {
         const resolved = await request(scope, { type: 'executeAction', actionKey: 'quote', input })
         if (scope !== current || !stillSelected()) return 'stale'
         const data = resolved?.result?.data
@@ -543,7 +543,9 @@ export function startSession(render: (state: SessionRender) => void) {
           return 'denied'
         if (!resolved?.result?.success || !data || !('reference' in data)) return 'failed'
         if (!data.reference || data.reference.type !== 'quote') return 'stale'
-        const payload: AssistantComposerAppendReferencesPayload = { references: [data.reference] }
+        const payload: AssistantComposerAppendReferencesPayload = {
+          references: [{ ...data.reference, label: draftCaption(selected, data.reference.label ?? input.periodId) }]
+        }
         const commandKey: typeof ASSISTANT_COMPOSER_APPEND_REFERENCES_COMMAND = 'assistant.composer.append_references'
         const ack = await request(scope, { type: 'invokeClientCommand', commandKey, payload })
         if (ack?.result?.success === true) return 'added'

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { demoBook } from '../simulation/actions.js'
+import { draftCaption } from '../domain/reference.js'
 import { ledgerQuote } from './quote.js'
 import { brief, bookLabel, party } from './ledger-tools.js'
 
@@ -23,6 +24,15 @@ describe('Ledger references to native chat', () => {
     expect(q?.text).not.toContain(voucher.summary)
     expect(q?.text).not.toContain('领航')
     expect(q?.text).not.toContain(book.company)
+  })
+  it('labels the removable draft with the selected company, ledger and month without changing the locator', () => {
+    const selected = { ...book, company: '东辰咨询', name: '两人主账' }
+    const q = ledgerQuote([selected], { ...base, selection: { kind: 'overview' } })
+    expect(draftCaption(selected, q?.label ?? '')).toContain('东辰咨询 · 两人主账 · ' + period.id)
+    expect(q?.text).not.toMatch(/东辰咨询|两人主账/)
+    expect(q?.text).toContain('book=' + bookLabel(book).ref + ' period=' + period.id)
+    const unsafe = draftCaption({ ...selected, company: 'https://example.invalid' }, q?.label ?? '')
+    expect(unsafe).not.toMatch(/https|[a-f0-9]{16}/)
   })
   it('does not resolve a stale draft or a selector from another scope', () => {
     expect(ledgerQuote([], { ...base, selection })).toBeNull()

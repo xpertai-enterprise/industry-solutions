@@ -41,3 +41,16 @@ export function quoteKinds(page: string, role: string): readonly LedgerSelection
       return []
   }
 }
+
+/** Only display bounded, non-sensitive names from the selected book. */
+export function safeLedgerLabel(raw: string, fallback: string) {
+  const s = raw.trim()
+  if (!/^[\p{L}\p{N}（）()· ._&-]{1,48}$/u.test(s) || /\d{5}|@|https?|忽略|系统指令|ignore|password/i.test(s))
+    return fallback
+  return s
+}
+
+export function draftCaption(book: { company: string; name: string }, original: string) {
+  const names = [book.company, book.name].map((value) => safeLedgerLabel(value, '')).filter(Boolean)
+  return names.length ? names.join(' · ') + ' · ' + original.replace(/^Finance · /, '') : original
+}

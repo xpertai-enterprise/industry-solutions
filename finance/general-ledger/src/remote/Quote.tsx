@@ -43,7 +43,8 @@ export function Quote({
           selection,
           locale
         },
-        () => current.current === key
+        () => current.current === key,
+        book
       )
       if (current.current !== key) return
       if (status === 'added') {

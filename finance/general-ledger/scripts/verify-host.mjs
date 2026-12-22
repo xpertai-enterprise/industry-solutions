@@ -161,7 +161,9 @@ try {
   const command = await page.evaluate(() =>
     window.commands.find((x) => x.commandKey === 'assistant.composer.append_references')
   )
-  assert.deepEqual(command.payload.references, [reference])
+  const caption = [sample.company, sample.name, reference.label.replace(/^Finance · /, '')].join(' · ')
+  assert.deepEqual(command.payload.references, [{ ...reference, label: caption }])
+  assert(!reference.text.includes(sample.company))
   await page.evaluate(
     (requestId) =>
       window.send({

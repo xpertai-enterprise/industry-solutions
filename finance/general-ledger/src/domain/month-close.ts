@@ -37,6 +37,7 @@ export type ManualBrief = {
   expectedRevision: number
   reason: string
   responsible: string
+  followUp?: string
   dueDate: string
   result: CloseOutput
   submissionDigest: string

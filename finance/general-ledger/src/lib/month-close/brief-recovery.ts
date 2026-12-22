@@ -15,7 +15,6 @@ import {
   amounts,
   closeState,
   digest,
-  objectKey,
   outputSchema,
   period,
   reference,
@@ -318,32 +317,21 @@ function failedAttempt(graph: ProjectPipelineGraph, node: GraphNode, work: Close
   )
 }
 
-async function inspect(
-  project: CloseProject,
-  actor: FinanceScope,
-  xpertId: string,
-  target: Target,
-  explicitProject?: string
+// Progress reads and recovery must agree on the exact set of signed and delivered evidence.
+export function briefDelivery(
+  graph: ProjectPipelineGraph,
+  values: ReturnType<typeof signedBasis>,
+  projectId: string,
+  chosen: { xpertId: string; appointmentId: string }
 ) {
-  const initial = await project.store.closeRow(actor, target)
-  const projectId = initial.book.monthCloseProjectId
-  if (!projectId || (explicitProject && projectId !== explicitProject)) throw new ForbiddenException()
-  const c = { actor, projectId }
-  const chosen = workFor(period(initial.book, target.periodId), 'brief').executor
-  if (!chosen || chosen.xpertId !== xpertId) throw new ForbiddenException()
-  const row = await project.directorLedger(actor, target, chosen, projectId)
-  const p = period(row.book, target.periodId)
-  const values = signedBasis(row.book, p)
   const { work, executor, report, analysis, key } = values
-  const graph = await project.graph(c, key)
   if (
-    !graph ||
     graph.historical ||
     graph.projectId !== projectId ||
     graph.tasks.projectId !== projectId ||
     graph.instance.authority !== 'platform' ||
     graph.instance.id !== work.instanceId ||
-    graph.instance.sourceKey !== JSON.stringify([configuration.template.key, subjectRef, objectKey(target)]) ||
+    graph.instance.sourceKey !== JSON.stringify([configuration.template.key, subjectRef, key]) ||
     graph.runId !== work.runId ||
     graph.roundId !== work.roundId ||
     graph.round.inputDigest !== work.inputDigest ||
@@ -365,6 +353,29 @@ async function inspect(
     graph.round.state === 'completed' &&
     !graph.attentions.some((a) => a.state === 'open' && (a.kind === 'unknown' || a.kind === 'blocked')) &&
     currentNode(graph, 'delivered').projection.state.lifecycle === 'completed'
+  return { node, result, verified, delivered }
+}
+
+async function inspect(
+  project: CloseProject,
+  actor: FinanceScope,
+  xpertId: string,
+  target: Target,
+  explicitProject?: string
+) {
+  const initial = await project.store.closeRow(actor, target)
+  const projectId = initial.book.monthCloseProjectId
+  if (!projectId || (explicitProject && projectId !== explicitProject)) throw new ForbiddenException()
+  const c = { actor, projectId }
+  const chosen = workFor(period(initial.book, target.periodId), 'brief').executor
+  if (!chosen || chosen.xpertId !== xpertId) throw new ForbiddenException()
+  const row = await project.directorLedger(actor, target, chosen, projectId)
+  const p = period(row.book, target.periodId)
+  const values = signedBasis(row.book, p)
+  const { work, key } = values
+  const graph = await project.graph(c, key)
+  if (!graph) throw conflict()
+  const { node, result, verified, delivered } = briefDelivery(graph, values, projectId, chosen)
   if (!verified && !failedAttempt(graph, node, work)) throw unavailable()
   return { ...values, row, delivered, result }
 }
@@ -456,6 +467,7 @@ export async function supplementBrief(
         submissionDigest,
         reason,
         responsible,
+        followUp,
         dueDate,
         basis,
         expectedRevision,

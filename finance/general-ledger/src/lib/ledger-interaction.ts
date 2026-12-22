@@ -5,6 +5,25 @@ export const prepareVoucherName = 'finance_prepare_voucher'
 export const selectLedgerName = 'finance_select_ledger'
 export type BoundPicker = ReturnType<LedgerPicker['bindTurn']>
 
+/** A confirmed scope lasts until the next human message, including card resumption. */
+export function periodScope(period: string, includesOverview: boolean) {
+  return (
+    `本轮已确认 ${period}，选账卡、账簿和期间在本轮固定。更改参数或再次选账均不能切换期间。` +
+    (includesOverview
+      ? '跨月比较请采用所选月 overview 内的 previous（上月）、comparison（余额及占比变化）和 sinceActivation.months（分月数据）。如果已经取得这些结果，可直接回答。'
+      : '') +
+    '如仍缺其他期间的独立数据，请说明缺口，用户下一条消息可切换月份。'
+  )
+}
+
+export function scopeConflict(overview: boolean, selectedPeriod?: string, requestedPeriod?: string) {
+  const reason =
+    selectedPeriod && requestedPeriod && selectedPeriod !== requestedPeriod
+      ? periodScope(selectedPeriod, overview)
+      : '查询与本轮选定的账簿、期间或版本冲突。请核对当前引用，切换后重新提问。'
+  return { ok: false, error: { code: 'SELECTION_CONFLICT', reason, executed: false, selectedPeriod, requestedPeriod } }
+}
+
 export async function selectionDenied(check?: () => Promise<boolean>) {
   if (!check) return
   try {

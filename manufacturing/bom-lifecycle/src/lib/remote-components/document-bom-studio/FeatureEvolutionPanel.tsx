@@ -1,7 +1,7 @@
 import { requirementInbox } from './requirement-inbox'
 import * as React from 'react'
-import { Badge, Button, Dialog, DialogContent, DialogHeader, DialogTitle, Label, Textarea } from '@xpert-ai/plugin-shadcn-ui'
-import { ExternalLink, FileSearch } from 'lucide-react'
+import { ExternalLinkIcon, FileSearchIcon } from '@hugeicons/core-free-icons'
+import { Icon, Badge, Button, Dialog, DialogContent, DialogHeader, DialogTitle, Label, Textarea } from '@xpert-ai/plugin-shadcn-ui'
 import type { SuperBomFeature } from '../../domain/super-bom-model'
 import type { JsonObject } from '../../domain/types'
 import type { StudioEvolution } from '../../document-bom/evolution/ui-contracts'
@@ -57,7 +57,7 @@ export function FeatureEvolutionPanel({ onAnalysisProgress, onReextract, analysi
       const readOnly = Boolean(permission && !editable)
       const failures = request ? failedPublicationChecks(request) : []
       return <article key={gap.id} className="min-w-0 space-y-3 border-b pb-4 last:border-0" data-testid="requirement-guidance">
-        <button className="inline-flex max-w-full items-start gap-2 text-left text-sm font-medium hover:underline" onClick={() => onInspect(`gap:${gap.id}`)}><FileSearch className="mt-0.5 size-4 shrink-0" /><span className="min-w-0 break-words">{i18n.t('guidanceContract', { name: gap.input.label })}</span><ExternalLink className="mt-0.5 size-3 shrink-0" /></button>
+        <button className="inline-flex max-w-full items-start gap-2 text-left text-sm font-medium hover:underline" onClick={() => onInspect(`gap:${gap.id}`)}><Icon icon={FileSearchIcon} className="mt-0.5 size-4 shrink-0" /><span className="min-w-0 break-words">{i18n.t('guidanceContract', { name: gap.input.label })}</span><Icon icon={ExternalLinkIcon} className="mt-0.5 size-3 shrink-0" /></button>
         {!gap.featureMapping && suggestionKey(gap.input.category) !== guidance.hint && <p className="text-sm">{i18n.t(suggestionKey(gap.input.category), { value: typeof gap.input.value === 'string' ? gap.input.value : JSON.stringify(gap.input.value) })}</p>}
         {gap.featureMapping && <p className="text-sm">{featureNames[gap.featureMapping.featureKey] ?? gap.featureMapping.featureKey}：{typeof gap.input.value === 'string' ? gap.input.value : JSON.stringify(gap.input.value)}</p>}
         {gap.featureMapping?.qualified && <p className="text-sm text-muted-foreground">{i18n.t('guidanceMappingQualification')}</p>}

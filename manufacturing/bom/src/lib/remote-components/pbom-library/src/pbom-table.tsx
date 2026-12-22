@@ -1,6 +1,7 @@
 import * as React from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react'
+import { ArrowDown02Icon, ArrowUp02Icon, ArrowUpDownIcon, Search01Icon } from '@hugeicons/core-free-icons'
 import {
+  Icon,
   Button,
   Input,
   Table,
@@ -108,7 +109,7 @@ export function PbomTable({ items, labels }: { items: PbomTableItem[]; labels: P
   return <div className="flex min-h-0 flex-1 flex-col">
     <div className="flex min-h-11 shrink-0 items-center gap-2 border-b px-3">
       <div className="relative w-full max-w-sm">
-        <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground"/>
+        <Icon icon={Search01Icon} className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground"/>
         <Input
           className="pl-8"
           value={query}
@@ -143,9 +144,9 @@ export function PbomTable({ items, labels }: { items: PbomTableItem[]; labels: P
                     <span className="truncate">{labels[column.key]}</span>
                     {active
                       ? sort.direction === 'asc'
-                        ? <ArrowUp className="ml-auto size-3.5 shrink-0"/>
-                        : <ArrowDown className="ml-auto size-3.5 shrink-0"/>
-                      : <ArrowUpDown className="ml-auto size-3.5 shrink-0 text-muted-foreground"/>}
+                        ? <Icon icon={ArrowUp02Icon} className="ml-auto size-3.5 shrink-0"/>
+                        : <Icon icon={ArrowDown02Icon} className="ml-auto size-3.5 shrink-0"/>
+                      : <Icon icon={ArrowUpDownIcon} className="ml-auto size-3.5 shrink-0 text-muted-foreground"/>}
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>{sortLabel}</TooltipContent>

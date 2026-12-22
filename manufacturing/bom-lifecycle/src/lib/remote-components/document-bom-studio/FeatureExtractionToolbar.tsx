@@ -1,8 +1,8 @@
 import { z } from 'zod/v3'
 import { remoteBridge } from '../bom-lifecycle-flow/src/bridge'
 import * as React from 'react'
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, Button, Dialog, DialogContent, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@xpert-ai/plugin-shadcn-ui'
-import { ChevronDown, Link2, MoreHorizontal } from 'lucide-react'
+import { ArrowDown01Icon, Link02Icon, MoreHorizontalIcon } from '@hugeicons/core-free-icons'
+import { Icon, AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, Button, Dialog, DialogContent, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@xpert-ai/plugin-shadcn-ui'
 import type { StudioRuntime } from '../../document-bom/runtime/ui-contracts'
 import type { StudioI18n } from './i18n'
 
@@ -26,11 +26,11 @@ export function FeatureHeaderActions({ caseId, product, runtime, busy, i18n, cta
   React.useEffect(() => { setSelected(bound?.versionId ?? ''); setBinding(false) }, [product.id, bound?.versionId])
   const contexts = bound && !available.items.some(c => c.id === bound.versionId) ? [{ id: bound.versionId, label: bound.label }, ...available.items] : available.items
   return <div className="flex min-w-0 items-center gap-1.5" data-testid="feature-extraction-toolbar">
-    {bound ? <Button type="button" variant="outline" size="sm" className="h-8 min-w-0 max-w-32 text-xs sm:max-w-52" disabled={busy} data-testid="feature-bind-chip" title={i18n.t('progressBound', { version: bound.label })} onClick={() => setBinding(true)}><Link2 className="size-3.5 shrink-0" /><span className="min-w-0 truncate">{bound.label}</span><ChevronDown className="size-3.5 shrink-0 text-muted-foreground" /></Button>
+    {bound ? <Button type="button" variant="outline" size="sm" className="h-8 min-w-0 max-w-32 text-xs sm:max-w-52" disabled={busy} data-testid="feature-bind-chip" title={i18n.t('progressBound', { version: bound.label })} onClick={() => setBinding(true)}><Icon icon={Link02Icon} className="size-3.5 shrink-0" /><span className="min-w-0 truncate">{bound.label}</span><Icon icon={ArrowDown01Icon} className="size-3.5 shrink-0 text-muted-foreground" /></Button>
       : <Button type="button" variant="outline" size="sm" className="h-8 shrink-0" disabled={busy} data-testid="feature-bind-chip" onClick={() => setBinding(true)}>{i18n.t('progressBind')}</Button>}
     {cta}
     <DropdownMenu>
-      <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" disabled={busy} aria-label={i18n.t('featureMoreActions')}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
+      <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" disabled={busy} aria-label={i18n.t('featureMoreActions')}><Icon icon={MoreHorizontalIcon} className="size-4" /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem disabled={!product.artifacts.context || busy || product.phase !== 'features_draft' || !runtime.permissions.includes('finish_extraction')} onSelect={() => onCheck()}>{i18n.t('progressCheck')}</DropdownMenuItem>
         <DropdownMenuItem disabled={busy || !runtime.permissions.includes('reopen_product')} onSelect={() => setReset(true)}>{i18n.t('progressReset')}</DropdownMenuItem>

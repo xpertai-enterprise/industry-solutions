@@ -1,8 +1,19 @@
 import * as React from 'react'
 import {
+  CheckmarkCircle02Icon,
+  FileCheckIcon,
+  GitCompareArrowsIcon,
+  ListChecksIcon,
+  Route01Icon,
+  SearchCheckIcon,
+  SendIcon,
+  SparklesIcon
+} from '@hugeicons/core-free-icons'
+import {
+  Icon,
+  type IconSvgElement,
   Badge, Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea
 } from '@xpert-ai/plugin-shadcn-ui'
-import { CheckCircle2, FileCheck2, GitCompareArrows, ListChecks, Route, SearchCheck, Send, Sparkles } from 'lucide-react'
 import { numberValue, objectArray, objectValue, remoteBridge, stringValue, type JsonObject, type JsonValue } from '../../bridge'
 import type { StepWorkspaceProps } from '../../shared/contracts'
 import { actionSucceeded, displayValue, requestItem, uniqueKey } from '../../shared/data'
@@ -110,7 +121,7 @@ function Intake({ workspace, busy, execute, i18n }: PanelProps) {
   const [scenario, setScenario] = React.useState(stringValue(inquiry?.['applicationScenario']))
   const [quantity, setQuantity] = React.useState(String(numberValue(inquiry?.['quantity']) || 1))
   const [date, setDate] = React.useState(stringValue(inquiry?.['requestedDeliveryDate']))
-  return <Panel icon={ListChecks} title={i18n.t('salesInquiry.intake')} description={i18n.t('salesInquiry.intakeHint')}>
+  return <Panel icon={ListChecksIcon} title={i18n.t('salesInquiry.intake')} description={i18n.t('salesInquiry.intakeHint')}>
     <Field label={i18n.t('createCase.applicationScenario')}><Textarea value={scenario} onChange={(event) => setScenario(event.target.value)} /></Field>
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label={i18n.t('createCase.quantity')}><Input type="number" min={1} value={quantity} onChange={(event) => setQuantity(event.target.value)} /></Field>
@@ -124,13 +135,13 @@ function Parameters({ workspace, busy, execute, i18n }: PanelProps) {
   const catalog = objectValue(workspace['catalog'])
   const definitions = objectArray(catalog?.['definitions'])
   const overview = objectValue(workspace['overview'])
-  return <Panel icon={ListChecks} title={i18n.t('salesInquiry.parameters')} description={i18n.t('salesInquiry.parametersHint')}>
+  return <Panel icon={ListChecksIcon} title={i18n.t('salesInquiry.parameters')} description={i18n.t('salesInquiry.parametersHint')}>
     <div className="grid gap-3 lg:grid-cols-2">
       {definitions.map((definition) => <ParameterField key={stringValue(definition['key'])} definition={definition} busy={busy} execute={execute} i18n={i18n} />)}
     </div>
     <div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/20 p-3">
       <span className="text-sm text-muted-foreground">{i18n.t('salesInquiry.parameterProgress', { confirmed: numberValue(overview?.['confirmedParameterCount']), required: numberValue(overview?.['requiredParameterCount']) })}</span>
-      <Button disabled={objectArray(overview?.['missingRequiredKeys']).length > 0 || busy !== ''} onClick={() => void execute('confirm_inquiry_parameters', {})}><CheckCircle2 className="size-4" />{i18n.t('salesInquiry.confirmParameters')}</Button>
+      <Button disabled={objectArray(overview?.['missingRequiredKeys']).length > 0 || busy !== ''} onClick={() => void execute('confirm_inquiry_parameters', {})}><Icon icon={CheckmarkCircle02Icon} className="size-4" />{i18n.t('salesInquiry.confirmParameters')}</Button>
     </div>
   </Panel>
 }
@@ -150,10 +161,10 @@ function Classification({ workspace, busy, execute, i18n }: PanelProps) {
   const [route, setRoute] = React.useState(stringValue(current?.['productRoute']) || 'standard')
   const [drive, setDrive] = React.useState(stringValue(current?.['driveType']) || 'asynchronous')
   const [reason, setReason] = React.useState(stringValue(current?.['reason']))
-  return <Panel icon={Route} title={i18n.t('salesInquiry.classification')} description={i18n.t('salesInquiry.classificationHint')}>
+  return <Panel icon={Route01Icon} title={i18n.t('salesInquiry.classification')} description={i18n.t('salesInquiry.classificationHint')}>
     <div className="grid gap-4 sm:grid-cols-2"><Field label={i18n.t('salesInquiry.productRoute')}><Select value={route} onValueChange={setRoute}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="standard">{i18n.t('salesInquiry.route.standard')}</SelectItem><SelectItem value="derivative">{i18n.t('salesInquiry.route.derivative')}</SelectItem><SelectItem value="new_product">{i18n.t('salesInquiry.route.newProduct')}</SelectItem></SelectContent></Select></Field><Field label={i18n.t('salesInquiry.driveType')}><Select value={drive} onValueChange={setDrive}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="asynchronous">{i18n.t('salesInquiry.drive.asynchronous')}</SelectItem><SelectItem value="synchronous">{i18n.t('salesInquiry.drive.synchronous')}</SelectItem><SelectItem value="dc">{i18n.t('salesInquiry.drive.dc')}</SelectItem><SelectItem value="other">{i18n.t('salesInquiry.drive.other')}</SelectItem></SelectContent></Select></Field></div>
     <Field label={i18n.t('salesInquiry.reason')}><Textarea value={reason} onChange={(event) => setReason(event.target.value)} /></Field>
-    <Button disabled={reason.trim().length < 3 || busy !== ''} onClick={() => void execute('classify_sales_inquiry', { productRoute: route, driveType: drive, confidence: 1, reason: reason.trim() })}><Route className="size-4" />{i18n.t('salesInquiry.confirmClassification')}</Button>
+    <Button disabled={reason.trim().length < 3 || busy !== ''} onClick={() => void execute('classify_sales_inquiry', { productRoute: route, driveType: drive, confidence: 1, reason: reason.trim() })}><Icon icon={Route01Icon} className="size-4" />{i18n.t('salesInquiry.confirmClassification')}</Button>
   </Panel>
 }
 
@@ -162,10 +173,10 @@ function TechnicalReview({ workspace, busy, execute, i18n }: PanelProps) {
   const [title, setTitle] = React.useState('')
   const [disposition, setDisposition] = React.useState('')
   const [severity, setSeverity] = React.useState('medium')
-  return <Panel icon={GitCompareArrows} title={i18n.t('salesInquiry.technicalReview')} description={i18n.t('salesInquiry.technicalReviewHint')}>
+  return <Panel icon={GitCompareArrowsIcon} title={i18n.t('salesInquiry.technicalReview')} description={i18n.t('salesInquiry.technicalReviewHint')}>
     <div className="space-y-2">{deviations.map((item) => <SummaryRow key={stringValue(item['id'])} title={stringValue(item['title'])} value={`${stringValue(item['severity'])} · ${stringValue(item['status'])}`} />)}{!deviations.length ? <p className="text-sm text-muted-foreground">{i18n.t('salesInquiry.noDeviations')}</p> : null}</div>
     <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-3"><Input value={title} placeholder={i18n.t('salesInquiry.deviationTitle')} onChange={(event) => setTitle(event.target.value)} /><Select value={severity} onValueChange={setSeverity}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{['low', 'medium', 'high', 'critical'].map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select><Input value={disposition} placeholder={i18n.t('salesInquiry.disposition')} onChange={(event) => setDisposition(event.target.value)} /><Button variant="outline" disabled={!title.trim() || !disposition.trim() || busy !== ''} onClick={() => void execute('review_inquiry_deviation', { deviationKey: uniqueKey('deviation'), title: title.trim(), severity, disposition: disposition.trim(), status: 'accepted' })}>{i18n.t('salesInquiry.saveDeviation')}</Button></div>
-    <Button disabled={busy !== ''} onClick={() => void execute('complete_inquiry_technical_review', {})}><CheckCircle2 className="size-4" />{i18n.t('salesInquiry.completeReview')}</Button>
+    <Button disabled={busy !== ''} onClick={() => void execute('complete_inquiry_technical_review', {})}><Icon icon={CheckmarkCircle02Icon} className="size-4" />{i18n.t('salesInquiry.completeReview')}</Button>
   </Panel>
 }
 
@@ -174,8 +185,8 @@ function PbomCandidates({ workspace, busy, execute, i18n }: PanelProps) {
   const selected = objectValue(objectValue(workspace['overview'])?.['selectedCandidate'])
   const [candidateId, setCandidateId] = React.useState(stringValue(selected?.['id']))
   const [justification, setJustification] = React.useState('')
-  return <Panel icon={SearchCheck} title={i18n.t('salesInquiry.pbom')} description={i18n.t('salesInquiry.pbomHint')}>
-    <div className="flex justify-end"><Button variant="outline" disabled={busy !== '' || Boolean(selected)} onClick={() => void execute('match_inquiry_pbom_candidates', {})}><Sparkles className="size-4" />{i18n.t('salesInquiry.matchPbom')}</Button></div>
+  return <Panel icon={SearchCheckIcon} title={i18n.t('salesInquiry.pbom')} description={i18n.t('salesInquiry.pbomHint')}>
+    <div className="flex justify-end"><Button variant="outline" disabled={busy !== '' || Boolean(selected)} onClick={() => void execute('match_inquiry_pbom_candidates', {})}><Icon icon={SparklesIcon} className="size-4" />{i18n.t('salesInquiry.matchPbom')}</Button></div>
     <div className="grid gap-3 lg:grid-cols-2">{candidates.map((candidate) => <button type="button" key={stringValue(candidate['id'])} className={`rounded-lg border p-4 text-left transition ${candidateId === stringValue(candidate['id']) ? 'border-primary ring-1 ring-primary' : 'hover:bg-muted/30'}`} onClick={() => setCandidateId(stringValue(candidate['id']))}><div className="flex justify-between gap-2"><strong>{stringValue(candidate['pbomItemNumber'])} · {stringValue(candidate['pbomVersion'])}</strong><Badge>{numberValue(candidate['score'])}%</Badge></div><p className="mt-1 text-sm text-muted-foreground">{stringValue(candidate['pbomName'])}</p><p className="mt-3 text-xs text-muted-foreground">{i18n.t('salesInquiry.candidateStats', { matched: numberValue(candidate['matchedCount']), mismatch: numberValue(candidate['mismatchCount']), missing: numberValue(candidate['missingCount']) })}</p></button>)}</div>
     {!candidates.length ? <p className="text-sm text-muted-foreground">{i18n.t('salesInquiry.noCandidates')}</p> : null}
     <div className="flex flex-col gap-2 sm:flex-row"><Input value={justification} placeholder={i18n.t('salesInquiry.selectionJustification')} onChange={(event) => setJustification(event.target.value)} /><Button disabled={!candidateId || justification.trim().length < 3 || busy !== '' || Boolean(selected)} onClick={() => void execute('select_inquiry_pbom_candidate', { candidateId, justification: justification.trim() })}>{i18n.t('salesInquiry.selectPbom')}</Button></div>
@@ -185,10 +196,10 @@ function PbomCandidates({ workspace, busy, execute, i18n }: PanelProps) {
 function Agreement({ workspace, busy, execute, i18n }: PanelProps) {
   const agreements = objectArray(workspace['agreements'])
   const current = agreements[0]
-  return <Panel icon={FileCheck2} title={i18n.t('salesInquiry.agreement')} description={i18n.t('salesInquiry.agreementHint')}>
-    <div className="flex justify-end"><Button variant="outline" disabled={busy !== '' || stringValue(current?.['status']) === 'approved'} onClick={() => void execute('generate_inquiry_agreement', {})}><Sparkles className="size-4" />{current ? i18n.t('salesInquiry.regenerateAgreement') : i18n.t('salesInquiry.generateAgreement')}</Button></div>
+  return <Panel icon={FileCheckIcon} title={i18n.t('salesInquiry.agreement')} description={i18n.t('salesInquiry.agreementHint')}>
+    <div className="flex justify-end"><Button variant="outline" disabled={busy !== '' || stringValue(current?.['status']) === 'approved'} onClick={() => void execute('generate_inquiry_agreement', {})}><Icon icon={SparklesIcon} className="size-4" />{current ? i18n.t('salesInquiry.regenerateAgreement') : i18n.t('salesInquiry.generateAgreement')}</Button></div>
     {current ? <div className="rounded-lg border bg-card p-5"><div className="mb-3 flex justify-between"><strong>{i18n.t('salesInquiry.agreementRevision', { revision: numberValue(current['revision']) })}</strong><Badge variant="outline">{stringValue(current['status'])}</Badge></div><pre className="whitespace-pre-wrap font-sans text-sm leading-6">{stringValue(current['renderedText'])}</pre></div> : <p className="text-sm text-muted-foreground">{i18n.t('salesInquiry.noAgreement')}</p>}
-    <Button disabled={!current || stringValue(current['status']) === 'approved' || busy !== ''} onClick={() => void execute('approve_inquiry_agreement', { agreementId: stringValue(current?.['id']) })}><CheckCircle2 className="size-4" />{i18n.t('salesInquiry.approveAgreement')}</Button>
+    <Button disabled={!current || stringValue(current['status']) === 'approved' || busy !== ''} onClick={() => void execute('approve_inquiry_agreement', { agreementId: stringValue(current?.['id']) })}><Icon icon={CheckmarkCircle02Icon} className="size-4" />{i18n.t('salesInquiry.approveAgreement')}</Button>
   </Panel>
 }
 
@@ -197,16 +208,16 @@ function BomHandoff({ workspace, busy, execute, i18n }: PanelProps) {
   const handoff = objectValue(overview?.['handoff'])
   const [caseNo, setCaseNo] = React.useState('')
   const [title, setTitle] = React.useState('')
-  return <Panel icon={Send} title={i18n.t('salesInquiry.bomHandoff')} description={i18n.t('salesInquiry.bomHandoffHint')}>
-    {handoff ? <HandoffSummary handoff={handoff} i18n={i18n} /> : <><div className="grid gap-4 sm:grid-cols-2"><Field label={i18n.t('salesInquiry.targetCaseNo')}><Input value={caseNo} onChange={(event) => setCaseNo(event.target.value)} /></Field><Field label={i18n.t('salesInquiry.targetCaseTitle')}><Input value={title} onChange={(event) => setTitle(event.target.value)} /></Field></div><Button disabled={!caseNo.trim() || busy !== ''} onClick={() => void execute('handoff_inquiry_to_bom', { targetCaseNo: caseNo.trim(), ...(title.trim() ? { targetTitle: title.trim() } : {}) })}><Send className="size-4" />{i18n.t('salesInquiry.createBomCase')}</Button></>}
+  return <Panel icon={SendIcon} title={i18n.t('salesInquiry.bomHandoff')} description={i18n.t('salesInquiry.bomHandoffHint')}>
+    {handoff ? <HandoffSummary handoff={handoff} i18n={i18n} /> : <><div className="grid gap-4 sm:grid-cols-2"><Field label={i18n.t('salesInquiry.targetCaseNo')}><Input value={caseNo} onChange={(event) => setCaseNo(event.target.value)} /></Field><Field label={i18n.t('salesInquiry.targetCaseTitle')}><Input value={title} onChange={(event) => setTitle(event.target.value)} /></Field></div><Button disabled={!caseNo.trim() || busy !== ''} onClick={() => void execute('handoff_inquiry_to_bom', { targetCaseNo: caseNo.trim(), ...(title.trim() ? { targetTitle: title.trim() } : {}) })}><Icon icon={SendIcon} className="size-4" />{i18n.t('salesInquiry.createBomCase')}</Button></>}
   </Panel>
 }
 
 function IpdHandoff({ workspace, busy, execute, i18n }: PanelProps) {
   const handoff = objectValue(objectValue(workspace['overview'])?.['handoff'])
   const [reference, setReference] = React.useState('')
-  return <Panel icon={Send} title={i18n.t('salesInquiry.ipdHandoff')} description={i18n.t('salesInquiry.ipdHandoffHint')}>
-    {handoff ? <HandoffSummary handoff={handoff} i18n={i18n} /> : <><Field label={i18n.t('salesInquiry.ipdReference')}><Input value={reference} onChange={(event) => setReference(event.target.value)} /></Field><Button disabled={!reference.trim() || busy !== ''} onClick={() => void execute('handoff_inquiry_to_ipd', { targetReference: reference.trim() })}><Send className="size-4" />{i18n.t('salesInquiry.handoffIpd')}</Button></>}
+  return <Panel icon={SendIcon} title={i18n.t('salesInquiry.ipdHandoff')} description={i18n.t('salesInquiry.ipdHandoffHint')}>
+    {handoff ? <HandoffSummary handoff={handoff} i18n={i18n} /> : <><Field label={i18n.t('salesInquiry.ipdReference')}><Input value={reference} onChange={(event) => setReference(event.target.value)} /></Field><Button disabled={!reference.trim() || busy !== ''} onClick={() => void execute('handoff_inquiry_to_ipd', { targetReference: reference.trim() })}><Icon icon={SendIcon} className="size-4" />{i18n.t('salesInquiry.handoffIpd')}</Button></>}
   </Panel>
 }
 
@@ -217,8 +228,8 @@ type PanelProps = {
   i18n: StepWorkspaceProps['i18n']
 }
 
-function Panel({ icon: Icon, title, description, children }: { icon: typeof ListChecks; title: string; description: string; children: React.ReactNode }) {
-  return <section className="space-y-4 rounded-xl border bg-card p-5 shadow-sm"><div className="flex gap-3"><div className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="size-5" /></div><div><h2 className="text-lg font-semibold">{title}</h2><p className="text-sm text-muted-foreground">{description}</p></div></div>{children}</section>
+function Panel({ icon, title, description, children }: { icon: IconSvgElement; title: string; description: string; children: React.ReactNode }) {
+  return <section className="space-y-4 rounded-xl border bg-card p-5 shadow-sm"><div className="flex gap-3"><div className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon icon={icon} className="size-5" /></div><div><h2 className="text-lg font-semibold">{title}</h2><p className="text-sm text-muted-foreground">{description}</p></div></div>{children}</section>
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -230,7 +241,7 @@ function SummaryRow({ title, value }: { title: string; value: string }) {
 }
 
 function HandoffSummary({ handoff, i18n }: { handoff: JsonObject; i18n: StepWorkspaceProps['i18n'] }) {
-  return <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-4"><div className="flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="size-5" />{i18n.t('salesInquiry.handoffComplete')}</div><dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2"><Summary label={i18n.t('salesInquiry.handoffTarget')} value={stringValue(handoff['target'])} /><Summary label={i18n.t('salesInquiry.targetCaseNo')} value={stringValue(handoff['targetCaseId']) || stringValue(handoff['targetReference'])} /></dl></div>
+  return <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-4"><div className="flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-300"><Icon icon={CheckmarkCircle02Icon} className="size-5" />{i18n.t('salesInquiry.handoffComplete')}</div><dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2"><Summary label={i18n.t('salesInquiry.handoffTarget')} value={stringValue(handoff['target'])} /><Summary label={i18n.t('salesInquiry.targetCaseNo')} value={stringValue(handoff['targetCaseId']) || stringValue(handoff['targetReference'])} /></dl></div>
 }
 
 function Summary({ label, value }: { label: string; value: string }) {

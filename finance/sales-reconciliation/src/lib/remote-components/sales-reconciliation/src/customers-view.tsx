@@ -1,6 +1,7 @@
 import * as React from 'react'
-import { ArrowRight, Search } from 'lucide-react'
+import { ArrowRight02Icon, Search01Icon } from '@hugeicons/core-free-icons'
 import {
+  Icon,
   Button,
   Card,
   CardContent,
@@ -34,7 +35,7 @@ export function CustomersView(props: {
           <CardTitle>{zh ? '客户汇总' : 'Customer summary'}</CardTitle>
           <p>{zh ? '按客户聚合 SAP、金税及差异金额' : 'SAP, Golden Tax and differences by customer'}</p>
         </div>
-        <div className="sr-search"><Search /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={zh ? '搜索客户' : 'Search customer'} /></div>
+        <div className="sr-search"><Icon icon={Search01Icon} /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={zh ? '搜索客户' : 'Search customer'} /></div>
       </CardHeader>
       <CardContent className="sr-table-scroll">
         <Table>
@@ -58,7 +59,7 @@ export function CustomersView(props: {
                 <TableCell className="sr-number">{money(row.goldenGross, props.locale)}</TableCell>
                 <TableCell className={`sr-number ${Math.abs(row.grossDifference) > 0.01 ? 'sr-difference' : ''}`}>{money(row.grossDifference, props.locale)}</TableCell>
                 <TableCell className={`sr-number ${Math.abs(row.taxDifference) > 0.01 ? 'sr-difference' : ''}`}>{money(row.taxDifference, props.locale)}</TableCell>
-                <TableCell><Button variant="ghost" size="sm" disabled={Math.abs(row.grossDifference) <= 0.01 && Math.abs(row.taxDifference) <= 0.01} onClick={() => props.onOpenCustomerException(row.customerCode)}>{zh ? '查看异常' : 'Open cases'}<ArrowRight /></Button></TableCell>
+                <TableCell><Button variant="ghost" size="sm" disabled={Math.abs(row.grossDifference) <= 0.01 && Math.abs(row.taxDifference) <= 0.01} onClick={() => props.onOpenCustomerException(row.customerCode)}>{zh ? '查看异常' : 'Open cases'}<Icon icon={ArrowRight02Icon} /></Button></TableCell>
               </TableRow>
             ))}
           </TableBody>

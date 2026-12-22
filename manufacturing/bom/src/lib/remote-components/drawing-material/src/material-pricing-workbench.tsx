@@ -1,6 +1,13 @@
 import * as React from 'react'
-import { CheckCircle2, Download, FlaskConical, RefreshCw, Upload } from 'lucide-react'
 import {
+  CheckmarkCircle02Icon,
+  Download01Icon,
+  FlaskConicalIcon,
+  RefreshCwIcon,
+  Upload01Icon
+} from '@hugeicons/core-free-icons'
+import {
+  Icon,
   Badge,
   Button,
   Card,
@@ -206,7 +213,7 @@ export function MaterialPricingWorkbench(props: MaterialPricingWorkbenchProps): 
               <TooltipTrigger asChild>
                 <span className="inline-flex shrink-0">
                   <Button type="button" size="icon-sm" variant="ghost" aria-label={text.refresh} disabled={busy} onClick={() => void load()}>
-                    <RefreshCw className="size-4" aria-hidden="true" />
+                    <Icon icon={RefreshCwIcon} className="size-4" aria-hidden="true" />
                   </Button>
                 </span>
               </TooltipTrigger>
@@ -216,7 +223,7 @@ export function MaterialPricingWorkbench(props: MaterialPricingWorkbenchProps): 
               <TooltipTrigger asChild>
                 <span className="inline-flex shrink-0">
                   <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void downloadTemplate()}>
-                    <Download className="size-4" aria-hidden="true" />{text.downloadTemplate}
+                    <Icon icon={Download01Icon} className="size-4" aria-hidden="true" />{text.downloadTemplate}
                   </Button>
                 </span>
               </TooltipTrigger>
@@ -226,7 +233,7 @@ export function MaterialPricingWorkbench(props: MaterialPricingWorkbenchProps): 
               <TooltipTrigger asChild>
                 <span className="inline-flex shrink-0">
                   <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void generateSimulated()}>
-                    <FlaskConical className="size-4" aria-hidden="true" />{text.simulate}
+                    <Icon icon={FlaskConicalIcon} className="size-4" aria-hidden="true" />{text.simulate}
                   </Button>
                 </span>
               </TooltipTrigger>
@@ -236,7 +243,7 @@ export function MaterialPricingWorkbench(props: MaterialPricingWorkbenchProps): 
               <TooltipTrigger asChild>
                 <span className="inline-flex shrink-0">
                   <Button type="button" size="sm" disabled={busy} onClick={() => uploadRef.current?.click()}>
-                    <Upload className="size-4" aria-hidden="true" />{text.import}
+                    <Icon icon={Upload01Icon} className="size-4" aria-hidden="true" />{text.import}
                   </Button>
                 </span>
               </TooltipTrigger>
@@ -247,7 +254,7 @@ export function MaterialPricingWorkbench(props: MaterialPricingWorkbenchProps): 
         </Card>
 
         {notice && <div className="flex shrink-0 items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-300" role="status">
-          <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+          <Icon icon={CheckmarkCircle02Icon} className="size-4 shrink-0" aria-hidden="true" />
           <span>{notice}</span>
         </div>}
 

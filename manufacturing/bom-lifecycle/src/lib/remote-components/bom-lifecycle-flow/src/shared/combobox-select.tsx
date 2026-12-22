@@ -1,5 +1,7 @@
 import * as React from 'react'
+import { UnfoldMoreIcon } from '@hugeicons/core-free-icons'
 import {
+  Icon,
   Command,
   CommandEmpty,
   CommandGroup,
@@ -12,7 +14,6 @@ import {
   buttonVariants,
   cn
 } from '@xpert-ai/plugin-shadcn-ui'
-import { ChevronsUpDown } from 'lucide-react'
 
 export interface ComboboxSelectOption {
   value: string
@@ -82,7 +83,7 @@ export function ComboboxSelect({
       )}
     >
       <span className="truncate">{displayValue || placeholder}</span>
-      <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
+      <Icon icon={UnfoldMoreIcon} className="size-4 shrink-0 opacity-50" />
     </PopoverTrigger>
     <PopoverContent align="start" className="w-[var(--radix-popper-anchor-width)] min-w-0 p-0" data-testid={`${id}-content`}>
       <Command>

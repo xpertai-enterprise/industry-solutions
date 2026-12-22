@@ -1,6 +1,6 @@
 import * as React from 'react'
-import { Badge, Button, HoverCard, HoverCardContent, HoverCardTrigger, Separator, cn } from '@xpert-ai/plugin-shadcn-ui'
-import { ArrowLeft, Info, RefreshCw, Workflow } from 'lucide-react'
+import { ArrowLeft02Icon, InfoIcon, RefreshCwIcon, WorkflowIcon } from '@hugeicons/core-free-icons'
+import { Icon, Badge, Button, HoverCard, HoverCardContent, HoverCardTrigger, Separator, cn } from '@xpert-ai/plugin-shadcn-ui'
 import type { I18n } from '../i18n'
 import type { JsonObject } from '../bridge'
 import { numberValue, stringValue } from '../bridge'
@@ -43,16 +43,16 @@ export function StepWorkspaceShell({ title, subtitle, titleIcon, titleBadge, rol
     )}>
       <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <Button size="sm" variant="ghost" onClick={onBack} data-testid="back-to-flow"><ArrowLeft className="size-4" />{i18n.t('workspace.backToFlow')}</Button>
+          <Button size="sm" variant="ghost" onClick={onBack} data-testid="back-to-flow"><Icon icon={ArrowLeft02Icon} className="size-4" />{i18n.t('workspace.backToFlow')}</Button>
           <Separator orientation="vertical" className="h-7" />
-          <div className={cn('grid shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground', compact ? 'size-8' : 'size-9')}>{titleIcon ?? <Workflow className="size-4" />}</div>
-          <div className="min-w-0"><div className="flex min-w-0 items-center gap-2"><h1 className={cn('truncate font-semibold', compact ? 'text-base' : 'text-lg')}>{title}</h1>{titleBadge}{compact && subtitle ? <HoverCard openDelay={150} closeDelay={100}><HoverCardTrigger asChild><Button type="button" size="icon-sm" variant="ghost" className="size-6 shrink-0 text-muted-foreground" aria-label={subtitle}><Info className="size-3.5" /></Button></HoverCardTrigger><HoverCardContent align="start" className="w-80 text-sm text-muted-foreground">{subtitle}</HoverCardContent></HoverCard> : null}</div>{!compact ? <p className="truncate text-xs text-muted-foreground">{subtitle}</p> : null}</div>
+          <div className={cn('grid shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground', compact ? 'size-8' : 'size-9')}>{titleIcon ?? <Icon icon={WorkflowIcon} className="size-4" />}</div>
+          <div className="min-w-0"><div className="flex min-w-0 items-center gap-2"><h1 className={cn('truncate font-semibold', compact ? 'text-base' : 'text-lg')}>{title}</h1>{titleBadge}{compact && subtitle ? <HoverCard openDelay={150} closeDelay={100}><HoverCardTrigger asChild><Button type="button" size="icon-sm" variant="ghost" className="size-6 shrink-0 text-muted-foreground" aria-label={subtitle}><Icon icon={InfoIcon} className="size-3.5" /></Button></HoverCardTrigger><HoverCardContent align="start" className="w-80 text-sm text-muted-foreground">{subtitle}</HoverCardContent></HoverCard> : null}</div>{!compact ? <p className="truncate text-xs text-muted-foreground">{subtitle}</p> : null}</div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline">{stringValue(overview['caseNo'])} · R{numberValue(overview['revision'])}</Badge>
           {refreshTooltip ? <ActionTooltip copy={refreshTooltip} disabled={Boolean(refreshing)}>
-            <Button size={refreshIconOnly ? 'icon-sm' : 'sm'} variant="outline" onClick={onRefresh} disabled={refreshing} aria-label={i18n.t('actions.refresh')}><RefreshCw className={refreshing ? 'size-4 animate-spin' : 'size-4'} />{refreshIconOnly ? null : i18n.t('actions.refresh')}</Button>
-          </ActionTooltip> : <Button size={refreshIconOnly ? 'icon-sm' : 'sm'} variant="outline" onClick={onRefresh} disabled={refreshing} aria-label={i18n.t('actions.refresh')}><RefreshCw className={refreshing ? 'size-4 animate-spin' : 'size-4'} />{refreshIconOnly ? null : i18n.t('actions.refresh')}</Button>}
+            <Button size={refreshIconOnly ? 'icon-sm' : 'sm'} variant="outline" onClick={onRefresh} disabled={refreshing} aria-label={i18n.t('actions.refresh')}><Icon icon={RefreshCwIcon} className={refreshing ? 'size-4 animate-spin' : 'size-4'} />{refreshIconOnly ? null : i18n.t('actions.refresh')}</Button>
+          </ActionTooltip> : <Button size={refreshIconOnly ? 'icon-sm' : 'sm'} variant="outline" onClick={onRefresh} disabled={refreshing} aria-label={i18n.t('actions.refresh')}><Icon icon={RefreshCwIcon} className={refreshing ? 'size-4 animate-spin' : 'size-4'} />{refreshIconOnly ? null : i18n.t('actions.refresh')}</Button>}
           {actions}
         </div>
       </div>

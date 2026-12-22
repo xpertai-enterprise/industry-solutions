@@ -19,11 +19,33 @@ The upstream `@univerjs/presets` aggregate package is intentionally not installe
 `0.25.1` dependency manifest includes Advanced and Collaboration presets. The plugin uses an
 equivalent local Preset Mode bootstrap with only the OSS presets listed above.
 
-The Drawing Material Remote View also bundles `lucide-react` for its interface icons.
-Lucide is distributed under the ISC License; source and license details are available at
-<https://github.com/lucide-icons/lucide>.
-
 The BOM plugin uses `exceljs` version `4.4.0` on the server to populate the bundled enterprise
 quotation template while preserving workbook styles, images, formulas, and print settings.
 ExcelJS is distributed under the MIT License; source and license details are available at
 <https://github.com/exceljs/exceljs>.
+
+## Hugeicons
+
+The remote components use icons from `@hugeicons/core-free-icons`, rendered with `@hugeicons/react` through the shared UI. Both packages use the following license.
+
+MIT License
+
+Copyright (c) 2025 Hugeicons
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

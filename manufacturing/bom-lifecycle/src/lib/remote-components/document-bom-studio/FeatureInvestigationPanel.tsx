@@ -1,7 +1,7 @@
 import { RequirementResolution } from './RequirementResolution'
 import * as React from 'react'
-import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, Label, Textarea } from '@xpert-ai/plugin-shadcn-ui'
-import { Sparkles } from 'lucide-react'
+import { SparklesIcon } from '@hugeicons/core-free-icons'
+import { Icon, Button, Dialog, DialogContent, DialogHeader, DialogTitle, Label, Textarea } from '@xpert-ai/plugin-shadcn-ui'
 import { text } from '../../document-bom/contracts'
 import type { DocumentEvidence } from '../../document-bom/runtime/contracts'
 import type { StudioRuntime } from '../../document-bom/runtime/ui-contracts'
@@ -35,7 +35,7 @@ export function FeatureInvestigationPanel({ product, featureKey, gapId, onResolv
       <p className="text-xs leading-6 text-muted-foreground">{i18n.t(gapId ? 'requirementInvestigationHint' : 'investigationHint')}</p>
       <p className="text-sm">{i18n.t('investigationCurrentValue')}：{current.length ? current.map(o => `${typeof o.value === 'string' ? o.value : JSON.stringify(o.value)} ${o.unit ?? ''}`).join(' / ') : i18n.t('featureNotExtracted')}</p>
       <div className="space-y-2"><Label htmlFor="investigation-question">{i18n.t('investigationQuestion')}</Label><Textarea id="investigation-question" maxLength={2000} value={question} onChange={e => setQuestion(e.target.value)} placeholder={i18n.t('investigationQuestionHint')} disabled={busy || immutable} /></div>
-      <div className="flex flex-wrap items-center gap-3"><Button disabled={busy || immutable} onClick={() => void onStart(question)}><Sparkles className="size-4" />{i18n.t(attempts.length ? 'investigationAgain' : 'investigationStart')}</Button><ExecutionHistory entries={attempts.map((execution, index) => ({ execution, sequence: index + 1, title: text(name, name) }))} i18n={i18n} /></div>
+      <div className="flex flex-wrap items-center gap-3"><Button disabled={busy || immutable} onClick={() => void onStart(question)}><Icon icon={SparklesIcon} className="size-4" />{i18n.t(attempts.length ? 'investigationAgain' : 'investigationStart')}</Button><ExecutionHistory entries={attempts.map((execution, index) => ({ execution, sequence: index + 1, title: text(name, name) }))} i18n={i18n} /></div>
       {running && <p role="status" className="text-sm text-muted-foreground">{i18n.t('investigationRunning')}</p>}
       {error && <p role="alert" className="whitespace-pre-wrap break-words text-sm text-destructive">{error}</p>}
       <h3 className="text-sm font-semibold">{i18n.t('investigationReports')}</h3>

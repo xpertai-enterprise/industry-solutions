@@ -1,6 +1,6 @@
 import * as React from 'react'
-import { Badge, Button, Checkbox, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@xpert-ai/plugin-shadcn-ui'
-import { Link2, Search } from 'lucide-react'
+import { Link02Icon, Search01Icon } from '@hugeicons/core-free-icons'
+import { Icon, Badge, Button, Checkbox, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@xpert-ai/plugin-shadcn-ui'
 import { objectArray, objectValue, stringValue, type JsonObject } from '../../bom-lifecycle-flow/src/bridge'
 import type { createPbomLibraryI18n } from './i18n'
 import { confirmedMappingBatch, mappingReady, prepareMappingDraft, type ComponentMappingDraft } from './component-mapping-draft'
@@ -38,7 +38,7 @@ export function PbomComponentMappingReview({ root, workspace, editable, i18n, on
   if (!items.length) return null
   return <>
     <section className="mx-5 mb-3 flex shrink-0 flex-wrap items-center gap-3 border-t pt-3" aria-label={i18n.t('mapping.queueTitle')}>
-      <Link2 className="size-4 text-muted-foreground"/><span className="text-sm font-medium">{i18n.t('mapping.queueTitle')} <Badge variant="secondary">{pending}</Badge></span>
+      <Icon icon={Link02Icon} className="size-4 text-muted-foreground"/><span className="text-sm font-medium">{i18n.t('mapping.queueTitle')} <Badge variant="secondary">{pending}</Badge></span>
       <span className="flex-1 text-xs text-muted-foreground">{i18n.t('mapping.summary', { mapped, total: items.length })}</span>
       <Button variant="outline" size="sm" onClick={() => { if (!pending) setFilter('all'); setOpen(true) }}>{i18n.t(pending ? 'mapping.open' : 'mapping.manage')}</Button>
     </section>
@@ -46,7 +46,7 @@ export function PbomComponentMappingReview({ root, workspace, editable, i18n, on
       <DialogContent className="flex max-h-[88dvh] w-[calc(100vw-2rem)] min-w-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-[1120px]" data-testid="pbom-mapping-dialog">
         <DialogHeader className="shrink-0 px-4 pb-3 pt-4 pr-12"><DialogTitle>{i18n.t('mapping.queueTitle')}</DialogTitle><DialogDescription>{i18n.t('mapping.dialogDescription')}</DialogDescription></DialogHeader>
         <div className="shrink-0 space-y-3 border-y px-4 py-3">
-          <div className="flex flex-wrap items-center gap-2"><div className="relative min-w-20 flex-1"><Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground"/><Input aria-label={i18n.t('mapping.search')} className="pl-8" placeholder={i18n.t('mapping.search')} value={query} onChange={e => setQuery(e.target.value)}/></div>
+          <div className="flex flex-wrap items-center gap-2"><div className="relative min-w-20 flex-1"><Icon icon={Search01Icon} className="absolute left-2.5 top-2.5 size-4 text-muted-foreground"/><Input aria-label={i18n.t('mapping.search')} className="pl-8" placeholder={i18n.t('mapping.search')} value={query} onChange={e => setQuery(e.target.value)}/></div>
             <Select value={filter} onValueChange={setFilter}><SelectTrigger className="w-36" aria-label={i18n.t('mapping.filter')}><SelectValue/></SelectTrigger><SelectContent>{(['pending', 'all', 'unmapped', 'mapped', 'unmodeled', 'not_required'] as const).map(value => <SelectItem key={value} value={value}>{i18n.t(value === 'pending' ? 'mapping.pendingFilter' : value === 'all' ? 'mapping.allFilter' : value === 'not_required' ? 'mapping.notRequired' : `mapping.${value}`)}</SelectItem>)}</SelectContent></Select>
           </div>
           {agentControls}

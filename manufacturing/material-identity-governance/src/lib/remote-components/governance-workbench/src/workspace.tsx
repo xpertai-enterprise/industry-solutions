@@ -1,5 +1,13 @@
 import * as React from 'react'
 import {
+  ArrowRight02Icon,
+  CheckmarkCircle02Icon,
+  FileTextIcon,
+  ShieldAlertIcon,
+  ShieldCheckIcon
+} from '@hugeicons/core-free-icons'
+import {
+  Icon,
   Badge,
   Button,
   Tabs,
@@ -21,13 +29,6 @@ import {
   AlertDialogCancel,
   AlertDialogAction,
   Textarea,
-} from '@xpert-ai/shadcn-ui'
-import {
-  ShieldCheck,
-  ShieldAlert,
-  ArrowRight,
-  FileText,
-  CheckCircle2,
 } from '@xpert-ai/shadcn-ui'
 import type { GovernanceCase, Candidate, ActionInput } from '../../../contracts'
 import { useI18n } from './i18n'
@@ -51,9 +52,9 @@ function CandidateComparison({ candidate }: { candidate: Candidate }) {
         className={`candidate-rule ${candidate.hardFilterPassed ? 'rule-pass' : 'rule-fail'}`}
       >
         {candidate.hardFilterPassed ? (
-          <ShieldCheck size={16} />
+          <Icon icon={ShieldCheckIcon} size={16} />
         ) : (
-          <ShieldAlert size={16} />
+          <Icon icon={ShieldAlertIcon} size={16} />
         )}
         <strong>
           {t(candidate.hardFilterPassed ? 'hardPass' : 'hardFail')}
@@ -198,7 +199,7 @@ export function Workspace({
             <div className="evidence-list">
               {current.evidence.map((e) => (
                 <article key={e.id}>
-                  <FileText size={18} />
+                  <Icon icon={FileTextIcon} size={18} />
                   <div>
                     <div className="flex items-center gap-2">
                       <Badge variant="outline">{e.system}</Badge>
@@ -253,7 +254,7 @@ export function Workspace({
             <ol className="audit-list">
               {current.artifacts.map((a) => (
                 <li key={`${a.key}-${a.revision}`}>
-                  <CheckCircle2 size={16} />
+                  <Icon icon={CheckmarkCircle02Icon} size={16} />
                   <div>
                     <strong>{t(a.roleKey)}</strong>
                     <p>{a.summary}</p>
@@ -265,7 +266,7 @@ export function Workspace({
               ))}
               {current.approval && (
                 <li>
-                  <ShieldCheck size={16} />
+                  <Icon icon={ShieldCheckIcon} size={16} />
                   <div>
                     <strong>
                       {t('approvalRecord')} ·{' '}
@@ -302,7 +303,7 @@ export function Workspace({
                     {m.localCode}
                     <small>{m.plant}</small>
                   </span>
-                  <ArrowRight size={14} />
+                  <Icon icon={ArrowRight02Icon} size={14} />
                   <strong>{m.goldenId}</strong>
                 </div>
               ))}
@@ -316,7 +317,7 @@ export function Workspace({
             {current.status === 'review_required' && (
               <div className="approval-actions">
                 <p>
-                  <ShieldAlert size={15} />
+                  <Icon icon={ShieldAlertIcon} size={15} />
                   {t('approvalNeeded')}
                 </p>
                 <Button

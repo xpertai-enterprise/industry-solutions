@@ -1,5 +1,6 @@
 import * as React from 'react'
-import { GripVertical } from 'lucide-react'
+import { GripVerticalIcon } from '@hugeicons/core-free-icons'
+import { Icon } from '@xpert-ai/shadcn-ui'
 
 export function StudioSplitPane({ left, right, ariaLabel, resetTitle, viewportBound = false, initialEditorWidth = 58 }: { left: React.ReactNode; right: React.ReactNode; ariaLabel: string; resetTitle: string; viewportBound?: boolean; initialEditorWidth?: number }) {
   const [editorWidth, setEditorWidth] = React.useState(initialEditorWidth)
@@ -14,7 +15,7 @@ export function StudioSplitPane({ left, right, ariaLabel, resetTitle, viewportBo
     {left}
     <div className={`fulfillment-split-handle group relative hidden ${viewportBound ? 'min-h-0' : 'min-h-[720px]'} cursor-col-resize touch-none select-none items-center justify-center outline-none ${dragging ? 'bg-primary/5' : ''}`} role="separator" aria-label={ariaLabel} aria-orientation="vertical" aria-valuemin={34} aria-valuemax={72} aria-valuenow={Math.round(editorWidth)} tabIndex={0} title={resetTitle} onDoubleClick={() => setEditorWidth(initialEditorWidth)} onKeyDown={keyDown} onPointerDown={(event) => { setDragging(true); event.currentTarget.setPointerCapture(event.pointerId) }} onPointerMove={move} onPointerUp={release} onPointerCancel={release}>
       <span className={`absolute inset-y-0 left-1/2 w-px -translate-x-1/2 transition-colors ${dragging ? 'bg-primary' : 'bg-border group-hover:bg-primary'}`} aria-hidden="true"/>
-      <span className="relative z-10 grid size-6 place-items-center rounded-md border bg-background text-muted-foreground shadow-sm transition-colors group-hover:text-foreground group-focus-visible:ring-2 group-focus-visible:ring-ring"><GripVertical className="size-3.5" aria-hidden="true"/></span>
+      <span className="relative z-10 grid size-6 place-items-center rounded-md border bg-background text-muted-foreground shadow-sm transition-colors group-hover:text-foreground group-focus-visible:ring-2 group-focus-visible:ring-ring"><Icon icon={GripVerticalIcon} className="size-3.5" aria-hidden="true"/></span>
     </div>
     <div className={viewportBound ? 'min-h-0 min-w-0 overflow-hidden' : 'min-w-0'}>{right}</div>
   </div>

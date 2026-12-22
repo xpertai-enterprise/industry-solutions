@@ -19,6 +19,7 @@ const moduleDir = __dirname
 const packageJson = JSON.parse(readFileSync(join(moduleDir, '../package.json'), 'utf8')) as {
   name: string
   version: string
+  xpert: { plugin: { level: 'tenant'; artifactNamespace: string } }
 }
 
 const ConfigSchema = CrmPluginConfigSchema
@@ -27,7 +28,8 @@ const plugin: XpertPlugin<z.infer<typeof ConfigSchema>> = {
   meta: {
     name: packageJson.name || CRM_PLUGIN_NAME,
     version: packageJson.version,
-    level: 'organization',
+    level: packageJson.xpert.plugin.level,
+    artifactNamespace: packageJson.xpert.plugin.artifactNamespace,
     targetApps: ['data-xpert'],
     targetAppMeta: {
       'data-xpert': {

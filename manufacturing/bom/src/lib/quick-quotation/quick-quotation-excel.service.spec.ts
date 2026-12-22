@@ -1,5 +1,5 @@
 import { Workbook } from 'exceljs'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { QuickQuotationProjectDetailDto } from './quick-quotation.types'
 import { QuickQuotationExcelService } from './quick-quotation-excel.service'
@@ -8,7 +8,10 @@ import type { QuickQuotationProjectService } from './quick-quotation-project.ser
 import type { SuperBomService } from './super-bom.service'
 
 describe('QuickQuotationExcelService', () => {
-  it('imports the distributed namespace-prefixed Super BOM example workbook', async () => {
+  // The public distribution excludes Office fixtures. Keep the full assertion when available.
+  const workbookPath = join(__dirname, '../../../docs/quick-quotation/超级BOM导入示例.xlsx')
+  const testWithWorkbook = existsSync(workbookPath) ? it : it.skip
+  testWithWorkbook('imports the distributed namespace-prefixed Super BOM example workbook', async () => {
     const superBomService = {
       listFamilies: jest.fn().mockResolvedValue([]),
       createFamily: jest.fn().mockResolvedValue({ id: 'family-1', code: 'MOTOR-40W', name: '40W motor' }),
@@ -21,7 +24,7 @@ describe('QuickQuotationExcelService', () => {
       {} as QuickQuotationProjectService,
       {} as QuickQuotationCostingService
     )
-    const buffer = readFileSync(join(__dirname, '../../../docs/quick-quotation/超级BOM导入示例.xlsx'))
+    const buffer = readFileSync(workbookPath)
 
     const mojibakeName = Buffer.from('超级BOM导入示例.xlsx', 'utf8').toString('latin1')
     await service.importSuperBomWorkbook({}, { buffer, originalname: mojibakeName }, {

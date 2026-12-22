@@ -1,6 +1,12 @@
 import * as React from 'react'
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@xpert-ai/plugin-shadcn-ui'
-import { CheckCircle2, GitMerge, Layers3, ListChecks, LoaderCircle } from 'lucide-react'
+import {
+  CheckmarkCircle02Icon,
+  GitMergeIcon,
+  Layers01Icon,
+  ListChecksIcon,
+  Loading02Icon
+} from '@hugeicons/core-free-icons'
+import { Icon, Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@xpert-ai/plugin-shadcn-ui'
 import { numberValue, objectArray, objectValue, remoteBridge, stringValue, type JsonObject } from '../../bridge'
 import type { StepWorkspaceProps } from '../../shared/contracts'
 import { actionSucceeded, requestItem, requestTable, uniqueKey } from '../../shared/data'
@@ -76,13 +82,13 @@ export function BomChangePlanWorkspace(props: StepWorkspaceProps) {
     role={zh ? 'BOM 工程师 + BOM 工程助手' : 'BOM engineer + BOM engineering Assistant'} status={status}
     version={`R${numberValue(plan?.['revision'])}`} overview={props.overview} i18n={props.i18n} onBack={props.onBack}
     refreshing={loading} onRefresh={() => void load()} actions={<>
-      <Button size="sm" variant={plan ? 'outline' : 'default'} disabled={busy !== ''} onClick={() => void compile()}><ListChecks className="size-4" />{plan ? (zh ? '重新编译' : 'Recompile') : (zh ? '编译计划' : 'Compile')}</Button>
-      {status === 'review_ready' && pendingOperations.length ? <Button size="sm" variant="outline" disabled={busy !== ''} onClick={() => void reviewOperations(pendingOperations.map((operation) => stringValue(operation['operationKey'])).filter(Boolean), 'accepted')}><CheckCircle2 className="size-4" />{zh ? `接受全部 ${pendingOperations.length} 条` : `Accept all ${pendingOperations.length}`}</Button> : null}
-      {status === 'review_ready' ? <Button size="sm" disabled={busy !== '' || pendingOperations.length > 0 || conflicts.length > 0} onClick={() => void confirm()}><CheckCircle2 className="size-4" />{zh ? '确认计划' : 'Confirm'}</Button> : null}
-      {status === 'confirmed' ? <Button size="sm" disabled={busy !== ''} onClick={() => void materialize()}><Layers3 className="size-4" />{zh ? '物化技术 BOM' : 'Materialize TBOM'}</Button> : null}
+      <Button size="sm" variant={plan ? 'outline' : 'default'} disabled={busy !== ''} onClick={() => void compile()}><Icon icon={ListChecksIcon} className="size-4" />{plan ? (zh ? '重新编译' : 'Recompile') : (zh ? '编译计划' : 'Compile')}</Button>
+      {status === 'review_ready' && pendingOperations.length ? <Button size="sm" variant="outline" disabled={busy !== ''} onClick={() => void reviewOperations(pendingOperations.map((operation) => stringValue(operation['operationKey'])).filter(Boolean), 'accepted')}><Icon icon={CheckmarkCircle02Icon} className="size-4" />{zh ? `接受全部 ${pendingOperations.length} 条` : `Accept all ${pendingOperations.length}`}</Button> : null}
+      {status === 'review_ready' ? <Button size="sm" disabled={busy !== '' || pendingOperations.length > 0 || conflicts.length > 0} onClick={() => void confirm()}><Icon icon={CheckmarkCircle02Icon} className="size-4" />{zh ? '确认计划' : 'Confirm'}</Button> : null}
+      {status === 'confirmed' ? <Button size="sm" disabled={busy !== ''} onClick={() => void materialize()}><Icon icon={Layers01Icon} className="size-4" />{zh ? '物化技术 BOM' : 'Materialize TBOM'}</Button> : null}
     </>}
   >
-    {loading && !plan ? <div className="grid h-72 place-items-center"><LoaderCircle className="size-6 animate-spin" /></div> : !plan ? <Card><CardContent className="grid min-h-64 place-items-center text-center"><div><GitMerge className="mx-auto mb-3 size-8 text-muted-foreground" /><p className="font-medium">{zh ? '尚未编译变更计划' : 'No change plan compiled'}</p></div></CardContent></Card> : <>
+    {loading && !plan ? <div className="grid h-72 place-items-center"><Icon icon={Loading02Icon} className="size-6 animate-spin" /></div> : !plan ? <Card><CardContent className="grid min-h-64 place-items-center text-center"><div><Icon icon={GitMergeIcon} className="mx-auto mb-3 size-8 text-muted-foreground" /><p className="font-medium">{zh ? '尚未编译变更计划' : 'No change plan compiled'}</p></div></CardContent></Card> : <>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><Metric label={zh ? '有效操作' : 'Operations'} value={numberValue(plan['operationCount'])} /><Metric label={zh ? '冲突' : 'Conflicts'} value={numberValue(plan['conflictCount'])} danger /><Metric label={zh ? '新物料' : 'New materials'} value={numberValue(plan['newMaterialCount'])} /><Metric label={zh ? '排除条款' : 'Excluded clauses'} value={numberValue(plan['excludedClauseCount'])} /></div>
       <Card><CardHeader><CardTitle className="text-base">{zh ? '确定性操作' : 'Deterministic operations'}</CardTitle></CardHeader><CardContent className="p-0"><Rows items={operations} empty={zh ? '没有有效操作；零变更计划不能生成内容相同的新 BOM。' : 'No effective operations; a zero-change plan cannot create a duplicate BOM.'} onAccept={(operation) => void reviewOperations([stringValue(operation['operationKey'])], 'accepted')} onExcludeOperation={(operation) => void reviewOperations([stringValue(operation['operationKey'])], 'excluded')} disabled={busy !== ''} zh={zh} /></CardContent></Card>
       {conflicts.length ? <Card className="border-destructive/40"><CardHeader><CardTitle className="text-base text-destructive">{zh ? '需人工处置的冲突' : 'Conflicts requiring human resolution'}</CardTitle></CardHeader><CardContent className="p-0"><Rows items={conflicts} empty="" onResolve={(conflict, target) => void resolveConflict(conflict, target)} onExclude={(conflict) => void excludeClause(conflict)} disabled={busy !== ''} zh={zh} /></CardContent></Card> : null}

@@ -1,0 +1,11 @@
+.bom-page-content, .bom-tree-main, .bom-tree-inspector { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
+.bom-tree-workspace { display: flex; flex: 1; min-height: 0; min-width: 0; position: relative; }
+.bom-tree-inspector { flex: 0 0 min(var(--bom-inspector-width), 70vw); border-left: 1px solid var(--border); overflow: auto; }
+.bom-inspector-resize { cursor: col-resize; width: 5px; }
+.bom-inspector-resize:hover { background: var(--primary); }
+.bom-tree-table-scroll, .bom-inspector-body { min-height: 0; flex: 1; overflow: auto; }
+.bom-inspector-heading, .bom-detail-actions, .bom-tree-toolbar, .bom-tree-footer, .bom-inspector-tabs, .bom-context-picker {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px;
+}
+.bom-object-feature-table { min-width: 900px; }
+.bom-table-link { color: var(--primary); }

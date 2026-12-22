@@ -73,10 +73,10 @@
     "typescript": "^5.9.2",
     "vitest": "^3.2.4",
     "zod": "3.25.67",
-    "@xpert-ai/shadcn-ui": "workspace:*"
+    "@xpert-ai/shadcn-ui": "workspace:*",
+    "echarts": "5.6.0"
   },
   "dependencies": {
-    "echarts": "5.6.0",
     "yaml": "2.9.0"
   }
 }

@@ -1,6 +1,7 @@
 import * as React from 'react'
-import { AlertTriangle, Calculator, LoaderCircle } from 'lucide-react'
+import { Alert02Icon, CalculatorIcon, Loading02Icon } from '@hugeicons/core-free-icons'
 import {
+  Icon,
   Badge,
   Button,
   Dialog,
@@ -173,7 +174,7 @@ export function CostingSetupDialog({ open, onOpenChange, locale, costing, techni
         <DialogTitle>{t.title}</DialogTitle>
         <DialogDescription>{t.description}</DialogDescription>
       </DialogHeader>
-      {validationError && <div className="qq-alert" role="alert"><AlertTriangle size={15}/>{validationError}</div>}
+      {validationError && <div className="qq-alert" role="alert"><Icon icon={Alert02Icon} size={15}/>{validationError}</div>}
       <div className="qq-costing-dialog-scroll">
         <div className="qq-costing-fields">
           <CostingInput label={t.currency} value={currency} inputType="text" onChange={setCurrency}/>
@@ -189,7 +190,7 @@ export function CostingSetupDialog({ open, onOpenChange, locale, costing, techni
         <div className="qq-costing-price-head">
           <div><strong>{t.materialPrices}</strong><p>{t.pricingGuidance}</p></div>
           <div className="qq-price-preview-state" aria-live="polite">
-            {previewLoading && <><LoaderCircle className="qq-spin" size={14}/><span>{t.matching}</span></>}
+            {previewLoading && <><Icon icon={Loading02Icon} className="qq-spin" size={14}/><span>{t.matching}</span></>}
             {!previewLoading && previewError && <span className="qq-price-preview-error">{previewError}</span>}
             <Badge variant="outline">{materialLines.length}</Badge>
           </div>
@@ -232,7 +233,7 @@ export function CostingSetupDialog({ open, onOpenChange, locale, costing, techni
       </div>
       <DialogFooter>
         <Button variant="outline" onClick={() => onOpenChange(false)}>{t.cancel}</Button>
-        <Button disabled={busy || previewLoading || Boolean(previewError) || !currency.trim() || !materialLines.length} onClick={() => void submit()}><Calculator size={15}/>{costing ? t.recalculate : t.create}</Button>
+        <Button disabled={busy || previewLoading || Boolean(previewError) || !currency.trim() || !materialLines.length} onClick={() => void submit()}><Icon icon={CalculatorIcon} size={15}/>{costing ? t.recalculate : t.create}</Button>
       </DialogFooter>
     </DialogContent>
   </Dialog>

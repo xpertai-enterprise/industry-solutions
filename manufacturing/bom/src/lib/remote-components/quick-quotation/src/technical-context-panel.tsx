@@ -1,6 +1,6 @@
 import * as React from 'react'
-import { Badge, Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@xpert-ai/shadcn-ui'
-import { Boxes, ChevronDown, ExternalLink, FileSearch, Info } from 'lucide-react'
+import { ArrowDown01Icon, BoxesIcon, ExternalLinkIcon, FileSearchIcon, InfoIcon } from '@hugeicons/core-free-icons'
+import { Icon, Badge, Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@xpert-ai/shadcn-ui'
 import { createRemoteI18n, defineRemoteMessages, type RemoteLocale } from '../../i18n'
 import {
   technicalContextViewModel,
@@ -46,7 +46,7 @@ export function TechnicalContextPanel({ snapshot, locale, busy, onOpenEvidence }
   const hasContent = model.componentAttributeCount + model.supplementalAttributeCount > 0
   return <details className="qq-technical-context">
     <summary className="qq-technical-context-summary">
-      <span className="qq-technical-context-icon" aria-hidden="true"><Boxes size={17}/></span>
+      <span className="qq-technical-context-icon" aria-hidden="true"><Icon icon={BoxesIcon} size={17}/></span>
       <span className="qq-technical-context-title"><strong>{t.title}</strong><small>{t.description}</small></span>
       <span className="qq-technical-context-metrics" aria-label={`${model.sourceCount} ${t.source}, ${model.componentCount} ${t.component}, ${model.componentAttributeCount} ${t.attribute}, ${model.supplementalAttributeCount} ${t.supplemental}`}>
         <Badge variant="secondary">{model.sourceCount} {t.source}</Badge>
@@ -54,11 +54,11 @@ export function TechnicalContextPanel({ snapshot, locale, busy, onOpenEvidence }
         <Badge variant="outline">{model.componentAttributeCount} {t.attribute}</Badge>
         <Badge variant="outline">{model.supplementalAttributeCount} {t.supplemental}</Badge>
       </span>
-      <ChevronDown className="qq-technical-context-chevron" size={17} aria-hidden="true"/>
+      <Icon icon={ArrowDown01Icon} className="qq-technical-context-chevron" size={17} aria-hidden="true"/>
     </summary>
     <div className="qq-technical-context-body">
-      <div className="qq-technical-context-note"><Info size={15}/><span>{t.referenceOnly}</span></div>
-      {!hasContent ? <div className="qq-technical-context-empty"><FileSearch size={23}/><span>{t.empty}</span></div> : null}
+      <div className="qq-technical-context-note"><Icon icon={InfoIcon} size={15}/><span>{t.referenceOnly}</span></div>
+      {!hasContent ? <div className="qq-technical-context-empty"><Icon icon={FileSearchIcon} size={23}/><span>{t.empty}</span></div> : null}
       {model.components.map((component) => <section className="qq-technical-component" key={`${component.sourceDocumentId}:${component.componentPath}`}>
         <header><strong>{component.componentPath}</strong><Badge variant="outline">{component.attributes.length}</Badge><code>{component.sourceDocumentId}</code></header>
         <CharacteristicTable attributes={component.attributes} locale={locale} busy={busy} onOpenEvidence={onOpenEvidence}/>
@@ -88,6 +88,6 @@ function CharacteristicTable({ attributes, locale, busy, onOpenEvidence }: {
     <TableCell><strong>{attribute.displayValue || '—'}</strong>{attribute.unit ? <span className="qq-technical-context-unit">{attribute.unit}</span> : null}</TableCell>
     <TableCell><Badge variant="outline">{attribute.status === 'confirmed' ? t.confirmed : attribute.status === 'validated' ? t.validated : attribute.status}</Badge></TableCell>
     <TableCell className="tabular-nums">{attribute.confidence === undefined ? '—' : `${(attribute.confidence * 100).toFixed(1)}%`}</TableCell>
-    <TableCell>{attribute.evidence ? <Button size="sm" variant="ghost" className="qq-evidence-button" disabled={busy} onClick={() => void onOpenEvidence(attribute.evidence!)}><ExternalLink size={14}/>{t.viewEvidence}</Button> : '—'}</TableCell>
+    <TableCell>{attribute.evidence ? <Button size="sm" variant="ghost" className="qq-evidence-button" disabled={busy} onClick={() => void onOpenEvidence(attribute.evidence!)}><Icon icon={ExternalLinkIcon} size={14}/>{t.viewEvidence}</Button> : '—'}</TableCell>
   </TableRow>)}</TableBody></Table></div>
 }

@@ -1,5 +1,13 @@
 import * as React from 'react'
 import {
+  ArrowUpRight03Icon,
+  CheckmarkCircle02Icon,
+  Clock03Icon,
+  FolderKanbanIcon,
+  ShieldAlertIcon
+} from '@hugeicons/core-free-icons'
+import {
+  Icon,
   Button,
   Table,
   TableHeader,
@@ -7,13 +15,6 @@ import {
   TableHead,
   TableBody,
   TableCell,
-} from '@xpert-ai/shadcn-ui'
-import {
-  ArrowUpRight,
-  FolderKanban,
-  Clock3,
-  ShieldAlert,
-  CheckCircle2,
 } from '@xpert-ai/shadcn-ui'
 import { init, use } from 'echarts/core'
 import { BarChart } from 'echarts/charts'
@@ -72,14 +73,14 @@ export function Dashboard({
   const tokens = getComputedStyle(document.documentElement)
   const color = (key: string) => tokens.getPropertyValue(key).trim()
   const metrics = [
-    { key: 'total' as const, value: d.total, icon: FolderKanban },
-    { key: 'active' as const, value: d.active, icon: Clock3 },
+    { key: 'total' as const, value: d.total, icon: FolderKanbanIcon },
+    { key: 'active' as const, value: d.active, icon: Clock03Icon },
     {
       key: 'reviewRequired' as const,
       value: d.reviewRequired,
-      icon: ShieldAlert,
+      icon: ShieldAlertIcon,
     },
-    { key: 'completed' as const, value: d.completed, icon: CheckCircle2 },
+    { key: 'completed' as const, value: d.completed, icon: CheckmarkCircle02Icon },
   ]
   const options = React.useMemo<EChartsCoreOption>(
     () => ({
@@ -187,7 +188,7 @@ export function Dashboard({
           <section className="metric" key={m.key}>
             <div className="flex items-center justify-between text-muted-foreground">
               <span>{t(m.key)}</span>
-              <m.icon size={18} />
+              <Icon icon={m.icon} size={18} />
             </div>
             <strong>{number(m.value)}</strong>
           </section>
@@ -250,7 +251,7 @@ export function Dashboard({
                     onClick={() => onOpen(c.id)}
                   >
                     {t('open')}
-                    <ArrowUpRight size={14} />
+                    <Icon icon={ArrowUpRight03Icon} size={14} />
                   </Button>
                 </TableCell>
               </TableRow>

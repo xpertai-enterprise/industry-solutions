@@ -1,5 +1,22 @@
 import * as React from 'react'
 import {
+  AlertCircleIcon,
+  BoxesIcon,
+  CheckmarkCircle02Icon,
+  DatabaseIcon,
+  FilterRemoveIcon,
+  FlaskConicalIcon,
+  GitCompareArrowsIcon,
+  ListTreeIcon,
+  LockKeyholeIcon,
+  SearchCheckIcon,
+  ShieldCheckIcon,
+  SlidersHorizontalIcon,
+  SparklesIcon,
+  TagsIcon
+} from '@hugeicons/core-free-icons'
+import {
+  Icon,
   AlertDialog, AlertDialogAction, AlertDialogCancel,
   AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
   AlertDialogTitle, AlertDialogTrigger, Badge, Button, Checkbox, Progress, Select,
@@ -8,10 +25,6 @@ import {
   TableCell, TableHead, TableHeader, TableRow, Tabs, TabsContent, TabsList, TabsTrigger,
   Textarea, cn
 } from '@xpert-ai/plugin-shadcn-ui'
-import {
-  Boxes, CheckCircle2, CircleAlert, Database, FilterX, FlaskConical, GitCompareArrows, ListTree,
-  LockKeyhole, SearchCheck, ShieldCheck, SlidersHorizontal, Sparkles, Tags
-} from 'lucide-react'
 import {
   numberValue, objectArray, objectValue, remoteBridge, stringValue,
   type JsonObject
@@ -173,7 +186,7 @@ export function PbomSelectionWorkspace(props: StepWorkspaceProps) {
     onBack={props.onBack}
     onRefresh={() => void refresh()}
     actions={<Button size="sm" disabled={!canRun || selected || busy !== ''} onClick={() => void runMatch()}>
-      <Sparkles className="size-4" />{busy === 'match' ? i18n.t('workspace.processing') : run ? i18n.t('pbom.rerun') : i18n.t('pbom.run')}
+      <Icon icon={SparklesIcon} className="size-4" />{busy === 'match' ? i18n.t('workspace.processing') : run ? i18n.t('pbom.rerun') : i18n.t('pbom.run')}
     </Button>}
   >
     <PbomGate gate={gate} features={features} candidateCount={candidates.length} i18n={i18n} />
@@ -245,7 +258,7 @@ function PbomGate({ gate, features, candidateCount, i18n }: { gate?: JsonObject;
   ]
   return <div className="grid overflow-hidden rounded-lg border bg-card sm:grid-cols-2 md:grid-cols-4">
     {facts.map((fact) => <div key={fact.label} className="flex items-center gap-3 border-b p-3 sm:[&:nth-child(odd)]:border-r md:border-b-0 md:border-r md:last:border-r-0">
-      <div className={cn('grid size-8 shrink-0 place-items-center rounded-lg', fact.ok ? 'bg-emerald-500/10 text-emerald-700' : 'bg-muted text-muted-foreground')}>{fact.ok ? <CheckCircle2 className="size-4" /> : <CircleAlert className="size-4" />}</div>
+      <div className={cn('grid size-8 shrink-0 place-items-center rounded-lg', fact.ok ? 'bg-emerald-500/10 text-emerald-700' : 'bg-muted text-muted-foreground')}>{fact.ok ? <Icon icon={CheckmarkCircle02Icon} className="size-4" /> : <Icon icon={AlertCircleIcon} className="size-4" />}</div>
       <div className="min-w-0"><p className="truncate text-xs text-muted-foreground">{fact.label}</p><p className="truncate text-sm font-medium">{fact.value}</p></div>
     </div>)}
   </div>
@@ -291,17 +304,17 @@ function PbomFacetFilters({ facets, filters, developmentOverride, developmentOve
   return <section className="rounded-lg border bg-card">
     <div className="flex flex-wrap items-center justify-between gap-3 border-b p-3">
       <div className="flex items-center gap-2">
-        <div className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary"><SlidersHorizontal className="size-4" /></div>
+        <div className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary"><Icon icon={SlidersHorizontalIcon} className="size-4" /></div>
         <div><h2 className="text-sm font-semibold">{i18n.t('pbom.facetsTitle')}</h2><p className="text-xs text-muted-foreground">{i18n.t('pbom.facetsHint')}</p></div>
       </div>
       <div className="flex flex-wrap items-center gap-3 text-xs">
         {developmentOverrideAllowed && <label className={cn('flex items-center gap-2 rounded-md border px-2 py-1.5', developmentOverride && 'border-amber-500/50 bg-amber-500/10 text-amber-800')}>
           <Checkbox checked={developmentOverride} disabled={disabled} onCheckedChange={(checked) => onDevelopmentOverrideChange(checked === true)} />
-          <FlaskConical className="size-3.5" />{i18n.t('pbom.developmentOverride')}
+          <Icon icon={FlaskConicalIcon} className="size-3.5" />{i18n.t('pbom.developmentOverride')}
         </label>}
         <label className="flex items-center gap-2"><Checkbox checked={requiredOnly} onCheckedChange={(checked) => setRequiredOnly(checked === true)} />{i18n.t('pbom.requiredOnly')}</label>
         <label className="flex items-center gap-2"><Checkbox checked={showAdvanced} onCheckedChange={(checked) => setShowAdvanced(checked === true)} />{i18n.t('pbom.showAdvanced')}</label>
-        <Button size="sm" variant="outline" disabled={disabled || !Object.keys(filters).length} onClick={onReset}><FilterX className="size-4" />{i18n.t('pbom.resetFilters')}</Button>
+        <Button size="sm" variant="outline" disabled={disabled || !Object.keys(filters).length} onClick={onReset}><Icon icon={FilterRemoveIcon} className="size-4" />{i18n.t('pbom.resetFilters')}</Button>
       </div>
     </div>
     <div className="flex flex-wrap items-center gap-2 border-b bg-muted/20 px-3 py-2 text-xs">
@@ -312,7 +325,7 @@ function PbomFacetFilters({ facets, filters, developmentOverride, developmentOve
       <span className="ml-auto text-muted-foreground">{i18n.t('pbom.facetsContract')} · {stringValue(facets['contractVersion'])}</span>
     </div>
     {developmentOverride && <div className="mx-3 mt-3 flex items-start gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-xs text-amber-900">
-      <FlaskConical className="mt-0.5 size-4 shrink-0" />
+      <Icon icon={FlaskConicalIcon} className="mt-0.5 size-4 shrink-0" />
       <div><p className="font-semibold">{i18n.t('pbom.developmentOverrideActive')}</p><p className="mt-1 opacity-80">{i18n.t('pbom.developmentOverrideHint')}</p></div>
     </div>}
     <div className="grid gap-3 p-3 md:grid-cols-3">
@@ -334,7 +347,7 @@ function PbomFacetFilters({ facets, filters, developmentOverride, developmentOve
         )}>
           <div className="mb-2 flex items-start justify-between gap-2">
             <div className="min-w-0"><p className="truncate text-sm font-medium">{index + 1}. {stringValue(step['featureName']) || featureKey}</p><p className="truncate font-mono text-[10px] text-muted-foreground">{featureKey}</p></div>
-            <div className="flex shrink-0 gap-1">{step['requiredForMatch'] === true && <Badge variant="outline" className="text-[9px]">{i18n.t('pbom.required')}</Badge>}{locked && <Badge variant="secondary" className="gap-1 text-[9px]"><LockKeyhole className="size-3" />{i18n.t('pbom.baselineLocked')}</Badge>}{developmentOverrideAvailable && <Badge variant="outline" className="gap-1 border-amber-500/50 text-[9px] text-amber-800"><FlaskConical className="size-3" />{i18n.t('pbom.testOverride')}</Badge>}</div>
+            <div className="flex shrink-0 gap-1">{step['requiredForMatch'] === true && <Badge variant="outline" className="text-[9px]">{i18n.t('pbom.required')}</Badge>}{locked && <Badge variant="secondary" className="gap-1 text-[9px]"><Icon icon={LockKeyholeIcon} className="size-3" />{i18n.t('pbom.baselineLocked')}</Badge>}{developmentOverrideAvailable && <Badge variant="outline" className="gap-1 border-amber-500/50 text-[9px] text-amber-800"><Icon icon={FlaskConicalIcon} className="size-3" />{i18n.t('pbom.testOverride')}</Badge>}</div>
           </div>
           {locked ? <div className="flex min-h-9 items-center rounded-md border bg-background px-3 text-sm text-muted-foreground">
             {selectedValue === null || selectedValue === undefined ? i18n.t('pbom.baselineMissing') : displayValue(selectedValue)}
@@ -358,7 +371,7 @@ function PbomFacetFilters({ facets, filters, developmentOverride, developmentOve
       })}
     </div>
     {!visibleSteps.length && <div className="p-6 text-center text-sm text-muted-foreground">{i18n.t('pbom.noVisibleFacets')}</div>}
-    {cleared.length > 0 && <div className="mx-3 mb-3 flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-2 text-xs"><CircleAlert className="mt-0.5 size-3.5 shrink-0" /><span>{i18n.t('pbom.filtersCleared', { count: cleared.length })}</span></div>}
+    {cleared.length > 0 && <div className="mx-3 mb-3 flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-2 text-xs"><Icon icon={AlertCircleIcon} className="mt-0.5 size-3.5 shrink-0" /><span>{i18n.t('pbom.filtersCleared', { count: cleared.length })}</span></div>}
   </section>
 }
 
@@ -415,7 +428,7 @@ function EmptyMatch({ canRun, gate, features, facets, featureCount, missingRequi
 }) {
   const message = pbomReadinessMessage({ gate, features, facets, featureCount, i18n })
   return <div className={cn('flex items-start gap-3 rounded-lg border p-4', !canRun && 'border-amber-500/40 bg-amber-500/5')}>
-    {canRun ? <SearchCheck className="mt-0.5 size-4 shrink-0" /> : <CircleAlert className="mt-0.5 size-4 shrink-0" />}
+    {canRun ? <Icon icon={SearchCheckIcon} className="mt-0.5 size-4 shrink-0" /> : <Icon icon={AlertCircleIcon} className="mt-0.5 size-4 shrink-0" />}
     <div className="min-w-0">
       <h3 className="font-semibold">{canRun ? i18n.t('pbom.readyTitle') : message.title}</h3>
       <p className="mt-1 text-sm text-muted-foreground">{canRun ? i18n.t('pbom.readyDescription') : message.description}</p>
@@ -513,15 +526,15 @@ function CandidateDetail({ detail, selection, justification, onJustification, on
       <div className="grid grid-cols-2 gap-2 text-right"><Metric label={i18n.t('pbom.score')} value={i18n.formatPercent(numberValue(candidate['score']))} /><Metric label={i18n.t('pbom.confidence')} value={i18n.formatPercent(numberValue(candidate['confidence']))} /></div>
     </div>
     <Tabs defaultValue="differences" className="p-4">
-      <TabsList><TabsTrigger value="differences"><GitCompareArrows className="size-4" />{i18n.t('pbom.differences')} · {differences.length}</TabsTrigger><TabsTrigger value="recall"><Database className="size-4" />{i18n.t('pbom.recallEvidence')} · {recallEvidence.length}</TabsTrigger><TabsTrigger value="features"><Boxes className="size-4" />{i18n.t('pbom.features')} · {features.length}</TabsTrigger><TabsTrigger value="structure"><ListTree className="size-4" />{i18n.t('pbom.structure')} · {nodes.length}</TabsTrigger></TabsList>
+      <TabsList><TabsTrigger value="differences"><Icon icon={GitCompareArrowsIcon} className="size-4" />{i18n.t('pbom.differences')} · {differences.length}</TabsTrigger><TabsTrigger value="recall"><Icon icon={DatabaseIcon} className="size-4" />{i18n.t('pbom.recallEvidence')} · {recallEvidence.length}</TabsTrigger><TabsTrigger value="features"><Icon icon={BoxesIcon} className="size-4" />{i18n.t('pbom.features')} · {features.length}</TabsTrigger><TabsTrigger value="structure"><Icon icon={ListTreeIcon} className="size-4" />{i18n.t('pbom.structure')} · {nodes.length}</TabsTrigger></TabsList>
       <TabsContent value="differences"><DifferenceTable differences={differences} i18n={i18n} /></TabsContent>
       <TabsContent value="recall"><RecallEvidence candidate={candidate} i18n={i18n} /></TabsContent>
       <TabsContent value="features"><FeatureTable items={features} i18n={i18n} /></TabsContent>
       <TabsContent value="structure"><StructureTable items={nodes} i18n={i18n} /></TabsContent>
     </Tabs>
     <div className="border-t bg-muted/20 p-4">
-      {isSelected ? <div className="flex items-start gap-3 rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-4"><ShieldCheck className="mt-0.5 size-4 shrink-0" /><div><h3 className="font-semibold">{i18n.t('pbom.selectionLocked')}</h3><p className="mt-1 text-sm text-muted-foreground">{stringValue(selection?.['justification'])}</p></div></div>
-        : <div className="space-y-3">{developmentOverride && <div className="flex items-start gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-xs text-amber-900"><FlaskConical className="mt-0.5 size-4 shrink-0" /><span>{i18n.t('pbom.developmentSelectionHint')}</span></div>}<div><h3 className="font-semibold">{i18n.t('pbom.humanGate')}</h3><p className="mt-1 text-xs text-muted-foreground">{i18n.t('pbom.humanGateHint')}</p></div><Textarea value={justification} onChange={(event) => onJustification(event.target.value)} placeholder={i18n.t('pbom.justificationPlaceholder')} disabled={!eligible || busy} /><AlertDialog><AlertDialogTrigger asChild><Button disabled={!eligible || justification.trim().length < 3 || busy}><ShieldCheck className="size-4" />{i18n.t('pbom.select')}</Button></AlertDialogTrigger><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{i18n.t('pbom.selectTitle')}</AlertDialogTitle><AlertDialogDescription>{developmentOverride ? i18n.t('pbom.developmentSelectDescription') : i18n.t('pbom.selectDescription')}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>{i18n.t('actions.cancel')}</AlertDialogCancel><AlertDialogAction onClick={onSelect}>{i18n.t('pbom.confirmSelect')}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>{!eligible && <p className="text-xs text-destructive">{i18n.t('pbom.ineligibleHint')}</p>}</div>}
+      {isSelected ? <div className="flex items-start gap-3 rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-4"><Icon icon={ShieldCheckIcon} className="mt-0.5 size-4 shrink-0" /><div><h3 className="font-semibold">{i18n.t('pbom.selectionLocked')}</h3><p className="mt-1 text-sm text-muted-foreground">{stringValue(selection?.['justification'])}</p></div></div>
+        : <div className="space-y-3">{developmentOverride && <div className="flex items-start gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-xs text-amber-900"><Icon icon={FlaskConicalIcon} className="mt-0.5 size-4 shrink-0" /><span>{i18n.t('pbom.developmentSelectionHint')}</span></div>}<div><h3 className="font-semibold">{i18n.t('pbom.humanGate')}</h3><p className="mt-1 text-xs text-muted-foreground">{i18n.t('pbom.humanGateHint')}</p></div><Textarea value={justification} onChange={(event) => onJustification(event.target.value)} placeholder={i18n.t('pbom.justificationPlaceholder')} disabled={!eligible || busy} /><AlertDialog><AlertDialogTrigger asChild><Button disabled={!eligible || justification.trim().length < 3 || busy}><Icon icon={ShieldCheckIcon} className="size-4" />{i18n.t('pbom.select')}</Button></AlertDialogTrigger><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{i18n.t('pbom.selectTitle')}</AlertDialogTitle><AlertDialogDescription>{developmentOverride ? i18n.t('pbom.developmentSelectDescription') : i18n.t('pbom.selectDescription')}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>{i18n.t('actions.cancel')}</AlertDialogCancel><AlertDialogAction onClick={onSelect}>{i18n.t('pbom.confirmSelect')}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>{!eligible && <p className="text-xs text-destructive">{i18n.t('pbom.ineligibleHint')}</p>}</div>}
     </div>
   </div>
 }
@@ -549,11 +562,11 @@ function RecallSummary({ run, i18n }: { run: JsonObject; i18n: StepWorkspaceProp
   const trace = objectValue(run['recallTrace']) ?? {}
   return <div className="rounded-lg border bg-card p-3">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-2"><Tags className="size-4" /><div><p className="text-sm font-semibold">{i18n.t('pbom.recallCoverage')}</p><p className="text-xs text-muted-foreground">{i18n.t('pbom.recallCoverageHint')}</p></div></div>
+      <div className="flex items-center gap-2"><Icon icon={TagsIcon} className="size-4" /><div><p className="text-sm font-semibold">{i18n.t('pbom.recallCoverage')}</p><p className="text-xs text-muted-foreground">{i18n.t('pbom.recallCoverageHint')}</p></div></div>
       <div className="flex flex-wrap gap-1.5">{providers.map((provider) => <Badge key={provider} variant="outline">{i18n.t(`pbom.provider.${provider}` as never)}</Badge>)}<Badge variant="secondary">{stringValue(run['retrievalMode']) || i18n.t('pbom.notAvailable')}</Badge></div>
     </div>
     <div className="mt-3 grid gap-2 sm:grid-cols-3"><Metric label={i18n.t('pbom.indexedProjections')} value={String(numberValue(trace['indexedRootCount']))} /><Metric label={i18n.t('pbom.reusedProjections')} value={String(numberValue(trace['unchangedProjectionCount']))} /><Metric label={i18n.t('pbom.vectorHits')} value={String(numberValue(trace['knowledgebaseHitCount']))} /></div>
-    {warnings.length > 0 && <div className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/5 p-2"><p className="flex items-center gap-1.5 text-xs font-medium"><CircleAlert className="size-3.5" />{i18n.t('pbom.degradedWarnings')}</p><ul className="mt-1 list-disc space-y-1 pl-5 text-xs text-muted-foreground">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul></div>}
+    {warnings.length > 0 && <div className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/5 p-2"><p className="flex items-center gap-1.5 text-xs font-medium"><Icon icon={AlertCircleIcon} className="size-3.5" />{i18n.t('pbom.degradedWarnings')}</p><ul className="mt-1 list-disc space-y-1 pl-5 text-xs text-muted-foreground">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul></div>}
   </div>
 }
 

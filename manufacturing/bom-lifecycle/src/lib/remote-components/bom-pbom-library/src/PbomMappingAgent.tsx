@@ -1,6 +1,6 @@
 import * as React from 'react'
-import { Button } from '@xpert-ai/plugin-shadcn-ui'
-import { Sparkles } from 'lucide-react'
+import { SparklesIcon } from '@hugeicons/core-free-icons'
+import { Icon, Button } from '@xpert-ai/plugin-shadcn-ui'
 import { objectValue, objectArray, stringValue, numberValue, remoteBridge, type JsonObject } from '../../bom-lifecycle-flow/src/bridge'
 import type { createPbomLibraryI18n } from './i18n'
 import type { ComponentMappingDraft } from './component-mapping-draft'
@@ -59,7 +59,7 @@ export function usePbomMappingAgent({ root, nodeKeys, disabled, i18n, onBatch, o
     } catch (e) { setError(e instanceof Error ? e.message : i18n.t('mapping.agentError')) }
   }
   return <div className="space-y-2">
-    <div className="flex flex-wrap items-center gap-2"><Button size="sm" variant="outline" disabled={disabled || sending || running || !nodeKeys.length} onClick={() => void start()}><Sparkles className="size-4"/>{i18n.t('mapping.autoConfirm', { count: nodeKeys.length })}</Button>
+    <div className="flex flex-wrap items-center gap-2"><Button size="sm" variant="outline" disabled={disabled || sending || running || !nodeKeys.length} onClick={() => void start()}><Icon icon={SparklesIcon} className="size-4"/>{i18n.t('mapping.autoConfirm', { count: nodeKeys.length })}</Button>
       {running && <><span role="status" className="text-xs text-muted-foreground">{i18n.t('mapping.agentProgress', { checked: numberValue(run?.['checked']), total: numberValue(run?.['total']) })}</span><Button size="sm" variant="ghost" onClick={() => void cancel()}>{i18n.t('mapping.cancelAgent')}</Button></>}
       {run && !running && <span role="status" className="text-xs">{i18n.t(run['status'] === 'completed' ? 'mapping.agentDone' : 'mapping.agentStopped', { count: objectArray(run['decisions']).filter(d => stringValue(d['superBomNodeKey'])).length })}</span>}
     </div>

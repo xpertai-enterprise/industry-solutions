@@ -23,6 +23,7 @@ const moduleDir = __dirname
 const packageJson = JSON.parse(readFileSync(join(moduleDir, '../package.json'), 'utf8')) as {
   name: string
   version: string
+  xpert: { plugin: { level: 'tenant'; artifactNamespace: string } }
 }
 
 const ConfigSchema = SmartMaintenancePluginConfigSchema
@@ -31,7 +32,8 @@ const plugin: XpertPlugin<z.infer<typeof ConfigSchema>> = {
   meta: {
     name: packageJson.name,
     version: packageJson.version,
-    level: 'organization',
+    level: packageJson.xpert.plugin.level,
+    artifactNamespace: packageJson.xpert.plugin.artifactNamespace,
     targetApps: ['data-xpert'],
     targetAppMeta: {
       'data-xpert': {

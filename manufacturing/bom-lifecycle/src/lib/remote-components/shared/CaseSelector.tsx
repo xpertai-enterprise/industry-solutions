@@ -1,5 +1,7 @@
 import * as React from 'react'
+import { ArrowRight01Icon, Tick02Icon, UnfoldMoreIcon, WorkflowIcon } from '@hugeicons/core-free-icons'
 import {
+  Icon,
   Command,
   CommandEmpty,
   CommandGroup,
@@ -13,7 +15,6 @@ import {
   buttonVariants,
   cn
 } from '@xpert-ai/plugin-shadcn-ui'
-import { Check, ChevronRight, ChevronsUpDown, Workflow } from 'lucide-react'
 import type { CaseSelectorItem } from './case-selector-model'
 import type { CaseSelectorI18n } from './case-selector-messages'
 import { caseLabel, caseProgressSummary, caseStatusPresentation, flowTemplateIncludes, resolveFlowTemplates, sortCasesByUpdatedAt, type FlowTemplateOption } from './case-selector-model'
@@ -87,13 +88,13 @@ export function CaseSelector({
       )}
     >
       <span className="flex min-w-0 items-center gap-2">
-        <Workflow className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <Icon icon={WorkflowIcon} className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span className="max-w-36 truncate font-medium">{selectedTemplate.title || selectedTemplate.key}</span>
         {selectedTemplate.version > 0 && <span className="shrink-0 text-xs text-muted-foreground">v{selectedTemplate.version}</span>}
-        <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <Icon icon={ArrowRight01Icon} className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span className="truncate" title={caseLabel(selectedCase)}>{caseLabel(selectedCase) || i18n.t('actions.selectCase')}</span>
       </span>
-      <ChevronsUpDown className="size-4 shrink-0 opacity-50" aria-hidden="true" />
+      <Icon icon={UnfoldMoreIcon} className="size-4 shrink-0 opacity-50" aria-hidden="true" />
     </PopoverTrigger>
     <PopoverContent align="start" className="w-[min(620px,calc(100vw-2rem))] p-0" data-testid="case-select-content">
       <div className="border-b px-3 py-2">
@@ -119,7 +120,7 @@ export function CaseSelector({
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="truncate font-medium">{template.title || template.key}</span>
-                  {selected && <Check className="size-4 shrink-0" aria-hidden="true" />}
+                  {selected && <Icon icon={Tick02Icon} className="size-4 shrink-0" aria-hidden="true" />}
                 </span>
                 <span className="mt-0.5 block text-xs text-muted-foreground">
                   {template.version > 0 ? `v${template.version} · ` : ''}{i18n.t('actions.templateCaseCount', { count: template.caseCount })}
@@ -165,7 +166,7 @@ export function CaseSelector({
                   >
                     {i18n.t(status.messageKey)}
                   </Badge>
-                  {selected && <Check className="size-4 shrink-0" aria-hidden="true" />}
+                  {selected && <Icon icon={Tick02Icon} className="size-4 shrink-0" aria-hidden="true" />}
                 </CommandItem>
               })}
             </CommandGroup>

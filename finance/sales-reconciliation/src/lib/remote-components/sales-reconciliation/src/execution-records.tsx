@@ -1,6 +1,6 @@
 import * as React from 'react'
-import { Circle } from 'lucide-react'
-import { Button, Tooltip, TooltipTrigger, TooltipContent } from '@xpert-ai/shadcn-ui'
+import { CircleIcon } from '@hugeicons/core-free-icons'
+import { Icon, Button, Tooltip, TooltipTrigger, TooltipContent } from '@xpert-ai/shadcn-ui'
 import { executionText as t, executionValueLabel } from './execution-i18n'
 import type { ExecutionReference, Locale, Run } from './types'
 import { dateTime } from './ui-helpers'
@@ -19,7 +19,7 @@ export function ExecutionDot(props: {
     <Button variant="ghost" size="icon-sm" className={`sr-execution-dot sr-execution-${props.status}`}
       aria-label={title} aria-disabled={!available}
       onClick={() => { if (props.execution?.conversationId) props.onOpen(props.execution) }}>
-      <Circle aria-hidden="true" />
+      <Icon icon={CircleIcon} aria-hidden="true" />
     </Button>
   </TooltipTrigger><TooltipContent>{title}</TooltipContent></Tooltip>
 }

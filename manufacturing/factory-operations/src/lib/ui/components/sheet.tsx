@@ -1,5 +1,6 @@
 import * as React from "react"
-import { XIcon } from "@xpert-ai/shadcn-ui"
+import { Cancel01Icon } from "@hugeicons/core-free-icons"
+import { Icon } from "@xpert-ai/shadcn-ui"
 import { Dialog as SheetPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/ui/utils"
@@ -74,7 +75,7 @@ function SheetContent({
         {children}
         {showCloseButton && (
           <SheetPrimitive.Close className="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-secondary">
-            <XIcon className="size-4" />
+            <Icon icon={Cancel01Icon} className="size-4" />
             <span className="sr-only">Close</span>
           </SheetPrimitive.Close>
         )}

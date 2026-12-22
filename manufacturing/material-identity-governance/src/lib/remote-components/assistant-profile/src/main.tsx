@@ -1,7 +1,16 @@
 import * as React from 'react'
 import { createRoot } from 'react-dom/client'
-import { Button, Badge, Input, AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, Textarea } from '@xpert-ai/shadcn-ui'
-import { RefreshCw, ChevronLeft, ChevronRight, ArrowLeft, ExternalLink, Check, X, Info } from '@xpert-ai/shadcn-ui'
+import {
+  ArrowLeft01Icon,
+  ArrowLeft02Icon,
+  ArrowRight01Icon,
+  Cancel01Icon,
+  ExternalLinkIcon,
+  InfoIcon,
+  RefreshCwIcon,
+  Tick02Icon
+} from '@hugeicons/core-free-icons'
+import { Icon, Button, Badge, Input, AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, Textarea } from '@xpert-ai/shadcn-ui'
 import '@xpert-ai/shadcn-ui/style.css'
 import '../../governance-workbench/src/styles.css'
 import './styles.css'
@@ -87,8 +96,8 @@ function ProfileContent({ data, loading, error, query, load, receipt, decision, 
   const navigate = () => data && selected && command('workbench.navigation.open', { target: 'workbench.view', viewKey: data.workspaceViewKey, selectionId: selected.case.id })
   return <main className="material-profile">
     <div className="profile-controls">
-      {selected ? <Button variant="ghost" size="sm" onClick={() => void load({ ...query, selectionId: undefined })}><ArrowLeft size={14} />{t('profileBack')}</Button> : <form className="flex min-w-0 flex-1 gap-1" onSubmit={event => { event.preventDefault(); void load({ page: 1, search }) }}><Input aria-label={t('search')} placeholder={t('search')} value={search} onChange={event => setSearch(event.target.value)} /><Button variant="outline" size="sm" type="submit">{t('profileFind')}</Button></form>}
-      <Button variant="ghost" size="icon" disabled={loading} aria-label={t('refresh')} onClick={() => void load(query)}><RefreshCw size={14} /></Button>
+      {selected ? <Button variant="ghost" size="sm" onClick={() => void load({ ...query, selectionId: undefined })}><Icon icon={ArrowLeft02Icon} size={14} />{t('profileBack')}</Button> : <form className="flex min-w-0 flex-1 gap-1" onSubmit={event => { event.preventDefault(); void load({ page: 1, search }) }}><Input aria-label={t('search')} placeholder={t('search')} value={search} onChange={event => setSearch(event.target.value)} /><Button variant="outline" size="sm" type="submit">{t('profileFind')}</Button></form>}
+      <Button variant="ghost" size="icon" disabled={loading} aria-label={t('refresh')} onClick={() => void load(query)}><Icon icon={RefreshCwIcon} size={14} /></Button>
     </div>
     <div className="profile-body" aria-busy={loading}>
       {error && <div role="alert" className="profile-error">{t('profileError')} <code>{error}</code></div>}
@@ -106,7 +115,7 @@ function ProfileContent({ data, loading, error, query, load, receipt, decision, 
         </>}
         <h3 className="profile-section-title">{t('evidence')}</h3>
         {selected.evidence.map(evidence => <div key={evidence.id} className="profile-evidence"><span>{evidence.system} · {evidence.reference}</span><p>{evidence.field}: {evidence.value}</p></div>)}
-        <Button variant="outline" className="mt-3 w-full" onClick={() => void navigate()?.catch(() => undefined)}><ExternalLink size={14} />{t('fullWorkspace')}</Button>
+        <Button variant="outline" className="mt-3 w-full" onClick={() => void navigate()?.catch(() => undefined)}><Icon icon={ExternalLinkIcon} size={14} />{t('fullWorkspace')}</Button>
       </> : <>
         {data && <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground"><span>{t(data.role)} · {t('profileCases')} {data.total}</span><Badge variant="outline">{t('mock')}</Badge></div>}
         {data?.items.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">{t('profileEmpty')}</p>}
@@ -126,10 +135,10 @@ function ProfileContent({ data, loading, error, query, load, receipt, decision, 
         </button>)}
       </>}
     </div>
-    {selected ? <div className="profile-footer">{selected.case.allowedActions.length > 0 ? <><Button variant="outline" disabled={loading} onClick={() => void onDecision('rejected')}><X size={14} />{t('reject')}</Button><Button disabled={loading} onClick={() => void onDecision('approved')}><Check size={14} />{t('approve')}</Button></> : <p className="text-xs text-muted-foreground">{t('profileReadOnly')}</p>}</div> : data && <div className="profile-footer"><span className="mr-auto text-xs text-muted-foreground">{data.page} / {Math.max(1, Math.ceil(data.total / data.pageSize))}</span><Button variant="ghost" size="icon" aria-label={t('profilePrevious')} disabled={loading || data.page <= 1} onClick={() => void load({ ...query, page: data.page - 1 })}><ChevronLeft size={16} /></Button><Button variant="ghost" size="icon" aria-label={t('profileNext')} disabled={loading || data.page * data.pageSize >= data.total} onClick={() => void load({ ...query, page: data.page + 1 })}><ChevronRight size={16} /></Button></div>}
+    {selected ? <div className="profile-footer">{selected.case.allowedActions.length > 0 ? <><Button variant="outline" disabled={loading} onClick={() => void onDecision('rejected')}><Icon icon={Cancel01Icon} size={14} />{t('reject')}</Button><Button disabled={loading} onClick={() => void onDecision('approved')}><Icon icon={Tick02Icon} size={14} />{t('approve')}</Button></> : <p className="text-xs text-muted-foreground">{t('profileReadOnly')}</p>}</div> : data && <div className="profile-footer"><span className="mr-auto text-xs text-muted-foreground">{data.page} / {Math.max(1, Math.ceil(data.total / data.pageSize))}</span><Button variant="ghost" size="icon" aria-label={t('profilePrevious')} disabled={loading || data.page <= 1} onClick={() => void load({ ...query, page: data.page - 1 })}><Icon icon={ArrowLeft01Icon} size={16} /></Button><Button variant="ghost" size="icon" aria-label={t('profileNext')} disabled={loading || data.page * data.pageSize >= data.total} onClick={() => void load({ ...query, page: data.page + 1 })}><Icon icon={ArrowRight01Icon} size={16} /></Button></div>}
     <AlertDialog open={!!decision} onOpenChange={open => { if (!open) void onCancel() }}><AlertDialogContent className="max-h-[calc(100dvh-24px)] max-w-[calc(100vw-24px)] overflow-y-auto p-4"><AlertDialogHeader><AlertDialogTitle>{decision === 'approved' ? t('profileApproveTitle') : t('profileRejectTitle')}</AlertDialogTitle><AlertDialogDescription>{decision === 'approved' ? t('profileApproveDescription') : t('profileRejectDescription')}</AlertDialogDescription></AlertDialogHeader>
       <p className="text-xs">{selected?.case.caseKey} · {t('revision')} {selected?.case.revision} / {t('decision')} {selected?.proposal?.revision}</p>
-      <p className="text-xs leading-relaxed">{selected?.proposal?.summary}</p><p className="flex gap-1 text-xs text-muted-foreground"><Info size={14} />{t('mock')}</p>
+      <p className="text-xs leading-relaxed">{selected?.proposal?.summary}</p><p className="flex gap-1 text-xs text-muted-foreground"><Icon icon={InfoIcon} size={14} />{t('mock')}</p>
       <label className="space-y-1 text-xs">{t('profileReason')}<Textarea aria-label={t('profileReason')} value={reason} disabled={pending || attempted} onChange={event => setReason(event.target.value)} /></label>
       {error && <p role="alert" className="text-xs text-destructive">{t('profileError')} {error}</p>}
       <AlertDialogFooter><AlertDialogCancel disabled={pending}>{t('cancel')}</AlertDialogCancel><Button disabled={pending || reason.trim().length < 3} onClick={() => void onSubmit()}>{pending ? t('profileSubmitting') : t('profileConfirm')}</Button></AlertDialogFooter>

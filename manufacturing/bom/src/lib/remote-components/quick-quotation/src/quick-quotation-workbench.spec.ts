@@ -205,7 +205,7 @@ describe('Quick quotation Remote Workbench architecture', () => {
     expect(main).toContain('className="qq-step-number shrink-0"')
     expect(main).toContain('data-current={current}')
     expect(main).toContain('data-view-active={selected}')
-    expect(main).toContain("complete ? <Check size={14}/> : index + 1")
+    expect(main).toContain("complete ? <Icon icon={Tick02Icon} size={14}/> : index + 1")
     expect(main).toContain('current ? <Badge className="qq-step-state"')
     expect(main).toContain('onClick={() => onSelect(stage.key)}')
     expect(main).toContain('className="qq-step h-auto hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"')
@@ -381,7 +381,7 @@ describe('Quick quotation Remote Workbench architecture', () => {
     expect(main).toContain('t.adjustmentDescription')
     expect(main).toContain('AlertDialog')
     expect(main).toContain('t.addLineBelow')
-    expect(main).toContain('<GripVertical')
+    expect(main).toContain('<Icon icon={GripVerticalIcon}')
   })
 
   it('renders distinct quotation-review and immutable-output stages around the Quick Quotation workbook', () => {

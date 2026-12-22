@@ -1,6 +1,7 @@
 import * as React from 'react'
-import { Download, RefreshCw } from 'lucide-react'
+import { Download01Icon, RefreshCwIcon } from '@hugeicons/core-free-icons'
 import {
+  Icon,
   Button,
   Card,
   CardContent,
@@ -34,7 +35,7 @@ export function RunsView(props: {
           <CardTitle>{zh ? '运行记录' : 'Run history'}</CardTitle>
           <p>{zh ? '托管任务状态、阶段、进度与产出' : 'Managed job status, phase, progress and output'}</p>
         </div>
-        <Button variant="outline" size="sm" disabled={props.busy} onClick={props.onRefresh}><RefreshCw />{zh ? '刷新' : 'Refresh'}</Button>
+        <Button variant="outline" size="sm" disabled={props.busy} onClick={props.onRefresh}><Icon icon={RefreshCwIcon} />{zh ? '刷新' : 'Refresh'}</Button>
       </header>
       <div className="sr-table-scroll">
         <Table>
@@ -58,7 +59,7 @@ export function RunsView(props: {
                 <TableCell><div className="sr-run-progress"><span style={{ width: `${run.progress}%` }} /></div><small>{run.progress}%</small></TableCell>
                 <TableCell>{dateTime(run.startedAt ?? run.createdAt, props.locale)}</TableCell>
                 <TableCell>{dateTime(run.finishedAt, props.locale)}</TableCell>
-                <TableCell><Button variant="ghost" size="sm" disabled={run.status !== 'success'} onClick={() => props.onExport(run.id)}><Download />{zh ? '导出' : 'Export'}</Button></TableCell>
+                <TableCell><Button variant="ghost" size="sm" disabled={run.status !== 'success'} onClick={() => props.onExport(run.id)}><Icon icon={Download01Icon} />{zh ? '导出' : 'Export'}</Button></TableCell>
               </TableRow>
             ))}
           </TableBody>

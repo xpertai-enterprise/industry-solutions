@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
 const component=join(root,'src/lib/remote-components/governance-workbench')
-const shared=resolve(root,'../../..','packages/shadcn-ui')
+const shared=dirname(fileURLToPath(import.meta.resolve('@xpert-ai/shadcn-ui/package.json')))
 const shims=join(component,'src/shims')
 const aliases={'react':join(shims,'react-shim.ts'),'react-dom':join(shims,'react-dom-shim.ts'),'react-dom/client':join(shims,'react-dom-client-shim.ts'),'react/jsx-runtime':join(shims,'react-jsx-runtime-shim.ts'),'react/jsx-dev-runtime':join(shims,'react-jsx-runtime-shim.ts'),'@xpert-ai/shadcn-ui':join(shared,'dist/index.js'),'@xpert-ai/shadcn-ui/theme':join(shared,'dist/theme.js'),'@xpert-ai/shadcn-ui/style.css':join(shared,'dist/style.css')}
 const temporary=await mkdtemp(join(tmpdir(),'material-identity-css-'))

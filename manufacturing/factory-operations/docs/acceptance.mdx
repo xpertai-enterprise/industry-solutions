@@ -47,7 +47,7 @@ corepack pnpm pack --dry-run
 - Project `failed` 时仅原创建者可重试；Project 未 `ready` 时不能启动 Assistant Task。
 - 重复 operation 不重复排队；revision 冲突不启动任务；排队和已启动任务均通过平台流水线取消。
 - 平台任务成功但未调用业务 finalizer 时不推进 Case；执行记录仍可恢复并保留 Project、task、conversation、thread、execution 与 executor 元数据。
-- 插件不包含 `@xpert-ai/shadcn-ui` 或 `@xpert-ai/shadcn-ui` 跨项目链接；shadcn 组件由当前仓库 CLI 安装，图标来自本地 `lucide-react`。
+- Workbench 使用共享 UI 的 `Icon` 组件渲染 `@hugeicons/core-free-icons` 提供的图标。
 - 插件详情 Dialog 无需 manifest `toolsets` 条目即可发现 `factory_ops` 与 `factory_ops_insights` 两个运行时 Provider；前者恰好包含 7 个幂等且不可逆的写 Tool，后者恰好包含 5 个安全只读 Tool，合计 12 个且名称不重复。
 - `factory_cases_search` 只在调用时组织作用域内按 Case 编号或设备编号查询，分页上限为 50，返回结果不包含完整证据、时间线或内部实体字段。
 - 两个自动管理的 MCP Publication 均完成 `initialize` 与 `tools/list`；只读洞察 Publication 还完成 `factory_operations_dashboard_get` 的 `tools/call`，调用结果包含紧凑文本和结构化看板 DTO，并生成协议审计记录。

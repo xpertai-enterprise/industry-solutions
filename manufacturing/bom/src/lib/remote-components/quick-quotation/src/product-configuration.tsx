@@ -1,6 +1,27 @@
 import * as React from 'react'
-import { AlertTriangle, ArrowRight, Check, CheckCircle2, CircleStop, CircleX, Clock, ExternalLink, FileSearch, FileText, Link2, LoaderCircle, MessageSquareText, RefreshCw, Save, SlidersHorizontal, Square, UploadCloud, X } from 'lucide-react'
 import {
+  Alert02Icon,
+  ArrowRight02Icon,
+  Cancel01Icon,
+  CancelCircleIcon,
+  CheckmarkCircle02Icon,
+  Clock01Icon,
+  CloudUploadIcon,
+  ExternalLinkIcon,
+  FileSearchIcon,
+  FileTextIcon,
+  Link02Icon,
+  Loading02Icon,
+  MessageSquareTextIcon,
+  RefreshCwIcon,
+  SaveIcon,
+  SlidersHorizontalIcon,
+  SquareIcon,
+  StopCircleIcon,
+  Tick02Icon
+} from '@hugeicons/core-free-icons'
+import {
+  Icon,
   Badge,
   Button,
   Card,
@@ -154,9 +175,9 @@ export function ProductConfiguration(props: ProductConfigurationProps) {
         <CardTitle>{t.title}</CardTitle>
         <Badge variant="outline">{stringValue(family?.['code'])} · {stringValue(version?.['version'])}</Badge>
         <span className="qq-config-spacer"/>
-        <Tooltip><TooltipTrigger asChild><Button size="sm" variant="outline" onClick={() => setUploadOpen(true)} disabled={busy || readOnly}><UploadCloud size={15}/>{t.upload}</Button></TooltipTrigger><TooltipContent>{readOnly ? t.readOnly : t.uploadDescription}</TooltipContent></Tooltip>
-        <Tooltip><TooltipTrigger asChild><Button size="sm" variant="outline" onClick={onLinkDrawing} disabled={busy || readOnly}><Link2 size={15}/>{t.link}</Button></TooltipTrigger><TooltipContent>{readOnly ? t.readOnly : t.drawingImportHelp}</TooltipContent></Tooltip>
-        <Tooltip><TooltipTrigger asChild><Button size="sm" onClick={() => void onSave(draft)} disabled={busy || readOnly || !dirty || missingRequired}><Save size={15}/>{t.save}</Button></TooltipTrigger><TooltipContent>{readOnly ? t.readOnly : missingRequired ? t.missingRequired : t.save}</TooltipContent></Tooltip>
+        <Tooltip><TooltipTrigger asChild><Button size="sm" variant="outline" onClick={() => setUploadOpen(true)} disabled={busy || readOnly}><Icon icon={CloudUploadIcon} size={15}/>{t.upload}</Button></TooltipTrigger><TooltipContent>{readOnly ? t.readOnly : t.uploadDescription}</TooltipContent></Tooltip>
+        <Tooltip><TooltipTrigger asChild><Button size="sm" variant="outline" onClick={onLinkDrawing} disabled={busy || readOnly}><Icon icon={Link02Icon} size={15}/>{t.link}</Button></TooltipTrigger><TooltipContent>{readOnly ? t.readOnly : t.drawingImportHelp}</TooltipContent></Tooltip>
+        <Tooltip><TooltipTrigger asChild><Button size="sm" onClick={() => void onSave(draft)} disabled={busy || readOnly || !dirty || missingRequired}><Icon icon={SaveIcon} size={15}/>{t.save}</Button></TooltipTrigger><TooltipContent>{readOnly ? t.readOnly : missingRequired ? t.missingRequired : t.save}</TooltipContent></Tooltip>
       </CardHeader>
       <CardContent className="qq-config-overview">
         <div><span>{t.version}</span><strong>{stringValue(family?.['name']) || '—'} / {stringValue(version?.['version']) || '—'}</strong></div>
@@ -166,16 +187,16 @@ export function ProductConfiguration(props: ProductConfigurationProps) {
       </CardContent>
     </Card>
 
-    {missingRequired && dirty && <div className="qq-inline-warning"><AlertTriangle size={15}/>{t.missingRequired}</div>}
+    {missingRequired && dirty && <div className="qq-inline-warning"><Icon icon={Alert02Icon} size={15}/>{t.missingRequired}</div>}
 
     <Card className="qq-card qq-config-table-card">
       <CardHeader className="qq-card-head qq-config-section-head"><div><CardTitle>{t.feature}</CardTitle><span>{t.featureHelp}</span></div><Badge variant="outline">{confirmedFeatureCount}/{features.length} {t.confirmed}</Badge></CardHeader>
       <div className="qq-source-flow" role="list" aria-label={t.supportHelp}>
-        <SourceFlowStep icon={<FileText size={16}/>} title={t.sourceStep} description={t.sourceStepHelp} count={sources.length}/>
-        <ArrowRight className="qq-source-flow-arrow" size={16} aria-hidden="true"/>
-        <SourceFlowStep icon={<FileSearch size={16}/>} title={t.candidateStep} description={t.candidateStepHelp} count={reviewFacts.length} alert={reviewFacts.some((fact) => stringValue(fact['status']) === 'conflict')}/>
-        <ArrowRight className="qq-source-flow-arrow" size={16} aria-hidden="true"/>
-        <SourceFlowStep icon={<SlidersHorizontal size={16}/>} title={t.featureStep} description={t.featureStepHelp} count={confirmedFeatureCount}/>
+        <SourceFlowStep icon={<Icon icon={FileTextIcon} size={16}/>} title={t.sourceStep} description={t.sourceStepHelp} count={sources.length}/>
+        <Icon icon={ArrowRight02Icon} className="qq-source-flow-arrow" size={16} aria-hidden="true"/>
+        <SourceFlowStep icon={<Icon icon={FileSearchIcon} size={16}/>} title={t.candidateStep} description={t.candidateStepHelp} count={reviewFacts.length} alert={reviewFacts.some((fact) => stringValue(fact['status']) === 'conflict')}/>
+        <Icon icon={ArrowRight02Icon} className="qq-source-flow-arrow" size={16} aria-hidden="true"/>
+        <SourceFlowStep icon={<Icon icon={SlidersHorizontalIcon} size={16}/>} title={t.featureStep} description={t.featureStepHelp} count={confirmedFeatureCount}/>
       </div>
       {features.length === 0 ? <div className="qq-empty">{t.empty}</div> : <div className="qq-config-table-scroll"><Table variant="sm" className="qq-table qq-config-table">
         <TableHeader><TableRow><TableHead>{t.feature}</TableHead><TableHead>{t.input}</TableHead><TableHead>{t.source}</TableHead><TableHead>{t.state}</TableHead></TableRow></TableHeader>
@@ -196,7 +217,7 @@ export function ProductConfiguration(props: ProductConfigurationProps) {
             <TableCell>{conflict
               ? <Badge variant="destructive">{t.conflict}</Badge>
               : isConfigured(draft[key])
-                ? <Badge variant="default"><CheckCircle2 size={12}/>{t.configured}</Badge>
+                ? <Badge variant="default"><Icon icon={CheckmarkCircle02Icon} size={12}/>{t.configured}</Badge>
                 : <Badge variant="outline">{t.unset}</Badge>}
             </TableCell>
           </TableRow>
@@ -207,7 +228,7 @@ export function ProductConfiguration(props: ProductConfigurationProps) {
       <CardHeader className="qq-card-head qq-config-section-head"><div><CardTitle>{t.supportTitle}</CardTitle><span>{t.supportHelp}</span></div><Badge variant={reviewFacts.some((fact) => stringValue(fact['status']) === 'conflict') ? 'destructive' : 'outline'}>{sources.length} {t.sourceCount} · {reviewFacts.length} {t.candidateCount}</Badge></CardHeader>
       <section className="qq-source-section" aria-labelledby="qq-source-documents-title">
         <div className="qq-source-section-head"><div><h3 id="qq-source-documents-title">{t.sources}</h3><p>{t.sourceStepHelp}</p></div><Badge variant="outline">{sources.length}</Badge></div>
-        {sources.length === 0 ? <div className="qq-source-empty"><FileText size={22}/><div><strong>{t.sourceEmpty}</strong><span>{t.sourceEmptyHelp}</span></div><Button size="sm" variant="outline" onClick={() => setUploadOpen(true)} disabled={busy || readOnly}><UploadCloud size={14}/>{t.upload}</Button></div> : <div className="qq-source-table-scroll"><Table variant="sm" className="qq-table qq-source-document-table"><TableHeader><TableRow><TableHead>{t.file}</TableHead><TableHead>{t.sourceType}</TableHead><TableHead>{t.state}</TableHead><TableHead>{t.evidence}</TableHead><TableHead>{t.actions}</TableHead></TableRow></TableHeader><TableBody>{sources.map((source) => {
+        {sources.length === 0 ? <div className="qq-source-empty"><Icon icon={FileTextIcon} size={22}/><div><strong>{t.sourceEmpty}</strong><span>{t.sourceEmptyHelp}</span></div><Button size="sm" variant="outline" onClick={() => setUploadOpen(true)} disabled={busy || readOnly}><Icon icon={CloudUploadIcon} size={14}/>{t.upload}</Button></div> : <div className="qq-source-table-scroll"><Table variant="sm" className="qq-table qq-source-document-table"><TableHeader><TableRow><TableHead>{t.file}</TableHead><TableHead>{t.sourceType}</TableHead><TableHead>{t.state}</TableHead><TableHead>{t.evidence}</TableHead><TableHead>{t.actions}</TableHead></TableRow></TableHeader><TableBody>{sources.map((source) => {
         const drawingDocumentId = stringValue(source['drawingDocumentId'])
         const sourceId = stringValue(source['id'])
         const sourceType = stringValue(source['type'])
@@ -217,17 +238,17 @@ export function ProductConfiguration(props: ProductConfigurationProps) {
         const executionState = sourceExecutionState(source, material)
         const executionDuration = formatExecutionDuration(source, material, executionState, executionNow)
         const executionStatus = executionStateLabel(executionState, locale)
-        return <TableRow key={sourceId}><TableCell><strong>{stringValue(source['name'])}</strong>{material && <div className="qq-muted qq-wrap">{stringValue(material['categoryCode']) || '—'} · {t.observations} {numberValue(material['observationCount'])} · {t.characteristics} {numberValue(material['characteristicCount'])} · {t.issues} {numberValue(material['issueCount'])}</div>}</TableCell><TableCell>{sourceTypeLabel(sourceType, locale)}</TableCell><TableCell><Badge variant={sourceStatus === 'failed' ? 'destructive' : 'outline'}>{stopped ? t.stoppedSource : sourceStatusLabel(sourceStatus, locale)}</Badge>{material && <div className="qq-muted">{stringValue(material['status'])} · {stringValue(material['registryVersion'])}</div>}</TableCell><TableCell className="qq-wrap"><Button className="qq-evidence-link" size="sm" variant="link" disabled={busy} onClick={() => void onOpenSource(sourceId)}><ExternalLink size={14}/>{t.openSource}</Button><div className="qq-muted"><code>{drawingDocumentId || stringValue(source['understoodFileId']) || '—'}</code></div><div className="qq-muted">{stopped ? t.stoppedSourceHelp : stringValue(source['errorMessage'])}</div>{material && <div className="qq-muted">{t.materialReviewHint}</div>}</TableCell><TableCell><div className="qq-row-actions qq-source-actions">{stringValue(material?.['conversationId']) && <Tooltip><TooltipTrigger asChild><Button className="qq-execution-button" data-execution-state={executionState} size="sm" variant="outline" disabled={busy} onClick={() => void onOpenExecution(source)}><ExecutionStateIcon state={executionState}/><span>{t.viewExecution}</span><span className="qq-execution-meta">{executionStatus} · {t.executionDuration} {executionDuration}</span></Button></TooltipTrigger><TooltipContent>{t.viewExecution} · {executionStatus} · {t.executionDuration} {executionDuration}</TooltipContent></Tooltip>}{drawingDocumentId && <Button size="sm" variant="outline" disabled={busy || readOnly} onClick={() => void onRefreshDrawing(sourceId)}><RefreshCw size={14}/>{t.syncFeatures}</Button>}{sourceType === 'image' && sourceStatus === 'processing' && <Button size="sm" variant="outline" disabled={busy || readOnly} onClick={() => void onStopSource(sourceId)}><Square size={13}/>{t.stopSource}</Button>}{sourceType === 'image' && sourceStatus !== 'processing' && <Button size="sm" variant="outline" disabled={busy || readOnly} onClick={() => void onRestartSource(sourceId)}><RefreshCw size={14}/>{t.restartSource}</Button>}</div></TableCell></TableRow>
+        return <TableRow key={sourceId}><TableCell><strong>{stringValue(source['name'])}</strong>{material && <div className="qq-muted qq-wrap">{stringValue(material['categoryCode']) || '—'} · {t.observations} {numberValue(material['observationCount'])} · {t.characteristics} {numberValue(material['characteristicCount'])} · {t.issues} {numberValue(material['issueCount'])}</div>}</TableCell><TableCell>{sourceTypeLabel(sourceType, locale)}</TableCell><TableCell><Badge variant={sourceStatus === 'failed' ? 'destructive' : 'outline'}>{stopped ? t.stoppedSource : sourceStatusLabel(sourceStatus, locale)}</Badge>{material && <div className="qq-muted">{stringValue(material['status'])} · {stringValue(material['registryVersion'])}</div>}</TableCell><TableCell className="qq-wrap"><Button className="qq-evidence-link" size="sm" variant="link" disabled={busy} onClick={() => void onOpenSource(sourceId)}><Icon icon={ExternalLinkIcon} size={14}/>{t.openSource}</Button><div className="qq-muted"><code>{drawingDocumentId || stringValue(source['understoodFileId']) || '—'}</code></div><div className="qq-muted">{stopped ? t.stoppedSourceHelp : stringValue(source['errorMessage'])}</div>{material && <div className="qq-muted">{t.materialReviewHint}</div>}</TableCell><TableCell><div className="qq-row-actions qq-source-actions">{stringValue(material?.['conversationId']) && <Tooltip><TooltipTrigger asChild><Button className="qq-execution-button" data-execution-state={executionState} size="sm" variant="outline" disabled={busy} onClick={() => void onOpenExecution(source)}><ExecutionStateIcon state={executionState}/><span>{t.viewExecution}</span><span className="qq-execution-meta">{executionStatus} · {t.executionDuration} {executionDuration}</span></Button></TooltipTrigger><TooltipContent>{t.viewExecution} · {executionStatus} · {t.executionDuration} {executionDuration}</TooltipContent></Tooltip>}{drawingDocumentId && <Button size="sm" variant="outline" disabled={busy || readOnly} onClick={() => void onRefreshDrawing(sourceId)}><Icon icon={RefreshCwIcon} size={14}/>{t.syncFeatures}</Button>}{sourceType === 'image' && sourceStatus === 'processing' && <Button size="sm" variant="outline" disabled={busy || readOnly} onClick={() => void onStopSource(sourceId)}><Icon icon={SquareIcon} size={13}/>{t.stopSource}</Button>}{sourceType === 'image' && sourceStatus !== 'processing' && <Button size="sm" variant="outline" disabled={busy || readOnly} onClick={() => void onRestartSource(sourceId)}><Icon icon={RefreshCwIcon} size={14}/>{t.restartSource}</Button>}</div></TableCell></TableRow>
       })}</TableBody></Table></div>}
       </section>
       <section className="qq-source-section" aria-labelledby="qq-source-candidates-title">
-        <div className="qq-source-section-head"><div><h3 id="qq-source-candidates-title">{t.candidates}</h3><p>{t.candidateStepHelp}</p></div><Badge variant={reviewFacts.some((fact) => stringValue(fact['status']) === 'conflict') ? 'destructive' : 'outline'}>{reviewFacts.length}</Badge><span className="qq-config-spacer"/>{batchReviewFacts.length > 1 && <Button size="sm" variant="outline" disabled={busy || readOnly} onClick={() => void onReviewFacts(batchReviewFacts)}><Check size={14}/>{t.acceptAll}</Button>}</div>
-        {reviewFacts.length === 0 ? <div className="qq-source-empty">{sourcesProcessing ? <RefreshCw className="qq-spin" size={22}/> : <FileSearch size={22}/>}<div><strong>{sourcesProcessing ? t.processingCandidates : t.noCandidates}</strong><span>{sourcesProcessing ? t.candidateStepHelp : t.candidateEmptyHelp}</span></div></div> : <div className="qq-source-table-scroll"><Table variant="sm" className="qq-table qq-candidate-table"><TableHeader><TableRow><TableHead>{t.feature}</TableHead><TableHead>{t.value}</TableHead><TableHead>{t.source}</TableHead><TableHead>{t.evidence}</TableHead><TableHead>{t.actions}</TableHead></TableRow></TableHeader><TableBody>{reviewFacts.map((fact) => {
+        <div className="qq-source-section-head"><div><h3 id="qq-source-candidates-title">{t.candidates}</h3><p>{t.candidateStepHelp}</p></div><Badge variant={reviewFacts.some((fact) => stringValue(fact['status']) === 'conflict') ? 'destructive' : 'outline'}>{reviewFacts.length}</Badge><span className="qq-config-spacer"/>{batchReviewFacts.length > 1 && <Button size="sm" variant="outline" disabled={busy || readOnly} onClick={() => void onReviewFacts(batchReviewFacts)}><Icon icon={Tick02Icon} size={14}/>{t.acceptAll}</Button>}</div>
+        {reviewFacts.length === 0 ? <div className="qq-source-empty">{sourcesProcessing ? <Icon icon={RefreshCwIcon} className="qq-spin" size={22}/> : <Icon icon={FileSearchIcon} size={22}/>}<div><strong>{sourcesProcessing ? t.processingCandidates : t.noCandidates}</strong><span>{sourcesProcessing ? t.candidateStepHelp : t.candidateEmptyHelp}</span></div></div> : <div className="qq-source-table-scroll"><Table variant="sm" className="qq-table qq-candidate-table"><TableHeader><TableRow><TableHead>{t.feature}</TableHead><TableHead>{t.value}</TableHead><TableHead>{t.source}</TableHead><TableHead>{t.evidence}</TableHead><TableHead>{t.actions}</TableHead></TableRow></TableHeader><TableBody>{reviewFacts.map((fact) => {
         const key = stringValue(fact['key'])
         const evidence = objectValue(fact['evidence'])
         const evidenceText = stringValue(evidence?.['evidenceText'])
         const canPreviewEvidence = Boolean(stringValue(evidence?.['documentId']))
-        return <TableRow key={stringValue(fact['id'])}><TableCell><strong>{stringValue(features.find((feature) => stringValue(feature['key']) === key)?.['name']) || key}</strong><div className="qq-muted"><code>{key}</code></div></TableCell><TableCell>{displayValue(fact['value'])}<div><Badge variant={stringValue(fact['status']) === 'conflict' ? 'destructive' : 'outline'}>{factStatusLabel(stringValue(fact['status']), locale)}</Badge></div></TableCell><TableCell>{factSourceLabel(fact, locale)}<div className="qq-muted qq-ellipsis">{stringValue(fact['sourceReference'])}</div></TableCell><TableCell className="qq-wrap">{canPreviewEvidence ? <Tooltip><TooltipTrigger asChild><Button className="qq-evidence-link" size="sm" variant="link" disabled={busy} onClick={() => void onOpenEvidence(fact)}><FileSearch size={14}/><span>{evidenceText || t.openEvidence}</span><ExternalLink size={12}/></Button></TooltipTrigger><TooltipContent>{t.openEvidence}</TooltipContent></Tooltip> : <span>{evidenceText || '—'}</span>}</TableCell><TableCell><div className="qq-row-actions"><Button size="sm" disabled={busy || readOnly} onClick={() => void onReviewFact(fact, 'accept')}><Check size={14}/>{t.accept}</Button><Button size="sm" variant="outline" disabled={busy || readOnly} onClick={() => void onReviewFact(fact, 'reject')}><X size={14}/>{t.reject}</Button><Button size="sm" variant="secondary" disabled={busy || readOnly || !isConfigured(draft[key])} onClick={() => void onReviewFact(fact, 'override', draft[key])}>{t.override}</Button></div></TableCell></TableRow>
+        return <TableRow key={stringValue(fact['id'])}><TableCell><strong>{stringValue(features.find((feature) => stringValue(feature['key']) === key)?.['name']) || key}</strong><div className="qq-muted"><code>{key}</code></div></TableCell><TableCell>{displayValue(fact['value'])}<div><Badge variant={stringValue(fact['status']) === 'conflict' ? 'destructive' : 'outline'}>{factStatusLabel(stringValue(fact['status']), locale)}</Badge></div></TableCell><TableCell>{factSourceLabel(fact, locale)}<div className="qq-muted qq-ellipsis">{stringValue(fact['sourceReference'])}</div></TableCell><TableCell className="qq-wrap">{canPreviewEvidence ? <Tooltip><TooltipTrigger asChild><Button className="qq-evidence-link" size="sm" variant="link" disabled={busy} onClick={() => void onOpenEvidence(fact)}><Icon icon={FileSearchIcon} size={14}/><span>{evidenceText || t.openEvidence}</span><Icon icon={ExternalLinkIcon} size={12}/></Button></TooltipTrigger><TooltipContent>{t.openEvidence}</TooltipContent></Tooltip> : <span>{evidenceText || '—'}</span>}</TableCell><TableCell><div className="qq-row-actions"><Button size="sm" disabled={busy || readOnly} onClick={() => void onReviewFact(fact, 'accept')}><Icon icon={Tick02Icon} size={14}/>{t.accept}</Button><Button size="sm" variant="outline" disabled={busy || readOnly} onClick={() => void onReviewFact(fact, 'reject')}><Icon icon={Cancel01Icon} size={14}/>{t.reject}</Button><Button size="sm" variant="secondary" disabled={busy || readOnly || !isConfigured(draft[key])} onClick={() => void onReviewFact(fact, 'override', draft[key])}>{t.override}</Button></div></TableCell></TableRow>
       })}</TableBody></Table></div>}
       </section>
     </Card>
@@ -241,7 +262,7 @@ export function ProductConfiguration(props: ProductConfigurationProps) {
       } finally {
         setUploading(false)
       }
-    }}><UploadCloud size={15}/>{uploading ? t.uploading : t.upload}</Button></DialogFooter></DialogContent></Dialog>
+    }}><Icon icon={CloudUploadIcon} size={15}/>{uploading ? t.uploading : t.upload}</Button></DialogFooter></DialogContent></Dialog>
   </div>
 }
 
@@ -293,12 +314,12 @@ function timestampValue(value: JsonValue | undefined): number | undefined {
 }
 
 function ExecutionStateIcon({ state }: { state: SourceExecutionState }) {
-  if (state === 'queued') return <Clock size={14} aria-hidden="true"/>
-  if (state === 'running') return <LoaderCircle className="qq-spin" size={14} aria-hidden="true"/>
-  if (state === 'succeeded') return <CheckCircle2 size={14} aria-hidden="true"/>
-  if (state === 'failed') return <CircleX size={14} aria-hidden="true"/>
-  if (state === 'stopped') return <CircleStop size={14} aria-hidden="true"/>
-  return <MessageSquareText size={14} aria-hidden="true"/>
+  if (state === 'queued') return <Icon icon={Clock01Icon} size={14} aria-hidden="true"/>
+  if (state === 'running') return <Icon icon={Loading02Icon} className="qq-spin" size={14} aria-hidden="true"/>
+  if (state === 'succeeded') return <Icon icon={CheckmarkCircle02Icon} size={14} aria-hidden="true"/>
+  if (state === 'failed') return <Icon icon={CancelCircleIcon} size={14} aria-hidden="true"/>
+  if (state === 'stopped') return <Icon icon={StopCircleIcon} size={14} aria-hidden="true"/>
+  return <Icon icon={MessageSquareTextIcon} size={14} aria-hidden="true"/>
 }
 
 function SourceFlowStep({ icon, title, description, count, alert = false }: { icon: React.ReactNode; title: string; description: string; count: number; alert?: boolean }) {

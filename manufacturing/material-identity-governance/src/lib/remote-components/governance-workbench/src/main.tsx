@@ -1,7 +1,9 @@
 import { pipelineFocus, projectPipelineNavigation } from './pipeline-navigation'
 import * as React from 'react'
 import { createRoot } from 'react-dom/client'
+import { Add01Icon, AlertCircleIcon, ArrowLeft02Icon, Layers01Icon, RefreshCwIcon } from '@hugeicons/core-free-icons'
 import {
+  Icon,
   Button,
   Badge,
   Select,
@@ -17,13 +19,6 @@ import {
   DialogFooter,
   Input,
   Skeleton,
-} from '@xpert-ai/shadcn-ui'
-import {
-  RefreshCw,
-  Plus,
-  ArrowLeft,
-  Layers3,
-  AlertCircle,
 } from '@xpert-ai/shadcn-ui'
 import '@xpert-ai/shadcn-ui/style.css'
 import './styles.css'
@@ -239,14 +234,14 @@ function Screen({
               onClick={onReload}
               disabled={busy}
             >
-              <RefreshCw size={16} />
+              <Icon icon={RefreshCwIcon} size={16} />
             </Button>
             {surface === 'workspace' ? (
               <Button
                 variant="outline"
                 onClick={() => void onOpen('dashboard')}
               >
-                <ArrowLeft size={15} />
+                <Icon icon={ArrowLeft02Icon} size={15} />
                 {t('back')}
               </Button>
             ) : (
@@ -256,7 +251,7 @@ function Screen({
                 }
                 onClick={() => setCreate(true)}
               >
-                <Plus size={16} />
+                <Icon icon={Add01Icon} size={16} />
                 {t('create')}
               </Button>
             )}
@@ -265,7 +260,7 @@ function Screen({
       <div className="governance-content">
         {error && (
           <div role="alert" className="error-banner">
-            <AlertCircle size={17} />
+            <Icon icon={AlertCircleIcon} size={17} />
             <span>
               {t('error')} · {error}
             </span>
@@ -327,7 +322,7 @@ function Screen({
             )}
             {!data.table.items.length ? (
               <div className="empty-state">
-                <Layers3 size={40} />
+                <Icon icon={Layers01Icon} size={40} />
                 <h2>{t('noCases')}</h2>
                 <p>{t('noCasesHint')}</p>
                 <Button

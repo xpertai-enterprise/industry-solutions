@@ -1,6 +1,7 @@
 {
   "name": "@xpert-ai/plugin-sales-reconciliation",
-  "version": "0.1.0",
+  "version": "0.1.1",
+  "level": "system",
   "artifactNamespace": "sales_reconciliation",
   "description": "对 SAP 与金税发票进行自动对账，并提供受控复核、规则治理、封账导出与审计闭环。",
   "author": "XpertAI Solutions",

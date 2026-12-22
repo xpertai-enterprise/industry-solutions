@@ -1,6 +1,13 @@
 import * as React from 'react'
-import { Badge, Button } from '@xpert-ai/plugin-shadcn-ui'
-import { Download, FileText, LoaderCircle, Minus, Plus, RefreshCw } from 'lucide-react'
+import {
+  Add01Icon,
+  Download01Icon,
+  FileTextIcon,
+  Loading02Icon,
+  MinusSignIcon,
+  RefreshCwIcon
+} from '@hugeicons/core-free-icons'
+import { Icon, Badge, Button } from '@xpert-ai/plugin-shadcn-ui'
 import { renderAsync } from 'docx-preview'
 import { createFulfillmentI18n, type FulfillmentLocale } from './i18n'
 
@@ -132,7 +139,7 @@ export function WordDocumentPreview({ artifactExists, documentKey, draftVersion,
     <header className="border-b pb-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <h2 className="flex items-center gap-2 whitespace-nowrap text-base font-semibold"><FileText className="size-4" aria-hidden="true"/>{i18n.t('preview.title')}</h2>
+          <h2 className="flex items-center gap-2 whitespace-nowrap text-base font-semibold"><Icon icon={FileTextIcon} className="size-4" aria-hidden="true"/>{i18n.t('preview.title')}</h2>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Badge variant="outline">{i18n.t('preview.controlledVersion')}</Badge>
             {state === 'ready' ? <Badge variant={stale ? 'secondary' : 'default'}>{i18n.t(stale ? 'preview.stale' : 'preview.current')}</Badge> : null}
@@ -141,20 +148,20 @@ export function WordDocumentPreview({ artifactExists, documentKey, draftVersion,
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center rounded-md border bg-background">
-            <Button size="icon" variant="ghost" aria-label={i18n.t('preview.zoomOut')} disabled={zoom <= 60} onClick={() => setZoom((value) => Math.max(60, value - 10))}><Minus className="size-4" aria-hidden="true"/></Button>
+            <Button size="icon" variant="ghost" aria-label={i18n.t('preview.zoomOut')} disabled={zoom <= 60} onClick={() => setZoom((value) => Math.max(60, value - 10))}><Icon icon={MinusSignIcon} className="size-4" aria-hidden="true"/></Button>
             <span className="w-14 text-center text-xs tabular-nums">{zoom}%</span>
-            <Button size="icon" variant="ghost" aria-label={i18n.t('preview.zoomIn')} disabled={zoom >= 100} onClick={() => setZoom((value) => Math.min(100, value + 10))}><Plus className="size-4" aria-hidden="true"/></Button>
+            <Button size="icon" variant="ghost" aria-label={i18n.t('preview.zoomIn')} disabled={zoom >= 100} onClick={() => setZoom((value) => Math.min(100, value + 10))}><Icon icon={Add01Icon} className="size-4" aria-hidden="true"/></Button>
           </div>
-          <Button size="sm" variant="outline" disabled={!artifactExists || state === 'loading'} onClick={() => void loadPreview()}><RefreshCw className={`size-4 ${state === 'loading' ? 'animate-spin' : ''}`} aria-hidden="true"/>{document ? i18n.t('preview.refresh') : i18n.t('preview.generate')}</Button>
-          <Button size="sm" variant="outline" disabled={!artifactExists || state === 'loading'} onClick={() => void download()}><Download className="size-4" aria-hidden="true"/>{i18n.t('preview.download')}</Button>
+          <Button size="sm" variant="outline" disabled={!artifactExists || state === 'loading'} onClick={() => void loadPreview()}><Icon icon={RefreshCwIcon} className={`size-4 ${state === 'loading' ? 'animate-spin' : ''}`} aria-hidden="true"/>{document ? i18n.t('preview.refresh') : i18n.t('preview.generate')}</Button>
+          <Button size="sm" variant="outline" disabled={!artifactExists || state === 'loading'} onClick={() => void download()}><Icon icon={Download01Icon} className="size-4" aria-hidden="true"/>{i18n.t('preview.download')}</Button>
         </div>
       </div>
     </header>
     <div>
       <div ref={canvasRef} className="relative h-[calc(100vh-180px)] min-h-[640px] overflow-x-hidden overflow-y-auto bg-muted/40 p-3" aria-label={i18n.t('preview.pageCanvas')}>
-        {!artifactExists ? <PreviewMessage icon={<FileText className="size-9"/>} title={i18n.t('preview.emptyTitle')} description={i18n.t('preview.emptyDescription')}/> : null}
-        {state === 'loading' ? <PreviewMessage icon={<LoaderCircle className="size-8 animate-spin"/>} title={i18n.t('preview.loading')}/> : null}
-        {state === 'error' ? <PreviewMessage icon={<FileText className="size-9"/>} title={i18n.t('preview.error')} description={error}><Button size="sm" variant="outline" onClick={() => void loadPreview()}>{i18n.t('preview.retry')}</Button></PreviewMessage> : null}
+        {!artifactExists ? <PreviewMessage icon={<Icon icon={FileTextIcon} className="size-9"/>} title={i18n.t('preview.emptyTitle')} description={i18n.t('preview.emptyDescription')}/> : null}
+        {state === 'loading' ? <PreviewMessage icon={<Icon icon={Loading02Icon} className="size-8 animate-spin"/>} title={i18n.t('preview.loading')}/> : null}
+        {state === 'error' ? <PreviewMessage icon={<Icon icon={FileTextIcon} className="size-9"/>} title={i18n.t('preview.error')} description={error}><Button size="sm" variant="outline" onClick={() => void loadPreview()}>{i18n.t('preview.retry')}</Button></PreviewMessage> : null}
         <div className="relative mx-auto" data-testid="word-document-fit-wrapper" style={{ width: naturalSize.width ? naturalSize.width * effectiveScale : '100%', height: naturalSize.height ? naturalSize.height * effectiveScale : 1 }}>
           <div
             ref={hostRef}

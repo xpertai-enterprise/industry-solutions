@@ -1,6 +1,6 @@
 import * as React from 'react'
-import { Button } from '@xpert-ai/plugin-shadcn-ui'
-import { Minus, Plus, LocateFixed } from 'lucide-react'
+import { Add01Icon, LocateFixedIcon, MinusSignIcon } from '@hugeicons/core-free-icons'
+import { Icon, Button } from '@xpert-ai/plugin-shadcn-ui'
 import { renderAsync } from 'docx-preview'
 import { read, type WorkBook } from 'xlsx'
 import { safeEmbeddedImageSrc } from './embedded-image'
@@ -64,9 +64,9 @@ export function OfficeSourcePreview({ blob, kind, quote, request, i18n, fileMeta
     <div className="flex shrink-0 flex-wrap items-center gap-1 border-b py-1"><div className="min-w-40 flex-1"><DocumentSearch search={search} i18n={i18n} /></div>
       {kind === 'docx' && <span className="hidden shrink-0 text-xs text-muted-foreground lg:inline">Word 原文排版 · 页码以原文件为准</span>}
       {kind === 'text' && <span className="hidden shrink-0 text-xs text-muted-foreground lg:inline">原始文本</span>}
-      {kind !== 'sheet' && <Button variant="ghost" size="icon" className="ml-auto size-7" aria-label="缩小" disabled={zoom <= 50} onClick={() => setZoom((value) => value - 25)}><Minus className="size-3" /></Button>}
-      {kind !== 'sheet' && <><span className="text-xs">{zoom}%</span><Button variant="ghost" size="icon" className="size-7" aria-label="放大" disabled={zoom >= 200} onClick={() => setZoom((value) => value + 25)}><Plus className="size-3" /></Button></>}
-      {quote && kind !== 'sheet' && <Button variant="ghost" size="icon" className="size-7" aria-label="重新定位证据" onClick={() => { search.setQuery(''); setSeek((value) => value + 1) }}><LocateFixed className="size-4" /></Button>}
+      {kind !== 'sheet' && <Button variant="ghost" size="icon" className="ml-auto size-7" aria-label="缩小" disabled={zoom <= 50} onClick={() => setZoom((value) => value - 25)}><Icon icon={MinusSignIcon} className="size-3" /></Button>}
+      {kind !== 'sheet' && <><span className="text-xs">{zoom}%</span><Button variant="ghost" size="icon" className="size-7" aria-label="放大" disabled={zoom >= 200} onClick={() => setZoom((value) => value + 25)}><Icon icon={Add01Icon} className="size-3" /></Button></>}
+      {quote && kind !== 'sheet' && <Button variant="ghost" size="icon" className="size-7" aria-label="重新定位证据" onClick={() => { search.setQuery(''); setSeek((value) => value + 1) }}><Icon icon={LocateFixedIcon} className="size-4" /></Button>}
       {fileMeta}
     </div>
     {status && <p role="status" className="shrink-0 px-2 py-1 text-xs text-muted-foreground">{status}</p>}

@@ -1,5 +1,23 @@
 import * as React from 'react'
 import {
+  ArrowRight01Icon,
+  BadgeCheckIcon,
+  BotIcon,
+  BoxIcon,
+  FileTextIcon,
+  InfoIcon,
+  PencilIcon,
+  Search01Icon,
+  Settings02Icon,
+  ShieldCheckIcon,
+  SparklesIcon,
+  ThermometerIcon,
+  Tick02Icon,
+  ZapIcon
+} from '@hugeicons/core-free-icons'
+import {
+  Icon,
+  type IconSvgElement,
   Accordion,
   AccordionContent,
   AccordionItem,
@@ -11,23 +29,6 @@ import {
   HoverCardTrigger,
   cn
 } from '@xpert-ai/plugin-shadcn-ui'
-import {
-  BadgeCheck,
-  Bot,
-  Box,
-  Check,
-  ChevronRight,
-  FileText,
-  Info,
-  Pencil,
-  Search,
-  Settings2,
-  ShieldCheck,
-  Sparkles,
-  Thermometer,
-  Zap,
-  type LucideIcon
-} from 'lucide-react'
 import { numberValue, objectArray, objectValue, stringValue, type JsonObject } from '../../bridge'
 import type { I18n, MessageKey } from '../../i18n'
 import { displayValue } from '../../shared/data'
@@ -97,7 +98,7 @@ export function RequirementReviewMatrix({
       </div>
       <div className="flex flex-wrap items-center gap-2 sm:col-start-2 lg:col-start-auto lg:flex-col lg:items-end">
         {!locked && blockers > 0 ? <Button type="button" onClick={selectNextBlocker} data-testid="requirement-next-blocker">
-          <Sparkles className="size-4" />{i18n.t('baseline.handleNextBlocker')}
+          <Icon icon={SparklesIcon} className="size-4" />{i18n.t('baseline.handleNextBlocker')}
         </Button> : null}
         <Button
           type="button"
@@ -105,7 +106,7 @@ export function RequirementReviewMatrix({
           onClick={() => setExpanded(allExpanded ? new Set() : new Set(groups.map((group) => group.code)))}
         >
           {allExpanded ? i18n.t('baseline.collapseFields') : i18n.t('baseline.viewAllFields', { count: rows.length })}
-          <ChevronRight className={cn('size-4 transition-transform', allExpanded && 'rotate-90')} />
+          <Icon icon={ArrowRight01Icon} className={cn('size-4 transition-transform', allExpanded && 'rotate-90')} />
         </Button>
       </div>
     </header>
@@ -150,7 +151,7 @@ export function RequirementReviewMatrix({
                   {groupBlockers ? <Badge variant="outline" className="shrink-0 border-amber-500/40 bg-amber-500/8 text-amber-700">
                     {i18n.t('baseline.groupBlockers', { count: groupBlockers })}
                   </Badge> : <Badge variant="outline" className="shrink-0 border-emerald-500/35 bg-emerald-500/8 text-emerald-700">
-                    <Check className="mr-1 size-3" />{i18n.t('baseline.groupComplete')}
+                    <Icon icon={Tick02Icon} className="mr-1 size-3" />{i18n.t('baseline.groupComplete')}
                   </Badge>}
                 </span>
               </AccordionTrigger>
@@ -187,19 +188,19 @@ export function RequirementReviewMatrix({
   </section>
 }
 
-const requirementGroupVisuals: Record<string, { Icon: LucideIcon; className: string }> = {
-  product_configuration: { Icon: Box, className: 'bg-amber-500/10 text-amber-700' },
-  electrical_performance: { Icon: Zap, className: 'bg-blue-500/10 text-blue-700' },
-  mechanical_structure: { Icon: Settings2, className: 'bg-slate-500/10 text-slate-700' },
-  environmental_protection: { Icon: ShieldCheck, className: 'bg-emerald-500/10 text-emerald-700' },
-  accessories: { Icon: Thermometer, className: 'bg-orange-500/10 text-orange-700' },
-  certification: { Icon: BadgeCheck, className: 'bg-violet-500/10 text-violet-700' }
+const requirementGroupVisuals: Record<string, { icon: IconSvgElement; className: string }> = {
+  product_configuration: { icon: BoxIcon, className: 'bg-amber-500/10 text-amber-700' },
+  electrical_performance: { icon: ZapIcon, className: 'bg-blue-500/10 text-blue-700' },
+  mechanical_structure: { icon: Settings02Icon, className: 'bg-slate-500/10 text-slate-700' },
+  environmental_protection: { icon: ShieldCheckIcon, className: 'bg-emerald-500/10 text-emerald-700' },
+  accessories: { icon: ThermometerIcon, className: 'bg-orange-500/10 text-orange-700' },
+  certification: { icon: BadgeCheckIcon, className: 'bg-violet-500/10 text-violet-700' }
 }
 
 function RequirementGroupIcon({ code }: { code: string }) {
-  const visual = requirementGroupVisuals[code] ?? { Icon: FileText, className: 'bg-muted text-muted-foreground' }
+  const visual = requirementGroupVisuals[code] ?? { icon: FileTextIcon, className: 'bg-muted text-muted-foreground' }
   return <span className={cn('grid size-8 shrink-0 place-items-center rounded-md', visual.className)} aria-hidden="true">
-    <visual.Icon className="size-4" />
+    <Icon icon={visual.icon} className="size-4" />
   </span>
 }
 
@@ -261,7 +262,7 @@ function TechnicalDetailsHoverCard({ i18n, row, detail, loading, onOpenEvidence,
   return <HoverCard openDelay={140} closeDelay={120}>
     <HoverCardTrigger asChild>
       <Button type="button" variant="ghost" size="sm" className="h-8 shrink-0 px-2 text-xs text-muted-foreground" data-testid={triggerTestId}>
-        <Info className="size-3.5" />{i18n.t('baseline.moreInformation')}
+        <Icon icon={InfoIcon} className="size-3.5" />{i18n.t('baseline.moreInformation')}
       </Button>
     </HoverCardTrigger>
     <HoverCardContent align="end" side="top" className="w-[360px] space-y-3 p-4" data-testid="requirement-technical-hover-card">
@@ -283,10 +284,10 @@ function TechnicalDetailsHoverCard({ i18n, row, detail, loading, onOpenEvidence,
             const agentContext = objectValue(item['agentContext'])
             return <div key={`${stringValue(item['chunkId'])}-${index}`} className="flex items-center gap-1 rounded-md border p-1">
               <Button type="button" variant="ghost" size="sm" className="min-w-0 flex-1 justify-start" onClick={() => onOpenEvidence(item)}>
-                <FileText className="size-3.5 shrink-0" />
+                <Icon icon={FileTextIcon} className="size-3.5 shrink-0" />
                 <span className="truncate">{stringValue(item['sourceName']) || i18n.t('baseline.drawerUnknownSource')}</span>
               </Button>
-              {stringValue(agentContext?.['conversationId']) ? <Button type="button" variant="ghost" size="icon-sm" aria-label={i18n.t('baseline.openEvidenceExecution')} onClick={() => onOpenEvidenceExecution(item)}><Bot className="size-3.5" /></Button> : null}
+              {stringValue(agentContext?.['conversationId']) ? <Button type="button" variant="ghost" size="icon-sm" aria-label={i18n.t('baseline.openEvidenceExecution')} onClick={() => onOpenEvidenceExecution(item)}><Icon icon={BotIcon} className="size-3.5" /></Button> : null}
             </div>
           })}
         </div> : <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">{i18n.t('baseline.drawerNoEvidence')}</p>}
@@ -340,21 +341,21 @@ function RecommendedActionPanel({ i18n, row, detail, loading, locked, onEdit, on
           <p className="mt-1 text-sm leading-6">{contractRequirement(row, i18n)}</p>
         </div>
         {missing ? <p className="rounded-lg bg-muted/35 p-3 text-xs leading-5 text-muted-foreground">
-          <Search className="mr-1 inline size-3.5" />
+          <Icon icon={Search01Icon} className="mr-1 inline size-3.5" />
           {numberValue(row['searchedSourceCount'])
             ? i18n.t('baseline.missingSearchedSources', { count: numberValue(row['searchedSourceCount']) })
             : i18n.t('baseline.checkedSourcesMissing')}
         </p> : null}
         {evidence[0] ? <Button type="button" variant="outline" className="w-full justify-start" onClick={() => onOpenEvidence(evidence[0])}>
-          <FileText className="size-4" />{i18n.t('baseline.viewSourceEvidence')}
+          <Icon icon={FileTextIcon} className="size-4" />{i18n.t('baseline.viewSourceEvidence')}
         </Button> : null}
       </div>
       {!locked ? <div className="space-y-2 border-t pt-4">
         {missing || row['isBlocking'] === true ? <Button type="button" className="w-full" onClick={() => onSupplement(row)}>
-          <Sparkles className="size-4" />{i18n.t('baseline.continueSearching')}
+          <Icon icon={SparklesIcon} className="size-4" />{i18n.t('baseline.continueSearching')}
         </Button> : null}
         <Button type="button" variant={missing || row['isBlocking'] === true ? 'outline' : 'default'} className="w-full" onClick={() => onEdit(row)}>
-          <Pencil className="size-4" />{missing ? i18n.t('baseline.fillMyself') : i18n.t('baseline.editValue')}
+          <Icon icon={PencilIcon} className="size-4" />{missing ? i18n.t('baseline.fillMyself') : i18n.t('baseline.editValue')}
         </Button>
       </div> : <StatusBadge label={i18n.t('baseline.lockedStatus')} tone="success" />}
     </>}

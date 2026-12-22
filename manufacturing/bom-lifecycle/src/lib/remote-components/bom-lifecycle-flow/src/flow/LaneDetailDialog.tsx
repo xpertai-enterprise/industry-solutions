@@ -1,4 +1,7 @@
+import { BotIcon, BoxesIcon, LockKeyholeIcon, ShieldCheckIcon, UserRoundIcon } from '@hugeicons/core-free-icons'
 import {
+  Icon,
+  type IconSvgElement,
   Badge,
   Button,
   Dialog,
@@ -9,7 +12,6 @@ import {
   DialogTitle,
   Separator
 } from '@xpert-ai/plugin-shadcn-ui'
-import { Bot, Boxes, LockKeyhole, ShieldCheck, UserRound } from 'lucide-react'
 import type { I18n, MessageKey } from '../i18n'
 import type { AgentExecutionSummary, FlowLane, FlowProjection } from '../model'
 
@@ -45,17 +47,17 @@ export function LaneDetailDialog({ lane, flow, execution, i18n, onClose }: {
 
       <div className="min-h-0 overflow-y-auto pr-1">
         <section className="grid gap-4 rounded-lg border bg-muted/20 p-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Meta icon={ShieldCheck} label={i18n.t('laneDetail.currentAssistant')} value={flow.viewer.assistantTitle || '—'} />
-          <Meta icon={Bot} label={i18n.t('laneDetail.primaryAgent')} value={flow.viewer.primaryAgentKey || '—'} />
-          <Meta icon={UserRound} label={i18n.t('laneDetail.accountableRole')} value={lane.accountableRoleKey || '—'} />
-          <Meta icon={Bot} label={i18n.t('laneDetail.executionAgent')} value={lane.agentKey || i18n.t('dialog.systemExecutor')} />
-          <Meta icon={Bot} label={i18n.t('laneDetail.boundAssistant')} value={lane.assistantTitle || '—'} />
-          <Meta icon={Boxes} label={i18n.t('laneDetail.assistantTemplate')} value={lane.assistantTemplateKey || '—'} />
-          <Meta icon={Boxes} label={i18n.t('laneDetail.templateSource')} value={lane.assistantTemplateKey ? `@xpert-ai/plugin-bom-lifecycle · ${lane.assistantTemplateKey}` : '—'} />
-          <Meta icon={ShieldCheck} label={i18n.t('laneDetail.publishedVersion')} value={lane.assistantPublishedVersion || '—'} />
-          <Meta icon={LockKeyhole} label={i18n.t('laneDetail.bindingDiagnostic')} value={lane.executionUnavailableReason ? i18n.t(`bindingReason.${lane.executionUnavailableReason}` as MessageKey) : i18n.t(`binding.${lane.runtimeBinding}` as MessageKey)} />
-          <Meta icon={LockKeyhole} label={i18n.t('laneDetail.access')} value={i18n.t(`access.${lane.accessLevel}` as MessageKey)} />
-          <Meta icon={ShieldCheck} label={i18n.t('laneDetail.sla')} value={i18n.t(`operationsSla.${lane.operationsSla?.slaState ?? 'notApplicable'}` as MessageKey)} />
+          <Meta icon={ShieldCheckIcon} label={i18n.t('laneDetail.currentAssistant')} value={flow.viewer.assistantTitle || '—'} />
+          <Meta icon={BotIcon} label={i18n.t('laneDetail.primaryAgent')} value={flow.viewer.primaryAgentKey || '—'} />
+          <Meta icon={UserRoundIcon} label={i18n.t('laneDetail.accountableRole')} value={lane.accountableRoleKey || '—'} />
+          <Meta icon={BotIcon} label={i18n.t('laneDetail.executionAgent')} value={lane.agentKey || i18n.t('dialog.systemExecutor')} />
+          <Meta icon={BotIcon} label={i18n.t('laneDetail.boundAssistant')} value={lane.assistantTitle || '—'} />
+          <Meta icon={BoxesIcon} label={i18n.t('laneDetail.assistantTemplate')} value={lane.assistantTemplateKey || '—'} />
+          <Meta icon={BoxesIcon} label={i18n.t('laneDetail.templateSource')} value={lane.assistantTemplateKey ? `@xpert-ai/plugin-bom-lifecycle · ${lane.assistantTemplateKey}` : '—'} />
+          <Meta icon={ShieldCheckIcon} label={i18n.t('laneDetail.publishedVersion')} value={lane.assistantPublishedVersion || '—'} />
+          <Meta icon={LockKeyholeIcon} label={i18n.t('laneDetail.bindingDiagnostic')} value={lane.executionUnavailableReason ? i18n.t(`bindingReason.${lane.executionUnavailableReason}` as MessageKey) : i18n.t(`binding.${lane.runtimeBinding}` as MessageKey)} />
+          <Meta icon={LockKeyholeIcon} label={i18n.t('laneDetail.access')} value={i18n.t(`access.${lane.accessLevel}` as MessageKey)} />
+          <Meta icon={ShieldCheckIcon} label={i18n.t('laneDetail.sla')} value={i18n.t(`operationsSla.${lane.operationsSla?.slaState ?? 'notApplicable'}` as MessageKey)} />
         </section>
 
         <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.85fr)]">
@@ -96,8 +98,8 @@ export function LaneDetailDialog({ lane, flow, execution, i18n, onClose }: {
   </Dialog>
 }
 
-function Meta({ icon: Icon, label, value }: { icon: typeof Bot; label: string; value: string }) {
-  return <div className="flex min-w-0 gap-2"><Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><div className="min-w-0"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 break-words text-sm font-medium">{value}</p></div></div>
+function Meta({ icon, label, value }: { icon: IconSvgElement; label: string; value: string }) {
+  return <div className="flex min-w-0 gap-2"><Icon icon={icon} className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><div className="min-w-0"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 break-words text-sm font-medium">{value}</p></div></div>
 }
 
 function DetailList({ title, values }: { title: string; values: readonly string[] }) {

@@ -1,20 +1,21 @@
 import * as React from 'react'
 import {
-  Archive,
-  Boxes,
-  CheckCircle2,
-  CopyPlus,
-  FileDown,
-  FileSpreadsheet,
-  GitBranch,
-  Pencil,
-  Plus,
-  RefreshCw,
-  RotateCcw,
-  Save,
-  Trash2
-} from 'lucide-react'
+  Add01Icon,
+  ArchiveIcon,
+  BoxesIcon,
+  CheckmarkCircle02Icon,
+  CopyPlusIcon,
+  Delete02Icon,
+  FileDownIcon,
+  FileSpreadsheetIcon,
+  GitBranchIcon,
+  PencilIcon,
+  RefreshCwIcon,
+  RotateCcwIcon,
+  SaveIcon
+} from '@hugeicons/core-free-icons'
 import {
+  Icon,
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -169,12 +170,12 @@ export function SuperBomLibrary(props: SuperBomLibraryProps) {
 
   return <div className="qq-library">
     <header className="qq-library-header">
-      <div><div className="qq-library-title"><Boxes size={18}/><strong>{t.title}</strong></div><span>{t.familyDescription}</span></div>
+      <div><div className="qq-library-title"><Icon icon={BoxesIcon} size={18}/><strong>{t.title}</strong></div><span>{t.familyDescription}</span></div>
       <div className="qq-library-actions">
-        <TipButton label={t.newFamily} onClick={() => setFamilyDialog('create')}><Plus size={15}/>{t.newFamily}</TipButton>
-        <TipButton label={t.import} onClick={onImport}><FileSpreadsheet size={15}/>{t.import}</TipButton>
-        <TipButton label={t.downloadTemplate} onClick={onDownloadTemplate} disabled={busy || !versionId}><FileDown size={15}/>{t.downloadTemplate}</TipButton>
-        <TipButton label={t.refresh} onClick={onRefresh} disabled={busy} icon><RefreshCw size={15}/></TipButton>
+        <TipButton label={t.newFamily} onClick={() => setFamilyDialog('create')}><Icon icon={Add01Icon} size={15}/>{t.newFamily}</TipButton>
+        <TipButton label={t.import} onClick={onImport}><Icon icon={FileSpreadsheetIcon} size={15}/>{t.import}</TipButton>
+        <TipButton label={t.downloadTemplate} onClick={onDownloadTemplate} disabled={busy || !versionId}><Icon icon={FileDownIcon} size={15}/>{t.downloadTemplate}</TipButton>
+        <TipButton label={t.refresh} onClick={onRefresh} disabled={busy} icon><Icon icon={RefreshCwIcon} size={15}/></TipButton>
       </div>
     </header>
     {error && <div className="qq-alert">{error}</div>}
@@ -192,16 +193,16 @@ export function SuperBomLibrary(props: SuperBomLibraryProps) {
       </aside>
 
       <aside className="qq-version-pane">
-        <div className="qq-pane-heading"><strong>{t.versions}</strong>{selectedFamily && <Button variant="ghost" size="icon-sm" aria-label={t.editFamily} onClick={() => setFamilyDialog('edit')}><Pencil size={14}/></Button>}</div>
+        <div className="qq-pane-heading"><strong>{t.versions}</strong>{selectedFamily && <Button variant="ghost" size="icon-sm" aria-label={t.editFamily} onClick={() => setFamilyDialog('edit')}><Icon icon={PencilIcon} size={14}/></Button>}</div>
         {selectedFamily && <div className="qq-family-summary"><strong>{stringValue(selectedFamily['name'])}</strong><span>{stringValue(selectedFamily['description']) || '—'}</span><small>{t.activeVersion}: {activeVersionLabel(selectedFamily, t.noActiveVersion)}</small></div>}
         <div className="qq-version-list">{versions.map((version) => <Button variant="ghost" className="qq-version-item" data-active={stringValue(version['id']) === versionId} key={stringValue(version['id'])} onClick={() => onSelectVersion(stringValue(version['id']))}>
-          <span className="qq-version-item-head"><GitBranch size={14}/><strong>{stringValue(version['version'])}</strong><VersionBadge status={stringValue(version['status'])} locale={locale}/></span>
+          <span className="qq-version-item-head"><Icon icon={GitBranchIcon} size={14}/><strong>{stringValue(version['version'])}</strong><VersionBadge status={stringValue(version['status'])} locale={locale}/></span>
           <span className="qq-version-item-meta">
             <small><span>{t.modelCounts}</span><b>{numberValue(version['featureCount'])} / {numberValue(version['bindingCount'])} / {numberValue(version['nodeCount'])} / {numberValue(version['ruleCount'])}</b></small>
             <small><span>{t.projects}</span><b>{numberValue(version['quotationProjectCount'])}</b></small>
           </span>
         </Button>)}</div>
-        {selectedFamily && <div className="qq-version-actions"><Button size="sm" variant="outline" onClick={() => setRevisionOpen(true)}><CopyPlus size={14}/>{t.newRevision}</Button><Button size="sm" variant="outline" onClick={() => setConfirm('archive')}>{stringValue(selectedFamily['status']) === 'active' ? <Archive size={14}/> : <RotateCcw size={14}/>} {stringValue(selectedFamily['status']) === 'active' ? t.archive : t.restore}</Button></div>}
+        {selectedFamily && <div className="qq-version-actions"><Button size="sm" variant="outline" onClick={() => setRevisionOpen(true)}><Icon icon={CopyPlusIcon} size={14}/>{t.newRevision}</Button><Button size="sm" variant="outline" onClick={() => setConfirm('archive')}>{stringValue(selectedFamily['status']) === 'active' ? <Icon icon={ArchiveIcon} size={14}/> : <Icon icon={RotateCcwIcon} size={14}/>} {stringValue(selectedFamily['status']) === 'active' ? t.archive : t.restore}</Button></div>}
       </aside>
 
       <main className="qq-model-pane">
@@ -213,15 +214,15 @@ export function SuperBomLibrary(props: SuperBomLibraryProps) {
               {editable && <><TipButton label={t.saveModel} onClick={async () => {
                 const result = await onAction('save_super_bom_model', { versionId, modelJson: JSON.stringify({ ...model, expectedRevision: numberValue(objectValue(detail['version'])?.['revision']) }) })
                 if (result) setBaseline(stableValue(model))
-              }} disabled={busy || !dirty}><Save size={14}/>{t.saveModel}</TipButton><TipButton label={t.publish} onClick={() => setConfirm('publish')} disabled={busy || dirty}><CheckCircle2 size={14}/>{t.publish}</TipButton><TipButton label={t.deleteDraft} onClick={() => setConfirm('delete')} disabled={busy}><Trash2 size={14}/></TipButton></>}
-              {!editable && <Button size="sm" variant="outline" onClick={() => setRevisionOpen(true)}><CopyPlus size={14}/>{t.newRevision}</Button>}
+              }} disabled={busy || !dirty}><Icon icon={SaveIcon} size={14}/>{t.saveModel}</TipButton><TipButton label={t.publish} onClick={() => setConfirm('publish')} disabled={busy || dirty}><Icon icon={CheckmarkCircle02Icon} size={14}/>{t.publish}</TipButton><TipButton label={t.deleteDraft} onClick={() => setConfirm('delete')} disabled={busy}><Icon icon={Delete02Icon} size={14}/></TipButton></>}
+              {!editable && <Button size="sm" variant="outline" onClick={() => setRevisionOpen(true)}><Icon icon={CopyPlusIcon} size={14}/>{t.newRevision}</Button>}
             </div>
           </div>
-          {!editable && <div className="qq-info-strip"><CheckCircle2 size={15}/>{t.immutable}</div>}
+          {!editable && <div className="qq-info-strip"><Icon icon={CheckmarkCircle02Icon} size={15}/>{t.immutable}</div>}
           <Tabs value={section} onValueChange={(value) => setSection(value as ModelSection)} className="qq-model-tabs">
             <TabsList variant="line"><TabsTrigger value="features">{t.features} · {arrayObjects(model['features']).length}</TabsTrigger><TabsTrigger value="featureBindings">{t.featureBindings} · {arrayObjects(model['featureBindings']).length}</TabsTrigger><TabsTrigger value="nodes">{t.nodes} · {arrayObjects(model['nodes']).length}</TabsTrigger><TabsTrigger value="rules">{t.rules} · {arrayObjects(model['rules']).length}</TabsTrigger></TabsList>
             {(['features', 'featureBindings', 'nodes', 'rules'] as ModelSection[]).map((tab) => <TabsContent key={tab} value={tab} className="qq-model-content">
-              <div className="qq-model-section-actions">{editable && <Button size="sm" onClick={() => setEditor({ section: tab })}><Plus size={14}/>{t.add}</Button>}</div>
+              <div className="qq-model-section-actions">{editable && <Button size="sm" onClick={() => setEditor({ section: tab })}><Icon icon={Add01Icon} size={14}/>{t.add}</Button>}</div>
               <ModelTable section={tab} items={arrayObjects(model[tab])} locale={locale} editable={editable} onEdit={(index) => setEditor({ section: tab, index })} onRemove={removeItem}/>
             </TabsContent>)}
           </Tabs>
@@ -266,7 +267,7 @@ function ModelTable({ section, items, locale, editable, onEdit, onRemove }: { se
   return <Table variant="sm" className="qq-table"><TableHeader><TableRow><TableHead>{t.ruleCode}</TableHead><TableHead>{t.name}</TableHead><TableHead>{t.target}</TableHead><TableHead>{t.action}</TableHead><TableHead>{t.priority}</TableHead><TableHead>{t.status}</TableHead>{editable && <TableHead/>}</TableRow></TableHeader><TableBody>{items.map((item, index) => <TableRow key={`${stringValue(item['code'])}-${index}`}><TableCell><code>{stringValue(item['code'])}</code></TableCell><TableCell>{stringValue(item['name'])}</TableCell><TableCell>{stringValue(item['targetNodeKey'])}</TableCell><TableCell><Badge variant="secondary">{stringValue(item['action'])}</Badge></TableCell><TableCell>{numberValue(item['priority'])}</TableCell><TableCell>{item['active'] === false ? t.inactive : t.active}</TableCell>{editable && <RowActions locale={locale} onEdit={() => onEdit(index)} onRemove={() => onRemove(index)}/>}</TableRow>)}</TableBody></Table>
 }
 
-function RowActions({ locale, onEdit, onRemove }: { locale: Locale; onEdit: () => void; onRemove: () => void }) { const t = createRemoteI18n(COPY, locale).messages; return <TableCell className="qq-row-actions"><TipButton label={t.edit} onClick={onEdit} icon><Pencil size={14}/></TipButton><TipButton label={t.remove} onClick={onRemove} icon><Trash2 size={14}/></TipButton></TableCell> }
+function RowActions({ locale, onEdit, onRemove }: { locale: Locale; onEdit: () => void; onRemove: () => void }) { const t = createRemoteI18n(COPY, locale).messages; return <TableCell className="qq-row-actions"><TipButton label={t.edit} onClick={onEdit} icon><Icon icon={PencilIcon} size={14}/></TipButton><TipButton label={t.remove} onClick={onRemove} icon><Icon icon={Delete02Icon} size={14}/></TipButton></TableCell> }
 
 function FamilyDialog({ mode, family, locale, open, onOpenChange, onSave }: { mode?: 'create' | 'edit'; family?: JsonObject; locale: Locale; open: boolean; onOpenChange: (open: boolean) => void; onSave: (value: { code: string; name: string; description: string; initialVersion: string }) => Promise<void> }) {
   const t = createRemoteI18n(COPY, locale).messages

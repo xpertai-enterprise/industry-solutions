@@ -1,8 +1,8 @@
 import * as React from 'react'
 import { createCaseAttempt } from '../../shared/case-creation-attempt'
 import { assertNavigationSuccess } from '../../shared/case-project-navigation'
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input } from '@xpert-ai/plugin-shadcn-ui'
-import { LoaderCircle } from 'lucide-react'
+import { Loading02Icon } from '@hugeicons/core-free-icons'
+import { Icon, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input } from '@xpert-ai/plugin-shadcn-ui'
 import { objectArray, objectValue, remoteBridge, stringValue, type JsonObject } from '../../bom-lifecycle-flow/src/bridge'
 import { CreateCaseDialog, type CreateCaseInput } from '../../bom-lifecycle-flow/src/flow/CreateCaseDialog'
 import { createI18n as createFlowI18n } from '../../bom-lifecycle-flow/src/i18n'
@@ -60,7 +60,7 @@ export function ScenarioCreationDialogs({ mode, customerCode, options, i18n, onC
       <DialogHeader className="shrink-0 border-b px-4 py-4 pr-10"><DialogTitle>{i18n.t('createCustomer')}</DialogTitle><DialogDescription>{i18n.t('customerCodeHint')}</DialogDescription></DialogHeader>
       <form className="flex min-h-0 flex-col" onSubmit={(event) => void createCustomer(event)}>
         <div className="min-h-0 w-full overflow-y-auto overflow-x-hidden"><div className="space-y-2 px-4 py-4"><label className="text-sm font-medium" htmlFor="new-customer-code">{i18n.t('customerCode')}</label><Input id="new-customer-code" autoFocus required maxLength={80} disabled={busy} placeholder={i18n.t('customerCodePlaceholder')} value={code} onChange={(event) => setCode(event.target.value)} />{error && <p role="alert" className="text-sm text-destructive">{error}</p>}</div></div>
-        <DialogFooter className="mx-0 mb-0 shrink-0 border-t px-4 py-3"><Button variant="outline" type="button" disabled={busy} onClick={onClose}>{i18n.t('cancel')}</Button><Button type="submit" disabled={busy || !code.trim()}>{busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}{i18n.t(busy ? 'creating' : 'createCustomer')}</Button></DialogFooter>
+        <DialogFooter className="mx-0 mb-0 shrink-0 border-t px-4 py-3"><Button variant="outline" type="button" disabled={busy} onClick={onClose}>{i18n.t('cancel')}</Button><Button type="submit" disabled={busy || !code.trim()}>{busy && <Icon icon={Loading02Icon} className="size-4 animate-spin" aria-hidden />}{i18n.t(busy ? 'creating' : 'createCustomer')}</Button></DialogFooter>
       </form>
     </DialogContent>
   </Dialog>

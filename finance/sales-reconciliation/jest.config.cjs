@@ -10,6 +10,7 @@ module.exports = {
   transform: {
     '^.+\\.[tj]sx?$': ['@swc/jest', swcJestConfig]
   },
+  transformIgnorePatterns: ['/node_modules/(?!((\\.pnpm/)?(?:lodash-es(?:@|/)|@xpert-ai(?:/|\\+)chatkit-types(?:@|/))))'],
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json'],
   testEnvironment: 'node',
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],

@@ -1,6 +1,6 @@
 import * as React from 'react'
-import { Badge, Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@xpert-ai/plugin-shadcn-ui'
-import { Pencil, Trash2 } from 'lucide-react'
+import { Delete02Icon, PencilIcon } from '@hugeicons/core-free-icons'
+import { Icon, Badge, Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@xpert-ai/plugin-shadcn-ui'
 import { stringValue } from '../../bom-lifecycle-flow/src/bridge'
 import type { FeatureUsageRow } from './feature-usage-view'
 import type { TreeI18n } from './tree-i18n'
@@ -45,8 +45,8 @@ export function FeatureUsageTable({ rows, editable, onEdit, onDelete, i18n: { t 
         </div>)}</div> : <p className="text-muted-foreground">{t('noUsageEvidence')}</p>}
       </TableCell>
       {editable && <TableCell className="align-top"><div className="flex">
-        <Button variant="ghost" size="icon-sm" aria-label={`${t('usageEdit')} ${row.sourceName} · ${row.condition}`} onClick={() => onEdit(row.index)}><Pencil className="size-4"/></Button>
-        <Button variant="ghost" size="icon-sm" aria-label={`${t('remove')} ${row.sourceName} · ${row.condition}`} onClick={() => onDelete(row.index)}><Trash2 className="size-4"/></Button>
+        <Button variant="ghost" size="icon-sm" aria-label={`${t('usageEdit')} ${row.sourceName} · ${row.condition}`} onClick={() => onEdit(row.index)}><Icon icon={PencilIcon} className="size-4"/></Button>
+        <Button variant="ghost" size="icon-sm" aria-label={`${t('remove')} ${row.sourceName} · ${row.condition}`} onClick={() => onDelete(row.index)}><Icon icon={Delete02Icon} className="size-4"/></Button>
       </div></TableCell>}
     </TableRow>)}{!rows.length && <TableRow><TableCell colSpan={editable ? 7 : 6} className="py-12 text-center text-muted-foreground">{t('usageEmptySearch')}</TableCell></TableRow>}</TableBody>
   </Table></div>

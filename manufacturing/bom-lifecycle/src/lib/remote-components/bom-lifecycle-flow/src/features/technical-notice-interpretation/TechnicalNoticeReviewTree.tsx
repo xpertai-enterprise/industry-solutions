@@ -1,12 +1,27 @@
 import * as React from 'react'
 import {
+  AlertCircleIcon,
+  ArrowDown01Icon,
+  ArrowRight01Icon,
+  ArrowRight02Icon,
+  BoxesIcon,
+  Cancel01Icon,
+  DatabaseIcon,
+  ExternalLinkIcon,
+  FileSearchCornerIcon,
+  GitBranchIcon,
+  InfoIcon,
+  ListFilterIcon,
+  PackageIcon,
+  PencilIcon,
+  Search01Icon,
+  Tick02Icon
+} from '@hugeicons/core-free-icons'
+import {
+  Icon,
   Badge, Button, Checkbox, HoverCard, HoverCardContent, HoverCardTrigger, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
   Switch, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, cn
 } from '@xpert-ai/plugin-shadcn-ui'
-import {
-  ArrowRight, Boxes, Check, ChevronDown, ChevronRight, CircleAlert, Database, ExternalLink,
-  FileSearch2, GitBranch, Info, ListFilter, Package, Pencil, Search, X
-} from 'lucide-react'
 import { numberValue, objectArray, objectValue, stringValue, type JsonObject } from '../../bridge'
 import { knowledgeEvidenceNavigation, pbomRootNavigation, superBomVersionNavigation } from '../../navigation'
 import type { StepWorkspaceProps } from '../../shared/contracts'
@@ -110,7 +125,7 @@ export function TechnicalNoticeReviewTree({
 
   return <div className={cn('overflow-hidden bg-background', !embedded && 'rounded-lg border shadow-sm')} data-testid="technical-notice-review-tree">
     <div className="grid gap-2 border-b p-2 xl:grid-cols-[minmax(250px,1.35fr)_150px_170px_160px_140px_minmax(220px,1fr)]">
-      <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={query} onChange={(event) => setQuery(event.target.value)} className="pl-9" placeholder={i18n.t('notice.tree.search')} /></div>
+      <div className="relative"><Icon icon={Search01Icon} className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={query} onChange={(event) => setQuery(event.target.value)} className="pl-9" placeholder={i18n.t('notice.tree.search')} /></div>
       <FilterSelect label={i18n.t('notice.status')} value={status} onValueChange={(value) => setStatus(value as StatusFilter)} options={[
         ['all', i18n.t('notice.filter.all')], ['pending', i18n.t('notice.filter.pending')], ['accepted', i18n.t('notice.accepted')], ['conflict', i18n.t('notice.filter.conflict')], ['recognized', i18n.t('notice.filter.recognized')]
       ]} />
@@ -141,12 +156,12 @@ export function TechnicalNoticeReviewTree({
         {reviewActionsEnabled ? <div className="flex min-h-12 flex-wrap items-center gap-2 border-b px-3 py-2">
           <Checkbox checked={allVisibleChecked} onCheckedChange={(value) => toggleChecked(pendingVisible.map((item) => stringValue(item['id'])), value === true)} aria-label={i18n.t('notice.tree.selectVisible')} />
           <span className="text-sm text-muted-foreground">{i18n.t('notice.tree.selectedCount', { count: checkedIds.size })}</span>
-          <Button type="button" variant="outline" size="sm" className="border-emerald-500/35 text-emerald-700" disabled={!checkedIds.size || busy !== ''} onClick={() => onBatchAccept(nodes.flatMap((node) => node.changes).filter((item) => checkedIds.has(stringValue(item['id']))))}><Check className="size-4" />{i18n.t('notice.tree.batchAccept')}</Button>
+          <Button type="button" variant="outline" size="sm" className="border-emerald-500/35 text-emerald-700" disabled={!checkedIds.size || busy !== ''} onClick={() => onBatchAccept(nodes.flatMap((node) => node.changes).filter((item) => checkedIds.has(stringValue(item['id']))))}><Icon icon={Tick02Icon} className="size-4" />{i18n.t('notice.tree.batchAccept')}</Button>
           <Button type="button" variant="outline" size="sm" disabled={checkedIds.size !== 1} onClick={() => {
             const item = nodes.flatMap((node) => node.changes).find((candidate) => checkedIds.has(stringValue(candidate['id'])))
             if (item) onEdit(item)
-          }}><Pencil className="size-4" />{i18n.t('notice.tree.batchCorrect')}</Button>
-          {filtersActive ? <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={resetFilters}><X className="size-4" />{i18n.t('notice.tree.clearFilters')}</Button> : null}
+          }}><Icon icon={PencilIcon} className="size-4" />{i18n.t('notice.tree.batchCorrect')}</Button>
+          {filtersActive ? <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={resetFilters}><Icon icon={Cancel01Icon} className="size-4" />{i18n.t('notice.tree.clearFilters')}</Button> : null}
         </div> : null}
         <div className="max-h-[calc(100vh-310px)] min-h-[510px] overflow-auto">
           <Table className="min-w-[760px] table-fixed">
@@ -169,9 +184,9 @@ export function TechnicalNoticeReviewTree({
                   <TreeGuides depth={depth} />
                   <div className="relative z-[1] flex min-h-14 min-w-0 items-start py-2.5 pr-4" style={{ paddingLeft: 12 + depth * 24 }}>
                     <Button type="button" variant="ghost" size="icon-sm" className="mr-1 size-7 shrink-0" disabled={!children.length} onClick={(event) => { event.stopPropagation(); toggleExpanded(node.nodeKey) }} aria-label={expanded.has(node.nodeKey) ? i18n.t('notice.tree.collapse') : i18n.t('notice.tree.expand')}>
-                      {children.length ? expanded.has(node.nodeKey) ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" /> : <span className="size-4" />}
+                      {children.length ? expanded.has(node.nodeKey) ? <Icon icon={ArrowDown01Icon} className="size-4" /> : <Icon icon={ArrowRight01Icon} className="size-4" /> : <span className="size-4" />}
                     </Button>
-                    <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md border bg-muted/30"><Package className="size-4" /></span>
+                    <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md border bg-muted/30"><Icon icon={PackageIcon} className="size-4" /></span>
                     <div className="ml-2 min-w-0">
                       <div className="flex flex-wrap items-center gap-2 text-sm"><span className="font-medium">{node.position || '—'} {node.description}</span>{node.specification ? <span className="text-muted-foreground">/ {node.specification}</span> : null}{operationBadges(node, i18n)}</div>
                       {node.features.length ? <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{i18n.t('notice.tree.featureSummary')}: {node.features.slice(0, 4).map(featureSummary).join(' · ')}</p> : null}
@@ -185,10 +200,10 @@ export function TechnicalNoticeReviewTree({
               </TableRow>
             })}</TableBody>
           </Table>
-          {!rows.length ? <div className="grid min-h-64 place-items-center px-6 text-center"><div><ListFilter className="mx-auto mb-3 size-7 text-muted-foreground" /><p className="text-sm font-medium">{i18n.t('notice.tree.noMatches')}</p><Button type="button" variant="link" onClick={resetFilters}>{i18n.t('notice.tree.clearFilters')}</Button></div></div> : null}
+          {!rows.length ? <div className="grid min-h-64 place-items-center px-6 text-center"><div><Icon icon={ListFilterIcon} className="mx-auto mb-3 size-7 text-muted-foreground" /><p className="text-sm font-medium">{i18n.t('notice.tree.noMatches')}</p><Button type="button" variant="link" onClick={resetFilters}>{i18n.t('notice.tree.clearFilters')}</Button></div></div> : null}
           {unlocated.length ? <UnlocatedRows entries={unlocated} awaitingPbom={awaitingPbom} selectedItemId={selectedItemId} onSelect={(entry) => { const item = objectValue(entry['item']); setSelectedNodeKey(''); setSelectedItemId(stringValue(item?.['id'])) }} i18n={i18n} /> : null}
         </div>
-        <div className="flex min-h-11 items-center justify-between border-t px-4 text-xs text-muted-foreground"><span>{i18n.t('notice.tree.itemCount', { count: rows.length })}</span><Button type="button" variant="ghost" size="sm" onClick={onOpenDiagnostics}><CircleAlert className="size-4" />{i18n.t('notice.openDiagnostics')}</Button></div>
+        <div className="flex min-h-11 items-center justify-between border-t px-4 text-xs text-muted-foreground"><span>{i18n.t('notice.tree.itemCount', { count: rows.length })}</span><Button type="button" variant="ghost" size="sm" onClick={onOpenDiagnostics}><Icon icon={AlertCircleIcon} className="size-4" />{i18n.t('notice.openDiagnostics')}</Button></div>
       </div>
       <ReviewInspector node={selectedNode} item={selectedItem} unlocated={selectedLocation} awaitingPbom={awaitingPbom} busy={busy} indexes={indexes} i18n={i18n} onAccept={onAccept} onEdit={onEdit} reviewActionsEnabled={reviewActionsEnabled} />
     </div>
@@ -238,7 +253,7 @@ function StructureBasisBar({
   }
 
   return <div className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1.5 border-b bg-muted/[0.025] px-3 py-1.5 text-sm">
-    <Database className="size-4 shrink-0 text-muted-foreground" />
+    <Icon icon={DatabaseIcon} className="size-4 shrink-0 text-muted-foreground" />
     <span className="shrink-0 text-muted-foreground">{i18n.t('notice.tree.structureBasis')}</span>
     <Badge variant="outline" className={cn(structureSource === 'selected_pbom' && 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700')}>
       {i18n.t(structureSource === 'selected_pbom' ? 'notice.tree.actualPbomTree' : 'notice.tree.superBomPreview')}
@@ -249,7 +264,7 @@ function StructureBasisBar({
       {numberValue(superBom?.['revision']) ? ` · R${numberValue(superBom?.['revision'])}` : ''}
     </span>
     {superBomVersionId ? <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={() => void open(superBomVersionNavigation(superBomVersionId))}>
-      {i18n.t('notice.tree.openSuperBom')}<ExternalLink className="size-3.5" />
+      {i18n.t('notice.tree.openSuperBom')}<Icon icon={ExternalLinkIcon} className="size-3.5" />
     </Button> : null}
     <span className="hidden h-4 w-px bg-border sm:block" />
     {selectedPbom ? <>
@@ -257,15 +272,15 @@ function StructureBasisBar({
       <span className="font-medium">{stringValue(selectedPbom['itemNumber'])} · {stringValue(selectedPbom['name'])}</span>
       <span className="text-muted-foreground">v{stringValue(selectedPbom['version']) || '—'} · R{numberValue(selectedPbom['revision'])}</span>
       {pbomRootId ? <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={() => void open(pbomRootNavigation(pbomRootId))}>
-        {i18n.t('notice.tree.openOriginalPbom')}<ExternalLink className="size-3.5" />
+        {i18n.t('notice.tree.openOriginalPbom')}<Icon icon={ExternalLinkIcon} className="size-3.5" />
       </Button> : null}
     </> : <>
       <Badge variant="outline" className="border-amber-500/35 bg-amber-500/10 text-amber-700">{i18n.t('notice.tree.pbomNotSelected')}</Badge>
-      <HoverCard openDelay={150} closeDelay={100}><HoverCardTrigger asChild><Button type="button" variant="ghost" size="icon-sm" className="size-6 text-muted-foreground" aria-label={i18n.t(pbomSelectionIntegrated ? 'notice.tree.pbomIntegratedExplanation' : 'notice.tree.pbomSelectionExplanation')}><Info className="size-3.5" /></Button></HoverCardTrigger><HoverCardContent className="w-80 text-sm text-muted-foreground">{i18n.t(pbomSelectionIntegrated ? 'notice.tree.pbomIntegratedExplanation' : 'notice.tree.pbomSelectionExplanation')}</HoverCardContent></HoverCard>
+      <HoverCard openDelay={150} closeDelay={100}><HoverCardTrigger asChild><Button type="button" variant="ghost" size="icon-sm" className="size-6 text-muted-foreground" aria-label={i18n.t(pbomSelectionIntegrated ? 'notice.tree.pbomIntegratedExplanation' : 'notice.tree.pbomSelectionExplanation')}><Icon icon={InfoIcon} className="size-3.5" /></Button></HoverCardTrigger><HoverCardContent className="w-80 text-sm text-muted-foreground">{i18n.t(pbomSelectionIntegrated ? 'notice.tree.pbomIntegratedExplanation' : 'notice.tree.pbomSelectionExplanation')}</HoverCardContent></HoverCard>
       {pbomSelectionIntegrated
         ? <span className="text-muted-foreground">{i18n.t('notice.tree.pbomIntegrated')}</span>
         : <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={onNavigateToPbomSelection}>
-          {i18n.t('notice.tree.goToPbomSelection')}<ArrowRight className="size-3.5" />
+          {i18n.t('notice.tree.goToPbomSelection')}<Icon icon={ArrowRight02Icon} className="size-3.5" />
         </Button>}
     </>}
   </div>
@@ -276,7 +291,7 @@ function FilterSelect({ label, value, options, onValueChange }: { label: string;
 }
 
 function ReviewInspector({ node, item, unlocated, awaitingPbom, busy, indexes, i18n, onAccept, onEdit, reviewActionsEnabled }: { node?: TreeNode; item?: JsonObject; unlocated?: JsonObject; awaitingPbom: boolean; busy: string; indexes: ReturnType<typeof buildIndexes>; i18n: StepWorkspaceProps['i18n']; onAccept: (item: JsonObject) => void; onEdit: (item: JsonObject) => void; reviewActionsEnabled: boolean }) {
-  if (!node && !item) return <aside className="grid min-h-[420px] place-items-center bg-muted/5 p-8 text-center text-sm text-muted-foreground"><div><Boxes className="mx-auto mb-3 size-8" />{i18n.t('notice.tree.selectPrompt')}</div></aside>
+  if (!node && !item) return <aside className="grid min-h-[420px] place-items-center bg-muted/5 p-8 text-center text-sm text-muted-foreground"><div><Icon icon={BoxesIcon} className="mx-auto mb-3 size-8" />{i18n.t('notice.tree.selectPrompt')}</div></aside>
   const isChange = stringValue(item?.['kind']) === 'clause'
   const isFeature = stringValue(item?.['kind']) === 'feature'
   const value = payloadValue(item)
@@ -289,14 +304,14 @@ function ReviewInspector({ node, item, unlocated, awaitingPbom, busy, indexes, i
     <div className="space-y-5">
       <div>
         <p className="text-xs text-muted-foreground">{i18n.t('notice.tree.bomPath')}</p>
-        <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">{path.length ? path.map((label, index) => <React.Fragment key={`${label}-${index}`}><span className={cn(index === path.length - 1 && 'font-medium text-foreground')}>{label}</span>{index < path.length - 1 ? <ChevronRight className="size-3" /> : null}</React.Fragment>) : <span>{i18n.t('notice.tree.unlocated')}</span>}</div>
+        <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">{path.length ? path.map((label, index) => <React.Fragment key={`${label}-${index}`}><span className={cn(index === path.length - 1 && 'font-medium text-foreground')}>{label}</span>{index < path.length - 1 ? <Icon icon={ArrowRight01Icon} className="size-3" /> : null}</React.Fragment>) : <span>{i18n.t('notice.tree.unlocated')}</span>}</div>
       </div>
       <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold">{node?.description || stringValue(item?.['itemKey']) || i18n.t('notice.tree.unlocated')}</h2>{node?.specification ? <p className="mt-1 text-sm text-muted-foreground">{node.specification}</p> : null}</div>{item ? <ItemStatus item={item} i18n={i18n} /> : null}</div>
 
-      {unlocated ? <div className={cn('rounded-md border p-3 text-sm', awaitingPbom ? 'bg-muted/25' : 'border-amber-500/35 bg-amber-500/5')}><div className={cn('flex items-center gap-2 font-medium', !awaitingPbom && 'text-amber-700')}><GitBranch className="size-4" />{i18n.t(awaitingPbom ? 'notice.tree.pbomLocationPending' : 'notice.tree.locationRequired')}</div><p className="mt-1 text-xs leading-5 text-muted-foreground">{awaitingPbom ? i18n.t('notice.tree.awaitingPbomExplanation') : locationReasonLabel(stringValue(unlocated['reason']), i18n)}</p></div> : null}
+      {unlocated ? <div className={cn('rounded-md border p-3 text-sm', awaitingPbom ? 'bg-muted/25' : 'border-amber-500/35 bg-amber-500/5')}><div className={cn('flex items-center gap-2 font-medium', !awaitingPbom && 'text-amber-700')}><Icon icon={GitBranchIcon} className="size-4" />{i18n.t(awaitingPbom ? 'notice.tree.pbomLocationPending' : 'notice.tree.locationRequired')}</div><p className="mt-1 text-xs leading-5 text-muted-foreground">{awaitingPbom ? i18n.t('notice.tree.awaitingPbomExplanation') : locationReasonLabel(stringValue(unlocated['reason']), i18n)}</p></div> : null}
 
       {isChange ? <>
-        <section><div className="mb-2 flex items-center gap-2"><h3 className="text-sm font-semibold">{i18n.t('notice.tree.change')}</h3><OperationBadge value={stringValue(value?.['operationType'])} i18n={i18n} /></div><div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-md border bg-background p-3"><div><p className="text-xs text-muted-foreground">{i18n.t('notice.tree.before')}</p><p className="mt-1 break-all font-medium">{targetLabel(value)}</p></div><ArrowRight className="size-4 text-muted-foreground" /><div><p className="text-xs text-muted-foreground">{i18n.t('notice.tree.after')}</p><p className="mt-1 break-all font-medium text-emerald-700">{replacementLabel(value) || displayValue(value?.['newValue'], stringValue(value?.['unit']))}</p></div></div></section>
+        <section><div className="mb-2 flex items-center gap-2"><h3 className="text-sm font-semibold">{i18n.t('notice.tree.change')}</h3><OperationBadge value={stringValue(value?.['operationType'])} i18n={i18n} /></div><div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-md border bg-background p-3"><div><p className="text-xs text-muted-foreground">{i18n.t('notice.tree.before')}</p><p className="mt-1 break-all font-medium">{targetLabel(value)}</p></div><Icon icon={ArrowRight02Icon} className="size-4 text-muted-foreground" /><div><p className="text-xs text-muted-foreground">{i18n.t('notice.tree.after')}</p><p className="mt-1 break-all font-medium text-emerald-700">{replacementLabel(value) || displayValue(value?.['newValue'], stringValue(value?.['unit']))}</p></div></div></section>
         <AttributeSection title={i18n.t('notice.tree.changedAttributes')} entries={changeAttributes(value, i18n)} />
       </> : null}
 
@@ -317,7 +332,7 @@ function ReviewInspector({ node, item, unlocated, awaitingPbom, busy, indexes, i
 
       {firstEvidence ? <EvidencePanel evidence={firstEvidence} count={numberValue(item?.['evidenceCount'])} i18n={i18n} /> : item ? <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{i18n.t('notice.evidenceUnavailable')}</div> : null}
 
-      {isChange && reviewActionsEnabled ? <section><h3 className="mb-2 text-sm font-semibold">{i18n.t('notice.tree.reviewActions')}</h3><div className="grid grid-cols-2 gap-2"><Button type="button" variant="outline" className="border-emerald-500/40 text-emerald-700" disabled={accepted || busy !== ''} onClick={() => item && onAccept(item)}><Check className="size-4" />{accepted ? i18n.t('notice.accepted') : i18n.t('notice.accept')}</Button><Button type="button" variant="outline" disabled={busy !== ''} onClick={() => item && onEdit(item)}><Pencil className="size-4" />{i18n.t('notice.correct')}</Button></div></section> : null}
+      {isChange && reviewActionsEnabled ? <section><h3 className="mb-2 text-sm font-semibold">{i18n.t('notice.tree.reviewActions')}</h3><div className="grid grid-cols-2 gap-2"><Button type="button" variant="outline" className="border-emerald-500/40 text-emerald-700" disabled={accepted || busy !== ''} onClick={() => item && onAccept(item)}><Icon icon={Tick02Icon} className="size-4" />{accepted ? i18n.t('notice.accepted') : i18n.t('notice.accept')}</Button><Button type="button" variant="outline" disabled={busy !== ''} onClick={() => item && onEdit(item)}><Icon icon={PencilIcon} className="size-4" />{i18n.t('notice.correct')}</Button></div></section> : null}
 
       {node && affected.length ? <section><h3 className="mb-2 text-sm font-semibold">{i18n.t('notice.tree.affectedChildren', { count: affected.length })}</h3><div className="divide-y rounded-md border bg-background">{affected.map((child) => <div key={child.nodeKey} className="flex items-center justify-between gap-3 px-3 py-2 text-sm"><span className="min-w-0 truncate"><span className="mr-2 text-muted-foreground">{child.position}</span>{child.description}{child.specification ? ` / ${child.specification}` : ''}</span><Badge variant="secondary" className="shrink-0">{child.changes.length ? operationLabel(primaryOperation(child), i18n) : i18n.t('notice.tree.noChange')}</Badge></div>)}</div></section> : null}
     </div>
@@ -338,15 +353,15 @@ function EvidencePanel({ evidence, count, i18n }: { evidence: JsonObject; count:
       if (result['success'] === false) throw new Error(stringValue(result['message']))
     } catch { remoteBridge.notify('error', i18n.t('notice.openSourceFailed')) }
   }
-  return <section><h3 className="mb-2 text-sm font-semibold">{i18n.t('notice.tree.evidenceSource')}</h3><div className="rounded-md border bg-background p-3"><div className="flex items-start gap-2"><FileSearch2 className="mt-0.5 size-4 shrink-0" /><div className="min-w-0"><p className="truncate text-sm font-medium" title={stringValue(evidence['sourceName'])}>{stringValue(evidence['sourceName']) || i18n.t('notice.unknownSource')}</p><p className="mt-1 text-xs text-muted-foreground">{evidenceLocator(evidence, i18n)}</p></div></div><p className="mt-3 text-xs leading-5 text-muted-foreground">{stringValue(evidence['evidenceText']) || i18n.t('notice.evidenceUnavailable')}</p><div className="mt-3 flex items-center justify-between"><Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={() => void openSource()}>{i18n.t('notice.viewSource')}<ArrowRight className="size-3" /></Button><span className="text-xs text-muted-foreground">{i18n.t('notice.evidenceCount', { count })}</span></div></div></section>
+  return <section><h3 className="mb-2 text-sm font-semibold">{i18n.t('notice.tree.evidenceSource')}</h3><div className="rounded-md border bg-background p-3"><div className="flex items-start gap-2"><Icon icon={FileSearchCornerIcon} className="mt-0.5 size-4 shrink-0" /><div className="min-w-0"><p className="truncate text-sm font-medium" title={stringValue(evidence['sourceName'])}>{stringValue(evidence['sourceName']) || i18n.t('notice.unknownSource')}</p><p className="mt-1 text-xs text-muted-foreground">{evidenceLocator(evidence, i18n)}</p></div></div><p className="mt-3 text-xs leading-5 text-muted-foreground">{stringValue(evidence['evidenceText']) || i18n.t('notice.evidenceUnavailable')}</p><div className="mt-3 flex items-center justify-between"><Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={() => void openSource()}>{i18n.t('notice.viewSource')}<Icon icon={ArrowRight02Icon} className="size-3" /></Button><span className="text-xs text-muted-foreground">{i18n.t('notice.evidenceCount', { count })}</span></div></div></section>
 }
 
 function UnlocatedRows({ entries, awaitingPbom, selectedItemId, onSelect, i18n }: { entries: JsonObject[]; awaitingPbom: boolean; selectedItemId: string; onSelect: (entry: JsonObject) => void; i18n: StepWorkspaceProps['i18n'] }) {
-  return <section className={cn('border-t', awaitingPbom ? 'bg-muted/20' : 'bg-amber-500/[0.035]')}><div className={cn('flex items-center gap-2 px-4 py-2.5 text-sm font-semibold', !awaitingPbom && 'text-amber-800')}><GitBranch className="size-4" />{i18n.t(awaitingPbom ? 'notice.tree.awaitingPbomItems' : 'notice.tree.unlocatedItems')}<Badge variant="outline" className={cn(!awaitingPbom && 'border-amber-500/40')}>{entries.length}</Badge><HoverCard openDelay={150} closeDelay={100}><HoverCardTrigger asChild><Button type="button" size="icon-sm" variant="ghost" className="size-6 text-muted-foreground" aria-label={i18n.t(awaitingPbom ? 'notice.tree.awaitingPbomExplanation' : 'notice.tree.unlocatedExplanation')}><Info className="size-3.5" /></Button></HoverCardTrigger><HoverCardContent className="w-96 text-sm text-muted-foreground">{i18n.t(awaitingPbom ? 'notice.tree.awaitingPbomExplanation' : 'notice.tree.unlocatedExplanation')}</HoverCardContent></HoverCard></div><div className="divide-y">{entries.map((entry) => {
+  return <section className={cn('border-t', awaitingPbom ? 'bg-muted/20' : 'bg-amber-500/[0.035]')}><div className={cn('flex items-center gap-2 px-4 py-2.5 text-sm font-semibold', !awaitingPbom && 'text-amber-800')}><Icon icon={GitBranchIcon} className="size-4" />{i18n.t(awaitingPbom ? 'notice.tree.awaitingPbomItems' : 'notice.tree.unlocatedItems')}<Badge variant="outline" className={cn(!awaitingPbom && 'border-amber-500/40')}>{entries.length}</Badge><HoverCard openDelay={150} closeDelay={100}><HoverCardTrigger asChild><Button type="button" size="icon-sm" variant="ghost" className="size-6 text-muted-foreground" aria-label={i18n.t(awaitingPbom ? 'notice.tree.awaitingPbomExplanation' : 'notice.tree.unlocatedExplanation')}><Icon icon={InfoIcon} className="size-3.5" /></Button></HoverCardTrigger><HoverCardContent className="w-96 text-sm text-muted-foreground">{i18n.t(awaitingPbom ? 'notice.tree.awaitingPbomExplanation' : 'notice.tree.unlocatedExplanation')}</HoverCardContent></HoverCard></div><div className="divide-y">{entries.map((entry) => {
     const item = objectValue(entry['item'])
     const value = payloadValue(item)
     const selected = stringValue(item?.['id']) === selectedItemId
-    return <button type="button" key={stringValue(item?.['id'])} className={cn('flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-muted/35', selected && 'bg-primary/5 outline outline-1 -outline-offset-1 outline-primary/45')} onClick={() => onSelect(entry)}><CircleAlert className={cn('size-4 shrink-0', awaitingPbom ? 'text-muted-foreground' : 'text-amber-600')} /><span className="min-w-0 flex-1 truncate">{stringValue(item?.['kind']) === 'clause' ? `${operationLabel(stringValue(value?.['operationType']), i18n)} · ${targetLabel(value)}` : featureSummary(item ?? {})}</span><Badge variant="outline">{awaitingPbom ? i18n.t('notice.tree.awaitingPbomLocation') : locationStatusLabel(stringValue(entry['locationStatus']), i18n)}</Badge></button>
+    return <button type="button" key={stringValue(item?.['id'])} className={cn('flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-muted/35', selected && 'bg-primary/5 outline outline-1 -outline-offset-1 outline-primary/45')} onClick={() => onSelect(entry)}><Icon icon={AlertCircleIcon} className={cn('size-4 shrink-0', awaitingPbom ? 'text-muted-foreground' : 'text-amber-600')} /><span className="min-w-0 flex-1 truncate">{stringValue(item?.['kind']) === 'clause' ? `${operationLabel(stringValue(value?.['operationType']), i18n)} · ${targetLabel(value)}` : featureSummary(item ?? {})}</span><Badge variant="outline">{awaitingPbom ? i18n.t('notice.tree.awaitingPbomLocation') : locationStatusLabel(stringValue(entry['locationStatus']), i18n)}</Badge></button>
   })}</div></section>
 }
 

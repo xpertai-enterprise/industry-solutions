@@ -1,6 +1,6 @@
 import * as React from 'react'
-import { ArrowRight, LoaderCircle } from 'lucide-react'
-import { Button } from '@xpert-ai/plugin-shadcn-ui'
+import { ArrowRight02Icon, Loading02Icon } from '@hugeicons/core-free-icons'
+import { Icon, Button } from '@xpert-ai/plugin-shadcn-ui'
 import type { StudioProduct } from '../../document-bom/contracts'
 import type { StudioRuntime } from '../../document-bom/runtime/ui-contracts'
 import { activeMatchCandidate, canAssessCandidate, candidateAssessmentKey } from './matching-workspace-state'
@@ -22,10 +22,10 @@ export function MatchingFooter({ product, runtime, candidateId, busy, permission
       <p className="mt-1 text-xs text-muted-foreground">{i18n.t(hint)}</p>
     </div>
     <div className="flex flex-wrap items-center justify-end gap-2">
-      {busy && <LoaderCircle className="size-4 animate-spin" />}
+      {busy && <Icon icon={Loading02Icon} className="size-4 animate-spin" />}
       {editable && permissions.includes('match_pbom') && <Button variant={runtime.artifacts.matchSearch ? 'outline' : 'default'} disabled={busy} onClick={onMatch}>{i18n.t(runtime.artifacts.matchSearch || runtime.artifacts.match ? 'matchRematch' : 'matchStart')}</Button>}
-      {adopted ? <Button disabled={busy} onClick={onReview}>{i18n.t('matchOpenReview')}<ArrowRight className="size-4" /></Button>
-        : editable && runtime.artifacts.matchSearch && permissions.includes('adopt_reference') && <Button disabled={busy || !assessable} onClick={() => { if (candidate && assessable) onAdopt(runtime.artifacts.matchSearch!, candidate.id) }}>{i18n.t('matchAdopt')}<ArrowRight className="size-4" /></Button>}
+      {adopted ? <Button disabled={busy} onClick={onReview}>{i18n.t('matchOpenReview')}<Icon icon={ArrowRight02Icon} className="size-4" /></Button>
+        : editable && runtime.artifacts.matchSearch && permissions.includes('adopt_reference') && <Button disabled={busy || !assessable} onClick={() => { if (candidate && assessable) onAdopt(runtime.artifacts.matchSearch!, candidate.id) }}>{i18n.t('matchAdopt')}<Icon icon={ArrowRight02Icon} className="size-4" /></Button>}
     </div>
   </>
 }

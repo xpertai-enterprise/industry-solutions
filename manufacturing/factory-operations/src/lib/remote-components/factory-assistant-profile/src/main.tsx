@@ -1,7 +1,8 @@
 import { projectPipelineNavigation } from '../../pipeline-navigation'
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowLeft, ChevronLeft, ChevronRight, RefreshCw } from '@xpert-ai/shadcn-ui'
+import { ArrowLeft01Icon, ArrowLeft02Icon, ArrowRight01Icon, RefreshCwIcon } from '@hugeicons/core-free-icons'
+import { Icon } from '@xpert-ai/shadcn-ui'
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, Badge, Button, Progress } from '../../../ui'
 import { executeAction, invokeClientCommand, isObject, requestData, requireSuccess, startBridge, unwrap } from '../../shared/runtime'
 import { installShadcnThemeVars } from '../../shared/theme'
@@ -114,9 +115,9 @@ function App() {
 
   return <main className="min-h-full bg-background text-foreground">
     <div className="sticky top-0 z-10 flex items-center justify-between border-b bg-background px-3 py-1.5">
-      {selection ? <Button variant="ghost" size="sm" onClick={() => { setSelection(null); setData(null) }}><ArrowLeft className="size-4" />{text.back}</Button>
+      {selection ? <Button variant="ghost" size="sm" onClick={() => { setSelection(null); setData(null) }}><Icon icon={ArrowLeft02Icon} className="size-4" />{text.back}</Button>
         : <h3 className="text-sm font-medium">{attention ? text.attention : text.recent} {data && <span className="ml-1 text-muted-foreground">{data.total}</span>}</h3>}
-      <Button variant="ghost" size="icon-sm" aria-label={text.refresh} disabled={loading || submitting} onClick={() => setRefresh((value) => value + 1)}><RefreshCw className="size-4" /></Button>
+      <Button variant="ghost" size="icon-sm" aria-label={text.refresh} disabled={loading || submitting} onClick={() => setRefresh((value) => value + 1)}><Icon icon={RefreshCwIcon} className="size-4" /></Button>
     </div>
     {error ? <div className="space-y-2 p-3" role="alert"><p className="text-sm">{text.error}</p><Button variant="outline" size="sm" onClick={() => setRefresh((value) => value + 1)}>{text.retry}</Button></div>
       : !data ? <p className="p-3 text-sm text-muted-foreground" role="status">{text.loading}</p>
@@ -144,7 +145,7 @@ function App() {
           <p className="line-clamp-2 text-sm font-medium">{item.title}</p><p className="truncate text-xs text-muted-foreground">{item.event.deviceName} · {item.progress.percent}%</p>
           <p className="line-clamp-2 text-xs text-muted-foreground">{text.latest} · {item.timeline.at(-1)?.title ?? item.nextAction}</p>
         </button></li>)}</ul>
-        <nav aria-label={text.recent} className="flex items-center justify-between border-t px-3 py-1.5"><Button variant="ghost" size="icon-sm" aria-label={text.previous} disabled={page <= 1 || loading} onClick={() => setPage((value) => value - 1)}><ChevronLeft className="size-4" /></Button><span className="text-xs text-muted-foreground">{page} / {Math.max(1, Math.ceil(data.total / data.pageSize))}</span><Button variant="ghost" size="icon-sm" aria-label={text.next} disabled={page * data.pageSize >= data.total || loading} onClick={() => setPage((value) => value + 1)}><ChevronRight className="size-4" /></Button></nav>
+        <nav aria-label={text.recent} className="flex items-center justify-between border-t px-3 py-1.5"><Button variant="ghost" size="icon-sm" aria-label={text.previous} disabled={page <= 1 || loading} onClick={() => setPage((value) => value - 1)}><Icon icon={ArrowLeft01Icon} className="size-4" /></Button><span className="text-xs text-muted-foreground">{page} / {Math.max(1, Math.ceil(data.total / data.pageSize))}</span><Button variant="ghost" size="icon-sm" aria-label={text.next} disabled={page * data.pageSize >= data.total || loading} onClick={() => setPage((value) => value + 1)}><Icon icon={ArrowRight01Icon} className="size-4" /></Button></nav>
       </> : <div className="space-y-1.5 px-4 py-7 text-center"><p className="text-sm font-medium">{text.empty}</p><p className="text-xs leading-5 text-muted-foreground">{text.emptyDetail}</p></div>}
     <AlertDialog open={!!decision} onOpenChange={(open) => { if (!open && !submitting) setDecision(null) }}>
       <AlertDialogContent size="sm" className="max-h-[calc(100dvh-24px)] w-[calc(100vw-24px)] max-w-md gap-3 overflow-y-auto p-4" onEscapeKeyDown={(event) => { if (submitting) event.preventDefault() }}>

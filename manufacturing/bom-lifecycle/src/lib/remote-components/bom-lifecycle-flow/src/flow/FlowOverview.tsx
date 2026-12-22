@@ -1,8 +1,18 @@
 import { ModuleIdentityIcon } from '../../../shared/module-identity-icon'
 import { LIFECYCLE_FLOW_ICON } from '../../../../ui/module-icons'
 import * as React from 'react'
-import { Badge, Button, HoverCard, HoverCardContent, HoverCardTrigger, cn } from '@xpert-ai/plugin-shadcn-ui'
-import { Bot, Check, Database, GitBranch, LockKeyhole, Minus, Plus, RefreshCw, Sparkles, Workflow } from 'lucide-react'
+import {
+  Add01Icon,
+  BotIcon,
+  DatabaseIcon,
+  GitBranchIcon,
+  LockKeyholeIcon,
+  MinusSignIcon,
+  RefreshCwIcon,
+  SparklesIcon,
+  Tick02Icon
+} from '@hugeicons/core-free-icons'
+import { Icon, Badge, Button, HoverCard, HoverCardContent, HoverCardTrigger, cn } from '@xpert-ai/plugin-shadcn-ui'
 import { objectValue, stringValue, type JsonObject } from '../bridge'
 import type { I18n, MessageKey } from '../i18n'
 import type { AgentExecutionStatus, AgentExecutionSummary, FlowNode, FlowProjection, FlowStatus } from '../model'
@@ -103,11 +113,11 @@ export function FlowOverview({ cases, flowTemplates, selectedCaseId, overview, f
           onChange={onCaseChange}
         />
         {extraActions}
-        <Button variant="outline" disabled={!canCreateCase} title={!canCreateCase ? i18n.t('actions.notAvailable') : undefined} onClick={onCreateCase} data-testid="create-bom-scenario"><Plus className="size-4" />{i18n.t('actions.createScenario')}</Button>
-        <Button variant="outline" disabled={!canManageMasterData} title={!canManageMasterData ? i18n.t('actions.notAvailable') : undefined} onClick={onOpenMasterData} className={cn(masterDataContext && 'border-emerald-500/30 bg-emerald-500/5')} data-testid="open-master-data-context"><Database className="size-4" />{masterDataContext ? `${stringValue(masterDataSuperBom?.['familyCode'])} / ${stringValue(masterDataSuperBom?.['version'])}` : i18n.t('masterData.bind')}</Button>
+        <Button variant="outline" disabled={!canCreateCase} title={!canCreateCase ? i18n.t('actions.notAvailable') : undefined} onClick={onCreateCase} data-testid="create-bom-scenario"><Icon icon={Add01Icon} className="size-4" />{i18n.t('actions.createScenario')}</Button>
+        <Button variant="outline" disabled={!canManageMasterData} title={!canManageMasterData ? i18n.t('actions.notAvailable') : undefined} onClick={onOpenMasterData} className={cn(masterDataContext && 'border-emerald-500/30 bg-emerald-500/5')} data-testid="open-master-data-context"><Icon icon={DatabaseIcon} className="size-4" />{masterDataContext ? `${stringValue(masterDataSuperBom?.['familyCode'])} / ${stringValue(masterDataSuperBom?.['version'])}` : i18n.t('masterData.bind')}</Button>
         <div className="flex flex-wrap gap-1.5">{(['done', 'active', 'blocked', 'pending'] as const).map((status) => <Badge key={status} variant="outline" className={cn('gap-1.5 rounded-md', summaryTone(status))}><span className="font-semibold tabular-nums">{summary[status]}</span>{i18n.t(`summary.${status}`)}</Badge>)}</div>
       </div>
-      <div className="ml-auto flex flex-wrap items-center gap-2"><Button type="button" size="icon" variant="outline" onClick={onRefresh} disabled={refreshing} aria-label={i18n.t('actions.refresh')} title={i18n.t('actions.refresh')} data-testid="refresh-flow"><RefreshCw className={cn('size-4', refreshing && 'animate-spin')} /></Button><label className="flex h-9 items-center gap-2 rounded-md border px-3 text-sm"><input type="checkbox" className="size-4 accent-[var(--primary)]" checked={onlyBlockers} onChange={(event) => onOnlyBlockers(event.target.checked)} data-testid="only-blockers" />{i18n.t('actions.onlyBlockers')}</label><div className="flex rounded-md border bg-background"><Button size="icon" variant="ghost" aria-label={i18n.t('actions.zoomOut')} data-testid="zoom-out" onClick={() => onZoom(Math.max(.8, +(zoom - .1).toFixed(1)))}><Minus className="size-4" /></Button><span className="grid min-w-12 place-items-center border-x text-xs tabular-nums">{Math.round(zoom * 100)}%</span><Button size="icon" variant="ghost" aria-label={i18n.t('actions.zoomIn')} data-testid="zoom-in" onClick={() => onZoom(Math.min(1.2, +(zoom + .1).toFixed(1)))}><Plus className="size-4" /></Button></div><Button onClick={onOpenNext} disabled={!flow.executableNodeKeys.length && !flow.nodes.some((node) => node.kind === 'task' && node.status === 'blocked')} data-testid="run-next"><Sparkles className="size-4" />{i18n.t('actions.runNext')}</Button></div>
+      <div className="ml-auto flex flex-wrap items-center gap-2"><Button type="button" size="icon" variant="outline" onClick={onRefresh} disabled={refreshing} aria-label={i18n.t('actions.refresh')} title={i18n.t('actions.refresh')} data-testid="refresh-flow"><Icon icon={RefreshCwIcon} className={cn('size-4', refreshing && 'animate-spin')} /></Button><label className="flex h-9 items-center gap-2 rounded-md border px-3 text-sm"><input type="checkbox" className="size-4 accent-[var(--primary)]" checked={onlyBlockers} onChange={(event) => onOnlyBlockers(event.target.checked)} data-testid="only-blockers" />{i18n.t('actions.onlyBlockers')}</label><div className="flex rounded-md border bg-background"><Button size="icon" variant="ghost" aria-label={i18n.t('actions.zoomOut')} data-testid="zoom-out" onClick={() => onZoom(Math.max(.8, +(zoom - .1).toFixed(1)))}><Icon icon={MinusSignIcon} className="size-4" /></Button><span className="grid min-w-12 place-items-center border-x text-xs tabular-nums">{Math.round(zoom * 100)}%</span><Button size="icon" variant="ghost" aria-label={i18n.t('actions.zoomIn')} data-testid="zoom-in" onClick={() => onZoom(Math.min(1.2, +(zoom + .1).toFixed(1)))}><Icon icon={Add01Icon} className="size-4" /></Button></div><Button onClick={onOpenNext} disabled={!flow.executableNodeKeys.length && !flow.nodes.some((node) => node.kind === 'task' && node.status === 'blocked')} data-testid="run-next"><Icon icon={SparklesIcon} className="size-4" />{i18n.t('actions.runNext')}</Button></div>
     </header>
     <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
       <div ref={scrollRef} className={cn('flow-scroll', isDragging && 'is-dragging')} data-testid="flow-canvas" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={finishDrag} onPointerCancel={cancelDrag}>
@@ -115,7 +125,7 @@ export function FlowOverview({ cases, flowTemplates, selectedCaseId, overview, f
           <div className="stage-corner"><span>{stringValue(overview?.['caseNo'])}</span><small>R{String(overview?.['revision'] ?? 0)}</small></div>
           {flow.columns.map((column) => <ColumnHeader key={column.key} column={column} order={taskOrder.get(column.key)} />)}
           {flow.lanes.map((lane) => {
-            const LaneIcon = iconFor(lane.iconKey)
+            const laneIcon = iconFor(lane.iconKey)
             const assistantAvatar = lane.assistantAvatar
             const assistantEmoji = emojiFromUnified(assistantAvatar?.emoji.unified ?? '')
             const laneExecutionItems = laneExecutions[lane.key] ?? []
@@ -124,8 +134,8 @@ export function FlowOverview({ cases, flowTemplates, selectedCaseId, overview, f
               <div className={cn('lane-label', lane.accessLevel === 'manage' && 'lane-label-manage', selected && 'lane-label-selected')} data-selected={selected} data-testid={`flow-lane-${lane.key}`}>
                 <button type="button" className="lane-select-target" aria-label={lane.title} aria-pressed={selected} onClick={() => onSelectLane(lane.key)} data-testid={`select-flow-lane-${lane.key}`} />
                 <div className="lane-label-main">
-                  <div className={cn('lane-avatar', assistantEmoji && 'lane-avatar-assistant')} style={assistantEmoji && assistantAvatar?.background ? { backgroundColor: assistantAvatar.background } : undefined}>{assistantEmoji ? <span aria-hidden>{assistantEmoji}</span> : <LaneIcon className="size-5" />}</div>
-                  <div className="lane-label-content"><div className="lane-title-row"><strong>{lane.title}</strong>{lane.accessLevel === 'manage' ? <Bot className="size-3.5 text-primary" aria-label={i18n.t('laneDetail.canManage')} /> : <LockKeyhole className="size-3.5 text-muted-foreground" aria-label={i18n.t('laneDetail.overviewOnly')} />}</div><button type="button" className="lane-assistant-title" title={lane.assistantTitle || lane.subtitle} aria-haspopup="dialog" onClick={() => onOpenLane(lane.key)} data-testid={`open-lane-dialog-${lane.key}`}>{lane.assistantTitle || lane.subtitle}</button>{lane.accessLevel === 'manage' && <SlaBadge slaState={lane.operationsSla?.slaState} i18n={i18n} />}</div>
+                  <div className={cn('lane-avatar', assistantEmoji && 'lane-avatar-assistant')} style={assistantEmoji && assistantAvatar?.background ? { backgroundColor: assistantAvatar.background } : undefined}>{assistantEmoji ? <span aria-hidden>{assistantEmoji}</span> : <Icon icon={laneIcon} className="size-5" />}</div>
+                  <div className="lane-label-content"><div className="lane-title-row"><strong>{lane.title}</strong>{lane.accessLevel === 'manage' ? <Icon icon={BotIcon} className="size-3.5 text-primary" aria-label={i18n.t('laneDetail.canManage')} /> : <Icon icon={LockKeyholeIcon} className="size-3.5 text-muted-foreground" aria-label={i18n.t('laneDetail.overviewOnly')} />}</div><button type="button" className="lane-assistant-title" title={lane.assistantTitle || lane.subtitle} aria-haspopup="dialog" onClick={() => onOpenLane(lane.key)} data-testid={`open-lane-dialog-${lane.key}`}>{lane.assistantTitle || lane.subtitle}</button>{lane.accessLevel === 'manage' && <SlaBadge slaState={lane.operationsSla?.slaState} i18n={i18n} />}</div>
                 </div>
                 <LaneExecutionIndicators executions={laneExecutionItems} i18n={i18n} onOpen={onOpenExecution} laneKey={lane.key} />
               </div>
@@ -150,8 +160,8 @@ export function FlowOverview({ cases, flowTemplates, selectedCaseId, overview, f
 
 function ColumnHeader({ column, order }: { column: FlowProjection['columns'][number]; order?: number }) {
   if (column.kind !== 'task') return <div className={cn('stage-cell', 'stage-cell-logic', column.kind === 'terminal' && 'stage-cell-terminal')} aria-hidden="true" />
-  const Icon = iconFor(column.iconKey)
-  return <div className="stage-cell"><div className="stage-index">{String(order ?? 0).padStart(2, '0')}</div><div className="stage-icon"><Icon className="size-4" /></div><span>{column.title}</span></div>
+  const icon = iconFor(column.iconKey)
+  return <div className="stage-cell"><div className="stage-index">{String(order ?? 0).padStart(2, '0')}</div><div className="stage-icon"><Icon icon={icon} className="size-4" /></div><span>{column.title}</span></div>
 }
 
 function SlaBadge({ slaState, i18n }: { slaState?: string; i18n: I18n }) {
@@ -160,8 +170,8 @@ function SlaBadge({ slaState, i18n }: { slaState?: string; i18n: I18n }) {
 }
 
 function NodeCard({ node, onOpen, onOpenExecution, i18n }: { node: FlowNode; onOpen: (id: string) => void; onOpenExecution: (execution: AgentExecutionSummary) => void; i18n: I18n }) {
-  const Icon = iconFor(node.iconKey)
-  return <div className={cn('node-card', `node-${node.status}`, !node.canOpenDetails && 'node-locked')} data-flow-anchor={node.id} data-testid={`flow-node-${node.id}`}><button type="button" className="node-card-body" disabled={!node.canOpenDetails} aria-label={!node.canOpenDetails ? `${node.title} · ${i18n.t('node.locked')}` : node.title} title={!node.canOpenDetails ? i18n.t('node.locked') : undefined} onClick={() => node.canOpenDetails && onOpen(node.id)}><div className="flex items-start justify-between gap-2"><span className="node-symbol"><Icon className="size-4" /></span><div className="flex items-center gap-1">{!node.canOpenDetails && <LockKeyhole className="size-3.5 text-muted-foreground" aria-hidden="true" />}<Badge variant="outline" className={cn('h-5 px-1.5 text-[10px]', STATUS_TONE[node.status])}>{statusLabel(node.status, i18n)}</Badge></div></div><strong>{node.title}</strong><span className="font-medium text-foreground/80">{node.identifier}</span><small>{node.meta}</small>{node.accessLevel === 'manage' && <SlaBadge slaState={node.operationsSla?.slaState} i18n={i18n} />}</button>{node.canOpenDetails && <NodeExecutionIndicators executions={node.agentExecutions} i18n={i18n} onOpen={onOpenExecution} nodeId={node.id} />}</div>
+  const icon = iconFor(node.iconKey)
+  return <div className={cn('node-card', `node-${node.status}`, !node.canOpenDetails && 'node-locked')} data-flow-anchor={node.id} data-testid={`flow-node-${node.id}`}><button type="button" className="node-card-body" disabled={!node.canOpenDetails} aria-label={!node.canOpenDetails ? `${node.title} · ${i18n.t('node.locked')}` : node.title} title={!node.canOpenDetails ? i18n.t('node.locked') : undefined} onClick={() => node.canOpenDetails && onOpen(node.id)}><div className="flex items-start justify-between gap-2"><span className="node-symbol"><Icon icon={icon} className="size-4" /></span><div className="flex items-center gap-1">{!node.canOpenDetails && <Icon icon={LockKeyholeIcon} className="size-3.5 text-muted-foreground" aria-hidden="true" />}<Badge variant="outline" className={cn('h-5 px-1.5 text-[10px]', STATUS_TONE[node.status])}>{statusLabel(node.status, i18n)}</Badge></div></div><strong>{node.title}</strong><span className="font-medium text-foreground/80">{node.identifier}</span><small>{node.meta}</small>{node.accessLevel === 'manage' && <SlaBadge slaState={node.operationsSla?.slaState} i18n={i18n} />}</button>{node.canOpenDetails && <NodeExecutionIndicators executions={node.agentExecutions} i18n={i18n} onOpen={onOpenExecution} nodeId={node.id} />}</div>
 }
 
 function RouterNode({ node, i18n, onOpen }: { node: FlowNode; i18n: I18n; onOpen: (id: string) => void }) {
@@ -177,7 +187,7 @@ function RouterNode({ node, i18n, onOpen }: { node: FlowNode; i18n: I18n; onOpen
             ? i18n.t('flow.route.newProductIpd')
             : i18n.t('flow.route.pending')
   return <button type="button" className={cn('router-node', `router-node-${node.status}`)} onClick={() => onOpen(node.id)} aria-label={`${node.title} · ${routeLabel}`} data-testid={`flow-node-${node.id}`}>
-    <span className="router-anchor" data-flow-anchor={node.id}><span className="router-diamond"><GitBranch className="size-4" aria-hidden="true" /></span></span>
+    <span className="router-anchor" data-flow-anchor={node.id}><span className="router-diamond"><Icon icon={GitBranchIcon} className="size-4" aria-hidden="true" /></span></span>
     <strong>{node.title}</strong>
     <small>{routeLabel}</small>
   </button>
@@ -185,7 +195,7 @@ function RouterNode({ node, i18n, onOpen }: { node: FlowNode; i18n: I18n; onOpen
 
 function TerminalNode({ node, i18n }: { node: FlowNode; i18n: I18n }) {
   return <div className={cn('terminal-node', `terminal-node-${node.status}`)} aria-label={`${node.title} · ${statusLabel(node.status, i18n)}`} data-testid={`flow-node-${node.id}`}>
-    <span className="terminal-anchor" data-flow-anchor={node.id}><Check className="size-4" aria-hidden="true" /></span>
+    <span className="terminal-anchor" data-flow-anchor={node.id}><Icon icon={Tick02Icon} className="size-4" aria-hidden="true" /></span>
     <strong>{i18n.t('flow.terminal')}</strong>
   </div>
 }

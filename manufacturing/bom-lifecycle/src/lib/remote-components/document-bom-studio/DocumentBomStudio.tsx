@@ -4,8 +4,8 @@ import type { CaseProjectSelection } from '../../domain/case-project'
 import { LiveDocumentBomStudio, liveResponseSchema, type LiveStudioData } from './LiveDocumentBomStudio'
 import * as React from 'react'
 import { z } from 'zod/v3'
-import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Tabs, TabsContent, TabsList } from '@xpert-ai/plugin-shadcn-ui'
-import { CircleAlert, LoaderCircle, Workflow } from 'lucide-react'
+import { AlertCircleIcon, Loading02Icon, WorkflowIcon } from '@hugeicons/core-free-icons'
+import { Icon, Badge, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Tabs, TabsContent, TabsList } from '@xpert-ai/plugin-shadcn-ui'
 import { documentBomBlueprint, documentStudioKinds } from '../../document-bom/blueprints'
 import { documentBomTabSchema, studioLocationSchema, studioSnapshotSchema, type DocumentBomKind, type DocumentBomTab, type StudioLocation, type StudioSnapshot } from '../../document-bom/contracts'
 import { resolveStudioLocation, studioNavigation } from '../../document-bom/navigation'
@@ -167,7 +167,7 @@ export function DocumentBomStudio({ kind }: { kind: DocumentBomKind }) {
   }
   if (liveData) return <LiveDocumentBomStudio data={liveData} kind={kind} query={viewQuery} reload={load} onViewQuery={adoptViewQuery} onData={setLiveData} onExecutions={(executions) => setLiveData((current) => current ? { ...current, response: { ...current.response, executions } } : current)} i18n={i18n} projectSelection={projectSelection} />
   if (bootstrap) return <StudioBootstrapView data={bootstrap} query={viewQuery} i18n={i18n} error={error} onQuery={adoptViewQuery} onRetry={() => void load(lastQuery.current)} onBack={() => { void returnToProjectPipeline(projectSelection?.case?.id ?? '').catch(() => setError(true)) }} />
-  if (error || !snapshot || !location) return <main className="grid h-dvh place-items-center bg-background text-foreground"><div role={error ? 'alert' : 'status'} className="flex max-w-md flex-col items-center gap-4 p-6 text-center">{error ? <CircleAlert className="size-7" /> : <LoaderCircle className="size-7 animate-spin" />}<p>{i18n.t(error ? 'error' : 'loading')}</p>{error && <Button variant="outline" onClick={() => void load(lastQuery.current)}>{i18n.t('refresh')}</Button>}</div></main>
+  if (error || !snapshot || !location) return <main className="grid h-dvh place-items-center bg-background text-foreground"><div role={error ? 'alert' : 'status'} className="flex max-w-md flex-col items-center gap-4 p-6 text-center">{error ? <Icon icon={AlertCircleIcon} className="size-7" /> : <Icon icon={Loading02Icon} className="size-7 animate-spin" />}<p>{i18n.t(error ? 'error' : 'loading')}</p>{error && <Button variant="outline" onClick={() => void load(lastQuery.current)}>{i18n.t('refresh')}</Button>}</div></main>
   const product = snapshot.products.find((item) => item.id === location.productLineId)!
   const tabs = [...blueprint.tasks.map((task) => ({ key: task.tab, title: i18n.localize(task.title) })), { key: 'history' as const, title: i18n.t('history') }]
   const onProduct = (productLineId: string) => void navigate({ caseId: snapshot.case.id, productLineId, tab: location.tab })
@@ -181,7 +181,7 @@ export function DocumentBomStudio({ kind }: { kind: DocumentBomKind }) {
   const panelProps = { snapshot, product, i18n, inspected, inspectionVersion, onInspect: inspect, onProduct, onlyChanges, onOnlyChanges: setOnlyChanges }
   return <><StudioShell fullWidth={location.tab === 'matching'} changeReview={location.tab === 'changes'} surface={surface} onSurfaceChange={setSurface} snapshot={snapshot} i18n={i18n} onBack={() => void back()} onRefresh={() => void load(lastQuery.current)}
     selection={<ProductLineSelector {...panelProps} />}
-    flowButton={<Button variant="ghost" size="sm" onClick={() => setFlowOpen(true)}><Workflow className="size-4" />{i18n.t('flow')}</Button>}
+    flowButton={<Button variant="ghost" size="sm" onClick={() => setFlowOpen(true)}><Icon icon={WorkflowIcon} className="size-4" />{i18n.t('flow')}</Button>}
     editor={<Tabs value={location.tab} onValueChange={(tab) => onTab(documentBomTabSchema.parse(tab))} className="flex min-h-0 flex-1 flex-col gap-3" aria-busy={loading}><div className="shrink-0 overflow-x-auto pb-1"><TabsList className="w-max">{tabs.map((tab) => <StageTabTrigger value={tab.key} key={tab.key} selected={tab.key === location.tab} onReselect={() => { if (navigation.current.pending) onTab(tab.key) }}>{tab.title}</StageTabTrigger>)}</TabsList></div>{tabs.map((tab) => <TabsContent key={tab.key} value={tab.key} className="min-h-0 flex-1 overflow-y-auto pr-1"><StudioStagePanel {...panelProps} tab={tab.key} /></TabsContent>)}</Tabs>}
     preview={<EvidencePreviewPane {...panelProps} tab={location.tab} />}
     footer={<><div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground"><Badge variant="outline">{product.lineNo} · R{product.revision}</Badge><span>{product.blockers.length ? product.blockers.map(i18n.localize).join(' ') : i18n.t('allClear')}</span></div><div className="flex items-center gap-2">{location.tab !== 'history' && <Button variant="ghost" size="sm" onClick={() => onTab('history')}>{i18n.t('trace')}</Button>}{location.tab !== 'history' && <span title={i18n.t('unavailable')}><Button disabled size="sm" aria-describedby="studio-action-unavailable">{i18n.t(actionLabels[location.tab])}</Button></span>}<span id="studio-action-unavailable" className="sr-only">{i18n.t('unavailable')}</span></div></>} />

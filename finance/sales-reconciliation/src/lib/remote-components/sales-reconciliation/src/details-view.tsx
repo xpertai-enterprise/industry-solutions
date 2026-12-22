@@ -1,14 +1,15 @@
 import * as React from 'react'
 import {
-  AlertCircle,
-  PanelRightClose,
-  PanelRightOpen,
-  RotateCcw,
-  Save,
-  Search,
-  Trash2
-} from 'lucide-react'
+  AlertCircleIcon,
+  Delete02Icon,
+  PanelRightCloseIcon,
+  PanelRightOpenIcon,
+  RotateCcwIcon,
+  SaveIcon,
+  Search01Icon
+} from '@hugeicons/core-free-icons'
 import {
+  Icon,
   Button,
   Card,
   CardContent,
@@ -103,17 +104,17 @@ export function DetailsView(props: {
               aria-expanded={inspectorOpen}
               onClick={() => setInspectorOpen((open) => !open)}
             >
-              {inspectorOpen ? <PanelRightClose /> : <PanelRightOpen />}
+              {inspectorOpen ? <Icon icon={PanelRightCloseIcon} /> : <Icon icon={PanelRightOpenIcon} />}
               {zh ? (inspectorOpen ? '收起检查器' : '显示检查器') : (inspectorOpen ? 'Hide inspector' : 'Show inspector')}
             </Button>
-            <Button variant="outline" size="sm" disabled={!history.length || props.busy} onClick={undo}><RotateCcw />{zh ? '撤销' : 'Undo'}</Button>
-            <Button variant="outline" size="sm" disabled={!Object.keys(drafts).length || props.busy} onClick={() => { setDrafts({}); setHistory([]) }}><Trash2 />{zh ? '放弃' : 'Discard'}</Button>
-            <Button size="sm" disabled={!Object.keys(drafts).length || props.busy} onClick={() => void save()}><Save />{zh ? `保存草稿 (${Object.keys(drafts).length})` : `Save drafts (${Object.keys(drafts).length})`}</Button>
+            <Button variant="outline" size="sm" disabled={!history.length || props.busy} onClick={undo}><Icon icon={RotateCcwIcon} />{zh ? '撤销' : 'Undo'}</Button>
+            <Button variant="outline" size="sm" disabled={!Object.keys(drafts).length || props.busy} onClick={() => { setDrafts({}); setHistory([]) }}><Icon icon={Delete02Icon} />{zh ? '放弃' : 'Discard'}</Button>
+            <Button size="sm" disabled={!Object.keys(drafts).length || props.busy} onClick={() => void save()}><Icon icon={SaveIcon} />{zh ? `保存草稿 (${Object.keys(drafts).length})` : `Save drafts (${Object.keys(drafts).length})`}</Button>
           </div>
         </CardHeader>
         <CardContent className="sr-studio-body">
           <div className="sr-filter-row sr-studio-filterbar">
-            <div className="sr-search"><Search /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={zh ? '搜索发票、客户或物料' : 'Search invoice, customer or material'} /></div>
+            <div className="sr-search"><Icon icon={Search01Icon} /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={zh ? '搜索发票、客户或物料' : 'Search invoice, customer or material'} /></div>
             <Select value={status} onValueChange={setStatus}>
               <SelectTrigger className="sr-filter-select" size="sm"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -156,7 +157,7 @@ export function DetailsView(props: {
                   <Input value={selectedDraft.incomeType} onChange={(event) => updateDraft('incomeType', event.target.value)} />
                   {selected.status !== 'matched' && (
                     <Button variant="outline" size="sm" onClick={() => props.onOpenException(selected.id)}>
-                      <AlertCircle />{zh ? '打开关联异常' : 'Open related exception'}
+                      <Icon icon={AlertCircleIcon} />{zh ? '打开关联异常' : 'Open related exception'}
                     </Button>
                   )}
                 </>

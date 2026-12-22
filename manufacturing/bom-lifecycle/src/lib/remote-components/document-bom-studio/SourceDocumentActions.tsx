@@ -1,6 +1,6 @@
 import * as React from 'react'
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, Button } from '@xpert-ai/plugin-shadcn-ui'
-import { LoaderCircle, RefreshCw, Trash2 } from 'lucide-react'
+import { Delete02Icon, Loading02Icon, RefreshCwIcon } from '@hugeicons/core-free-icons'
+import { Icon, AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, Button } from '@xpert-ai/plugin-shadcn-ui'
 import type { StudioI18n } from './i18n'
 
 export function SourceDocumentActions({ name, busy, disabled, deleteBlockReason, error, onRetry, onDelete, i18n }: {
@@ -26,9 +26,9 @@ export function SourceDocumentActions({ name, busy, disabled, deleteBlockReason,
   return <>
     <div className="flex flex-wrap gap-2">
       {onRetry && <Button size="sm" variant="outline" disabled={busy || disabled || Boolean(pending)} aria-label={`${retryLabel}：${name}`} onClick={() => void retry()}>
-        {pending === 'retry' ? <LoaderCircle className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}{retryLabel}
+        {pending === 'retry' ? <Icon icon={Loading02Icon} className="size-3.5 animate-spin" /> : <Icon icon={RefreshCwIcon} className="size-3.5" />}{retryLabel}
       </Button>}
-      {onDelete && <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" disabled={busy || disabled || Boolean(pending) || Boolean(deleteBlockReason)} aria-label={`${deleteLabel}：${name}`} aria-describedby={deleteBlockReason ? reasonId : undefined} onClick={() => { setAttemptedDelete(false); setConfirm(true) }}><Trash2 className="size-3.5" />{deleteLabel}</Button>}
+      {onDelete && <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" disabled={busy || disabled || Boolean(pending) || Boolean(deleteBlockReason)} aria-label={`${deleteLabel}：${name}`} aria-describedby={deleteBlockReason ? reasonId : undefined} onClick={() => { setAttemptedDelete(false); setConfirm(true) }}><Icon icon={Delete02Icon} className="size-3.5" />{deleteLabel}</Button>}
     </div>
     {onDelete && deleteBlockReason && <p id={reasonId} className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{deleteBlockReason}</p>}
     <AlertDialog open={confirm} onOpenChange={open => { if (!busy && !pending) setConfirm(open) }}>
@@ -47,7 +47,7 @@ export function SourceDocumentActions({ name, busy, disabled, deleteBlockReason,
         <AlertDialogFooter className="mx-0 mb-0 shrink-0 p-4">
           <AlertDialogCancel disabled={busy || Boolean(pending)}>{i18n.localize({ zh_Hans: '取消', en_US: 'Cancel' })}</AlertDialogCancel>
           <AlertDialogAction variant="destructive" disabled={!onDelete || busy || disabled || Boolean(pending) || Boolean(deleteBlockReason)} onClick={event => { event.preventDefault(); void remove() }}>
-            {pending === 'delete' && <LoaderCircle className="size-3.5 animate-spin" />}{i18n.localize({ zh_Hans: '确认删除', en_US: 'Confirm deletion' })}
+            {pending === 'delete' && <Icon icon={Loading02Icon} className="size-3.5 animate-spin" />}{i18n.localize({ zh_Hans: '确认删除', en_US: 'Confirm deletion' })}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

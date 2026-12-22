@@ -9,10 +9,10 @@ const packageRoot = dirname(dirname(fileURLToPath(import.meta.url)))
 const componentName = 'valve-business-workbench'
 const componentDir = join(packageRoot, 'src', 'lib', 'remote-components', componentName)
 const sourceDir = join(componentDir, 'src')
-const workspaceRoot = join(packageRoot, '..', '..', '..')
+const workspaceRoot = join(packageRoot, '..', '..')
 const shadcnUiPackageRoot = join(workspaceRoot, 'packages', 'shadcn-ui')
 const shadcnUiDistEntry = join(shadcnUiPackageRoot, 'dist', 'index.js')
-const workspaceRequire = createRequire(join(shadcnUiPackageRoot, 'package.json'))
+const workspaceRequire = createRequire(import.meta.url)
 const tailwindcss = (await import(pathToFileURL(workspaceRequire.resolve('@tailwindcss/vite')).href)).default
 const { build: viteBuild } = await import(pathToFileURL(workspaceRequire.resolve('vite')).href)
 

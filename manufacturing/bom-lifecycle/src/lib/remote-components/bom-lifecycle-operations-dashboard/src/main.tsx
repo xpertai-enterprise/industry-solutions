@@ -2,9 +2,18 @@ import { ModuleIdentityIcon } from '../../shared/module-identity-icon'
 import { OPERATIONS_ANALYTICS_ICON } from '../../../ui/module-icons'
 import * as React from 'react'
 import { createRoot } from 'react-dom/client'
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input, ScrollArea, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@xpert-ai/plugin-shadcn-ui'
-import '@xpert-ai/plugin-shadcn-ui/style.css'
-import { Activity, AlertTriangle, BarChart3, Clock3, Download, LoaderCircle, RefreshCw, SlidersHorizontal, TrendingUp } from 'lucide-react'
+import {
+  Activity01Icon,
+  Alert02Icon,
+  Clock03Icon,
+  Download01Icon,
+  Loading02Icon,
+  RefreshCwIcon,
+  SlidersHorizontalIcon,
+  TrendingUpIcon
+} from '@hugeicons/core-free-icons'
+import { Icon, Badge, Button, Card, CardContent, CardHeader, CardTitle, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input, ScrollArea, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@xpert-ai/plugin-shadcn-ui'
+import '../../shared/workbench.css'
 import { numberValue, objectArray, objectValue, remoteBridge, stringValue, type JsonObject } from '../../bom-lifecycle-flow/src/bridge'
 import {
   agentExecutionChart,
@@ -21,7 +30,6 @@ import {
   trendChart
 } from './charts'
 import { createI18n, normalizeLocale, type Locale } from './i18n'
-import './app.css'
 
 function App() {
   const [locale, setLocale] = React.useState<Locale>('zh-Hans')
@@ -75,10 +83,10 @@ function App() {
       const link = document.createElement('a'); link.href = stringValue(grant['url']); link.download = stringValue(grant['fileName']) || 'operations-dashboard.csv'; link.target = '_blank'; link.rel = 'noopener noreferrer'; document.body.appendChild(link); link.click(); link.remove()
     } catch (error) { remoteBridge.notify('error', error instanceof Error ? error.message : 'operations_action_not_available') } finally { setBusy(false) }
   }
-  if (!ready || (!dashboard && busy)) return <div className="grid min-h-[760px] place-items-center bg-background text-muted-foreground"><div className="flex items-center gap-2"><LoaderCircle className="size-5 animate-spin"/>{i18n.t('loading')}</div></div>
+  if (!ready || (!dashboard && busy)) return <div className="grid min-h-[760px] place-items-center bg-background text-muted-foreground"><div className="flex items-center gap-2"><Icon icon={Loading02Icon} className="size-5 animate-spin"/>{i18n.t('loading')}</div></div>
   const summary = objectValue(dashboard?.['summary']); const projection = objectValue(dashboard?.['projection']); const placeholders = objectValue(dashboard?.['placeholders'])
   return <main className="min-h-screen bg-muted/20 text-foreground" data-testid="operations-dashboard-view">
-    <header className="sticky top-0 z-20 border-b bg-background/95 px-4 py-4 backdrop-blur md:px-6"><div className="flex flex-wrap items-start justify-between gap-4"><div><div className="flex items-center gap-2"><ModuleIdentityIcon icon={OPERATIONS_ANALYTICS_ICON} /><h1 className="text-2xl font-semibold tracking-tight">{i18n.t('title')}</h1></div><p className="mt-1 text-sm text-muted-foreground">{i18n.t('subtitle')}</p></div><div className="flex flex-wrap items-end gap-2"><label className="grid gap-1 text-xs text-muted-foreground">{i18n.t('from')}<Input type="date" value={from} onChange={(event) => setFrom(event.target.value)}/></label><label className="grid gap-1 text-xs text-muted-foreground">{i18n.t('to')}<Input type="date" value={to} onChange={(event) => setTo(event.target.value)}/></label><Button variant="outline" disabled={busy} onClick={() => void exportCsv()}><Download className="size-4"/>{i18n.t('export')}</Button><Button variant="outline" disabled={busy} onClick={() => void load()}><SlidersHorizontal className="size-4"/>{i18n.t('applyFilters')}</Button><Button disabled={busy} onClick={() => void refresh()}><RefreshCw className={busy ? 'size-4 animate-spin' : 'size-4'}/>{i18n.t('refresh')}</Button></div></div><div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><Badge variant="outline">{i18n.t('projection')} {i18n.date(projection?.['lastProjectedAt'])}</Badge><Badge variant={numberValue(projection?.['pendingEventCount']) ? 'secondary' : 'outline'}>{i18n.t('pending')} {numberValue(projection?.['pendingEventCount'])}</Badge></div></header>
+    <header className="sticky top-0 z-20 border-b bg-background/95 px-4 py-4 backdrop-blur md:px-6"><div className="flex flex-wrap items-start justify-between gap-4"><div><div className="flex items-center gap-2"><ModuleIdentityIcon icon={OPERATIONS_ANALYTICS_ICON} /><h1 className="text-2xl font-semibold tracking-tight">{i18n.t('title')}</h1></div><p className="mt-1 text-sm text-muted-foreground">{i18n.t('subtitle')}</p></div><div className="flex flex-wrap items-end gap-2"><label className="grid gap-1 text-xs text-muted-foreground">{i18n.t('from')}<Input type="date" value={from} onChange={(event) => setFrom(event.target.value)}/></label><label className="grid gap-1 text-xs text-muted-foreground">{i18n.t('to')}<Input type="date" value={to} onChange={(event) => setTo(event.target.value)}/></label><Button variant="outline" disabled={busy} onClick={() => void exportCsv()}><Icon icon={Download01Icon} className="size-4"/>{i18n.t('export')}</Button><Button variant="outline" disabled={busy} onClick={() => void load()}><Icon icon={SlidersHorizontalIcon} className="size-4"/>{i18n.t('applyFilters')}</Button><Button disabled={busy} onClick={() => void refresh()}><Icon icon={RefreshCwIcon} className={busy ? 'size-4 animate-spin' : 'size-4'}/>{i18n.t('refresh')}</Button></div></div><div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><Badge variant="outline">{i18n.t('projection')} {i18n.date(projection?.['lastProjectedAt'])}</Badge><Badge variant={numberValue(projection?.['pendingEventCount']) ? 'secondary' : 'outline'}>{i18n.t('pending')} {numberValue(projection?.['pendingEventCount'])}</Badge></div></header>
     <div className="space-y-5 p-4 md:p-6"><nav className="flex flex-wrap gap-2">{(['balanced', 'efficiency', 'outcome'] as const).map((value) => <Button key={value} variant={tab === value ? 'default' : 'outline'} onClick={() => setTab(value)}>{i18n.t(value)}</Button>)}</nav>
       <section className="grid items-end gap-3 md:grid-cols-2 xl:grid-cols-6"><FilterSelect value={caseType} onChange={setCaseType} label={i18n.t('caseType')} options={['all', 'sales_inquiry', 'bom']} i18n={i18n}/><TextFilter label={i18n.t('template')} value={templateKey} onChange={setTemplateKey}/><TextFilter label={i18n.t('customer')} value={customerCode} onChange={setCustomerCode}/><TextFilter label={i18n.t('product')} value={productFamily} onChange={setProductFamily}/><FilterSelect value={priority} onChange={setPriority} label={i18n.t('priority')} options={['all', 'low', 'normal', 'high', 'critical']} i18n={i18n}/><TextFilter label={i18n.t('queue')} value={queue} onChange={setQueue}/></section>
       {tab === 'balanced' ? <Balanced dashboard={dashboard} summary={summary} i18n={i18n} onDrilldown={(key, title) => void openDrilldown(key, title)}/> : <Placeholder value={objectValue(placeholders?.[tab === 'efficiency' ? 'processEfficiency' : 'businessOutcome'])} i18n={i18n}/>} 
@@ -91,7 +99,7 @@ function TextFilter({ label, value, onChange }: { label: string; value: string; 
 function FilterSelect({ label, value, onChange, options, i18n }: { label: string; value: string; onChange: (value: string) => void; options: string[]; i18n: ReturnType<typeof createI18n> }) { return <label className="grid gap-1 text-xs text-muted-foreground"><span>{label}</span><Select value={value} onValueChange={onChange}><SelectTrigger className="h-9"><SelectValue/></SelectTrigger><SelectContent>{options.map((option) => <SelectItem key={option} value={option}>{i18n.t(`filter.${option}` as never)}</SelectItem>)}</SelectContent></Select></label> }
 
 function Balanced({ dashboard, summary, i18n, onDrilldown }: { dashboard?: JsonObject; summary?: JsonObject; i18n: ReturnType<typeof createI18n>; onDrilldown: (key: string, title: string) => void }) {
-  const metrics = [{ key: 'active', icon: Activity, tone: 'positive' }, { key: 'paused', icon: Clock3, tone: 'neutral' }, { key: 'blocked', icon: AlertTriangle, tone: 'warning' }, { key: 'externalWaiting', icon: Clock3, tone: 'waiting' }, { key: 'completed', icon: TrendingUp, tone: 'positive' }, { key: 'dueSoon', icon: AlertTriangle, tone: 'warning' }, { key: 'overdue', icon: AlertTriangle, tone: 'danger' }]
+  const metrics = [{ key: 'active', icon: Activity01Icon, tone: 'positive' }, { key: 'paused', icon: Clock03Icon, tone: 'neutral' }, { key: 'blocked', icon: Alert02Icon, tone: 'warning' }, { key: 'externalWaiting', icon: Clock03Icon, tone: 'waiting' }, { key: 'completed', icon: TrendingUpIcon, tone: 'positive' }, { key: 'dueSoon', icon: Alert02Icon, tone: 'warning' }, { key: 'overdue', icon: Alert02Icon, tone: 'danger' }]
   const delta = objectValue(dashboard?.['summaryDelta'])
   const trend = trendChart(objectArray(dashboard?.['caseTrend']), i18n)
   const sla = slaChart(objectArray(dashboard?.['sla']), i18n)
@@ -104,7 +112,7 @@ function Balanced({ dashboard, summary, i18n, onDrilldown }: { dashboard?: JsonO
   const externalWait = externalWaitChart(numberValue(dashboard?.['externalWaitRatio']), i18n)
   const agent = agentExecutionChart(objectValue(dashboard?.['agentExecution']), i18n)
   const highRisk = highRiskChart(objectArray(dashboard?.['highRiskCases']), i18n)
-  return <><section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">{metrics.map(({ key, icon: Icon, tone }) => <button type="button" key={key} data-tone={tone} className="operations-kpi cursor-pointer rounded-xl border p-4 text-left transition-colors duration-200 hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => onDrilldown(key === 'externalWaiting' ? 'external_waiting' : camelMetric(key), i18n.t(key as never))}><div className="relative flex items-center justify-between"><span className="text-sm text-muted-foreground">{i18n.t(key as never)}</span><Icon className="size-4"/></div><strong className={key === 'overdue' ? 'relative mt-3 block text-3xl text-destructive' : 'relative mt-3 block text-3xl'}>{numberValue(summary?.[key])}</strong><span className="relative mt-1 block text-xs text-muted-foreground">{i18n.t('vsPrevious')} {signed(numberValue(delta?.[key]), i18n.locale)}</span></button>)}</section>
+  return <><section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">{metrics.map(({ key, icon, tone }) => <button type="button" key={key} data-tone={tone} className="operations-kpi cursor-pointer rounded-xl border p-4 text-left transition-colors duration-200 hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => onDrilldown(key === 'externalWaiting' ? 'external_waiting' : camelMetric(key), i18n.t(key as never))}><div className="relative flex items-center justify-between"><span className="text-sm text-muted-foreground">{i18n.t(key as never)}</span><Icon icon={icon} className="size-4"/></div><strong className={key === 'overdue' ? 'relative mt-3 block text-3xl text-destructive' : 'relative mt-3 block text-3xl'}>{numberValue(summary?.[key])}</strong><span className="relative mt-1 block text-xs text-muted-foreground">{i18n.t('vsPrevious')} {signed(numberValue(delta?.[key]), i18n.locale)}</span></button>)}</section>
     <section className="grid gap-4 xl:grid-cols-2">
       <ChartPanel className="xl:col-span-2" title={i18n.t('trend')} description={i18n.t('trendDescription')} {...trend} i18n={i18n} height={320}/>
       <ChartPanel title={i18n.t('sla')} description={i18n.t('slaDescription')} {...sla} i18n={i18n}/>

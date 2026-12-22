@@ -1,5 +1,5 @@
-import { Badge, Button } from '@xpert-ai/plugin-shadcn-ui'
-import { X } from 'lucide-react'
+import { Cancel01Icon } from '@hugeicons/core-free-icons'
+import { Icon, Badge, Button } from '@xpert-ai/plugin-shadcn-ui'
 import { objectArray, objectValue, stringValue } from '../../bom-lifecycle-flow/src/bridge'
 import { factKey, valueText, type FeatureRow } from './object-feature-model'
 import type { createPbomLibraryI18n } from './i18n'
@@ -11,7 +11,7 @@ export function PbomReferenceInspector({ row, i18n, onClose, onSource }: {
   const sourceName = reference['sourceNodeKey'] === '' ? i18n.t('referenceFeature.root') : stringValue(reference['sourceName'])
   const evidence = objectValue(row.fact?.['evidence'])
   return <aside className="pbom-feature-inspector" aria-label={i18n.t('referenceFeature.title')}>
-    <div className="flex shrink-0 items-start justify-between gap-2 border-b p-5"><div><Badge variant="outline">{i18n.t('referenceFeature.label')}</Badge><h2 className="mt-2 text-xl font-semibold">{stringValue(row.node['name'])} · {stringValue(row.definition['name'])}</h2></div><Button size="icon" variant="ghost" aria-label={i18n.t('referenceFeature.close')} onClick={onClose}><X className="size-4"/></Button></div>
+    <div className="flex shrink-0 items-start justify-between gap-2 border-b p-5"><div><Badge variant="outline">{i18n.t('referenceFeature.label')}</Badge><h2 className="mt-2 text-xl font-semibold">{stringValue(row.node['name'])} · {stringValue(row.definition['name'])}</h2></div><Button size="icon" variant="ghost" aria-label={i18n.t('referenceFeature.close')} onClick={onClose}><Icon icon={Cancel01Icon} className="size-4"/></Button></div>
     <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
       <p className="rounded-md border bg-muted/30 p-3 text-sm">{i18n.t('referenceFeature.hint')}</p>
       <div><p className="text-sm text-muted-foreground">{i18n.t('referenceFeature.source')}</p><p className="mt-2 font-medium">{resolved ? sourceName : i18n.t('referenceFeature.unresolved')}</p></div>

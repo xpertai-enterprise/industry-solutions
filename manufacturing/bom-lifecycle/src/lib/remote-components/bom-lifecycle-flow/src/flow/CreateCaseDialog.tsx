@@ -1,5 +1,7 @@
 import * as React from 'react'
+import { Loading02Icon } from '@hugeicons/core-free-icons'
 import {
+  Icon,
   Button,
   Dialog,
   DialogContent,
@@ -9,7 +11,6 @@ import {
   DialogTitle,
   Input
 } from '@xpert-ai/plugin-shadcn-ui'
-import { LoaderCircle } from 'lucide-react'
 import type { I18n } from '../i18n'
 import { ComboboxSelect } from '../shared/combobox-select'
 import { resolveCustomSelectionCandidate, type CreateCaseSelectionOption } from './create-case-options'
@@ -172,7 +173,7 @@ export function CreateCaseDialog({ open, creating, optionsLoading, customerOptio
         <DialogFooter className="mx-0 mb-0 shrink-0 border-t px-4 py-3">
           <Button type="button" variant="outline" onClick={() => changeOpen(false)} disabled={creating}>{i18n.t('actions.cancel')}</Button>
           <Button type="submit" disabled={creating || optionsLoading} data-testid="submit-create-case">
-            {creating && <LoaderCircle className="size-4 animate-spin" />}
+            {creating && <Icon icon={Loading02Icon} className="size-4 animate-spin" />}
             {i18n.t('createCase.submit')}
           </Button>
         </DialogFooter>

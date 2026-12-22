@@ -1,6 +1,7 @@
 import * as React from 'react'
-import { BookOpenText } from 'lucide-react'
+import { BookOpenTextIcon } from '@hugeicons/core-free-icons'
 import {
+  Icon,
   Badge,
   Button,
   Card,
@@ -373,7 +374,7 @@ export function DrawingLibraryWorkbench(props: DrawingLibraryWorkbenchProps): Re
               onClick={() => {
                 if (knowledgebase.id) void props.openKnowledgebase(knowledgebase.id).catch((reason) => props.onError(errorMessage(reason)))
               }}
-            ><BookOpenText aria-hidden="true" className="size-4 shrink-0" /></ToolbarButton>
+            ><Icon icon={BookOpenTextIcon} aria-hidden="true" className="size-4 shrink-0" /></ToolbarButton>
             <ToolbarButton label={text.reindex} onClick={() => void reindex().catch((reason) => props.onError(errorMessage(reason)))} disabled={busy}><LibraryIcon name="database" /></ToolbarButton>
             <ToolbarButton label={text.refresh} onClick={() => void load(page).catch((reason) => props.onError(errorMessage(reason)))} disabled={busy}><LibraryIcon name="refresh" /></ToolbarButton>
             <Button className="h-8 shrink-0" size="sm" disabled={busy} onClick={() => uploadRef.current?.click()}><LibraryIcon name="upload" />{text.uploadMatch}</Button>

@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { createRoot } from 'react-dom/client'
-import { AlertTriangle } from 'lucide-react'
-import { installShadcnThemeVars } from '@xpert-ai/shadcn-ui'
+import { Alert02Icon } from '@hugeicons/core-free-icons'
+import { Icon, installShadcnThemeVars } from '@xpert-ai/shadcn-ui'
 import { MaterialPricingWorkbench } from '../../drawing-material/src/material-pricing-workbench'
 import { downloadFileDirectly } from '../../drawing-material/src/direct-file-download'
 import { createRemoteI18n, defineRemoteMessages, normalizeDrawingMaterialLocale, pickLocalizedText, type DrawingMaterialLocale } from '../../drawing-material/src/i18n'
@@ -150,7 +150,7 @@ function App(): React.ReactElement {
 
   return <main className="flex h-full min-h-0 flex-col bg-background p-2 text-foreground">
     {error && <div className="mb-2 flex shrink-0 items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">
-      <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <Icon icon={Alert02Icon} className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <span>{error}</span>
     </div>}
     <MaterialPricingWorkbench

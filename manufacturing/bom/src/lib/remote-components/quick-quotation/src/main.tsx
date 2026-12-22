@@ -7,8 +7,28 @@ import {
   WORKBENCH_NAVIGATION_OPEN_COMMAND,
   XPERT_REMOTE_COMPONENT_INVOKE_CLIENT_COMMAND_MESSAGE_TYPE
 } from '@xpert-ai/contracts'
-import { AlertTriangle, ArrowRight, Calculator, Check, Coins, Copy, FilePlus2, GitBranch, GripVertical, LoaderCircle, Lock, Pencil, Plus, RefreshCw, Search, Share2, Sparkles, Trash2 } from 'lucide-react'
 import {
+  Add01Icon,
+  Alert02Icon,
+  ArrowRight02Icon,
+  CalculatorIcon,
+  Coins01Icon,
+  CopyIcon,
+  Delete02Icon,
+  FileAddIcon,
+  GitBranchIcon,
+  GripVerticalIcon,
+  Loading02Icon,
+  LockIcon,
+  PencilIcon,
+  RefreshCwIcon,
+  Search01Icon,
+  Share02Icon,
+  SparklesIcon,
+  Tick02Icon
+} from '@hugeicons/core-free-icons'
+import {
+  Icon,
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -632,13 +652,13 @@ function App() {
             {projects.map((project) => <SelectItem key={stringValue(project['id'])} value={stringValue(project['id'])}>{stringValue(project['projectNo'])} · {stringValue(project['name'])}</SelectItem>)}
           </SelectContent>
         </Select>
-        <ActionButton label={t.newProject} onClick={() => setCreateOpen(true)}><Plus size={16}/><span className="qq-label">{t.newProject}</span></ActionButton>
-        <ActionButton label={t.copyProject} onClick={() => setCopyOpen(true)} disabled={!detail || busy}><Copy size={16}/><span className="qq-label">{t.copyProject}</span></ActionButton>
-        <ActionButton label={t.publishSemanticSnapshot} onClick={() => void publishOntology()} disabled={!detail || busy}>{toolbarAction === 'publish' ? <LoaderCircle size={16} className="qq-spin"/> : <Share2 size={16}/>}<span className="qq-label">{t.publishSemanticSnapshot}</span></ActionButton>
-        <ActionButton label={t.refresh} onClick={() => void refresh()} disabled={busy}>{toolbarAction === 'refresh' ? <LoaderCircle size={16} className="qq-spin"/> : <RefreshCw size={16}/>}</ActionButton>
+        <ActionButton label={t.newProject} onClick={() => setCreateOpen(true)}><Icon icon={Add01Icon} size={16}/><span className="qq-label">{t.newProject}</span></ActionButton>
+        <ActionButton label={t.copyProject} onClick={() => setCopyOpen(true)} disabled={!detail || busy}><Icon icon={CopyIcon} size={16}/><span className="qq-label">{t.copyProject}</span></ActionButton>
+        <ActionButton label={t.publishSemanticSnapshot} onClick={() => void publishOntology()} disabled={!detail || busy}>{toolbarAction === 'publish' ? <Icon icon={Loading02Icon} size={16} className="qq-spin"/> : <Icon icon={Share02Icon} size={16}/>}<span className="qq-label">{t.publishSemanticSnapshot}</span></ActionButton>
+        <ActionButton label={t.refresh} onClick={() => void refresh()} disabled={busy}>{toolbarAction === 'refresh' ? <Icon icon={Loading02Icon} size={16} className="qq-spin"/> : <Icon icon={RefreshCwIcon} size={16}/>}</ActionButton>
       </div>
       {ontologyPublication && <div className="qq-info-strip qq-ontology-publication" role="status">
-        <Share2 size={16}/>
+        <Icon icon={Share02Icon} size={16}/>
         <strong>{t.ontologyPublished}</strong>
         <span>{t.ontologyResource}: <code>{stringValue(ontologyPublication['resourceId'])}</code></span>
         <span>{t.ontologyPartition}: <code>{stringValue(ontologyPublication['partitionKey'])}</code></span>
@@ -649,14 +669,14 @@ function App() {
         <div className="qq-content">
           <section className={(contentTab === 'quotation' || contentTab === 'locked') && quotation ? 'qq-scroll qq-scroll-workbook' : 'qq-scroll'}>
             {projectClosed && <div className="qq-project-locked-banner" role="status">
-              <AlertTriangle size={18}/>
+              <Icon icon={Alert02Icon} size={18}/>
               <div><strong>{t.closedProjectTitle}</strong><span>{t.closedProjectDescription}</span></div>
               <div className="qq-row-actions ml-auto">
-                <Button size="sm" disabled={busy} onClick={() => setProjectRevisionOpen(true)}><GitBranch size={14}/>{t.createProjectRevision}</Button>
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => setCopyOpen(true)}><Copy size={14}/>{t.copyProject}</Button>
+                <Button size="sm" disabled={busy} onClick={() => setProjectRevisionOpen(true)}><Icon icon={GitBranchIcon} size={14}/>{t.createProjectRevision}</Button>
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => setCopyOpen(true)}><Icon icon={CopyIcon} size={14}/>{t.copyProject}</Button>
               </div>
             </div>}
-            {error && <div className="qq-alert"><AlertTriangle size={15}/> {error}</div>}
+            {error && <div className="qq-alert"><Icon icon={Alert02Icon} size={15}/> {error}</div>}
             {!detail ? <div className="qq-empty">{busy ? '…' : t.empty}</div> : contentTab === 'configuration'
               ? <ProductConfiguration detail={detail} locale={locale} busy={busy} readOnly={projectClosed} onLinkDrawing={() => setDrawingOpen(true)} onRefreshDrawing={async (sourceId) => {
                 await runAction('sync_quick_quotation_source_material_features', { projectId, sourceId })
@@ -868,7 +888,7 @@ function StageStrip({ detail, locale, selectedStep, onSelect }: { detail?: JsonO
       aria-label={`${index + 1}. ${stage.title}. ${stage.description}. ${stateLabel}`}
       onClick={() => onSelect(stage.key)}
     >
-      <span className="qq-step-number shrink-0" aria-hidden="true">{complete ? <Check size={14}/> : index + 1}</span>
+      <span className="qq-step-number shrink-0" aria-hidden="true">{complete ? <Icon icon={Tick02Icon} size={14}/> : index + 1}</span>
       <span className="qq-step-copy"><strong>{stage.title}</strong><small>{stage.description}</small></span>
       {current ? <Badge className="qq-step-state" variant="secondary">{t.currentStage}</Badge> : null}
     </Button></TooltipTrigger><TooltipContent>{stateLabel}</TooltipContent></Tooltip>
@@ -914,17 +934,17 @@ function LayerView({ tab, detail, locale, onEditLine, onInsertLineAfter, onReord
     const selectedCandidate = candidates.find((candidate) => stringValue(candidate['candidateKey']) === selectedCandidateKey)
     const technicalStatus = stringValue(objectValue(detail['technicalBom'])?.['status'])
     const pbomWorkflowLocked = technicalStatus === 'locked' || technicalStatus === 'superseded'
-    return <SectionCard title={t.pbom} meta={candidates.length ? `${candidates.length}` : '—'} actions={<Button size="sm" variant="outline" disabled={busy || pbomWorkflowLocked} onClick={() => void onMatchPbom()}><Search size={15}/>{t.matchPbom}</Button>}>
+    return <SectionCard title={t.pbom} meta={candidates.length ? `${candidates.length}` : '—'} actions={<Button size="sm" variant="outline" disabled={busy || pbomWorkflowLocked} onClick={() => void onMatchPbom()}><Icon icon={Search01Icon} size={15}/>{t.matchPbom}</Button>}>
       {candidates.length === 0
         ? <div className="qq-empty">{t.noPbomCandidates}</div>
         : <>{selectedCandidate && <div className="qq-pbom-next">
-          <span className="qq-pbom-next-icon" aria-hidden="true"><Check size={16}/></span>
+          <span className="qq-pbom-next-icon" aria-hidden="true"><Icon icon={Tick02Icon} size={16}/></span>
           <span className="qq-pbom-next-copy">
             <strong>{t.pbomReady} · {stringValue(selectedCandidate['itemNumber']) || stringValue(selectedCandidate['name']) || selectedCandidateKey}</strong>
             <small>{t.pbomReadyDescription}</small>
           </span>
           <Button size="sm" onClick={() => void onGenerateTechnicalBom()} disabled={busy || pbomWorkflowLocked || !canGenerateTechnicalBom}>
-            <Sparkles size={15}/><span>{t.continueTechnical}</span><ArrowRight size={15}/>
+            <Icon icon={SparklesIcon} size={15}/><span>{t.continueTechnical}</span><Icon icon={ArrowRight02Icon} size={15}/>
           </Button>
         </div>}<Table variant="sm" className="qq-table"><TableHeader><TableRow><TableHead>#</TableHead><TableHead>{t.materialNo}</TableHead><TableHead>{t.key}</TableHead><TableHead>{t.score}</TableHead><TableHead>{t.differences}</TableHead><TableHead>{t.status}</TableHead></TableRow></TableHeader><TableBody>{candidates.map((candidate) => {
           const candidateKey = stringValue(candidate['candidateKey'])
@@ -933,7 +953,7 @@ function LayerView({ tab, detail, locale, onEditLine, onInsertLineAfter, onReord
           const reasons = arrayStrings(candidate['disqualificationReasons'])
           const roleCoverage = objectValue(candidate['roleCoverage'])
           const featureDifferences = arrayObjects(candidate['featureDifferences'])
-          return <TableRow key={candidateKey} data-state={selected ? 'selected' : undefined}><TableCell>{numberValue(candidate['rank'])}</TableCell><TableCell>{stringValue(candidate['itemNumber']) || '—'}</TableCell><TableCell><strong>{stringValue(candidate['chineseDescription']) || stringValue(candidate['name']) || stringValue(candidate['productCode']) || candidateKey}</strong><div className="qq-muted">{stringValue(candidate['version'])}</div></TableCell><TableCell>{(numberValue(candidate['score']) * 100).toFixed(1)}%<div className="qq-muted">{(numberValue(candidate['confidence']) * 100).toFixed(1)}%</div></TableCell><TableCell><strong>{numberValue(candidate['differenceCount'])}</strong><div className="qq-muted">{t.roles}: {numberValue(roleCoverage?.['matched'])}/{numberValue(roleCoverage?.['required'])}</div>{featureDifferences.slice(0, 3).map((difference) => <div className="qq-muted qq-wrap" key={`${candidateKey}-${stringValue(difference['featureKey'])}`}>{stringValue(difference['featureKey'])}: {stringValue(difference['status'])}</div>)}</TableCell><TableCell><div className="qq-candidate-state"><Badge variant={eligible ? 'outline' : 'destructive'}>{eligible ? t.eligible : t.blocked}</Badge>{reasons.length > 0 && <div className="qq-muted qq-wrap">{reasons.join('; ')}</div>}{selected ? <Badge variant="secondary"><Check size={13}/>{t.selectedPbom}</Badge> : <Button size="sm" variant="outline" disabled={!eligible} onClick={() => void onSelectPbom(stringValue(match?.['matchId']), candidateKey)}>{t.selectPbom}</Button>}</div></TableCell></TableRow>
+          return <TableRow key={candidateKey} data-state={selected ? 'selected' : undefined}><TableCell>{numberValue(candidate['rank'])}</TableCell><TableCell>{stringValue(candidate['itemNumber']) || '—'}</TableCell><TableCell><strong>{stringValue(candidate['chineseDescription']) || stringValue(candidate['name']) || stringValue(candidate['productCode']) || candidateKey}</strong><div className="qq-muted">{stringValue(candidate['version'])}</div></TableCell><TableCell>{(numberValue(candidate['score']) * 100).toFixed(1)}%<div className="qq-muted">{(numberValue(candidate['confidence']) * 100).toFixed(1)}%</div></TableCell><TableCell><strong>{numberValue(candidate['differenceCount'])}</strong><div className="qq-muted">{t.roles}: {numberValue(roleCoverage?.['matched'])}/{numberValue(roleCoverage?.['required'])}</div>{featureDifferences.slice(0, 3).map((difference) => <div className="qq-muted qq-wrap" key={`${candidateKey}-${stringValue(difference['featureKey'])}`}>{stringValue(difference['featureKey'])}: {stringValue(difference['status'])}</div>)}</TableCell><TableCell><div className="qq-candidate-state"><Badge variant={eligible ? 'outline' : 'destructive'}>{eligible ? t.eligible : t.blocked}</Badge>{reasons.length > 0 && <div className="qq-muted qq-wrap">{reasons.join('; ')}</div>}{selected ? <Badge variant="secondary"><Icon icon={Tick02Icon} size={13}/>{t.selectedPbom}</Badge> : <Button size="sm" variant="outline" disabled={!eligible} onClick={() => void onSelectPbom(stringValue(match?.['matchId']), candidateKey)}>{t.selectPbom}</Button>}</div></TableCell></TableRow>
         })}</TableBody></Table></>}
     </SectionCard>
   }
@@ -946,13 +966,13 @@ function LayerView({ tab, detail, locale, onEditLine, onInsertLineAfter, onReord
       message: stringValue(issue['message']) || undefined
     })), locale)
     const editable = technical && stringValue(technical['status']) !== 'locked' && stringValue(technical['status']) !== 'superseded'
-    return <SectionCard title={t.technical} meta={technical ? `${t.revision} ${numberValue(technical['revisionNo'])} · ${statusLabel(stringValue(technical['status']), locale)}` : '—'} actions={editable ? <Button size="sm" variant="outline" disabled={busy} onClick={onAddTechnicalLine}><Plus size={15}/>{t.addLine}</Button> : undefined}>
+    return <SectionCard title={t.technical} meta={technical ? `${t.revision} ${numberValue(technical['revisionNo'])} · ${statusLabel(stringValue(technical['status']), locale)}` : '—'} actions={editable ? <Button size="sm" variant="outline" disabled={busy} onClick={onAddTechnicalLine}><Icon icon={Add01Icon} size={15}/>{t.addLine}</Button> : undefined}>
       {technical && <div className={issues.length ? 'qq-inline-warning' : 'qq-info-strip'}>
-        {issues.length ? <AlertTriangle size={15}/> : <Check size={15}/>}
+        {issues.length ? <Icon icon={Alert02Icon} size={15}/> : <Icon icon={Tick02Icon} size={15}/>}
         <span>{issues.length ? `${t.validationIssues}: ${issueSummary}` : stringValue(technical['status']) === 'locked' ? t.technicalLockedHint : stringValue(technical['status']) === 'validated' ? t.technicalValidated : t.technicalDraftHint}</span>
         {stringValue(technical['status']) === 'draft' && <Button className="ml-auto" size="sm" variant="outline" disabled={busy} onClick={() => void onValidateTechnicalBom()}>{t.validate}</Button>}
-        {stringValue(technical['status']) === 'validated' && <Button className="ml-auto" size="sm" disabled={busy} onClick={onLockTechnicalBom}><Lock size={14}/>{t.lockTechnical}</Button>}
-        {stringValue(technical['status']) === 'locked' && <Button className="ml-auto" size="sm" variant="outline" disabled={busy || stringValue(detail['status']) === 'closed'} onClick={onCreateTechnicalRevision}><GitBranch size={14}/>{t.createAdjustment}</Button>}
+        {stringValue(technical['status']) === 'validated' && <Button className="ml-auto" size="sm" disabled={busy} onClick={onLockTechnicalBom}><Icon icon={LockIcon} size={14}/>{t.lockTechnical}</Button>}
+        {stringValue(technical['status']) === 'locked' && <Button className="ml-auto" size="sm" variant="outline" disabled={busy || stringValue(detail['status']) === 'closed'} onClick={onCreateTechnicalRevision}><Icon icon={GitBranchIcon} size={14}/>{t.createAdjustment}</Button>}
       </div>}
       {technical ? <TechnicalContextPanel
         snapshot={technical['componentContextSnapshot']}
@@ -985,13 +1005,13 @@ function LayerView({ tab, detail, locale, onEditLine, onInsertLineAfter, onReord
               event.dataTransfer.effectAllowed = 'move'
               event.dataTransfer.setData('text/plain', lineId)
             }}
-          ><GripVertical size={15}/></Button></TooltipTrigger><TooltipContent>{t.reorderLine}</TooltipContent></Tooltip></TableCell>}
+          ><Icon icon={GripVerticalIcon} size={15}/></Button></TooltipTrigger><TooltipContent>{t.reorderLine}</TooltipContent></Tooltip></TableCell>}
           <TableCell><span style={{ paddingLeft: `${numberValue(line['level']) * 14}px` }}>{stringValue(line['description'])}</span></TableCell>
           <TableCell>{stringValue(line['materialNo']) || '—'}</TableCell>
           <TableCell>{numberValue(line['quantity'])} {stringValue(line['unit'])}</TableCell>
           <TableCell>{stringValue(line['sourceType'])}<div className="qq-muted">{stringValue(line['sourceRoleKey']) || '—'} · {projectionStatusLabel(stringValue(line['projectionStatus']), locale) || '—'}</div></TableCell>
           <TableCell className="qq-wrap">{arrayObjects(line['ruleTrace']).map((trace) => `${stringValue(trace['ruleCode'])}:${stringValue(trace['action'])}`).join(', ') || arrayStrings(line['projectionEvidence']).join(', ') || '—'}</TableCell>
-          {editable && <TableCell><div className="qq-row-actions"><ActionButton label={t.addLineBelow} onClick={() => onInsertLineAfter(line)}><Plus size={14}/></ActionButton><ActionButton label={t.editLine} onClick={() => onEditLine(line)}><Pencil size={14}/></ActionButton><ActionButton label={t.deleteLine} onClick={() => onDeleteLine(line)}><Trash2 size={14}/></ActionButton></div></TableCell>}
+          {editable && <TableCell><div className="qq-row-actions"><ActionButton label={t.addLineBelow} onClick={() => onInsertLineAfter(line)}><Icon icon={Add01Icon} size={14}/></ActionButton><ActionButton label={t.editLine} onClick={() => onEditLine(line)}><Icon icon={PencilIcon} size={14}/></ActionButton><ActionButton label={t.deleteLine} onClick={() => onDeleteLine(line)}><Icon icon={Delete02Icon} size={14}/></ActionButton></div></TableCell>}
         </TableRow>
       })}</TableBody></Table>
     </SectionCard>
@@ -1006,7 +1026,7 @@ function LayerView({ tab, detail, locale, onEditLine, onInsertLineAfter, onReord
       const reviewLines = arrayObjects(objectValue(detail['technicalBom'])?.['lines'])
         .filter((line) => reviewLineIds.has(stringValue(line['id'])))
         .map((line) => ({ ...line, technicalBomLineId: stringValue(line['id']), pricingStatus: 'estimated_pending' }))
-      return <><SectionCard title={t.costing} meta="—"><div className="qq-costing-empty"><Calculator size={28}/><strong>{t.noCosting}</strong><span>{t.noCostingDescription}</span><Button disabled={stringValue(objectValue(detail['technicalBom'])?.['status']) !== 'locked'} onClick={onConfigureCosting}><Calculator size={15}/>{t.calculate}</Button></div></SectionCard><MaterialPriceReviewPanel locale={locale} lines={reviewLines} reviews={priceReviews} busy={busy} agentReviewRequested={agentReviewRequested} onRunAgentReview={onRunAgentMaterialPriceReview} onStartMatch={onStartMaterialPriceMatch} onConfirm={onConfirmMaterialPriceAnalogy}/></>
+      return <><SectionCard title={t.costing} meta="—"><div className="qq-costing-empty"><Icon icon={CalculatorIcon} size={28}/><strong>{t.noCosting}</strong><span>{t.noCostingDescription}</span><Button disabled={stringValue(objectValue(detail['technicalBom'])?.['status']) !== 'locked'} onClick={onConfigureCosting}><Icon icon={CalculatorIcon} size={15}/>{t.calculate}</Button></div></SectionCard><MaterialPriceReviewPanel locale={locale} lines={reviewLines} reviews={priceReviews} busy={busy} agentReviewRequested={agentReviewRequested} onRunAgentReview={onRunAgentMaterialPriceReview} onStartMatch={onStartMaterialPriceMatch} onConfirm={onConfirmMaterialPriceAnalogy}/></>
     }
     const currency = stringValue(objectValue(costing['assumptions'])?.['currency']) || 'CNY'
     const unpricedCount = numberValue(summary?.['unpricedLineCount'])
@@ -1022,11 +1042,11 @@ function LayerView({ tab, detail, locale, onEditLine, onInsertLineAfter, onReord
         <CostMetric label={t.tax} value={numberValue(summary['taxAmount'])} currency={currency}/>
         <CostMetric label={t.total} value={numberValue(summary['total'])} currency={currency} emphasized/>
       </div>}
-      <div className={unpricedCount ? 'qq-inline-warning' : 'qq-info-strip'}><span>{unpricedCount ? `${t.costingBlocked.replace('{pending}', String(pendingCount)).replace('{missing}', String(missingCount))} ${t.pricingGuidance}` : t.costingReady}</span><div className="qq-row-actions ml-auto">{costingStatus !== 'locked' && <Button size="sm" variant="outline" disabled={busy} onClick={onConfigureCosting}>{t.recalculate}</Button>}{costingStatus === 'validated' && <Button size="sm" disabled={busy} onClick={onLockCosting}><Coins size={14}/>{t.lockCosting}</Button>}</div></div>
+      <div className={unpricedCount ? 'qq-inline-warning' : 'qq-info-strip'}><span>{unpricedCount ? `${t.costingBlocked.replace('{pending}', String(pendingCount)).replace('{missing}', String(missingCount))} ${t.pricingGuidance}` : t.costingReady}</span><div className="qq-row-actions ml-auto">{costingStatus !== 'locked' && <Button size="sm" variant="outline" disabled={busy} onClick={onConfigureCosting}>{t.recalculate}</Button>}{costingStatus === 'validated' && <Button size="sm" disabled={busy} onClick={onLockCosting}><Icon icon={Coins01Icon} size={14}/>{t.lockCosting}</Button>}</div></div>
     </SectionCard><MaterialPriceReviewPanel locale={locale} lines={lines} reviews={priceReviews} busy={busy} agentReviewRequested={agentReviewRequested} onRunAgentReview={onRunAgentMaterialPriceReview} onStartMatch={onStartMaterialPriceMatch} onConfirm={onConfirmMaterialPriceAnalogy}/>{lines.length > 0 && <SectionCard title={t.manualPrices}><Table variant="sm" className="qq-table"><TableHeader><TableRow><TableHead>{t.materialNo}</TableHead><TableHead>{t.key}</TableHead><TableHead>{t.quantity}</TableHead><TableHead>{t.unitPrice}</TableHead><TableHead>{t.materialCost}</TableHead><TableHead>{t.scrapCost}</TableHead><TableHead>{t.total}</TableHead><TableHead>{t.priceSource}</TableHead></TableRow></TableHeader><TableBody>{lines.map((line) => <TableRow key={stringValue(line['id'])}><TableCell>{stringValue(line['materialNo']) || '—'}</TableCell><TableCell>{stringValue(line['description'])}</TableCell><TableCell>{numberValue(line['quantity'])} {stringValue(line['unit'])}</TableCell><TableCell>{hasNumber(line['unitPrice']) ? `${currency} ${numberValue(line['unitPrice']).toFixed(6)}` : '—'}</TableCell><TableCell>{numberValue(line['materialCost']).toFixed(2)}</TableCell><TableCell>{numberValue(line['scrapCost']).toFixed(2)}</TableCell><TableCell>{numberValue(line['totalCost']).toFixed(2)}</TableCell><TableCell><StatusBadge value={stringValue(line['pricingStatus'])} locale={locale}/></TableCell></TableRow>)}</TableBody></Table></SectionCard>}</>
   }
   const quotation = objectValue(detail['quotation'])
-  if (!quotation) return <SectionCard title={t.quotation} meta="—"><div className="qq-stage-empty"><FilePlus2 size={28}/><strong>{t.noQuotationTitle}</strong><span>{t.noQuotation}</span></div></SectionCard>
+  if (!quotation) return <SectionCard title={t.quotation} meta="—"><div className="qq-stage-empty"><Icon icon={FileAddIcon} size={28}/><strong>{t.noQuotationTitle}</strong><span>{t.noQuotation}</span></div></SectionCard>
   const workbookModel = createQuickQuotationWorkbookModel(detail, locale)
   if (!workbookModel) return <SectionCard title={t.quotation} meta="—"><div className="qq-empty">{t.error}</div></SectionCard>
   return <QuotationStage
@@ -1093,15 +1113,15 @@ function CopyProjectDialog({ open, onOpenChange, source, locale, busy, onCopy }:
     <div className="qq-copy-scope" role="note">
       <div><span>{t.copySource}</span><strong>{stringValue(source?.['projectNo'])} · {stringValue(source?.['name'])}</strong></div>
       <div><span>{t.copyModel}</span><strong>{stringValue(family?.['code'])} · {stringValue(version?.['version'])}</strong></div>
-      <p><Check size={14}/>{t.copyIncludes}</p>
-      <p><AlertTriangle size={14}/>{t.copyExcludes}</p>
+      <p><Icon icon={Tick02Icon} size={14}/>{t.copyIncludes}</p>
+      <p><Icon icon={Alert02Icon} size={14}/>{t.copyExcludes}</p>
     </div>
     <div className="qq-dialog-fields">
       <div className="qq-field"><Label htmlFor="qq-copy-project-name">{t.name}</Label><Input autoFocus id="qq-copy-project-name" value={name} onChange={(event) => setName(event.target.value)}/></div>
       <div className="qq-field"><Label htmlFor="qq-copy-project-customer">{t.customer}</Label><Input id="qq-copy-project-customer" value={customer} onChange={(event) => setCustomer(event.target.value)}/></div>
       <div className="qq-field"><Label htmlFor="qq-copy-project-quantity">{t.quantity}</Label><Input id="qq-copy-project-quantity" type="number" min="0.000001" step="any" value={quantity} onChange={(event) => setQuantity(event.target.value)}/></div>
     </div>
-    <DialogFooter><Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>{t.cancel}</Button><Button disabled={busy || !valid} onClick={() => void onCopy({ sourceProjectId: sourceId, projectName: name.trim(), customerName: customer.trim(), quantity: parsedQuantity })}><Copy size={15}/>{t.copyProjectConfirm}</Button></DialogFooter>
+    <DialogFooter><Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>{t.cancel}</Button><Button disabled={busy || !valid} onClick={() => void onCopy({ sourceProjectId: sourceId, projectName: name.trim(), customerName: customer.trim(), quantity: parsedQuantity })}><Icon icon={CopyIcon} size={15}/>{t.copyProjectConfirm}</Button></DialogFooter>
   </DialogContent></Dialog>
 }
 

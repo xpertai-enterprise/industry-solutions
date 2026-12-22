@@ -1,9 +1,9 @@
 import { CandidateComparisonDialog } from './CandidateComparisonDialog'
 import { ComponentSelectionDetails } from './ComponentSelectionDetails'
 import * as React from 'react'
-import { Badge, Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, HoverCard, HoverCardContent, HoverCardTrigger, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea } from '@xpert-ai/plugin-shadcn-ui'
+import { InfoIcon, MoreHorizontalIcon, PencilIcon } from '@hugeicons/core-free-icons'
+import { Icon, Badge, Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, HoverCard, HoverCardContent, HoverCardTrigger, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea } from '@xpert-ai/plugin-shadcn-ui'
 import { BomNodePicker } from './BomNodePicker'
-import { Info, MoreHorizontal, Pencil } from 'lucide-react'
 import type { ComponentChangeRecord, ComponentEdit } from '../../document-bom/runtime/component-change-contracts'
 import type { StudioProduct } from '../../document-bom/contracts'
 import type { StudioI18n } from './i18n'
@@ -29,7 +29,7 @@ export function ComponentDraftDetails({ record: c, product, i18n, onCompare }: P
 export function ComponentDraftInfo({ record, product, i18n }: Pick<Props, 'record' | 'product' | 'i18n'>) {
   const [open, setOpen] = React.useState(false), [compare, setCompare] = React.useState(false)
   const pending = componentPendingReasons(record, i18n)
-  return <><HoverCard open={open} onOpenChange={setOpen} openDelay={200} closeDelay={200}><HoverCardTrigger asChild><Button variant="ghost" size="sm" className="h-auto max-w-full gap-1 px-1 py-1 text-xs" aria-label={i18n.t('componentDetails')} aria-expanded={open} onClick={e => { e.stopPropagation(); setOpen(true) }} onFocus={() => setOpen(true)} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false) } }}><Info className="size-3.5 shrink-0" /><span className={pending.length ? 'text-amber-800 dark:text-amber-300' : 'text-muted-foreground'}>{pending.length ? i18n.t('componentCheckCount', { count: pending.length }) : i18n.t('componentDetails')}</span></Button></HoverCardTrigger><HoverCardContent align="end" className="max-h-[60dvh] w-96 max-w-[calc(100vw-2rem)] overflow-y-auto break-words" onClick={e => e.stopPropagation()} onEscapeKeyDown={() => setOpen(false)}><ComponentDraftDetails record={record} product={product} i18n={i18n} onCompare={() => { setOpen(false); setCompare(true) }} /></HoverCardContent></HoverCard><CandidateComparisonDialog open={compare} onOpenChange={setCompare} query={{ caseId: product.caseId, productLineId: product.id, mode: 'component', searchId: record.searchId }} i18n={i18n}/></>
+  return <><HoverCard open={open} onOpenChange={setOpen} openDelay={200} closeDelay={200}><HoverCardTrigger asChild><Button variant="ghost" size="sm" className="h-auto max-w-full gap-1 px-1 py-1 text-xs" aria-label={i18n.t('componentDetails')} aria-expanded={open} onClick={e => { e.stopPropagation(); setOpen(true) }} onFocus={() => setOpen(true)} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false) } }}><Icon icon={InfoIcon} className="size-3.5 shrink-0" /><span className={pending.length ? 'text-amber-800 dark:text-amber-300' : 'text-muted-foreground'}>{pending.length ? i18n.t('componentCheckCount', { count: pending.length }) : i18n.t('componentDetails')}</span></Button></HoverCardTrigger><HoverCardContent align="end" className="max-h-[60dvh] w-96 max-w-[calc(100vw-2rem)] overflow-y-auto break-words" onClick={e => e.stopPropagation()} onEscapeKeyDown={() => setOpen(false)}><ComponentDraftDetails record={record} product={product} i18n={i18n} onCompare={() => { setOpen(false); setCompare(true) }} /></HoverCardContent></HoverCard><CandidateComparisonDialog open={compare} onOpenChange={setCompare} query={{ caseId: product.caseId, productLineId: product.id, mode: 'component', searchId: record.searchId }} i18n={i18n}/></>
 }
 export function ComponentDraftControls(props: Props & { onEdit?: (type: ComponentChangeRecord['type']) => void }) {
   const { record, product, i18n, onSave, disabled } = props
@@ -44,8 +44,8 @@ export function ComponentDraftControls(props: Props & { onEdit?: (type: Componen
   if (!onSave) return null
   return <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
     {record.withdrawn ? <Button size="sm" variant="outline" disabled={disabled || saving} onClick={() => void toggle()}>{i18n.t('componentRestore')}</Button> : <>
-      <Button size="sm" variant="ghost" className="gap-1 px-2" disabled={disabled || saving} onClick={() => edit(record.type)}><Pencil className="size-3.5" />{i18n.t('componentEdit')}</Button>
-      <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-8" disabled={disabled || saving} aria-label={i18n.t('componentMore')}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
+      <Button size="sm" variant="ghost" className="gap-1 px-2" disabled={disabled || saving} onClick={() => edit(record.type)}><Icon icon={PencilIcon} className="size-3.5" />{i18n.t('componentEdit')}</Button>
+      <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-8" disabled={disabled || saving} aria-label={i18n.t('componentMore')}><Icon icon={MoreHorizontalIcon} className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
         {(['add_component', 'replace_component', 'update_quantity', 'remove_component', 'reuse_component'] as const).filter(type => type !== record.type).map(type => <DropdownMenuItem key={type} onSelect={() => edit(type)}>{i18n.t('componentConvert', { type: i18n.t(componentTypeMessage[type]) })}</DropdownMenuItem>)}
         <DropdownMenuItem onSelect={() => void toggle()}>{i18n.t(record.type === 'remove_component' ? 'componentUndoRemoval' : 'componentWithdraw')}</DropdownMenuItem>
       </DropdownMenuContent></DropdownMenu>

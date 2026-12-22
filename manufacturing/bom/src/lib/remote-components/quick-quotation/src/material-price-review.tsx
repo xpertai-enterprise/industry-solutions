@@ -1,6 +1,17 @@
 import * as React from 'react'
-import { AlertTriangle, CheckCircle2, CircleHelp, Database, GitCompareArrows, ListChecks, Search, Sparkles, TableProperties } from 'lucide-react'
 import {
+  Alert02Icon,
+  CheckmarkCircle02Icon,
+  DatabaseIcon,
+  GitCompareArrowsIcon,
+  HelpCircleIcon,
+  ListChecksIcon,
+  Search01Icon,
+  SparklesIcon,
+  TablePropertiesIcon
+} from '@hugeicons/core-free-icons'
+import {
+  Icon,
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -91,14 +102,14 @@ export function MaterialPriceReviewPanel({
 
   return <section className="qq-price-review" aria-labelledby="qq-price-review-title">
     <div className="qq-price-review-heading">
-      <div className="qq-price-review-icon"><GitCompareArrows size={18}/></div>
+      <div className="qq-price-review-icon"><Icon icon={GitCompareArrowsIcon} size={18}/></div>
       <div><h3 id="qq-price-review-title">{t.title}</h3><p>{t.description}</p></div>
       <div className="qq-price-review-actions">
-        {pendingAgentCount > 0 && <Button size="sm" disabled={busy || agentReviewRequested} onClick={() => void onRunAgentReview()}><Sparkles size={14}/>{agentReviewRequested ? t.agentReviewRequested : t.runAgentReview}</Button>}
+        {pendingAgentCount > 0 && <Button size="sm" disabled={busy || agentReviewRequested} onClick={() => void onRunAgentReview()}><Icon icon={SparklesIcon} size={14}/>{agentReviewRequested ? t.agentReviewRequested : t.runAgentReview}</Button>}
         <Badge variant="outline">{relevantLines.length}</Badge>
       </div>
     </div>
-    <div className="qq-price-provisional-notice" role="status"><CheckCircle2 size={15}/><span>{t.provisionalNotice}</span></div>
+    <div className="qq-price-provisional-notice" role="status"><Icon icon={CheckmarkCircle02Icon} size={15}/><span>{t.provisionalNotice}</span></div>
     {reviewCandidates.length > 0 && <div className="qq-price-review-filters" aria-label={t.sourceFilterLabel}>
       <span>{t.sourceFilterLabel}</span>
       {([
@@ -125,7 +136,7 @@ export function MaterialPriceReviewPanel({
       const visibleCandidates = candidates.filter((candidate) => candidateMatchesSource(candidate, sourceFilter))
       return <article className="qq-price-review-line" key={lineId}>
         <header><div><strong>{stringValue(line['materialNo']) || '—'} · {stringValue(line['description'])}</strong><span>{t.line} · {numberValue(line['quantity'])} {stringValue(line['unit'])}</span></div><Badge variant="outline">{stringValue(line['pricingStatus']) === 'estimated_pending' ? t.pending : stringValue(line['pricingStatus']) === 'manual' ? t.manualStatus : t.unpriced}</Badge></header>
-        {!run && <div className="qq-price-review-empty"><span>{stringValue(line['pricingStatus']) === 'manual' ? t.manual : t.noCandidates}</span><Button size="sm" variant="outline" disabled={busy} onClick={() => void onStartMatch(lineId)}><Search size={14}/>{t.startMatch}</Button></div>}
+        {!run && <div className="qq-price-review-empty"><span>{stringValue(line['pricingStatus']) === 'manual' ? t.manual : t.noCandidates}</span><Button size="sm" variant="outline" disabled={busy} onClick={() => void onStartMatch(lineId)}><Icon icon={Search01Icon} size={14}/>{t.startMatch}</Button></div>}
         {run && candidates.length === 0 && <div className="qq-price-review-empty">{t.noCandidates}</div>}
         {run && candidates.length > 0 && visibleCandidates.length === 0 && <div className="qq-price-review-empty">{t.noFilteredCandidates}</div>}
         {run && visibleCandidates.map((candidate) => {
@@ -161,45 +172,45 @@ export function MaterialPriceReviewPanel({
                 <div className="qq-price-provenance">
                   {hasKnowledgebaseRecall && hasCatalogRecall
                     ? <ProvenanceBadge
-                      icon={<GitCompareArrows size={12}/>} label={t.hybridRecall} tone="hybrid"
+                      icon={<Icon icon={GitCompareArrowsIcon} size={12}/>} label={t.hybridRecall} tone="hybrid"
                       tooltip={t.hybridRecallTooltip}
                       detail={`${t.sourceKnowledgebase} ${formatPercent(knowledgebaseScore)} · ${t.sourceCatalog} ${formatPercent(catalogScore)}`}/>
                     : hasKnowledgebaseRecall
                       ? <ProvenanceBadge
-                        icon={<Database size={12}/>} label={t.knowledgebaseRecall} tone="knowledgebase"
+                        icon={<Icon icon={DatabaseIcon} size={12}/>} label={t.knowledgebaseRecall} tone="knowledgebase"
                         tooltip={t.knowledgebaseRecallTooltip}
                         detail={`${t.recallScore} ${formatPercent(knowledgebaseScore)}`}/>
                       : hasCatalogRecall
                         ? <ProvenanceBadge
-                          icon={<ListChecks size={12}/>} label={t.catalogRecall} tone="catalog"
+                          icon={<Icon icon={ListChecksIcon} size={12}/>} label={t.catalogRecall} tone="catalog"
                           tooltip={t.catalogRecallTooltip}
                           detail={`${t.recallScore} ${formatPercent(catalogScore)}`}/>
-                        : <ProvenanceBadge icon={<CircleHelp size={12}/>} label={t.unknownRecall} tone="unknown" tooltip={t.unknownRecallTooltip}/>}
+                        : <ProvenanceBadge icon={<Icon icon={HelpCircleIcon} size={12}/>} label={t.unknownRecall} tone="unknown" tooltip={t.unknownRecallTooltip}/>}
                   <ProvenanceBadge
-                    icon={<CheckCircle2 size={12}/>} tone={ontologyValidation?.['passed'] === false ? 'risk' : 'ontology'}
+                    icon={<Icon icon={CheckmarkCircle02Icon} size={12}/>} tone={ontologyValidation?.['passed'] === false ? 'risk' : 'ontology'}
                     label={ontologyValidation?.['passed'] === false ? t.ontologyRejected : t.ontologyValidated}
                     tooltip={ontologyValidation?.['passed'] === false ? t.ontologyRejectedTooltip : t.ontologyValidatedTooltip}
                     detail={stringValue(ontologyValidation?.['ontologyVersion']) ? `${t.version} ${stringValue(ontologyValidation?.['ontologyVersion'])}` : undefined}/>
                   {priceEligibility && <ProvenanceBadge
-                    icon={<TableProperties size={12}/>} label={t.priceListEligible} tone="price"
+                    icon={<Icon icon={TablePropertiesIcon} size={12}/>} label={t.priceListEligible} tone="price"
                     tooltip={t.priceListEligibleTooltip}
                     detail={priceListNames.join(' · ')}/>}
                 </div>
-                {priceListNames.length > 0 && <div className="qq-price-evidence"><TableProperties size={12}/><span>{t.priceEvidence}: {priceListNames.join(' · ')}</span></div>}
+                {priceListNames.length > 0 && <div className="qq-price-evidence"><Icon icon={TablePropertiesIcon} size={12}/><span>{t.priceEvidence}: {priceListNames.join(' · ')}</span></div>}
               </div>
               <div className="qq-price-candidate-actions">
                 {isDefaultProvisional && <Badge variant="secondary">{t.defaultEstimate}</Badge>}
-                {belowReviewThreshold && <Badge variant="outline" className="qq-price-risk-badge"><AlertTriangle size={12}/>{t.lowScoreWarning}</Badge>}
+                {belowReviewThreshold && <Badge variant="outline" className="qq-price-risk-badge"><Icon icon={Alert02Icon} size={12}/>{t.lowScoreWarning}</Badge>}
                 {prices.length === 0
                   ? <Badge variant="outline">{t.noPrice}</Badge>
                   : priceDecision?.['status'] === 'confirmed'
-                    ? <Badge><CheckCircle2 size={13}/>{t.confirmedStatus}</Badge>
+                    ? <Badge><Icon icon={CheckmarkCircle02Icon} size={13}/>{t.confirmedStatus}</Badge>
                     : judgement ? <Badge variant="secondary">{relationType === 'substitute' ? t.relationSubstitute : relationType === 'quote_analog' ? t.relationQuoteAnalog : relationType} · {formatPercent(judgement['confidence'])}</Badge>
                       : <Badge variant="outline">{t.pendingAgent}</Badge>}
                 {canConfirm && !isSelected && <Button size="sm" variant="outline" onClick={() => setSelectedByRun((current) => ({ ...current, [runId]: candidateId }))}>{t.chooseCandidate}</Button>}
               </div>
             </div>
-            {isSelected && belowReviewThreshold && <div className="qq-price-risk-note" role="status"><AlertTriangle size={14}/><span>{t.lowScoreDescription.replace('{threshold}', formatPercent(candidate['reviewScoreThreshold']))}</span></div>}
+            {isSelected && belowReviewThreshold && <div className="qq-price-risk-note" role="status"><Icon icon={Alert02Icon} size={14}/><span>{t.lowScoreDescription.replace('{threshold}', formatPercent(candidate['reviewScoreThreshold']))}</span></div>}
             {judgement && <div className="qq-price-differences">
               <Difference label={t.matched} values={arrayStrings(judgement['matchedAttributeCodes'])}/>
               <Difference label={t.conflicts} values={arrayStrings(judgement['conflictingAttributeCodes'])} tone="risk"/>
@@ -209,7 +220,7 @@ export function MaterialPriceReviewPanel({
               <div><Label htmlFor={`price-condition-${key}`}>{t.priceCondition}</Label><Select value={priceByCandidate[key] || stringValue(prices[0]?.['id'])} onValueChange={(value) => setPriceByCandidate((current) => ({ ...current, [key]: value }))}><SelectTrigger id={`price-condition-${key}`}><SelectValue/></SelectTrigger><SelectContent>{prices.map((price) => <SelectItem key={stringValue(price['id'])} value={stringValue(price['id'])}>{priceLabel(price, locale, t.priceBase)}</SelectItem>)}</SelectContent></Select></div>
               <div><Label htmlFor={`price-adjustment-${key}`}>{t.adjustmentRate}</Label><Input id={`price-adjustment-${key}`} type="number" min="-0.99" max="10" step="0.01" value={adjustmentByCandidate[key] ?? ''} placeholder={t.adjustmentPlaceholder} onChange={(event) => setAdjustmentByCandidate((current) => ({ ...current, [key]: event.target.value }))}/></div>
               <div className="qq-price-comment"><Label htmlFor={`price-comment-${key}`}>{t.comment}</Label><Input id={`price-comment-${key}`} value={commentByCandidate[key] ?? ''} placeholder={t.commentPlaceholder} onChange={(event) => setCommentByCandidate((current) => ({ ...current, [key]: event.target.value }))}/></div>
-              <Button disabled={busy} onClick={() => prepareConfirmation(run, candidate, prices)}><CheckCircle2 size={14}/>{t.confirm}</Button>
+              <Button disabled={busy} onClick={() => prepareConfirmation(run, candidate, prices)}><Icon icon={CheckmarkCircle02Icon} size={14}/>{t.confirm}</Button>
             </div>}
             {priceDecision?.['status'] === 'confirmed' && <div className="qq-price-confirmed-note"><strong>{t.confirmed}: {formatCurrency(numberValue(priceDecision['finalUnitPrice']), stringValue(priceDecision['currency']) || 'CNY', locale)}</strong><span>{t.recalculate}</span></div>}
           </div>

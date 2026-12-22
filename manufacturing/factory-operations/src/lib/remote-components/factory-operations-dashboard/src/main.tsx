@@ -1,6 +1,8 @@
 import { projectPipelineNavigation } from '../../pipeline-navigation'
 import * as React from 'react'
-import { Badge, Button, ChevronRight, RotateCcw, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../ui/index'
+import { ArrowRight01Icon, RotateCcwIcon } from '@hugeicons/core-free-icons'
+import { Icon } from '@xpert-ai/shadcn-ui'
+import { Badge, Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../ui/index'
 import type { EChartsCoreOption } from 'echarts/core'
 import { createRoot } from 'react-dom/client'
 import { resolveLocale, type SupportedLocale } from '../../shared/i18n'
@@ -89,7 +91,7 @@ function App() {
   if (!context || !data) return <main className="fod-shell fod-loading"><span className="fod-spinner" />{t.loading}</main>
 
   return <main className="fod-shell">
-    <header className="fod-header"><div><p>FACTORY OPS / MANAGEMENT</p><h1>{t.title}</h1><span>{t.subtitle}</span></div><div className="fod-actions"><Badge variant={data.simulation ? 'secondary' : 'outline'}><i className={data.simulation ? 'is-simulation' : 'is-live'} />{data.simulation ? t.simulation : t.external}</Badge><Button variant="outline" size="sm" onClick={() => void load()} disabled={busy}><RotateCcw aria-hidden="true" />{t.refresh}</Button></div></header>
+    <header className="fod-header"><div><p>FACTORY OPS / MANAGEMENT</p><h1>{t.title}</h1><span>{t.subtitle}</span></div><div className="fod-actions"><Badge variant={data.simulation ? 'secondary' : 'outline'}><i className={data.simulation ? 'is-simulation' : 'is-live'} />{data.simulation ? t.simulation : t.external}</Badge><Button variant="outline" size="sm" onClick={() => void load()} disabled={busy}><Icon icon={RotateCcwIcon} aria-hidden="true" />{t.refresh}</Button></div></header>
     {error && <div className="fod-error" role="alert">{error}</div>}
     <section className="fod-kpis" aria-label="KPI">{data.kpis.map((item) => <Metric key={item.key} label={item.label} value={formatKpi(item.value, item.unit)} tone={item.status} definition={item.definition} />)}</section>
     <section className="fod-chart-layout">
@@ -99,12 +101,12 @@ function App() {
     <section className="fod-layout">
       <div className="fod-section"><SectionTitle title={t.cases} />
         <div className="fod-table-wrap"><Table><TableHeader><TableRow><TableHead>{t.case}</TableHead><TableHead>{t.asset}</TableHead><TableHead>{t.status}</TableHead><TableHead>{t.stage}</TableHead><TableHead>{t.progress}</TableHead><TableHead>{t.recovery}</TableHead><TableHead /></TableRow></TableHeader><TableBody>
-          {data.cases.length === 0 ? <TableRow><TableCell colSpan={7}>{t.noData}</TableCell></TableRow> : data.cases.map((item) => <TableRow key={item.id}><TableCell><strong>{item.caseKey}</strong><small>{item.event.title}</small></TableCell><TableCell>{item.event.deviceName} / {item.event.lineId}</TableCell><TableCell><Badge variant="outline">{statusLabel(item.status, locale)}</Badge></TableCell><TableCell>{item.currentStage}</TableCell><TableCell>{item.progress.percent}%</TableCell><TableCell>{item.metrics.recoveryMinutes == null ? '—' : `${item.metrics.recoveryMinutes} ${t.minutes}`}</TableCell><TableCell><Button variant="ghost" size="sm" onClick={() => void openCase(item)}>{t.open}<ChevronRight aria-hidden="true" /></Button></TableCell></TableRow>)}
+          {data.cases.length === 0 ? <TableRow><TableCell colSpan={7}>{t.noData}</TableCell></TableRow> : data.cases.map((item) => <TableRow key={item.id}><TableCell><strong>{item.caseKey}</strong><small>{item.event.title}</small></TableCell><TableCell>{item.event.deviceName} / {item.event.lineId}</TableCell><TableCell><Badge variant="outline">{statusLabel(item.status, locale)}</Badge></TableCell><TableCell>{item.currentStage}</TableCell><TableCell>{item.progress.percent}%</TableCell><TableCell>{item.metrics.recoveryMinutes == null ? '—' : `${item.metrics.recoveryMinutes} ${t.minutes}`}</TableCell><TableCell><Button variant="ghost" size="sm" onClick={() => void openCase(item)}>{t.open}<Icon icon={ArrowRight01Icon} aria-hidden="true" /></Button></TableCell></TableRow>)}
         </TableBody></Table></div>
       </div>
       <div className="fod-section"><SectionTitle title={t.executions} help={t.executionHelp} />
         <div className="fod-table-wrap"><Table><TableHeader><TableRow><TableHead>{t.task}</TableHead><TableHead>{t.attempt}</TableHead><TableHead>{t.status}</TableHead><TableHead>{t.summary}</TableHead><TableHead>{t.started}</TableHead><TableHead /></TableRow></TableHeader><TableBody>
-          {data.recentExecutions.length === 0 ? <TableRow><TableCell colSpan={6}>{t.noData}</TableCell></TableRow> : data.recentExecutions.map((record) => <TableRow key={record.recordId}><TableCell><strong>{record.nodeKey}</strong><small>{record.roleLabel}</small></TableCell><TableCell>#{record.attemptNumber}</TableCell><TableCell><span className={`fod-execution is-${record.status}`}><i />{executionLabel(record.status, locale)}</span></TableCell><TableCell>{record.safeSummary}</TableCell><TableCell>{formatTime(record.startedAt, locale)}</TableCell><TableCell><Button variant="ghost" size="sm" disabled={!record.conversationId} onClick={() => void openExecution(record)}>{t.open}<ChevronRight aria-hidden="true" /></Button></TableCell></TableRow>)}
+          {data.recentExecutions.length === 0 ? <TableRow><TableCell colSpan={6}>{t.noData}</TableCell></TableRow> : data.recentExecutions.map((record) => <TableRow key={record.recordId}><TableCell><strong>{record.nodeKey}</strong><small>{record.roleLabel}</small></TableCell><TableCell>#{record.attemptNumber}</TableCell><TableCell><span className={`fod-execution is-${record.status}`}><i />{executionLabel(record.status, locale)}</span></TableCell><TableCell>{record.safeSummary}</TableCell><TableCell>{formatTime(record.startedAt, locale)}</TableCell><TableCell><Button variant="ghost" size="sm" disabled={!record.conversationId} onClick={() => void openExecution(record)}>{t.open}<Icon icon={ArrowRight01Icon} aria-hidden="true" /></Button></TableCell></TableRow>)}
         </TableBody></Table></div>
       </div>
     </section>

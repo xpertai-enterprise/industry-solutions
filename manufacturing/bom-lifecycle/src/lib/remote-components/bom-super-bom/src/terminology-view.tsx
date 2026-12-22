@@ -1,7 +1,7 @@
 import * as React from 'react'
-import { Button, Input, Textarea, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+import { Add01Icon, Delete02Icon, Download01Icon, PencilIcon, Upload01Icon } from '@hugeicons/core-free-icons'
+import { Icon, Button, Input, Textarea, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@xpert-ai/plugin-shadcn-ui'
-import { Plus, Pencil, Trash2, Download, Upload } from 'lucide-react'
 import type { JsonObject } from '../../bom-lifecycle-flow/src/bridge'
 import { superBomTerminologySchema, type SuperBomTerm } from '../../../domain/super-bom-terminology'
 import { exportTerminologyExcel, importTerminologyExcel } from './terminology-excel'
@@ -32,10 +32,10 @@ export function TerminologyView({ model, editable, onChange, locale }: {
   return <section className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
     <header className="flex flex-wrap items-center gap-3 border-b px-6 py-3">
       <Input className="mr-auto h-8 w-64 max-w-full" aria-label={t('search')} placeholder={t('search')} value={search} onChange={event => {setSearch(event.target.value); setPage(1)}}/>
-      <Button size="sm" className="h-8" variant="outline" onClick={() => download(true)}><Download size={16}/>{t('template')}</Button>
-      <Button size="sm" className="h-8" variant="outline" onClick={() => download(false)}><Download size={16}/>{t('export')}</Button>
-      {editable && <><Button size="sm" className="h-8" variant="outline" disabled={busy} onClick={() => fileInput.current?.click()}><Upload size={16}/>{t('import')}</Button>
-      <Button size="sm" className="h-8" variant="outline" onClick={() => {setError(false); setEditor({canonicalTerm: '', aliases: ''})}}><Plus size={16}/>{t('add')}</Button></>}
+      <Button size="sm" className="h-8" variant="outline" onClick={() => download(true)}><Icon icon={Download01Icon} size={16}/>{t('template')}</Button>
+      <Button size="sm" className="h-8" variant="outline" onClick={() => download(false)}><Icon icon={Download01Icon} size={16}/>{t('export')}</Button>
+      {editable && <><Button size="sm" className="h-8" variant="outline" disabled={busy} onClick={() => fileInput.current?.click()}><Icon icon={Upload01Icon} size={16}/>{t('import')}</Button>
+      <Button size="sm" className="h-8" variant="outline" onClick={() => {setError(false); setEditor({canonicalTerm: '', aliases: ''})}}><Icon icon={Add01Icon} size={16}/>{t('add')}</Button></>}
       <input ref={fileInput} type="file" accept=".xlsx,.xls" hidden onChange={async event => {
         const file = event.target.files?.[0]; event.target.value = ''; if (!file) return
         setBusy(true); setError(false)
@@ -53,8 +53,8 @@ export function TerminologyView({ model, editable, onChange, locale }: {
       <Table><TableHeader><TableRow><TableHead className="w-1/4">{t('canonical')}</TableHead><TableHead>{t('aliases')}</TableHead><TableHead className="w-24"><span className="sr-only">{t('edit')}</span></TableHead></TableRow></TableHeader>
       <TableBody>{filtered.slice((currentPage - 1) * 50, currentPage * 50).map(({term, index}) => <TableRow key={term.canonicalTerm}>
         <TableCell className="whitespace-normal break-words font-medium">{term.canonicalTerm}</TableCell><TableCell className="whitespace-normal break-words">{term.aliases.join('， ')}</TableCell>
-        <TableCell>{editable && <div className="flex"><Button size="icon-sm" variant="ghost" aria-label={`${t('edit')} ${term.canonicalTerm}`} onClick={() => {setError(false); setEditor({index, canonicalTerm: term.canonicalTerm, aliases: term.aliases.join('\n')})}}><Pencil size={16}/></Button>
-        <Button size="icon-sm" variant="ghost" aria-label={`${t('remove')} ${term.canonicalTerm}`} onClick={() => apply(terms.filter((_, i) => i !== index))}><Trash2 size={16}/></Button></div>}</TableCell>
+        <TableCell>{editable && <div className="flex"><Button size="icon-sm" variant="ghost" aria-label={`${t('edit')} ${term.canonicalTerm}`} onClick={() => {setError(false); setEditor({index, canonicalTerm: term.canonicalTerm, aliases: term.aliases.join('\n')})}}><Icon icon={PencilIcon} size={16}/></Button>
+        <Button size="icon-sm" variant="ghost" aria-label={`${t('remove')} ${term.canonicalTerm}`} onClick={() => apply(terms.filter((_, i) => i !== index))}><Icon icon={Delete02Icon} size={16}/></Button></div>}</TableCell>
       </TableRow>)}{!filtered.length && <TableRow><TableCell colSpan={3} className="py-12 text-center text-muted-foreground">{t('empty')}</TableCell></TableRow>}</TableBody></Table>
     </div>
     <footer className="flex items-center justify-end gap-3 border-t px-6 py-3 text-sm text-muted-foreground"><span className="mr-auto">{t('count', {count: filtered.length})}</span><Button variant="outline" size="sm" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>{t('prev')}</Button><span>{t('page', {page: currentPage, pages})}</span><Button variant="outline" size="sm" disabled={currentPage >= pages} onClick={() => setPage(currentPage + 1)}>{t('next')}</Button></footer>

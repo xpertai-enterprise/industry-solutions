@@ -1,6 +1,6 @@
 import * as React from 'react'
-import { Button } from '@xpert-ai/plugin-shadcn-ui'
-import { Box, Cog, Maximize2, Minus, Plus, Target } from 'lucide-react'
+import { Add01Icon, BoxIcon, CogIcon, Maximize02Icon, MinusSignIcon, Target01Icon } from '@hugeicons/core-free-icons'
+import { Icon, Button } from '@xpert-ai/plugin-shadcn-ui'
 import type { ComparisonStructure } from '../../document-bom/comparison-contracts'
 import type { StudioI18n } from './i18n'
 import { layoutComparisonCanvas, comparisonFocusBounds, comparisonViewport, pairHasDifference, type ComparisonBounds } from './comparison-state'
@@ -57,12 +57,12 @@ export function ComparisonTreeCanvas({data,selected,onSelect,sync,i18n,component
         {([['target',target,offsets.target],['candidate',candidate,offsets.candidate]] as const).flatMap(([side,layout,offset])=>layout.nodes.map(position=>{
           const pair=data.pairs.find(p=>p[side]===position.node.key), active=pair?.key===selected && (sync || focusedSide===side), changed=pair && pairHasDifference(pair) && !pair.differences.includes('context_only')
           return <Button key={`${side}:${position.node.key}`} variant="outline" className={`absolute h-[90px] w-[180px] justify-start whitespace-normal px-3 text-left shadow-none ${active?'border-[var(--studio-info)] bg-accent ring-1 ring-[var(--studio-info)]':changed?'border-[var(--studio-warning)] bg-background':'bg-background'}`} style={{left:position.x+offset,top:position.y}} onClick={()=>{setActiveSide(side);if(pair)onSelect(pair.key)}} aria-pressed={active} aria-label={`${i18n.t(side==='target'?'compareTargetLabel':'compareCandidateLabel')} · ${position.node.name} · ${position.node.key}`}>
-            {active?<Target className="size-5 shrink-0"/>:position.node.parentKey?<Box className="size-5 shrink-0 text-muted-foreground"/>:<Cog className="size-5 shrink-0 text-muted-foreground"/>}<span className="min-w-0"><span className="block line-clamp-2 text-sm">{position.node.name}</span><span className="mt-1 block truncate text-xs font-normal text-muted-foreground">{position.node.role || position.node.key}</span><span className="mt-1 block text-xs font-normal text-muted-foreground">{position.node.quantity ?? '—'} {position.node.unit}</span></span>
+            {active?<Icon icon={Target01Icon} className="size-5 shrink-0"/>:position.node.parentKey?<Icon icon={BoxIcon} className="size-5 shrink-0 text-muted-foreground"/>:<Icon icon={CogIcon} className="size-5 shrink-0 text-muted-foreground"/>}<span className="min-w-0"><span className="block line-clamp-2 text-sm">{position.node.name}</span><span className="mt-1 block truncate text-xs font-normal text-muted-foreground">{position.node.role || position.node.key}</span><span className="mt-1 block text-xs font-normal text-muted-foreground">{position.node.quantity ?? '—'} {position.node.unit}</span></span>
           </Button>
         }))}
         {facts.map(({side,fact,left,top,index}) => <div key={`${side}:${index}`} className="absolute min-h-20 w-32 rounded-md border bg-background p-2 text-center text-xs" style={{left,top}}><p className="truncate text-muted-foreground" title={fact.name}>{fact.name}</p><p className="mt-2 line-clamp-2 break-words font-medium">{fact.value || i18n.t('compareMissingValue')} {fact.unit}</p></div>)}
       </div></div>
     </div>
-    <div className="flex shrink-0 items-center gap-1 border-t bg-background px-3 py-2"><Button size="icon" variant="ghost" aria-label={i18n.t('compareZoomOut')} onClick={()=>changeZoom(Math.max(.001,zoom/1.25))}><Minus className="size-4"/></Button><span className="w-12 text-center text-xs tabular-nums">{Math.round(zoom*100)}%</span><Button size="icon" variant="ghost" aria-label={i18n.t('compareZoomIn')} onClick={()=>changeZoom(Math.min(1.75,zoom*1.25))}><Plus className="size-4"/></Button><Button size="sm" variant="outline" onClick={fit}><Maximize2 className="size-4"/>{i18n.t('compareFit')}</Button></div>
+    <div className="flex shrink-0 items-center gap-1 border-t bg-background px-3 py-2"><Button size="icon" variant="ghost" aria-label={i18n.t('compareZoomOut')} onClick={()=>changeZoom(Math.max(.001,zoom/1.25))}><Icon icon={MinusSignIcon} className="size-4"/></Button><span className="w-12 text-center text-xs tabular-nums">{Math.round(zoom*100)}%</span><Button size="icon" variant="ghost" aria-label={i18n.t('compareZoomIn')} onClick={()=>changeZoom(Math.min(1.75,zoom*1.25))}><Icon icon={Add01Icon} className="size-4"/></Button><Button size="sm" variant="outline" onClick={fit}><Icon icon={Maximize02Icon} className="size-4"/>{i18n.t('compareFit')}</Button></div>
   </section>
 }

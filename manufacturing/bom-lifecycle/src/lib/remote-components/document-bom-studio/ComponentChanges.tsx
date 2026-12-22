@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { isKnownComponentUnit } from '../../document-bom/runtime/component-requirements'
-import { Button, Checkbox, Dialog, DialogContent, DialogHeader, DialogTitle, Popover, PopoverContent, PopoverTrigger } from '@xpert-ai/plugin-shadcn-ui'
-import { Eye } from 'lucide-react'
+import { EyeIcon } from '@hugeicons/core-free-icons'
+import { Icon, Button, Checkbox, Dialog, DialogContent, DialogHeader, DialogTitle, Popover, PopoverContent, PopoverTrigger } from '@xpert-ai/plugin-shadcn-ui'
 import type { StudioProduct } from '../../document-bom/contracts'
 import type { StudioRuntime } from '../../document-bom/runtime/ui-contracts'
 import type { StudioI18n } from './i18n'
@@ -31,7 +31,7 @@ export function ComponentChanges({ product, runtime, i18n, onSave, disabled, ser
         const records = changes.filter(c => group === 'withdrawn' ? c.withdrawn : !c.withdrawn && c.type === 'reuse_component')
         if (!records.length) return null
         return <Popover key={group}><PopoverTrigger asChild><Button size="sm" variant="ghost">{i18n.t(group === 'withdrawn' ? 'componentWithdrawnCount' : 'componentReuseCount', { count: records.length })}</Button></PopoverTrigger><PopoverContent align="end" className="max-h-[65dvh] w-[440px] max-w-[calc(100vw-2rem)] overflow-auto p-0"><div className="divide-y">{records.map(record => <div className="space-y-1 px-4 py-3" key={record.id}><p className="text-sm font-medium">{record.candidate?.name ?? record.materialName}</p><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-muted-foreground">{i18n.t(componentTypeMessage[record.type])} · {record.quantity} {isKnownComponentUnit(record.unit) ? record.unit : i18n.t('componentUnitUnknown')}</span><ComponentDraftControls record={record} product={product} i18n={i18n} onSave={onSave} disabled={disabled} serverError={serverError} /></div><ComponentDraftInfo record={record} product={product} i18n={i18n} /></div>)}</div></PopoverContent></Popover>
-      })}<Button size="sm" variant="outline" disabled={!product.proposedTree?.length} onClick={() => setPreview(true)}><Eye className="size-4" />{i18n.t('componentPreview')}</Button></div>
+      })}<Button size="sm" variant="outline" disabled={!product.proposedTree?.length} onClick={() => setPreview(true)}><Icon icon={EyeIcon} className="size-4" />{i18n.t('componentPreview')}</Button></div>
     </div>
     <Dialog open={preview} onOpenChange={setPreview}><DialogContent className="flex max-h-[90dvh] w-[95vw] min-w-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl"><DialogHeader className="shrink-0 px-4 py-4 pr-12"><DialogTitle>{i18n.t(partial ? 'componentPartialTitle' : 'componentPreviewTitle')}</DialogTitle></DialogHeader><div className="min-h-0 w-full flex-1 overflow-x-hidden overflow-y-auto"><div className="space-y-3 px-4 pb-4 pt-1"><p className="rounded-md bg-amber-500/10 p-3 text-sm">{i18n.t(partial ? 'componentPartialHint' : 'componentPreviewHint')}</p><label className="flex items-center gap-2 text-sm"><Checkbox checked={changesOnly} onCheckedChange={value => setChangesOnly(value === true)} />{i18n.t('componentOnlyChanges')}<span className="ml-auto text-muted-foreground">{i18n.t('componentNodeCount', { count: product.proposedTree?.length ?? 0 })}</span></label>{Boolean(product.previewOmitted?.length) && <p className="text-sm text-destructive">{i18n.t('componentOmitted', { count: product.previewOmitted?.length ?? 0 })}</p>}<BomTree nodes={previewNodes} i18n={i18n} label={i18n.t(changesOnly ? 'componentChangedNodes' : 'componentAllNodes')} /></div></div></DialogContent></Dialog>
   </section>

@@ -1,35 +1,53 @@
 import {
-  BadgeDollarSign, BriefcaseBusiness, CircleCheckBig, ClipboardCheck, ClipboardList, Database, Factory,
-  FileSignature, Files, FileUp, GitBranch, GitCompareArrows, GitPullRequestCreate, Layers3, LockKeyhole,
-  MessagesSquare, PackagePlus, SearchCheck, Workflow, Wrench, type LucideIcon
-} from 'lucide-react'
+  BadgeDollarSignIcon,
+  BriefcaseBusinessIcon,
+  CheckmarkCircle03Icon,
+  ClipboardCheckIcon,
+  ClipboardListIcon,
+  DatabaseIcon,
+  FactoryIcon,
+  FilePenLineIcon,
+  FileUpIcon,
+  Files01Icon,
+  GitBranchIcon,
+  GitCompareArrowsIcon,
+  GitPullRequestCreateIcon,
+  Layers01Icon,
+  LockKeyholeIcon,
+  MessagesSquareIcon,
+  PackagePlusIcon,
+  SearchCheckIcon,
+  WorkflowIcon,
+  Wrench01Icon
+} from '@hugeicons/core-free-icons'
+import { type IconSvgElement } from '@xpert-ai/shadcn-ui'
 import type { FlowStatus } from '../model'
 
-const ICONS: Record<string, LucideIcon> = {
-  'badge-dollar-sign': BadgeDollarSign,
-  'briefcase-business': BriefcaseBusiness,
-  'circle-check-big': CircleCheckBig,
-  'clipboard-check': ClipboardCheck,
-  'clipboard-list': ClipboardList,
-  database: Database,
-  factory: Factory,
-  'file-signature': FileSignature,
-  files: Files,
-  'file-up': FileUp,
-  'git-branch': GitBranch,
-  'git-compare': GitCompareArrows,
-  'git-pull-request-create': GitPullRequestCreate,
-  layers: Layers3,
-  'layers-3': Layers3,
-  'lock-keyhole': LockKeyhole,
-  'messages-square': MessagesSquare,
-  'package-plus': PackagePlus,
-  'search-check': SearchCheck,
-  wrench: Wrench
+const ICONS: Record<string, IconSvgElement> = {
+  'badge-dollar-sign': BadgeDollarSignIcon,
+  'briefcase-business': BriefcaseBusinessIcon,
+  'circle-check-big': CheckmarkCircle03Icon,
+  'clipboard-check': ClipboardCheckIcon,
+  'clipboard-list': ClipboardListIcon,
+  database: DatabaseIcon,
+  factory: FactoryIcon,
+  'file-signature': FilePenLineIcon,
+  files: Files01Icon,
+  'file-up': FileUpIcon,
+  'git-branch': GitBranchIcon,
+  'git-compare': GitCompareArrowsIcon,
+  'git-pull-request-create': GitPullRequestCreateIcon,
+  layers: Layers01Icon,
+  'layers-3': Layers01Icon,
+  'lock-keyhole': LockKeyholeIcon,
+  'messages-square': MessagesSquareIcon,
+  'package-plus': PackagePlusIcon,
+  'search-check': SearchCheckIcon,
+  wrench: Wrench01Icon
 }
 
-export function iconFor(key: string): LucideIcon {
-  return ICONS[key] ?? Workflow
+export function iconFor(key: string): IconSvgElement {
+  return ICONS[key] ?? WorkflowIcon
 }
 
 export function emojiFromUnified(unified: string): string {

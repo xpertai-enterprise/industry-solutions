@@ -1,6 +1,7 @@
 import * as React from 'react'
-import { ArrowLeft, Check, Minus } from 'lucide-react'
+import { ArrowLeft02Icon, MinusSignIcon, Tick02Icon } from '@hugeicons/core-free-icons'
 import {
+  Icon,
   Badge,
   Button,
   Card,
@@ -454,7 +455,7 @@ export function RegistryWorkbench({
                       setVersion(undefined)
                     }}
                   >
-                    <ArrowLeft aria-hidden="true" />
+                    <Icon icon={ArrowLeft02Icon} aria-hidden="true" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>{text.materialProfiles}</TooltipContent>
@@ -975,7 +976,7 @@ function RequiredStateIcon({ required, text }: { required: boolean; text: Regist
       aria-label={label}
       title={label}
     >
-      {required ? <Check className="size-3.5" aria-hidden="true" /> : <Minus className="size-3.5" aria-hidden="true" />}
+      {required ? <Icon icon={Tick02Icon} className="size-3.5" aria-hidden="true" /> : <Icon icon={MinusSignIcon} className="size-3.5" aria-hidden="true" />}
     </span>
   )
 }

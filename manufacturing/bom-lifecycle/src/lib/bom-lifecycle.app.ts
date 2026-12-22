@@ -74,7 +74,6 @@ export const bomLifecycleApp = {
         zh_Hans: '提取产品需求，对比标准 BOM 与候选物料，复核组件变更，协同报价与合同履约。应用初始化创建专用工作空间及七个助手：全流程协同助手连接五个专业业务助手，基础数据管理员独立使用。首次使用时自动补齐缺失的知识库和内置规则；业务基础数据与外部连接由管理员准备。'
       },
       developer: 'XpertAI Team',
-      screenshots: ['./assets/brand/bom-lifecycle-overview-zh-v1.png'],
       features: [
         {
           key: 'document-bom',

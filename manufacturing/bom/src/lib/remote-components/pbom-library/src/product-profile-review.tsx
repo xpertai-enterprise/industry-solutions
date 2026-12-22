@@ -1,6 +1,16 @@
 import * as React from 'react'
-import { Bot, CheckCircle2, FileSpreadsheet, PencilLine, RefreshCw, ShieldCheck, Tags, Undo2 } from 'lucide-react'
 import {
+  BotIcon,
+  CheckmarkCircle02Icon,
+  FileSpreadsheetIcon,
+  PencilLineIcon,
+  RefreshCwIcon,
+  ShieldCheckIcon,
+  TagsIcon,
+  Undo02Icon
+} from '@hugeicons/core-free-icons'
+import {
+  Icon,
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -69,18 +79,18 @@ export function ProductProfileReviewView({
   const [activateOpen, setActivateOpen] = React.useState(false)
   React.useEffect(() => setSelectedKeys([]), [root?.['id'], profile?.['profileVersion']])
 
-  if (!root) return <EmptyState icon={<FileSpreadsheet className="size-8"/>} title={t.noRoot}/>
+  if (!root) return <EmptyState icon={<Icon icon={FileSpreadsheetIcon} className="size-8"/>} title={t.noRoot}/>
   if (!profile) return <EmptyState
-    icon={<Bot className="size-8"/>}
+    icon={<Icon icon={BotIcon} className="size-8"/>}
     title={t.noProfile}
     description={t.noProfileHint}
     actions={<>
       <Button size="sm" className="gap-2" disabled={busy} onClick={onUnderstand}>
-        {busyAction === `understand:${stringValue(root['id'])}` ? <RefreshCw className="size-4 animate-spin"/> : <Bot className="size-4"/>}
+        {busyAction === `understand:${stringValue(root['id'])}` ? <Icon icon={RefreshCwIcon} className="size-4 animate-spin"/> : <Icon icon={BotIcon} className="size-4"/>}
         {t.understand}
       </Button>
       <Button size="sm" variant="outline" className="gap-2" disabled={busy} onClick={onMaintain}>
-        <PencilLine className="size-4"/>{t.maintain}
+        <Icon icon={PencilLineIcon} className="size-4"/>{t.maintain}
       </Button>
     </>}
   />
@@ -112,13 +122,13 @@ export function ProductProfileReviewView({
         {pendingRequiredKeys.length > 0 && <Badge variant="outline">{pendingRequiredKeys.length} {t.pendingRequired}</Badge>}
         <span className="text-xs text-muted-foreground">{selectedKeys.length} {t.selected}</span>
         <Button size="sm" variant="outline" className="ml-auto gap-2" disabled={busy || selectedKeys.length === 0} onClick={() => setReviewRequest({ decision: 'confirmed', keys: selectedKeys })}>
-          {busyAction === 'review_imported_bom_profile_attributes' ? <RefreshCw className="size-4 animate-spin"/> : <CheckCircle2 className="size-4"/>}{t.confirmSelected}
+          {busyAction === 'review_imported_bom_profile_attributes' ? <Icon icon={RefreshCwIcon} className="size-4 animate-spin"/> : <Icon icon={CheckmarkCircle02Icon} className="size-4"/>}{t.confirmSelected}
         </Button>
         <Button size="sm" className="gap-2" disabled={busy || !canActivate || isActive} onClick={() => setActivateOpen(true)}>
-          {busyAction === 'activate_imported_bom_profile' ? <RefreshCw className="size-4 animate-spin"/> : <ShieldCheck className="size-4"/>}{isActive ? t.active : t.activate}
+          {busyAction === 'activate_imported_bom_profile' ? <Icon icon={RefreshCwIcon} className="size-4 animate-spin"/> : <Icon icon={ShieldCheckIcon} className="size-4"/>}{isActive ? t.active : t.activate}
         </Button>
         <Button size="sm" variant="outline" className="gap-2" disabled={busy} onClick={onUnderstand}>
-          {busyAction === `understand:${stringValue(root['id'])}` ? <RefreshCw className="size-4 animate-spin"/> : <Bot className="size-4"/>}{stringValue(profile['superBomVersionId']) ? t.remap : t.understand}
+          {busyAction === `understand:${stringValue(root['id'])}` ? <Icon icon={RefreshCwIcon} className="size-4 animate-spin"/> : <Icon icon={BotIcon} className="size-4"/>}{stringValue(profile['superBomVersionId']) ? t.remap : t.understand}
         </Button>
       </div>
     </div>
@@ -140,10 +150,10 @@ export function ProductProfileReviewView({
             <TableCell className="whitespace-nowrap font-medium">{stringValue(attribute['label']) || key || '—'}{requiredKeys.has(normalizeKey(key)) && <Badge variant="outline" className="ml-2">{t.required}</Badge>}</TableCell>
             <TableCell className="whitespace-nowrap font-mono text-xs">{key || '—'}</TableCell><TableCell className="whitespace-nowrap">{value || '—'}</TableCell><TableCell className="whitespace-nowrap font-mono text-xs">{normalized || '—'}</TableCell><TableCell className="whitespace-nowrap"><Badge variant="outline">{profileStatusText(attribute['status'], locale)}</Badge></TableCell>
             <TableCell className="max-w-96 whitespace-nowrap"><Tooltip><TooltipTrigger asChild><span className="block truncate text-muted-foreground">{evidence || '—'}</span></TooltipTrigger><TooltipContent className="max-w-md break-words">{evidence || '—'}</TooltipContent></Tooltip></TableCell>
-            <TableCell className="whitespace-nowrap text-right"><Button size="sm" variant="ghost" className="gap-1.5" disabled={busy || !key} onClick={() => setReviewRequest({ decision: confirmed ? 'pending' : 'confirmed', keys: [key] })}>{confirmed ? <Undo2 className="size-3.5"/> : <CheckCircle2 className="size-3.5"/>}{confirmed ? t.returnPending : t.confirm}</Button></TableCell>
+            <TableCell className="whitespace-nowrap text-right"><Button size="sm" variant="ghost" className="gap-1.5" disabled={busy || !key} onClick={() => setReviewRequest({ decision: confirmed ? 'pending' : 'confirmed', keys: [key] })}>{confirmed ? <Icon icon={Undo02Icon} className="size-3.5"/> : <Icon icon={CheckmarkCircle02Icon} className="size-3.5"/>}{confirmed ? t.returnPending : t.confirm}</Button></TableCell>
           </TableRow>
         })}</TableBody>
-      </Table></div> : <EmptyState icon={<Tags className="size-8"/>} title={t.noAttributes} description={t.noProfileHint}/>} 
+      </Table></div> : <EmptyState icon={<Icon icon={TagsIcon} className="size-8"/>} title={t.noAttributes} description={t.noProfileHint}/>}
     </div>
     <AlertDialog open={Boolean(reviewRequest)} onOpenChange={(open) => { if (!open && !busy) setReviewRequest(undefined) }}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{reviewRequest?.decision === 'pending' ? t.returnReviewTitle : t.confirmReviewTitle}</AlertDialogTitle><AlertDialogDescription>{reviewRequest?.decision === 'pending' ? t.returnReviewDescription : t.confirmReviewDescription}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={busy}>{t.cancel}</AlertDialogCancel><AlertDialogAction disabled={busy} onClick={() => { if (reviewRequest) onReview(reviewRequest.keys, reviewRequest.decision); setReviewRequest(undefined) }}>{t.applyReview}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
     <AlertDialog open={activateOpen} onOpenChange={(open) => { if (!busy) setActivateOpen(open) }}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{t.activateTitle}</AlertDialogTitle><AlertDialogDescription>{t.activateDescription}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={busy}>{t.cancel}</AlertDialogCancel><AlertDialogAction disabled={busy || !canActivate} onClick={() => { setActivateOpen(false); onActivate() }}>{t.confirmActivate}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>

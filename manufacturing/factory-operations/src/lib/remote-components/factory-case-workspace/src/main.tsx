@@ -1,9 +1,24 @@
 import { pipelineFocus, projectPipelineNavigation, startedPipelineFocus } from '../../pipeline-navigation'
 import * as React from 'react'
+import { RotateCcwIcon, SendIcon } from '@hugeicons/core-free-icons'
+import { Icon } from '@xpert-ai/shadcn-ui'
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-  Badge, Button, Progress, RotateCcw, Send, Select, SelectTrigger, SelectValue, SelectContent, SelectItem
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Badge,
+  Button,
+  Progress,
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem
 } from '../../../ui/index'
 import { createRoot } from 'react-dom/client'
 import { AssistantAvatar } from '../../shared/assistant-avatar'
@@ -219,7 +234,7 @@ function App() {
             {data?.simulation ? t.simulation : t.external}
           </Badge>
           <Button variant="outline" size="sm" onClick={() => void load(current?.id, node?.key)} disabled={Boolean(busy)}>
-            <RotateCcw aria-hidden="true" />{t.refresh}
+            <Icon icon={RotateCcwIcon} aria-hidden="true" />{t.refresh}
           </Button>
         </div>
       </header>
@@ -283,7 +298,7 @@ function App() {
 
               <WorkspaceSection title={t.actions}>
                 <div className="fcw-actions">
-                  {node.executionMode === 'assistant_task' && node.status !== 'completed' && <Button onClick={() => void dispatch()} disabled={Boolean(busy) || !current.workspace.canLaunchTasks}><Send aria-hidden="true" />{t.dispatch}</Button>}
+                  {node.executionMode === 'assistant_task' && node.status !== 'completed' && <Button onClick={() => void dispatch()} disabled={Boolean(busy) || !current.workspace.canLaunchTasks}><Icon icon={SendIcon} aria-hidden="true" />{t.dispatch}</Button>}
                   {allow.has('approve_recovery_plan') && node.key === 'approve-recovery-plan' && <Button onClick={() => setApprovalOpen(true)} disabled={Boolean(busy)}>{t.approve}</Button>}
                   {allow.has('reject_recovery_plan') && node.key === 'approve-recovery-plan' && <Button variant="outline" onClick={() => void runAction('reject_recovery_plan', { ...mutationInput(current, 'reject-plan', 'Human rejected recovery plan'), reason: '当前方案未满足审批条件，转人工处置。' })} disabled={Boolean(busy)}>{t.reject}</Button>}
                   {node.authorizedActions.length === 0 && !(node.executionMode === 'assistant_task' && node.status !== 'completed') && <p className="fcw-muted">{t.noActions}</p>}

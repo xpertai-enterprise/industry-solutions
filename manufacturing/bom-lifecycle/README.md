@@ -46,7 +46,7 @@ BOM Case 流程通过 `BomPipelineProvider` 投影到平台的 Tasks、Pipeline 
 
 ### 应用封面
 
-Explore 的首张封面为 `assets/brand/bom-lifecycle-overview-zh-v1.png`，通过 `appConfig.presentation.screenshots` 引用，并在 `.xpertai-plugin/plugin.json` 的 `assets.screenshots` 中声明。`package.json.files` 包含资源目录与清单，确保封面随插件打包；宿主从已安装包解析本地图片。
+公开版未包含品牌封面，Explore 使用应用图标。
 
 封面采用不透明的 16:9 构图，沿用 Meetings 系列的品牌、主文案与工作台预览布局，使用 BOM 应用现有的墨绿配色。重要内容避开边缘，底部约 30% 留给宿主的信息覆盖层。图中汽车驱动电机与 BOM 复核区域均为中性业务示意，不代表真实客户数据或已批准的工程变更。生成提示词保存在同目录的 `.prompt.txt` 文件中。
 

@@ -1,17 +1,18 @@
 import * as React from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  AlertTriangle,
-  CheckCircle2,
-  CloudUpload,
-  Database,
-  Download,
-  FileCode2,
-  LoaderCircle,
-  RefreshCw,
-  ShieldCheck
-} from 'lucide-react'
+  Alert02Icon,
+  CheckmarkCircle02Icon,
+  CloudUploadIcon,
+  DatabaseIcon,
+  Download01Icon,
+  FileCodeIcon,
+  Loading02Icon,
+  RefreshCwIcon,
+  ShieldCheckIcon
+} from '@hugeicons/core-free-icons'
 import {
+  Icon,
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -331,7 +332,7 @@ function App() {
     <main className="ontology-shell">
       <header className="ontology-header">
         <div>
-          <div className="ontology-kicker"><Database size={15}/>{t.title}</div>
+          <div className="ontology-kicker"><Icon icon={DatabaseIcon} size={15}/>{t.title}</div>
           <h1>{t.title}</h1>
           <p>{t.subtitle}</p>
         </div>
@@ -339,18 +340,18 @@ function App() {
           <StatusBadge state={state} label={statusLabel(state, t)}/>
           <Tooltip><TooltipTrigger asChild>
             <Button variant="outline" size="icon" aria-label={t.refresh} disabled={loading} onClick={() => void load(true)}>
-              <RefreshCw size={16} className={busyAction === 'refresh' ? 'ontology-spin' : undefined}/>
+              <Icon icon={RefreshCwIcon} size={16} className={busyAction === 'refresh' ? 'ontology-spin' : undefined}/>
             </Button>
           </TooltipTrigger><TooltipContent>{t.refresh}</TooltipContent></Tooltip>
         </div>
       </header>
 
-      {error && <div className="ontology-alert" role="alert"><AlertTriangle size={17}/><span>{error}</span></div>}
+      {error && <div className="ontology-alert" role="alert"><Icon icon={Alert02Icon} size={17}/><span>{error}</span></div>}
 
       <section className="ontology-overview" aria-label={t.definitionTitle}>
         <Card className="ontology-summary-card">
           <CardHeader>
-            <div className="ontology-card-icon"><ShieldCheck size={22}/></div>
+            <div className="ontology-card-icon"><Icon icon={ShieldCheckIcon} size={22}/></div>
             <div><CardTitle>{t.definitionTitle}</CardTitle><p>{t.definitionDescription}</p></div>
           </CardHeader>
           <CardContent>
@@ -371,21 +372,21 @@ function App() {
         <div className="ontology-action-grid">
           <Card>
             <CardHeader>
-              <div className="ontology-card-icon primary"><CloudUpload size={22}/></div>
+              <div className="ontology-card-icon primary"><Icon icon={CloudUploadIcon} size={22}/></div>
               <div><CardTitle>{t.apiTitle}</CardTitle><p>{t.apiDescription}</p></div>
             </CardHeader>
             <CardContent className="ontology-action-content">
-              <div className="ontology-scope-note"><CheckCircle2 size={16}/>{t.organizationGuard}</div>
+              <div className="ontology-scope-note"><Icon icon={CheckmarkCircle02Icon} size={16}/>{t.organizationGuard}</div>
               <Button
                 className="ontology-primary-action"
                 disabled={loading || isCurrent || state === 'unconfigured' || state === 'publishing'}
                 onClick={() => requiresOverwrite ? setConfirmOpen(true) : void sync(false)}
               >
                 {busyAction === 'sync'
-                  ? <LoaderCircle size={16} className="ontology-spin"/>
+                  ? <Icon icon={Loading02Icon} size={16} className="ontology-spin"/>
                   : isCurrent
-                    ? <CheckCircle2 size={16}/>
-                    : <CloudUpload size={16}/>}
+                    ? <Icon icon={CheckmarkCircle02Icon} size={16}/>
+                    : <Icon icon={CloudUploadIcon} size={16}/>}
                 {isCurrent ? t.current : status?.['definitionId'] ? t.sync : t.import}
               </Button>
             </CardContent>
@@ -393,16 +394,16 @@ function App() {
 
           <Card>
             <CardHeader>
-              <div className="ontology-card-icon"><FileCode2 size={22}/></div>
+              <div className="ontology-card-icon"><Icon icon={FileCodeIcon} size={22}/></div>
               <div><CardTitle>{t.downloadTitle}</CardTitle><p>{t.downloadDescription}</p></div>
             </CardHeader>
             <CardContent className="ontology-download-actions">
               <Button variant="outline" disabled={loading} onClick={() => void download('rdfxml')}>
-                {busyAction === 'rdfxml' ? <LoaderCircle size={16} className="ontology-spin"/> : <Download size={16}/>}
+                {busyAction === 'rdfxml' ? <Icon icon={Loading02Icon} size={16} className="ontology-spin"/> : <Icon icon={Download01Icon} size={16}/>}
                 {t.owl}
               </Button>
               <Button variant="outline" disabled={loading} onClick={() => void download('turtle')}>
-                {busyAction === 'turtle' ? <LoaderCircle size={16} className="ontology-spin"/> : <Download size={16}/>}
+                {busyAction === 'turtle' ? <Icon icon={Loading02Icon} size={16} className="ontology-spin"/> : <Icon icon={Download01Icon} size={16}/>}
                 {t.turtle}
               </Button>
             </CardContent>
@@ -420,7 +421,7 @@ function App() {
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busyAction === 'sync'}>{t.cancel}</AlertDialogCancel>
           <AlertDialogAction disabled={busyAction === 'sync'} onClick={() => void sync(true)}>
-            {busyAction === 'sync' && <LoaderCircle size={16} className="ontology-spin"/>}
+            {busyAction === 'sync' && <Icon icon={Loading02Icon} size={16} className="ontology-spin"/>}
             {t.confirm}
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -431,9 +432,9 @@ function App() {
 
 function StatusBadge({ state, label }: { state: string; label: string }) {
   return <Badge variant={STATUS_VARIANTS[state] ?? 'outline'} className={`ontology-status ${state}`}>
-    {state === 'current' && <CheckCircle2 size={13}/>}
-    {(state === 'failed' || state === 'unconfigured') && <AlertTriangle size={13}/>}
-    {state === 'publishing' && <LoaderCircle size={13} className="ontology-spin"/>}
+    {state === 'current' && <Icon icon={CheckmarkCircle02Icon} size={13}/>}
+    {(state === 'failed' || state === 'unconfigured') && <Icon icon={Alert02Icon} size={13}/>}
+    {state === 'publishing' && <Icon icon={Loading02Icon} size={13} className="ontology-spin"/>}
     {label}
   </Badge>
 }

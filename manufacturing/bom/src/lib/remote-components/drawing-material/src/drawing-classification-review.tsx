@@ -1,6 +1,13 @@
 import * as React from 'react'
-import { ExternalLink, PencilLine, Sparkles, Tags, UserRoundCheck } from 'lucide-react'
 import {
+  ExternalLinkIcon,
+  PencilLineIcon,
+  SparklesIcon,
+  TagsIcon,
+  UserRoundCheckIcon
+} from '@hugeicons/core-free-icons'
+import {
+  Icon,
   Badge,
   Button,
   Dialog,
@@ -118,7 +125,7 @@ export function DrawingClassificationReview(props: DrawingClassificationReviewPr
   }, [open, props.onError, props.ready, props.requestData, text.categoryLoadFailed])
 
   if (!snapshot.categoryCode) {
-    return <Badge variant="outline" className="h-5 gap-1 text-[10px] text-muted-foreground"><Tags aria-hidden="true" className="size-3" />{text.pending}</Badge>
+    return <Badge variant="outline" className="h-5 gap-1 text-[10px] text-muted-foreground"><Icon icon={TagsIcon} aria-hidden="true" className="size-3" />{text.pending}</Badge>
   }
 
   const selectedIsCurrent = selectedCategory === snapshot.categoryCode
@@ -142,7 +149,7 @@ export function DrawingClassificationReview(props: DrawingClassificationReviewPr
     <>
       <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
         <Badge variant="outline" className="h-5 max-w-[280px] gap-1 px-1.5 font-medium text-foreground">
-          <Tags aria-hidden="true" className="size-3 shrink-0" />
+          <Icon icon={TagsIcon} aria-hidden="true" className="size-3 shrink-0" />
           <span className="truncate">{snapshot.categoryName ?? snapshot.categoryCode}</span>
         </Badge>
         <span className="font-mono">{snapshot.categoryCode}</span>
@@ -150,12 +157,12 @@ export function DrawingClassificationReview(props: DrawingClassificationReviewPr
         {snapshot.confidence !== undefined && <span>{text.confidence} {formatConfidence(snapshot.confidence, props.locale)}</span>}
         <span className="inline-flex items-center gap-1">
           {snapshot.source === 'human'
-            ? <UserRoundCheck aria-hidden="true" className="size-3" />
-            : <Sparkles aria-hidden="true" className="size-3" />}
+            ? <Icon icon={UserRoundCheckIcon} aria-hidden="true" className="size-3" />
+            : <Icon icon={SparklesIcon} aria-hidden="true" className="size-3" />}
           {snapshot.source === 'human' ? text.human : text.agent}
         </span>
         <Button type="button" size="xs" variant="ghost" className="h-5 px-1.5" onClick={() => setOpen(true)}>
-          <PencilLine aria-hidden="true" className="size-3" />{text.details}
+          <Icon icon={PencilLineIcon} aria-hidden="true" className="size-3" />{text.details}
         </Button>
       </div>
 
@@ -203,7 +210,7 @@ export function DrawingClassificationReview(props: DrawingClassificationReviewPr
                 <div className="flex items-center justify-between gap-2">
                   <div className="text-xs font-medium text-muted-foreground">{text.evidence}</div>
                   <Button type="button" size="xs" variant="outline" disabled={!snapshot.evidenceLocator} onClick={openEvidence}>
-                    <ExternalLink aria-hidden="true" className="size-3" />{text.openEvidence}
+                    <Icon icon={ExternalLinkIcon} aria-hidden="true" className="size-3" />{text.openEvidence}
                   </Button>
                 </div>
                 <div className="mt-2 rounded-md border border-border bg-muted/25 px-3 py-2 text-xs">
@@ -257,7 +264,7 @@ export function DrawingClassificationReview(props: DrawingClassificationReviewPr
                   .finally(() => setSubmitting(false))
               }}
             >
-              <PencilLine aria-hidden="true" className="size-4" />{submitting ? text.submitting : text.submit}
+              <Icon icon={PencilLineIcon} aria-hidden="true" className="size-4" />{submitting ? text.submitting : text.submit}
             </Button>
           </DialogFooter>
         </DialogContent>

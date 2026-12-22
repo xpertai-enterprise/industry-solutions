@@ -1,6 +1,6 @@
 import * as React from 'react'
-import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@xpert-ai/plugin-shadcn-ui'
-import { LoaderCircle } from 'lucide-react'
+import { Loading02Icon } from '@hugeicons/core-free-icons'
+import { Icon, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@xpert-ai/plugin-shadcn-ui'
 import { numberValue, objectArray, objectValue, remoteBridge, stringValue, type JsonObject } from '../../bom-lifecycle-flow/src/bridge'
 import type { createPbomLibraryI18n } from './i18n'
 import { availableFeature, hasCustomOption, listedOptionChoices, manualFeatureValue, usesListedOptions, type AvailableFeature } from './feature-entry'
@@ -50,7 +50,7 @@ export function AddFeatureDialog({ root, i18n, onClose, onSaved }: {
       <div className="min-h-0 min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto">
         <form onSubmit={event => void save(event)} className="grid min-w-0 max-w-full gap-4 px-4 pb-4 pt-1">
           <p className="break-words text-sm text-muted-foreground">{stringValue(root['itemNumber'])} · R{numberValue(root['revision'])}</p>
-          {loading ? <p role="status" className="flex items-center gap-2 text-sm"><LoaderCircle className="size-4 animate-spin"/>{i18n.t('feature.loading')}</p> : <>
+          {loading ? <p role="status" className="flex items-center gap-2 text-sm"><Icon icon={Loading02Icon} className="size-4 animate-spin"/>{i18n.t('feature.loading')}</p> : <>
             <div className="grid min-w-0 gap-2"><Label htmlFor="pbom-feature-key">{i18n.t('feature.field')}</Label>
               <ComboboxSelect id="pbom-feature-key" value={key} options={features.map(item => ({ value: item.key, label: `${item.name} · ${item.key}` }))}
                 placeholder={i18n.t('feature.choose')} searchPlaceholder={i18n.t('feature.search')} emptyLabel={i18n.t('feature.noMatch')}
@@ -68,7 +68,7 @@ export function AddFeatureDialog({ root, i18n, onClose, onSaved }: {
             </>}
           </>}
           {error && <div role="alert" className="break-words text-sm text-destructive">{error}{!features.length && !loading && <Button type="button" variant="outline" onClick={() => setAttempt(value => value + 1)}>{i18n.t('feature.retry')}</Button>}</div>}
-          <div className="flex flex-wrap justify-end gap-2 pt-1"><Button type="button" variant="outline" disabled={saving} onClick={onClose}>{i18n.t('rebind.cancel')}</Button><Button type="submit" disabled={loading || saving || value === undefined}>{saving && <LoaderCircle className="size-4 animate-spin"/>}{i18n.t(saving ? 'feature.saving' : 'feature.save')}</Button></div>
+          <div className="flex flex-wrap justify-end gap-2 pt-1"><Button type="button" variant="outline" disabled={saving} onClick={onClose}>{i18n.t('rebind.cancel')}</Button><Button type="submit" disabled={loading || saving || value === undefined}>{saving && <Icon icon={Loading02Icon} className="size-4 animate-spin"/>}{i18n.t(saving ? 'feature.saving' : 'feature.save')}</Button></div>
         </form>
       </div>
     </DialogContent>

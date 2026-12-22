@@ -1,10 +1,11 @@
 import * as React from 'react'
+import { Add01Icon, Delete02Icon, PencilIcon } from '@hugeicons/core-free-icons'
 import {
+  Icon,
   Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
   Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Table, TableBody, TableCell,
   TableHead, TableHeader, TableRow, Textarea
 } from '@xpert-ai/plugin-shadcn-ui'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { emptySuperBomModel, getSuperBomFeatures, superBomModelSchema } from '../../../domain/super-bom-model'
 import { objectArray, objectValue, stringValue, type JsonObject, type JsonValue } from '../../bom-lifecycle-flow/src/bridge'
 import { ownerKindLabels, semanticCategoryLabel, superBomFieldLabel } from '../../../domain/super-bom-labels'
@@ -87,7 +88,7 @@ export function ModelSectionEditor({ section, model, editable, onChange, onOpenD
   const visible = items.map((item,index) => ({item,index})).filter(({item}) => (!search || `${JSON.stringify(item)} ${fields[section].map(f => modelFieldLabel(section, f.key, item, model)).join(' ')} ${owners(item).map(a => ownerLabel(a, model)).join(' ')}`.toLowerCase().includes(search.toLowerCase())) && (section !== 'featureDefinitions' || (owner === 'all' || owners(item).some(a => a['ownerKind'] === owner)) && (category === 'all' || item['categoryKey'] === category) && (purpose === 'all' || Array.isArray(item['purposes']) && item['purposes'].includes(purpose))))
   const columns = section === 'featureDefinitions' ? fields[section].filter(f => ['key', 'name', 'revision', 'valueType', 'unit', 'categoryKey'].includes(f.key)) : fields[section].filter(f => !['json', 'boolean', 'list'].includes(f.type || '')).slice(0, 7)
   return <div className="grid gap-3">
-    <div className="flex items-center justify-between"><p className="text-sm text-muted-foreground">{items.length} {section === 'featureDefinitions' ? '个属性定义（不是记录数或取值数）。同一属性可用于多个物料与 BOM 位置。' : '项 · 保存时检查引用关系和修订，完整保留扩展选项与来源证据。'}</p>{editable && <Button size="sm" variant="outline" onClick={() => { setError(''); setEditor({ value: defaults[section] || {} }) }}><Plus className="size-4"/>新增</Button>}</div>
+    <div className="flex items-center justify-between"><p className="text-sm text-muted-foreground">{items.length} {section === 'featureDefinitions' ? '个属性定义（不是记录数或取值数）。同一属性可用于多个物料与 BOM 位置。' : '项 · 保存时检查引用关系和修订，完整保留扩展选项与来源证据。'}</p>{editable && <Button size="sm" variant="outline" onClick={() => { setError(''); setEditor({ value: defaults[section] || {} }) }}><Icon icon={Add01Icon} className="size-4"/>新增</Button>}</div>
     <div className="flex flex-wrap gap-2"><Input className={section === 'featureUsages' ? 'w-72 max-w-full' : 'w-60'} aria-label={section === 'featureUsages' ? i18n.t('usageSearch') : '搜索模型项'} placeholder={section === 'featureUsages' ? i18n.t('usageSearch') : '搜索编码、名称或属性'} value={search} onChange={event => setSearch(event.target.value)}/>{section === 'featureDefinitions' && <>
       <Select value={owner} onValueChange={setOwner}><SelectTrigger className="w-40" aria-label="归属筛选"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">全部归属</SelectItem>{Object.entries(ownerKindLabels).map(([key,label]) => <SelectItem key={key} value={key}>{label}</SelectItem>)}</SelectContent></Select>
       <Select value={category} onValueChange={setCategory}><SelectTrigger className="w-44" aria-label="语义分类筛选"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">全部语义分类</SelectItem>{[...new Set(items.map(item => stringValue(item['categoryKey'])))].filter(Boolean).map(key => <SelectItem key={key} value={key}>{semanticCategoryLabel(key)}</SelectItem>)}</SelectContent></Select>
@@ -97,7 +98,7 @@ export function ModelSectionEditor({ section, model, editable, onChange, onOpenD
     : <div className="overflow-x-auto"><Table><TableHeader><TableRow>{columns.map(f => <TableHead key={f.key}>{f.label}</TableHead>)}{section === 'featureDefinitions' && <TableHead>归属对象</TableHead>}{editable && <TableHead>操作</TableHead>}</TableRow></TableHeader><TableBody>{visible.map(({item, index}) => <TableRow key={index}>
       {columns.map(f => <TableCell key={f.key} className={["evidenceText", "description"].includes(f.key) ? "min-w-64 max-w-96 break-words" : "min-w-24 max-w-72 break-words"}>{modelFieldLabel(section, f.key, item, model)}</TableCell>)}
       {section === 'featureDefinitions' && <TableCell className="max-w-64 break-words">{owners(item).map(a => ownerLabel(a, model)).join('；') || '未绑定'}</TableCell>}
-      {editable && <TableCell><div className="flex"><Button variant="ghost" size="icon-sm" aria-label="编辑" onClick={() => setEditor({ index, value: structuredClone(item) })}><Pencil className="size-4"/></Button><Button variant="ghost" size="icon-sm" aria-label="删除" onClick={() => save(items.filter((_, i) => i !== index))}><Trash2 className="size-4"/></Button></div></TableCell>}
+      {editable && <TableCell><div className="flex"><Button variant="ghost" size="icon-sm" aria-label="编辑" onClick={() => setEditor({ index, value: structuredClone(item) })}><Icon icon={PencilIcon} className="size-4"/></Button><Button variant="ghost" size="icon-sm" aria-label="删除" onClick={() => save(items.filter((_, i) => i !== index))}><Icon icon={Delete02Icon} className="size-4"/></Button></div></TableCell>}
     </TableRow>)}</TableBody></Table></div>}
     {!items.length && section !== 'featureUsages' && <p className="py-12 text-center text-muted-foreground">暂无{sectionLabels[section]}{editable ? '，可新增并保存到草稿。' : '。'}</p>}
     <Dialog open={Boolean(editor)} onOpenChange={open => !open && setEditor(undefined)}><DialogContent className="flex max-h-[85dvh] min-w-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">

@@ -2,8 +2,8 @@ import { BomTreeIssues } from './BomTreeIssues'
 import { useLazyBomTree, type LazyBomVersion } from './use-lazy-bom-tree'
 import * as React from 'react'
 import { isKnownComponentUnit } from '../../document-bom/runtime/component-requirements'
-import { Badge, Button, Input, cn } from '@xpert-ai/plugin-shadcn-ui'
-import { ArrowRight, ChevronRight, Layers3 } from 'lucide-react'
+import { ArrowRight01Icon, ArrowRight02Icon, Layers01Icon } from '@hugeicons/core-free-icons'
+import { Icon, Badge, Button, Input, cn } from '@xpert-ai/plugin-shadcn-ui'
 import type { StudioBomNode, StudioProduct } from '../../document-bom/contracts'
 import { ancestorKeys, indexBomTree, visibleBomRows, type BomTreeIndex } from './bom-tree-model'
 import type { StudioI18n } from './i18n'
@@ -86,8 +86,8 @@ function IndexedBomTree({ tree, i18n, selected, onSelect, operations = [], onOpe
           className={cn('border-b last:border-b-0 cursor-pointer px-3 py-2.5 outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring', selected === node.key && 'bg-muted/70')}
           style={{ paddingLeft: `${(level - 1) * 20 + 8}px` }}>
           <div className="flex min-w-0 items-center gap-2">
-            {children.length || node.childCount ? <Button variant="ghost" size="icon" tabIndex={-1} className="size-6 shrink-0" aria-label={`${i18n.t(expanded.has(node.key) ? 'collapse' : 'expand')} ${name}`} onClick={(event) => { event.stopPropagation(); focus(node.key); toggle(node.key) }}><ChevronRight className={cn('size-4 transition-transform motion-reduce:transition-none', expanded.has(node.key) && 'rotate-90')} /></Button> : <span className="w-6 shrink-0" aria-hidden="true" />}
-            <Layers3 className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            {children.length || node.childCount ? <Button variant="ghost" size="icon" tabIndex={-1} className="size-6 shrink-0" aria-label={`${i18n.t(expanded.has(node.key) ? 'collapse' : 'expand')} ${name}`} onClick={(event) => { event.stopPropagation(); focus(node.key); toggle(node.key) }}><Icon icon={ArrowRight01Icon} className={cn('size-4 transition-transform motion-reduce:transition-none', expanded.has(node.key) && 'rotate-90')} /></Button> : <span className="w-6 shrink-0" aria-hidden="true" />}
+            <Icon icon={Layers01Icon} className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{name}{children.length > 0 && <span className="ml-2 text-xs font-normal text-muted-foreground">({children.length})</span>}</span><span className="block font-mono text-xs text-muted-foreground">{node.materialNo || i18n.t('changeTreeUncoded')}</span></span>
             {(node.descendantChanges ?? 0) > 0 && <Badge variant="outline">分支变更 {node.descendantChanges}</Badge>}{(node.descendantIssues ?? 0) > 0 && <Badge variant="outline">待处理 {node.descendantIssues}</Badge>}{node.change !== 'unchanged' && <Badge variant="secondary" className="text-xs">{i18n.t(node.change)}</Badge>}
             <span className="whitespace-nowrap text-xs text-muted-foreground" title={i18n.t('perUnit')}>{node.quantity} {isKnownComponentUnit(node.unit) ? node.unit : i18n.t('componentUnitUnknown')}</span>
@@ -95,7 +95,7 @@ function IndexedBomTree({ tree, i18n, selected, onSelect, operations = [], onOpe
           {loadChildren && expanded.has(node.key) && remaining(node.key) > 0 && <Button variant="link" size="sm" disabled={loading} onClick={event => { event.stopPropagation(); void loadChildren(node.key) }}>加载下一页子项（剩余 {remaining(node.key)}）</Button>}
           {changes.map((operation) => <div key={operation.id} className="ml-8 mt-3 rounded-md border bg-background p-3">
             <div className="flex flex-wrap items-center justify-between gap-2"><Button variant="link" tabIndex={-1} className="h-auto whitespace-normal p-0 text-left text-xs" onClick={(event) => { event.stopPropagation(); onOperationSelect?.(operation.id) }}>{i18n.localize(operation.title)}</Button><Badge variant="outline" className="text-xs font-normal">{i18n.t(operation.status)}</Badge></div>
-            <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-xs"><div className="min-w-0"><p className="text-muted-foreground">{i18n.t('before')}</p><p className="mt-1 break-words font-mono">{operation.before}</p></div><ArrowRight className="size-3 text-muted-foreground" /><div className="min-w-0"><p className="text-muted-foreground">{i18n.t('after')}</p><p className="mt-1 break-words font-mono">{operation.after}</p></div></div>
+            <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-xs"><div className="min-w-0"><p className="text-muted-foreground">{i18n.t('before')}</p><p className="mt-1 break-words font-mono">{operation.before}</p></div><Icon icon={ArrowRight02Icon} className="size-3 text-muted-foreground" /><div className="min-w-0"><p className="text-muted-foreground">{i18n.t('after')}</p><p className="mt-1 break-words font-mono">{operation.after}</p></div></div>
           </div>)}
         </div>
       })}

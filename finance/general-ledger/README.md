@@ -34,6 +34,7 @@ Xpert Finance 将获授权的演练账和四位独立发布的 Assistant 接入 
 
 ## 文档
 
+- [四岗月结验收进度与后续步骤](docs/month-close-acceptance.mdx) · [换环境核对演练账及复测原六问](docs/month-close-baseline.mdx)
 - [银行对账](docs/banking.mdx) · [凭证原件与制证](docs/originals.mdx) · [往来、调汇和交接](docs/operations.mdx)
 - [五类业务子账与管理报表](docs/subledgers.mdx) · [协作账簿与岗位授权](docs/collaboration.mdx)
 - [人员与工资条](docs/payroll.mdx) · [核算与项目](docs/controls.mdx) · [旧账迁移](docs/migration.mdx)

@@ -14,6 +14,10 @@
         "pages": ["index", "practice", "assistant", "assistant-insights", "collaboration", "blocking-ledger-selection-plan"]
       },
       {
+        "group": "四岗月结验收",
+        "pages": ["month-close-acceptance", "month-close-baseline"]
+      },
+      {
         "group": "日常核算与期末处理",
         "pages": ["cashbook", "banking", "originals", "operations", "subledgers", "payroll", "controls", "migration"]
       },

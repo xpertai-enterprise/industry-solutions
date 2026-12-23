@@ -1,3 +1,4 @@
+import { permissions } from './permissions.js'
 import { factoryOperationsApp } from './app-config.js'
 import { FACTORY_PROFILE_FEATURE } from './lib/factory-profile.views.js'
 import { z } from 'zod'
@@ -146,7 +147,7 @@ if (FACTORY_PACKAGE_METADATA.name !== FACTORY_PLUGIN_NAME) {
   throw new Error('Factory plugin package metadata name is inconsistent.')
 }
 
-export default plugin
+export default { ...plugin, permissions }
 export * from './lib/constants.js'
 export * from './lib/domain/types.js'
 export * from './lib/factory-templates.js'

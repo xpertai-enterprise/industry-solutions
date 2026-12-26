@@ -110,7 +110,7 @@ function initialRoute(book: Book | undefined, home: Page): Route {
 export function App({ locale, platform }: { locale: Locale; platform?: PlatformClient }) {
   const t = tr(locale)
   const activeRole = platform ? platform.assistantRole : 'director'
-  if (!activeRole || !team.includes(activeRole))
+  if (!activeRole || (activeRole !== 'solo' && !team.includes(activeRole)))
     return <div role="alert">{t('当前助手未任职', 'No active appointment')}</div>
   const assistant = activeRole
   const home = roleHome(assistant, platform?.homePage)
@@ -242,6 +242,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
   const newBook = dialog === 'add' && (
     <NewBook
       collaboration={!!platform?.collaborationCode}
+      solo={assistant === 'solo'}
       {...{ locale, books: books.filter((b) => !b.team?.as), create: add }}
       close={() => open(undefined)}
     />
@@ -352,6 +353,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
     return true
   }
   const props: FinanceProps = {
+    assistantRole: assistant,
     book,
     period,
     locale,

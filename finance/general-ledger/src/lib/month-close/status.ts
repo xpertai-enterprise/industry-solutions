@@ -15,7 +15,7 @@ import type { FollowUpEntity } from '../follow-up/entity.js'
 import { roles } from '../roles.js'
 import { memberCode } from '../platform/collaboration.js'
 import type { ReadingContext } from '../platform/evidence.js'
-import { configuration, slots, assistantNodes, subjectRef } from './configuration.js'
+import { assistantNodes, subjectRef, slotsForBook, templateForBook } from './configuration.js'
 import { check, closeState, digest, objectKey, period, reference, subject, targetSchema } from './facts.js'
 import { managementFollowUp, pendingManagementFollowUp } from './management-follow-up.js'
 import type { CloseProject } from './project.js'
@@ -107,7 +107,7 @@ function completed(g: ProjectPipelineGraph, key: string) {
 }
 
 /** Match the accepted output against the references actually used by the router. */
-function workFacts(g: ProjectPipelineGraph, p: Period, key: string, gaps: Set<string>) {
+function workFacts(g: ProjectPipelineGraph, book: Book, p: Period, key: string, gaps: Set<string>) {
   const route = completed(g, 'ready')
   const work = assistantNodes.flatMap((spec) => {
     const n = completed(g, spec.key)
@@ -167,7 +167,7 @@ function workFacts(g: ProjectPipelineGraph, p: Period, key: string, gaps: Set<st
             : used
               ? '助手交付已采纳并用于本轮路由判断'
               : '助手交付已采纳',
-        role: slots[spec.executorSlot],
+        role: slotsForBook(book)[spec.executorSlot],
         accepted: true,
         revision: result.revision,
         blockers: result.blockers.map(blockerLabel),
@@ -397,12 +397,12 @@ async function snapshot(
       g.projectId !== c.projectId ||
       g.tasks.projectId !== c.projectId ||
       g.instance.authority !== 'platform' ||
-      g.instance.sourceKey !== JSON.stringify([configuration.template.key, subjectRef, key]) ||
-      digest(g.definition) !== digest(configuration.template)
+      g.instance.sourceKey !== JSON.stringify([templateForBook(book).key, subjectRef, key]) ||
+      digest(g.definition) !== digest(templateForBook(book))
     )
       return incomplete
     const gaps = new Set<string>()
-    const work = workFacts(g, p, key, gaps)
+    const work = workFacts(g, book, p, key, gaps)
     const rework = !!completed(g, 'rework')
     const waiting = g.round.state === 'awaiting_new_subject' && g.runState === 'waiting'
     if (waiting && !rework) gaps.add('route')

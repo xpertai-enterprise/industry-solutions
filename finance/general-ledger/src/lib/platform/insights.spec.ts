@@ -151,8 +151,17 @@ describe('Verified finance insights', () => {
     const signed = projected.dashboard!['2026-10'].statements!
     expect(signed.version).toBe(1)
     expect(signed.income.find((row) => row.id === 'profit')?.current).toBe(500000)
+    expect(projected.periods.find((p) => p.id === '2026-10')?.postedVoucherCount).toBe(
+      b.periods.find((p) => p.id === '2026-10')?.vouchers.filter((v) => v.status === 'posted').length
+    )
+    expect(projected.periods.find((p) => p.id === '2026-10')?.vouchers).toEqual([])
     expect(JSON.stringify(projected)).not.toContain('R03-P')
     expect(projected.payroll).toBeUndefined()
+    const solo = demoBook('zh-CN')
+    solo.workflowMode = 'solo'
+    delete solo.team
+    solo.monthCloseProjectId = '818ad6ba-7192-45d7-bf8b-17eabafa586b'
+    expect(projectBook(solo, 'solo', 'close').monthCloseProjectId).toBe(solo.monthCloseProjectId)
     expect(() => projectBook(b, 'analyst', 'journal')).toThrow()
     expect(() =>
       projectBook(b, 'director', 'overview', { ...jobRoles[0].access.views[0].pages[0], projection: 'forged' })

@@ -53,6 +53,7 @@ const dimensions = (t: T) => ({
 type NewBookProps = Pick<FinanceProps, 'locale'> & {
   books: Book[]
   collaboration?: boolean
+  solo?: boolean
   create: (
     company: string,
     name: string,
@@ -64,7 +65,7 @@ type NewBookProps = Pick<FinanceProps, 'locale'> & {
   ) => void
   close: () => void
 }
-export function NewBook({ locale, create, close, books, collaboration }: NewBookProps) {
+export function NewBook({ locale, create, close, books, collaboration, solo }: NewBookProps) {
   const t = tr(locale)
   const [entity, setEntity] = useState('new')
   const [shared, share] = useState(false)
@@ -98,10 +99,15 @@ export function NewBook({ locale, create, close, books, collaboration }: NewBook
         <DialogHeader>
           <DialogTitle>{t('新建账簿', 'New book')}</DialogTitle>
           <DialogDescription>
-            {t(
-              '沈知衡 · 我会安排林溪准备期初，顾言检查试算。请使用虚构企业资料。',
-              'Zhi Heng · Lin Xi will prepare the opening, Gu Yan will check it. Use fictional data.'
-            )}
+            {solo
+              ? t(
+                  '全能财务助手 · 个人账由你完成自查确认，系统会保留每一步操作记录。请使用虚构企业资料。',
+                  'All-in-one assistant · You self-check and confirm a personal book. Every step is recorded.'
+                )
+              : t(
+                  '沈知衡 · 我会安排林溪准备期初，顾言检查试算。请使用虚构企业资料。',
+                  'Zhi Heng · Lin Xi will prepare the opening, Gu Yan will check it. Use fictional data.'
+                )}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 text-sm">
@@ -152,7 +158,7 @@ export function NewBook({ locale, create, close, books, collaboration }: NewBook
             <Checkbox checked={sample} onCheckedChange={(v) => preset(v === true)} />
             {t('载入两个月的业务原件', 'Include two months of evidence')}
           </Label>
-          {!sample && collaboration && (
+          {!sample && collaboration && !solo && (
             <Label>
               <Checkbox checked={shared} onCheckedChange={(v) => share(v === true)} />
               {t('协作演练账 · 需要另一位成员审核', 'Shared practice book · requires a separate reviewer')}
@@ -377,7 +383,7 @@ export function Opening(p: FinanceProps) {
   const error = invalid ? t('请检查金额格式', 'Check the amounts') : validEntries(book, entries, locale, true)
   return (
     <div className="space-y-4">
-      <Partner {...p} role={book.active ? 'reviewer' : 'accountant'}>
+      <Partner {...p} role={p.assistantRole === 'solo' ? 'solo' : book.active ? 'reviewer' : 'accountant'}>
         {book.active
           ? t(
               '我已核对启用期初，后续月份从上期已结余额自动承接。',
@@ -407,7 +413,7 @@ export function Opening(p: FinanceProps) {
         ) : (
           <span className="fn-state">
             <Icon icon={LockKeyholeIcon} size={14} />
-            {t('已审核锁定', 'Locked')}
+            {p.assistantRole === 'solo' ? t('已自查锁定', 'Self-checked and locked') : t('已审核锁定', 'Locked')}
           </span>
         )}
       </div>
@@ -557,12 +563,16 @@ export function Opening(p: FinanceProps) {
             </Button>
             <span className="text-xs text-muted-foreground" role="status">
               {saved
-                ? t('已暂存，待另一人复核', 'Draft saved. Awaiting independent review.')
-                : t('请先暂存期初，再由另一人复核', 'Save the opening before independent review.')}
+                ? p.assistantRole === 'solo'
+                  ? t('已暂存，待本人自查确认', 'Draft saved. Awaiting your self-check confirmation.')
+                  : t('已暂存，待另一人复核', 'Draft saved. Awaiting independent review.')
+                : p.assistantRole === 'solo'
+                  ? t('请先暂存期初，再进行自查确认', 'Save the opening before self-check confirmation.')
+                  : t('请先暂存期初，再由另一人复核', 'Save the opening before independent review.')}
             </span>
             <Button disabled={!!error || !saved} onClick={() => setConfirm(true)}>
               <Icon icon={BookOpenCheckIcon} />
-              {t('审核并启用', 'Approve opening')}
+              {p.assistantRole === 'solo' ? t('自查并启用', 'Self-check and activate') : t('审核并启用', 'Approve opening')}
             </Button>
           </>
         )}
@@ -578,15 +588,17 @@ export function Opening(p: FinanceProps) {
           }}
         >
           {book.company} · {book.periods[0].id} ·{' '}
-          {book.team
-            ? t(
-                '由有权复核的另一位成员签署，启用后期初锁定。借贷各 ',
-                'A different authorized reviewer activates the opening. Each side '
-              )
-            : t(
-                '模拟复核人王宁签署。启用后期初将锁定，借贷各 ',
-                'Wang Ning signs the opening. Locked after activation. Each side '
-              )}
+          {p.assistantRole === 'solo'
+            ? t('由你完成自查确认并启用，启用后期初锁定。借贷各 ', 'You self-check and activate this book. Each side ')
+            : book.team
+              ? t(
+                  '由有权复核的另一位成员签署，启用后期初锁定。借贷各 ',
+                  'A different authorized reviewer activates the opening. Each side '
+                )
+              : t(
+                  '模拟复核人王宁签署。启用后期初将锁定，借贷各 ',
+                  'Wang Ning signs the opening. Locked after activation. Each side '
+                )}
           {money(debit)}
         </Confirm>
       )}

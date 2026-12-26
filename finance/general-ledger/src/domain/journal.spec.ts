@@ -34,6 +34,12 @@ function activated() {
   )
   return commit(saved, { type: 'opening', entries: [], activate: true }, review)
 }
+function soloActivated() {
+  const book = createBook('solo-gl', '个人企业', '主账', false)
+  book.workflowMode = 'solo'
+  const saved = commit(book, { type: 'opening', entries: [], activate: false }, prepare)
+  return commit(saved, { type: 'opening', entries: [], activate: true }, prepare)
+}
 function approved(count = 1) {
   let book = activated()
   for (let i = 0; i < count; i++) book = commit(book, { type: 'save', draft: draft() }, prepare)
@@ -49,6 +55,18 @@ function cannotPost(book: Book) {
 }
 
 describe('凭证审签和过账', () => {
+  it('个人账允许同一用户自查确认并保留可验证的审计签署', () => {
+    let book = soloActivated()
+    book = commit(book, { type: 'save', draft: draft(), submit: true }, prepare)
+    const id = ids(book)[0]
+    book = commit(book, { type: 'approve', ids: [id] }, prepare)
+    const voucher = rows(book)[0]
+    expect(voucher.author).toBe(prepare)
+    expect(voucher.reviewer).toBe(prepare)
+    expect(hasValidApproval(book, book.periods[0], voucher)).toBe(true)
+    expect(book.logs[0].detail).toContain('单人自查确认')
+  })
+
   it('使用经办身份隔离制单与复核，姓名或岗位切换不能代替有效签署', () => {
     const b = commit(activated(), { type: 'save', draft: draft(), submit: true }, prepare)
     const [v] = rows(b)

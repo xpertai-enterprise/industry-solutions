@@ -6,8 +6,8 @@ import { cashbook } from '../../domain/cashbook.js'
 import { hasValidApproval } from '../../domain/journal.js'
 import { statement } from '../../domain/ledger.js'
 import { openingExample } from '../../simulation/fixtures.js'
-import { people } from '../../simulation/actions.js'
 import { FinanceLedgerEntity, FinanceStore, type FinanceScope, type FinanceResult } from './index.js'
+import { memberCode } from './collaboration.js'
 
 const owner: FinanceScope = { tenantId: 'tenant', organizationId: 'office', userId: 'person' }
 const create = { requestId: 'create', company: '模拟甲企业', name: '主账', sample: true }
@@ -37,6 +37,14 @@ const activate: Command = { type: 'opening', entries: openingExample(), activate
 const park: Command = { ...activate, activate: false }
 
 describe('private Xpert Finance simulation', () => {
+  it('allows the Solo owner to enter month close without a collaboration team', async () => {
+    const book = ok(await store.act(owner, 'createBook', { ...create, sample: false }))
+    expect(book.workflowMode).toBe('solo')
+    const row = await store.closeRow(owner, { bookId: book.id, entityId: book.entityId })
+    expect(row.book.team).toBeUndefined()
+    expect(row.userId).toBe(owner.userId)
+  })
+
   it('reads without seeding and resolves every book, owner and organization independently', async () => {
     expect(db.getMetadata(FinanceLedgerEntity).tableName).toBe('plugin_finance_practice_ledger')
     expect(await store.list(owner)).toEqual([])
@@ -128,16 +136,16 @@ describe('private Xpert Finance simulation', () => {
     expect(saved.receipts).toHaveLength(6)
     expect(saved.receipts.at(-1)).toMatchObject({
       command: 'post',
-      actorId: people.post,
+      actorId: memberCode(owner),
       voucherNumbers: ['记-001', '记-002']
     })
     expect(saved.book.periods[0].vouchers[0]).toMatchObject({
-      author: people.prepare,
-      reviewer: people.review,
-      postedBy: people.post
+      author: memberCode(owner),
+      reviewer: memberCode(owner),
+      postedBy: memberCode(owner)
     })
     expect(saved.userId).toBe(owner.userId)
-    expect(saved.book.periods[0].vouchers[0].reviewer).not.toBe(owner.userId)
+    expect(saved.book.periods[0].vouchers[0].reviewer).toBe(memberCode(owner))
     expect(ok(await store.act(owner, 'runCommand', request)).revision).toBe(posted.revision)
     expect(
       await store.act(owner, 'runCommand', { ...request, command: { type: 'post', ids: [ids[0]] } })

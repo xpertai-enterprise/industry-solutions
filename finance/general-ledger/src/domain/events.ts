@@ -48,6 +48,15 @@ export const topics = {
     'finance.voucher.posted',
     'finance.check.daily',
     'finance.check.weekly'
+  ],
+  solo: [
+    'finance.receivable.changed',
+    'finance.payable.changed',
+    'finance.voucher.posted',
+    'finance.period.closed',
+    'finance.report.published',
+    'finance.check.daily',
+    'finance.check.weekly'
   ]
 } as const
 export const eventLabels: Record<(typeof financeEvents)[number], [string, string]> = {

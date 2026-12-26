@@ -2,7 +2,7 @@ import { totalsFit } from './amount.js'
 import { numberRule, officialNumber } from './documents-number.js'
 import { preservesCashLink } from './cash-links.js'
 import { matchesReversal, validate, posted } from './ledger.js'
-import type { Book, Command, Locale, Period, Voucher } from './types.js'
+import { isSoloBook, type Book, type Command, type Locale, type Period, type Voucher } from './types.js'
 
 type Batch = Extract<Command, { ids: string[] }>
 type Decision = Batch['type']
@@ -57,7 +57,7 @@ export function hasValidApproval(book: Book, period: Period, v: Voucher): boolea
     !!v.author.trim() &&
     typeof v.reviewer === 'string' &&
     !!v.reviewer.trim() &&
-    v.reviewer.trim() !== v.author.trim() &&
+    (isSoloBook(book) || v.reviewer.trim() !== v.author.trim()) &&
     approval.reviewer === v.reviewer &&
     Array.isArray(v.entries) &&
     v.entries.every((e) => e != null) &&
@@ -145,7 +145,7 @@ export function journalBatch(
       const error = validate(book, period, v, locale)
       if (error) return { ok: false, message: v.summary + ' · ' + error }
     }
-    if ((type === 'approve' || type === 'reject') && v.author.trim() === signer)
+    if (!isSoloBook(book) && (type === 'approve' || type === 'reject') && v.author.trim() === signer)
       return fail('制单与复核人员必须分离', 'Separate preparation and review')
     if (type !== 'post') continue
     if (!v.corrects) {

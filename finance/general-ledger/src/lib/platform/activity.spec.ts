@@ -80,7 +80,7 @@ describe('Private financial observations', () => {
     const [summary] = summarise(result, 'voucher')
     const e = Object.assign(new Evidence(), {
       id: 'e',
-      summary,
+      summary: { ...summary, title: '凭证草稿 · ' + summary.title },
       role: 'reviewer',
       period: result.period,
       revision: result.revision,
@@ -93,6 +93,8 @@ describe('Private financial observations', () => {
     expect(JSON.stringify(card.content)).toContain('影响待核')
     expect(JSON.stringify(card.content)).toContain('3500.00')
     expect(JSON.stringify(card.content)).toContain('需另核回单')
+    expect(card.css).toContain('.card:hover')
+    expect(card.css).toContain('transform: translateY(-2px)')
     expect(JSON.stringify(card)).not.toContain('Button')
   })
   it('rejects arbitrary routing inputs and defaults to inbox-only delivery', () => {

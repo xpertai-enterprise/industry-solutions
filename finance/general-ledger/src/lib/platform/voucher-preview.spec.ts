@@ -81,7 +81,7 @@ describe('林溪 · 人工确认制证', () => {
   it('restricts the proposal schema and tool grants to an accountant proposal', () => {
     expect(
       jobRoles.filter((r) => r.access.tools.some((t) => t.toolName === 'finance_prepare_voucher')).map((r) => r.key)
-    ).toEqual(['accountant'])
+    ).toEqual(['accountant', 'solo'])
     for (const k of ['confirmed', 'status', 'submit', 'author', 'userId', 'id'])
       expect(proposal.safeParse({ ...form, [k]: true }).success).toBe(false)
     expect(prepareDraft({ ...book, team: { members: [], as: 'review' } }, value.period, form)).toHaveProperty('error')

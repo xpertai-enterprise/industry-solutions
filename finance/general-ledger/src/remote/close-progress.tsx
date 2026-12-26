@@ -4,6 +4,7 @@ import { BriefPanel, useBrief } from './brief-recovery'
 import { Confirm, tr } from './shared'
 import { canContinueClose } from './follow-ups'
 import type { FinanceProps } from './view-types'
+import { isSoloBook } from '../domain/types.js'
 
 export function CloseProgress({ p, compact = false }: { p: FinanceProps; compact?: boolean }) {
   const { book, period, client, allows } = p
@@ -11,6 +12,7 @@ export function CloseProgress({ p, compact = false }: { p: FinanceProps; compact
   const [busy, setBusy] = useState(false)
   const [message, show] = useState('')
   const t = tr(p.locale)
+  const solo = isSoloBook(book)
   const state = period.monthCloseStatus
   const project = book.monthCloseProjectId
   const transfer = p.data?.closing?.transfer
@@ -23,7 +25,7 @@ export function CloseProgress({ p, compact = false }: { p: FinanceProps; compact
   const complete = (key: string) => !!state?.completed?.includes(key)
   const stages: [string, boolean][] = [
     [t('账务归集', 'Preparation'), closed || complete('prepare_accounts')],
-    [t('独立复核', 'Review'), closed || complete('check_journals')],
+    [t(solo ? '自查确认' : '独立复核', solo ? 'Self-check' : 'Review'), closed || complete('check_journals')],
     [t('损益结转', 'Transfer'), closed || transfer?.status === 'posted' || complete('final_check')],
     [t('关账签发', 'Sign-off'), !!period.published],
     [t('经营简报', 'Brief'), done]
@@ -50,7 +52,9 @@ export function CloseProgress({ p, compact = false }: { p: FinanceProps; compact
       show(
         project
           ? t('已定位流程。请在项目流水线查看当前节点与真人待办。', 'Check the project for the active step.')
-          : t('请在项目内核对四岗及真人候选。', 'Confirm the four appointments and human candidates in the project.')
+          : solo
+            ? t('请在项目内核对全能助手及真人确认候选。', 'Confirm the all-in-one assistant and human approvals in the project.')
+            : t('请在项目内核对四岗及真人候选。', 'Confirm the four appointments and human candidates in the project.')
       )
       await p.refresh?.()
     } catch (e) {

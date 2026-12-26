@@ -116,7 +116,7 @@ function Journal({ context }: { context: FinanceProps }) {
   const toReview = sorted.filter((v) => v.status === 'pending' || v.status === 'approved')
   const drafts = sorted.filter(editable)
   const posted = sorted.filter((v) => v.status === 'posted')
-  const role = review ? 'reviewer' : 'accountant'
+  const role = context.assistantRole === 'solo' ? 'solo' : review ? 'reviewer' : 'accountant'
   const hint = !open
     ? book.active
       ? t.routeReadOnly
@@ -188,7 +188,7 @@ function Journal({ context }: { context: FinanceProps }) {
           )}
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="mr-auto flex items-center gap-2 font-semibold">
-              {review ? t.checklist : t.current}
+              {review ? (context.assistantRole === 'solo' ? '自查清单' : t.checklist) : t.current}
               <span className="text-xs font-normal text-muted-foreground tabular-nums">
                 {visible.length} / {sorted.length}
               </span>
@@ -244,7 +244,7 @@ function Journal({ context }: { context: FinanceProps }) {
                 {context.allows?.('approve') !== false && !!pending.length && (
                   <Button onClick={() => requestRows('approve', pending)}>
                     <Icon icon={TickDouble01Icon} />
-                    {t.bulkApprove} ({pending.length})
+                    {context.assistantRole === 'solo' ? '批量自查确认' : t.bulkApprove} ({pending.length})
                   </Button>
                 )}
                 {context.allows?.('post') !== false && !!approved.length && (

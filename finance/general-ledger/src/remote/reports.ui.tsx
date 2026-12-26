@@ -88,8 +88,8 @@ export function Frame({
   const state = version(t, period)
   const close = period.closeRun
   const signed = period.reportRun
-  const count = posted(period).length
-  const excluded = period.vouchers.length - count
+  const count = period.postedVoucherCount ?? posted(period).length
+  const excluded = period.vouchers.length ? period.vouchers.length - count : undefined
   async function download() {
     if (p.canExport === false || (p.authorizeExport && !(await p.authorizeExport()))) return
     const data = csv([
@@ -143,7 +143,7 @@ export function Frame({
         <span>{t.periods(count)}</span>
         {close && <span title={t.closeRun + ' · ' + close.id}>· {t.cutoff(close.cutoffSeq)}</span>}
         {signed && <span title={t.reportRun + ' · ' + signed.id}>· {t.definition(signed.definitionVersion)}</span>}
-        {excluded > 0 && <Badge variant="warning">{t.excluded(excluded)}</Badge>}
+        {excluded !== undefined && excluded > 0 && <Badge variant="warning">{t.excluded(excluded)}</Badge>}
         <div className="ml-auto flex flex-wrap items-center gap-2">{note}</div>
       </div>
       {children}

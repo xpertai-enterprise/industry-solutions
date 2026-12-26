@@ -1,6 +1,6 @@
 import { totalsFit } from './amount.js'
 import { validEntries } from './ledger.js'
-import type { Book, Command, Entry, Locale } from './types.js'
+import { isSoloBook, type Book, type Command, type Entry, type Locale } from './types.js'
 
 function normalized(line: Entry): Entry {
   return { ...line, aux: line.aux?.trim() || undefined }
@@ -41,7 +41,7 @@ export function applyOpening(
   }
   if (!book.openingPreparedBy || !sameOpening(book.opening, command.entries))
     return t('请先暂存当前期初，再核对已保存的版本', 'Save the opening draft and review the saved version first')
-  if (book.openingPreparedBy === actor)
+  if (!isSoloBook(book) && book.openingPreparedBy === actor)
     return t('期初录入与复核人员必须分离', 'Opening preparer and reviewer must be different people')
   const error = validEntries(book, book.opening, locale, true)
   if (error) return error

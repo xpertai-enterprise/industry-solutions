@@ -30,7 +30,7 @@ export function monthCloseTool(
   authorize: (operation: string) => Promise<AppointmentScope>,
   mode: 'task' | 'followUp' | 'start' = 'task'
 ) {
-  const start = role === 'director' && mode === 'start'
+  const start = (role === 'director' || role === 'solo') && mode === 'start'
   const schema = start
     ? params
         .omit({ result: true })
@@ -64,7 +64,13 @@ export function monthCloseTool(
         const identity = await authorize(input.op)
         if (input.op === 'start') {
           if (!start || (await service.isFollowUp(context))) throw new ForbiddenException('FOLLOW_UP_READ_SUBMIT_ONLY')
-          if (role !== 'director' || !context.projectId || !context.xpertId || !input.period || input.result)
+          if (
+            (role !== 'director' && role !== 'solo') ||
+            !context.projectId ||
+            !context.xpertId ||
+            !input.period ||
+            input.result
+          )
             throw new ForbiddenException('EXPLICIT_PROJECT_AND_MONTH_REQUIRED')
           const { appointmentId, ...actor } = identity
           const b = await service.project.projectBook(actor, context.projectId)

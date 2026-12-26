@@ -18,6 +18,7 @@ import {
   type IAgentMiddlewareContext,
   type ConversationResourceCard
 } from '@xpert-ai/plugin-sdk'
+import type { TMessageContentWidget } from '@xpert-ai/contracts'
 import { Evidence, JournalFact, Subscription, type Summary } from './activity.entity.js'
 import { FinanceLedgerEntity } from './finance-ledger.entity.js'
 import { scopeSchema, type FinanceScope } from './schemas.js'
@@ -27,6 +28,10 @@ import { PROVIDER, VIEW } from '../workbench.js'
 import { draftObservation, ledgerReference } from '../ledger-tools.js'
 const targetView = PROVIDER + '__' + VIEW
 import { roles, type FinanceRole } from '../roles.js'
+
+type WidgetSurface = TMessageContentWidget['data']['widgets'][number]
+type WidgetMessage = NonNullable<WidgetSurface['messages']>[number]
+type A2UIComponent = NonNullable<WidgetMessage['surfaceUpdate']>['components'][number]
 
 export type ReadingContext = Pick<
   IAgentMiddlewareContext,
@@ -257,9 +262,13 @@ export function placeholder(id: string, revision: number): ConversationResourceC
 const draftCss = `
  .card {
    border: 1px solid transparent;
-   background: linear-gradient(119deg, color-mix(in srgb, var(--card) 84%, #2dd4bf), var(--card) 58%, color-mix(in srgb, var(--card) 90%, #7597ff)) padding-box,
+   background: linear-gradient(119deg, color-mix(in srgb, var(--card) 88%, #2dd4bf), var(--card) 58%, color-mix(in srgb, var(--card) 90%, #7597ff)) padding-box,
      linear-gradient(121deg,#19c6b2,#6c9ae8 60%,#9c96ec) border-box;
-   box-shadow: 0 4px 15px #103d5520;
+   transition: transform 180ms ease, box-shadow 180ms ease;
+ }
+ .card:hover {
+   transform: translateY(-2px);
+   box-shadow: 0 8px 24px color-mix(in srgb, var(--foreground) 16%, transparent);
  }
 `
 const draftIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
@@ -279,6 +288,11 @@ const cashbookCss = `
       linear-gradient(118deg,
         #45f8c7 0%, #08bcca 18%, #2674cf 36%, #8587ff 56%,
         #d993ff 74%, #f4bef9 82%, #9959fa 100%) border-box;
+    transition: transform 180ms ease, box-shadow 180ms ease;
+  }
+  .card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--foreground) 16%, transparent);
   }
   .title { font-weight: 600; }
   .description { color: color-mix(in srgb, var(--card-foreground) 78%, var(--card)); font-size: 0.8125rem; }
@@ -294,6 +308,20 @@ const cashbookIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32
   <path d="m10 10 6 6 6-6M16 16v8m-5-8h10m-10 4h10" stroke="#fff" stroke-width="2.1"
     stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`
+
+type StyledResourceCard = ConversationResourceCard & { css?: string }
+
+/**
+ * Keep the static CSS field when an older plugin-sdk parser validates the
+ * resource-card envelope but does not yet copy the optional field. The CSS
+ * values here are plugin-owned constants and are still validated by the host
+ * contracts before rendering.
+ */
+function parseStyledResourceCard(value: StyledResourceCard): StyledResourceCard | null {
+  const parsed = parseResourceCard(value)
+  if (!parsed) return null
+  return value.css ? { ...parsed, css: value.css } : parsed
+}
 
 // Only the authorized view has a business category. Keep the stored placeholder neutral.
 export function observationGroup(kind: Summary['kind']) {
@@ -322,7 +350,7 @@ export function liveCard(e: Evidence, current: number, bookRef?: string): Conver
   const root = 'sheet'
   const surfaceId = 'finance'
   const ids = rows.map((_, i) => 'r' + i)
-  const components: object[] = [{ id: root, component: { Column: { children: { explicitList: ids } } } }]
+  const components: A2UIComponent[] = [{ id: root, component: { Column: { children: { explicitList: ids } } } }]
   rows.forEach(([label, value], i) => {
     const a = 'a' + i,
       b = 'b' + i
@@ -332,7 +360,7 @@ export function liveCard(e: Evidence, current: number, bookRef?: string): Conver
       { id: b, component: { Text: { text: { literalString: value } } } }
     )
   })
-  const card = parseResourceCard({
+  const card = parseStyledResourceCard({
     ...placeholder(e.id, current),
     group: observationGroup(e.summary.kind),
     ...(e.summary.kind === 'voucher' && e.summary.title.startsWith('凭证草稿')

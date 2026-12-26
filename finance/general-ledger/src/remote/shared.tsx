@@ -23,7 +23,8 @@ const en = {
   director: ['Zhi Heng', 'Finance lead'],
   accountant: ['Lin Xi', 'GL accountant'],
   reviewer: ['Gu Yan', 'Controller'],
-  analyst: ['Cheng Cheng', 'Analyst']
+  analyst: ['Cheng Cheng', 'Analyst'],
+  solo: ['All-in-one assistant', 'All-in-one finance assistant']
 }
 export const name = (role: Role, l: Locale) => (l === 'zh-CN' ? roles[role].name : en[role][0])
 export const title = (role: Role, l: Locale) => (l === 'zh-CN' ? roles[role].title : en[role][1])

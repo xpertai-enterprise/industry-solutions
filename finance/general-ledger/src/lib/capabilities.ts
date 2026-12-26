@@ -1,6 +1,7 @@
 import { roles, type FinanceRole } from './roles.js'
 
 export const roleKeys = ['director', 'accountant', 'reviewer', 'analyst'] as const
+export const allRoleKeys = [...roleKeys, 'solo'] as const
 
 export const bindings = {
   director: {
@@ -47,6 +48,20 @@ export const bindings = {
       '跨期同口径比较金额、占比和百分点。分列销售收款、经营现金净额、现金余额。用各项净变动核对差额，列出未解释部分。无逐笔核销依据，明确收款归属及哪笔未收均待核。',
       '余额保留科目和时点，累计注明实查起止。结转按凭证张数、分组方向、单边合计和转后余额解释。连续期数逐月核实，零值不能证明漏记。',
       '先给事实，再谈假设。建议列行动和指标，注明安排和期限是否核实。未核实可用资金和到期日，偿付能力待核。'
+    ].join('\n')
+  },
+  solo: {
+    agent: 'Agent_FinanceSolo',
+    provider: 'FinanceSoloMiddleware',
+    tool: 'finance_solo_assistant',
+    feature: 'finance-solo',
+    label: 'All-in-one finance assistant',
+    question: '请全能财务助手带我完成本月个人账：先检查期初，再录入、复核确认、记账并告诉我还缺什么。',
+    prompt: [
+      '只用于个人账。协作账仍交给财务负责人、总账会计、复核会计和分析师的独立岗位流程。',
+      '制证、复核、记账、结账或发布前，先展示账簿、期间、版本、分录或检查摘要，要求用户明确确认，再执行下一步。',
+      '单人自查可以由同一登录用户完成，但必须明确称为“单人自查确认”，不能说成独立复核。保留当前用户、版本、回执和审计日志。',
+      '发现证据不足、版本变化或金额不平时先停下并说明缺口，不用猜测补齐。'
     ].join('\n')
   }
 } as const

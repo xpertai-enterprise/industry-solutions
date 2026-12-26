@@ -1,6 +1,7 @@
 import { prepareVoucherName, selectLedgerName } from './ledger-interaction.js'
 import { quoteKinds } from '../domain/reference.js'
 import type { XpertAppRoleDefinition } from '@xpert-ai/contracts'
+import { bindings } from './capabilities.js'
 
 const baseRoles: readonly XpertAppRoleDefinition[] = [
   {
@@ -480,7 +481,33 @@ const baseRoles: readonly XpertAppRoleDefinition[] = [
 const commonActions = ['listSubscriptions', 'prepareSubscription', 'readInsights', 'insightDecision'].map(
   (actionKey) => ({ actionKey, operations: ['call'] })
 )
-export const jobRoles: readonly XpertAppRoleDefinition[] = baseRoles.map((role) => {
+type PageGrant = XpertAppRoleDefinition['access']['views'][number]['pages'][number]
+type ToolGrant = XpertAppRoleDefinition['access']['tools'][number]
+
+function mergePageGrants(pages: readonly PageGrant[], extra: readonly PageGrant[] = []): PageGrant[] {
+  const result = new Map<string, PageGrant>()
+  for (const page of [...pages, ...extra]) {
+    const previous = result.get(page.pageKey)
+    if (!previous) {
+      result.set(page.pageKey, { ...page, actions: [...page.actions] })
+      continue
+    }
+    const actions = new Map(previous.actions.map((action) => [action.actionKey, action]))
+    for (const action of page.actions) {
+      const current = actions.get(action.actionKey)
+      actions.set(
+        action.actionKey,
+        current
+          ? { ...current, operations: [...new Set([...current.operations, ...action.operations])] }
+          : { ...action, operations: [...action.operations] }
+      )
+    }
+    result.set(page.pageKey, { ...previous, actions: [...actions.values()] })
+  }
+  return [...result.values()]
+}
+
+function enhanceRole(role: XpertAppRoleDefinition): XpertAppRoleDefinition {
   const extra =
     role.key === 'director'
       ? [{ pageKey: 'analysis', projection: 'projectSummary.v1', actions: [] }]
@@ -511,7 +538,7 @@ export const jobRoles: readonly XpertAppRoleDefinition[] = baseRoles.map((role) 
       ],
       views: role.access.views.map((view) => ({
         ...view,
-        pages: [...view.pages, ...extra].map((page) => ({
+        pages: addPages(view.pages, extra).map((page) => ({
           ...page,
           actions: [
             ...page.actions,
@@ -522,4 +549,52 @@ export const jobRoles: readonly XpertAppRoleDefinition[] = baseRoles.map((role) 
       }))
     }
   }
+}
+
+const enhancedBaseRoles = baseRoles.map(enhanceRole)
+const soloTools = enhancedBaseRoles
+  .flatMap((role) => role.access.tools)
+  .reduce((result, tool) => {
+    const current = result.find((item) => item.toolName === tool.toolName)
+    if (current) {
+      const index = result.indexOf(current)
+      result[index] = { ...current, operations: [...new Set([...current.operations, ...tool.operations])] }
+    } else result.push({ ...tool, provider: bindings.solo.provider, operations: [...tool.operations] })
+    return result
+  }, [] as ToolGrant[])
+soloTools.push({
+  provider: bindings.solo.provider,
+  toolName: 'finance_solo_month_close',
+  operations: ['start', 'read', 'submit'],
+  projection: 'monthClose.v1'
 })
+const soloPages = mergePageGrants(enhancedBaseRoles.flatMap((role) => role.access.views.flatMap((view) => view.pages)))
+const soloRole: XpertAppRoleDefinition = {
+  key: 'solo',
+  title: {
+    zh_Hans: '全能财务助手',
+    en_US: 'All-in-one finance assistant'
+  },
+  // The solo template exposes the four concrete finance capabilities through one
+  // Assistant-owned middleware provider, so all grants use that provider identity.
+  requiredFeatures: [...new Set(baseRoles.flatMap((role) => role.requiredFeatures))],
+  access: {
+    tools: soloTools,
+    views: [
+      {
+        viewKey: 'finance__finance-workbench',
+        pages: soloPages.filter((page) => page.pageKey !== 'team')
+      }
+    ],
+    landing: {
+      viewKey: 'finance__finance-workbench',
+      pageKey: 'overview'
+    }
+  }
+}
+
+function addPages(base: readonly PageGrant[], extra: readonly PageGrant[]) {
+  return mergePageGrants(base, extra)
+}
+
+export const jobRoles: readonly XpertAppRoleDefinition[] = [...enhancedBaseRoles, soloRole]

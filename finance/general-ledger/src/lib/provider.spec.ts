@@ -29,7 +29,7 @@ import { z } from 'zod'
 import plugin from '../index.js'
 import { bindings, roleKeys, roleTitle } from './capabilities.js'
 import { calculators } from './calculators.js'
-import { financeMiddlewares, FinanceViewProvider, mayPrepareVoucher } from './provider.js'
+import { financeMiddlewares, FinanceSoloMiddleware, FinanceViewProvider, mayPrepareVoucher } from './provider.js'
 import { roles } from './roles.js'
 import { portraits } from './portraits.js'
 import { ledgerToolName } from './ledger-tools.js'
@@ -94,13 +94,16 @@ const graphSchema = z.object({
 describe('Xpert Finance contribution', () => {
   it('installs one group lead and one independent Assistant for each of the other three roles', () => {
     const suite = JSON.parse(readFileSync(new URL('../../finance-suite.json', import.meta.url), 'utf8'))
-    const people = [suite.orchestrator, ...suite.roles]
-    expect(people).toHaveLength(roleKeys.length)
+    expect(suite.roles).toHaveLength(roleKeys.length)
     expect(suite.orchestrator.externalRoleKeys).toEqual([])
-    for (const [index, role] of roleKeys.entries()) {
-      const person = people[index]
-      expect(person.name).toBe('finance-' + role)
-      expect(person.templateKey).toBe(person.name)
+    expect(suite.orchestrator.name).toBe('finance-assistant')
+    expect(suite.orchestrator.templateKey).toBe('finance-director')
+    expect(suite.orchestrator.primaryAgentKey).toBe(bindings.director.agent)
+    for (const role of roleKeys.slice(1)) {
+      const person = suite.roles.find((item: { key: string }) => item.key === role)
+      expect(person).toBeDefined()
+      expect(person.name).toBe('finance-role-' + role)
+      expect(person.templateKey).toBe('finance-' + role)
       expect(person.title).toBe(roleTitle(role))
       expect(person.primaryAgentKey).toBe(bindings[role].agent)
       const template = financeTemplates.find((item) => item.key === person.templateKey)!
@@ -135,10 +138,10 @@ describe('Xpert Finance contribution', () => {
     }
   })
 
-  it('publishes four primary assistants with one role middleware each and no hidden delegates', async () => {
+  it('publishes the four legacy assistants and the all-in-one assistant', async () => {
     const catalog = plugin.templates
     expect(catalog).toEqual(financeTemplates)
-    expect(financeTemplates).toHaveLength(4)
+    expect(financeTemplates).toHaveLength(5)
     const instances = financeMiddlewares.map((Strategy) => new Strategy(store))
     for (const [index, role] of roleKeys.entries()) {
       const template = financeTemplates[index]
@@ -196,6 +199,7 @@ describe('Xpert Finance contribution', () => {
         ledgerToolName(role),
         'finance_select_ledger',
         monthCloseToolName(role),
+        ...(role === 'director' ? [monthCloseToolName('solo')] : []),
         insightToolName(role),
         ...(role === 'accountant' ? ['finance_prepare_voucher'] : [])
       ])
@@ -205,6 +209,59 @@ describe('Xpert Finance contribution', () => {
         )?.tools?.map((value) => value.name)
       ).toEqual([tool, ledgerToolName(role)])
     }
+    const solo = financeTemplates.find((item) => item.key === 'finance-solo')!
+    const soloGraph = graphSchema.parse(parse(solo.dslContent!))
+    expect(soloGraph.team.agent.key).toBe(bindings.solo.agent)
+    expect(soloGraph.nodes).toHaveLength(6)
+    expect(soloGraph.nodes.filter((node) => node.type === 'agent')).toHaveLength(1)
+    expect(soloGraph.nodes.map((node) => node.entity.provider)).toEqual(
+      expect.arrayContaining([bindings.solo.provider])
+    )
+    expect(soloGraph.nodes.map((node) => node.entity.provider)).not.toEqual(
+      expect.arrayContaining([
+        bindings.director.provider,
+        bindings.accountant.provider,
+        bindings.reviewer.provider,
+        bindings.analyst.provider
+      ])
+    )
+    expect(soloGraph.nodes.find((node) => node.entity.provider === bindings.solo.provider)?.entity.tools).toEqual(
+      expect.objectContaining({
+        finance_cash_headroom: true,
+        finance_account_movement: true,
+        finance_review_journal: true,
+        finance_margin_bridge: true,
+        finance_solo_month_close: true
+      })
+    )
+    expect(soloGraph.connections).toHaveLength(5)
+  })
+
+  it('exposes all finance tools from one Assistant-owned Solo middleware', async () => {
+    const [director, accountant, reviewer, analyst] = financeMiddlewares.map((Strategy) => new Strategy(store))
+    const solo = new FinanceSoloMiddleware(director, accountant, reviewer, analyst)
+    const middleware = await solo.createMiddleware(
+      {},
+      {
+        ...context,
+        runtime: roleRuntime(async () => appointment('solo')),
+        workspaceId: 'workspace',
+        node: {} as never,
+        tools: new Map()
+      }
+    )
+    expect(solo.meta.name).toBe(bindings.solo.provider)
+    expect(middleware.name).toBe(bindings.solo.provider)
+    expect(middleware.tools?.map((tool) => tool.name)).toEqual([
+      'finance_cash_headroom',
+      'finance_director_ledger',
+      'finance_account_movement',
+      'finance_accountant_ledger',
+      'finance_review_journal',
+      'finance_reviewer_ledger',
+      'finance_margin_bridge',
+      'finance_analyst_ledger'
+    ])
   })
 
   it('withholds tools when runtime role capability or the matching appointment is absent', async () => {
@@ -324,6 +381,20 @@ describe('Xpert Finance contribution', () => {
         })
       ).rejects.toThrow()
     }
+    const personal = demoBook('zh-CN')
+    personal.workflowMode = 'solo'
+    store.list.mockResolvedValueOnce([personal])
+    const solo = {
+      ...context,
+      appAccess: viewGrant('solo'),
+      capabilities: { features: jobRoles.find((definition) => definition.key === 'solo')!.requiredFeatures }
+    }
+    const soloItem = (await provider.getViewData(solo, VIEW)).item!
+    expect(soloItem.assistantRole).toBe('solo')
+    expect(soloItem.books).toHaveLength(1)
+    expect(soloItem.books[0].team).toBeUndefined()
+    expect(soloItem.pageKeys).toContain('review')
+    expect(soloItem.pageKeys).toContain('audit')
   })
   it('exposes an authenticated personal ledger and the declared action surface', async () => {
     expect(plugin.meta).toMatchObject({ name: PLUGIN, level: 'tenant', artifactNamespace: PROVIDER })

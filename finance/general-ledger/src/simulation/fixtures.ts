@@ -144,6 +144,7 @@ export function createBook(
     { entity: { id: entityId, name: company }, id, name, periods: months, chart },
     '财务主管 · 陈岚'
   )
+  book.workflowMode = 'collaborative'
   book.sample = sample
   if (sample) for (const period of book.periods) period.sources = sources(period.id)
   return book

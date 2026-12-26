@@ -132,11 +132,12 @@ export function Decide({
         : await run({ type: action, ids: rows.map((v) => v.id), reason: reason.trim() || undefined })
     if (ok) completed(action)
   }
+  const selfCheck = context.assistantRole === 'solo' && (action === 'approve' || action === 'reject')
   const labels = {
     submit: [t.submit, t.submitHint],
-    approve: [t.approve, t.approveHint],
+    approve: [selfCheck ? '自查确认' : t.approve, selfCheck ? '逐项核对后由本人确认，系统会记录单人自查。' : t.approveHint],
     post: [t.post, t.postHint],
-    reject: [t.processReject, t.explain],
+    reject: [selfCheck ? '自查退回' : t.processReject, selfCheck ? '记录自查发现的问题并退回修改。' : t.explain],
     correct: [t.doCorrect, t.correctNote]
   } as const
   const [button, help] = labels[action]
@@ -167,6 +168,7 @@ export function Decide({
     )
   const blocked = split || changes.some((r) => r.error) || !rows.length || (needsNote && !reason.trim())
   const actor =book.team?(locale==='zh-CN'?'当前授权成员':'Signed-in member'):
+    selfCheck ? (locale === 'zh-CN' ? '当前用户 · 单人自查' : 'Signed-in user · solo self-check') :
     action === 'post' ? people.post : action === 'approve' || action === 'reject' ? people.review : people.prepare
   const description = [book.company, book.name, period.id, actor, help].join(' · ')
   const fields = (

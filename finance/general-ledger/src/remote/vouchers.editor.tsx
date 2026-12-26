@@ -138,7 +138,7 @@ export function VoucherEditor({ context, voucher: v, prev, next, back, view, res
   const canSave = canEdit && !invalid && (!!v || changed)
   usePending(changed)
   const differs = source && fingerprint(entries) !== fingerprint(source.entries)
-  const role = review ? 'reviewer' : 'accountant'
+  const role = context.assistantRole === 'solo' ? 'solo' : review ? 'reviewer' : 'accountant'
   const hint = !open
     ? t.routeReadOnly
     : !v
@@ -212,7 +212,11 @@ export function VoucherEditor({ context, voucher: v, prev, next, back, view, res
     }
     setRequest({ action, rows: batch })
   }
-  const audience = book.team
+  const audience = context.assistantRole === 'solo'
+    ? locale === 'zh-CN'
+      ? '当前用户 · 单人自查'
+      : 'Signed-in user · solo self-check'
+    : book.team
     ? locale === 'zh-CN'
       ? '当前授权成员'
       : 'Signed-in member'
@@ -598,7 +602,7 @@ export function VoucherEditor({ context, voucher: v, prev, next, back, view, res
                       </Button>
                       <Button disabled={!!error} onClick={() => decide('approve')}>
                         <Icon icon={ShieldCheckIcon} />
-                        {t.approve}
+                        {context.assistantRole === 'solo' ? '自查确认' : t.approve}
                       </Button>
                     </>
                   ) : (

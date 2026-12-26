@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common'
 import { ProjectPipelineContributor, type ProjectPipelineContribution } from '@xpert-ai/plugin-sdk'
 import { projectPipelineConfigurationSchema, type ProjectPipelineExtensionDescriptor } from '@xpert-ai/contracts'
-import { monthCloseDefinition } from './definition.js'
+import { monthCloseDefinition, monthCloseSoloDefinition } from './definition.js'
 import { roles, type FinanceRole } from '../roles.js'
+import type { Book } from '../../domain/types.js'
 
 export const slots: Record<string, FinanceRole> = {
   director_slot: 'director',
@@ -10,41 +11,72 @@ export const slots: Record<string, FinanceRole> = {
   check_slot: 'reviewer',
   analysis_slot: 'analyst'
 }
+export const soloSlots: Record<string, FinanceRole> = {
+  director_slot: 'solo',
+  accounting_slot: 'solo',
+  check_slot: 'solo',
+  analysis_slot: 'solo'
+}
 export const templateRef = 'finance.month_close@1.0.0'
+export const soloTemplateRef = 'finance.month_close_solo@1.0.0'
 export const subjectRef = 'finance.book_period@1'
 export const evidenceRef = 'finance.month_close_evidence@1'
 export const inputSchemaRef = 'finance.book_period_identity@1'
 export const projectType = monthCloseDefinition.projectTypes[0]
 export const humanRoles = ['owner', 'manager', 'editor'] as const
 export const resultRef = (node: string) => 'finance.' + node + '_result@1'
-export const configuration = projectPipelineConfigurationSchema.parse({
-  schemaVersion: 1,
-  template: monthCloseDefinition,
-  binding: {
-    templateRef,
-    roleBindings: Object.fromEntries(
-      ['maker', 'checker', 'poster', 'signer'].map((selectionKey) => [
-        selectionKey,
-        {
-          kind: 'human',
+function makeConfiguration(
+  template: typeof monthCloseDefinition,
+  ref: string,
+  assistantSlots: Record<string, FinanceRole>
+) {
+  return projectPipelineConfigurationSchema.parse({
+    schemaVersion: 1,
+    template,
+    binding: {
+      templateRef: ref,
+      roleBindings: Object.fromEntries(
+        ['maker', 'checker', 'poster', 'signer'].map((selectionKey) => [
           selectionKey,
-          approval: { projectRoles: humanRoles }
-        }
-      ])
-    ),
-    executorBindings: {
-      ...Object.fromEntries(
-        Object.entries(slots).map(([slot, roleKey]) => [
-          slot,
-          { kind: 'assistant', roleKey, selectionKey: null, appointmentId: null }
+          {
+            kind: 'human',
+            selectionKey,
+            approval: { projectRoles: humanRoles }
+          }
         ])
       ),
-      ledger_slot: { kind: 'service', roleKey: 'ledger', selectionKey: 'finance-ledger' }
-    },
-    parameters: {},
-    limits: { maxConcurrentExecutions: 1, maxTechnicalAttemptsPerNode: 3 }
-  }
-})
+      executorBindings: {
+        ...Object.fromEntries(
+          Object.entries(assistantSlots).map(([slot, roleKey]) => [
+            slot,
+            { kind: 'assistant', roleKey, selectionKey: null, appointmentId: null }
+          ])
+        ),
+        ledger_slot: { kind: 'service', roleKey: 'ledger', selectionKey: 'finance-ledger' }
+      },
+      parameters: {},
+      limits: { maxConcurrentExecutions: 1, maxTechnicalAttemptsPerNode: 3 }
+    }
+  })
+}
+export const configuration = makeConfiguration(monthCloseDefinition, templateRef, slots)
+export const soloConfiguration = makeConfiguration(monthCloseSoloDefinition, soloTemplateRef, soloSlots)
+
+export function isSoloTemplate(ref: string) {
+  return ref === soloTemplateRef
+}
+
+export function templateForBook(book: Pick<Book, 'workflowMode'>) {
+  return book.workflowMode === 'solo' ? soloConfiguration.template : configuration.template
+}
+
+export function templateRefForBook(book: Pick<Book, 'workflowMode'>) {
+  return book.workflowMode === 'solo' ? soloTemplateRef : templateRef
+}
+
+export function slotsForBook(book: Pick<Book, 'workflowMode'>) {
+  return book.workflowMode === 'solo' ? soloSlots : slots
+}
 if (configuration.template.executionAuthority !== 'platform') throw new Error('FINANCE_AUTHORITY_REQUIRED')
 export const nodes = configuration.template.nodes
 export const workNodes = nodes.filter((n) => n.kind === 'work')
@@ -95,7 +127,7 @@ for (const policy of policies) descriptors.push({ kind: 'policy', ref: policy.po
 @ProjectPipelineContributor('finance')
 export class MonthCloseContribution implements ProjectPipelineContribution {
   readonly key = 'finance'
-  readonly configurations = [configuration]
+  readonly configurations = [configuration, soloConfiguration]
   readonly descriptors = descriptors
   readonly forms = [
     {
@@ -108,6 +140,19 @@ export class MonthCloseContribution implements ProjectPipelineContribution {
       assistantSlots: Object.entries(slots).map(([slot, role]) => ({
         slot,
         label: { zh_Hans: roles[role].title, en_US: role }
+      })),
+      parameters: []
+    },
+    {
+      templateRef: soloTemplateRef,
+      description: {
+        zh_Hans: '小微企业单人月结。四个执行槽都复用全能财务助手，保留自查、真人确认和审计记录。',
+        en_US:
+          'Solo monthly close for small businesses. Reuse one all-in-one finance Assistant in every execution slot while retaining self-checks, human confirmations and audit records.'
+      },
+      assistantSlots: Object.keys(soloSlots).map((slot) => ({
+        slot,
+        label: { zh_Hans: '全能财务助手', en_US: 'All-in-one finance assistant' }
       })),
       parameters: []
     }

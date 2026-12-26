@@ -48,12 +48,13 @@ import {
 import { readFile } from 'node:fs/promises'
 import { z } from 'zod'
 import { roles, type FinanceRole } from './roles.js'
-import { bindings } from './capabilities.js'
+import { bindings, roleKeys } from './capabilities.js'
 import { calculators } from './calculators.js'
 import type { PlatformSession } from './session.js'
 import { FinanceLedgerEntity, FinanceStore, type FinanceScope, type FinanceResult } from './platform/index.js'
 import { ledgerReference, ledgerTool, ledgerToolName } from './ledger-tools.js'
 import { ENTRY, FEATURE, ICON, PROVIDER, VIEW, workbenchManifests } from './workbench.js'
+import { isSoloBook } from '../domain/types.js'
 
 type Access = Pick<FinanceStore, 'list' | 'act' | 'inspect'>
 type Identity = Pick<XpertResolvedViewHostContext, 'tenantId' | 'organizationId' | 'userId'>
@@ -66,18 +67,19 @@ function scopeOf(context: Identity): FinanceScope {
 // AppRoleRuntimeCapability projects this provider's tools only. View grants belong to the View host.
 // FinanceStore checks the authenticated human's current duty again at the point of writing.
 export function mayPrepareVoucher(live: XpertResolvedAppRole | null, appointmentId: string) {
+  const provider = live?.roleKey === 'solo' ? bindings.solo.provider : bindings.accountant.provider
   return !!(
     live?.appointmentId === appointmentId &&
-    live.roleKey === 'accountant' &&
+    (live.roleKey === 'accountant' || live.roleKey === 'solo') &&
     live.access.tools.some(
       (t) =>
-        t.provider === bindings.accountant.provider &&
+        t.provider === provider &&
         t.toolName === ledgerToolName('accountant') &&
         t.operations.includes('books')
     ) &&
     live.access.tools.some(
       (t) =>
-        t.provider === bindings.accountant.provider &&
+        t.provider === provider &&
         t.toolName === prepareVoucherName &&
         t.operations.includes('call')
     )
@@ -85,10 +87,13 @@ export function mayPrepareVoucher(live: XpertResolvedAppRole | null, appointment
 }
 
 /** Calculations and queries are read-only. The accountant can also request a human-confirmed draft. */
+type FinanceWorkRole = Exclude<FinanceRole, 'solo'>
+const roleMatches = (actual: string, expected: FinanceWorkRole) => actual === expected || actual === 'solo'
+
 abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<string, never>> {
   readonly meta: TAgentMiddlewareMeta
   constructor(
-    private readonly role: FinanceRole,
+    private readonly role: FinanceWorkRole,
     private readonly store: Pick<FinanceStore, 'list'>,
     private readonly evidence?: FinanceEvidence,
     protected readonly close?: MonthCloseService,
@@ -116,6 +121,9 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
       ledgerToolName(this.role),
       selectLedgerName,
       monthCloseToolName(this.role),
+      // Solo uses the director middleware as its close executor while keeping
+      // a separate tool identity for the single-user month-close flow.
+      ...(this.role === 'director' ? [monthCloseToolName('solo')] : []),
       insightToolName(this.role),
       ...(this.role === 'accountant' ? [prepareVoucherName] : [])
     ]
@@ -126,7 +134,8 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
   ): Promise<AgentMiddleware> {
     const roles = context.runtime?.capabilities?.get(AppRoleRuntimeCapability)
     const current = await roles?.resolve('finance')
-    if (!roles || !current || current.roleKey !== this.role) return { name: this.meta.name, tools: [] }
+    if (!roles || !current || !roleMatches(current.roleKey, this.role))
+      return { name: this.meta.name, tools: [] }
 
     // The host admits the requested operation. Opening a picker from another
     // operation also requires permission to enumerate books in the same term.
@@ -134,7 +143,7 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
       const live = await roles.resolve('finance')
       return (
         live?.appointmentId === current.appointmentId &&
-        live.roleKey === this.role &&
+        roleMatches(live.roleKey, this.role) &&
         live.access.tools.some((t) => t.toolName === selectLedgerName && t.operations.includes('call')) &&
         live.access.tools.some((t) => t.toolName === ledgerToolName(this.role) && t.operations.includes('books'))
       )
@@ -151,31 +160,40 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
       return scope
     }
     const { role, close } = this
+    const soloMode = current.roleKey === 'solo'
+    const effectiveRole: FinanceRole = soloMode ? 'solo' : role
+    const ownsCloseTool = !soloMode || role === 'director'
+    const providerFor = (roleKey: string) => (roleKey === 'solo' ? bindings.solo.provider : this.meta.name)
+    const currentProvider = providerFor(current.roleKey)
     const operations = (name: string) =>
-      current.access.tools.find((t) => t.provider === this.meta.name && t.toolName === name)?.operations ?? []
-    const monthOps = operations(monthCloseToolName(role))
+      current.access.tools.find((t) => t.provider === currentProvider && t.toolName === name)?.operations ?? []
+    const monthOps = operations(monthCloseToolName(effectiveRole))
     const allowTask = monthOps.includes('read') && monthOps.includes('submit')
     const invocation = { ...scopeOf(context), appointmentId: current.appointmentId }
     const liveIdentity = async (name: string, op: string) => {
       const live = await roles.resolve('finance')
       if (
-        live?.roleKey !== role ||
+        !live ||
+        !roleMatches(live.roleKey, role) ||
         live.appointmentId !== current.appointmentId ||
         !live.access.tools.some(
-          (t) => t.provider === this.meta.name && t.toolName === name && t.operations.includes(op)
+          (t) => t.provider === providerFor(live.roleKey) && t.toolName === name && t.operations.includes(op)
         )
       )
         throw new ForbiddenException('WRONG_FINANCE_EXECUTOR')
       return { ...authorize(), appointmentId: live.appointmentId }
     }
-    const monthIdentity = (op: string) => liveIdentity(monthCloseToolName(role), op)
+    const monthIdentity = (op: string) => liveIdentity(monthCloseToolName(effectiveRole), op)
     if (close && (await close.isFollowUp(context))) {
       return {
         name: this.meta.name,
-        tools: allowTask ? [monthCloseTool(role, close, context, monthIdentity, 'followUp')] : []
+        tools:
+          allowTask && ownsCloseTool
+            ? [monthCloseTool(effectiveRole, close, context, monthIdentity, 'followUp')]
+            : []
       }
     }
-    const managed = !!(close && context.projectId && (await close.isManaged(context, role, invocation)))
+    const managed = !!(close && context.projectId && (await close.isManaged(context, effectiveRole, invocation)))
     // Group delivery injects this tool before building plugin middleware. Its
     // presence can only narrow the scope. Check the turn again at invocation.
     const privateChat = !!(
@@ -188,7 +206,7 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
     const startAllowed = !!(
       close &&
       privateChat &&
-      role === 'director' &&
+      (effectiveRole === 'director' || effectiveRole === 'solo') &&
       monthOps.includes('start') &&
       context.projectId &&
       (await close.canStart(context, invocation))
@@ -199,10 +217,15 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
       privateChat && role === 'director' && !!context.executionId && queryOps.includes('close_status')
     const readBooks = async () => {
       const actor = authorize()
-      if (!context.eventReceiptId) return this.store.list(actor)
+      if (!context.eventReceiptId) {
+        const books = await this.store.list(actor)
+        return current.roleKey === 'solo' ? books.filter(isSoloBook) : books
+      }
       const trigger = await this.evidence?.trigger(actor, context, this.role)
       if (!trigger) return []
-      return (await this.store.list(actor)).filter((b) => b.id === trigger.bookId)
+      return (await this.store.list(actor)).filter(
+        (b) => b.id === trigger.bookId && (current.roleKey !== 'solo' || isSoloBook(b))
+      )
     }
     const picker =
       this.picker && !context.eventReceiptId && context.runtime && context.threadId && context.executionId
@@ -239,7 +262,11 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
       tools: [
         ...(operations(bindings[role].tool).includes('call') ? [calculators[this.role]()] : []),
         ...(query ? [query] : []),
-        ...(picker && privateChat && operations(selectLedgerName).includes('call') && applicable.includes('books')
+        ...(picker &&
+        privateChat &&
+        (!soloMode || role === 'director') &&
+        operations(selectLedgerName).includes('call') &&
+        applicable.includes('books')
           ? [selectLedgerTool(role, readBooks, canSelect, picker)]
           : []),
         ...(this.previews &&
@@ -262,7 +289,7 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
                 const live = await roles.resolve('finance')
                 if (
                   live?.appointmentId !== current.appointmentId ||
-                  live.roleKey !== role ||
+                  !roleMatches(live?.roleKey ?? '', role) ||
                   !live.access.tools.some((t) => t.toolName === insightToolName(role) && t.operations.includes('call'))
                 )
                   throw new ForbiddenException()
@@ -270,11 +297,13 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
               })
             ]
           : []),
-        ...(close && managed && allowTask ? [monthCloseTool(role, close, context, monthIdentity, 'task')] : []),
+        ...(close && managed && allowTask && ownsCloseTool
+          ? [monthCloseTool(effectiveRole, close, context, monthIdentity, 'task')]
+          : []),
         ...(close && startAllowed
           ? [
               monthCloseTool(
-                role,
+                effectiveRole,
                 close,
                 context,
                 async (op) => {
@@ -296,7 +325,7 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
           request.toolCall.name !== query?.name &&
           request.toolCall.name !== selectLedgerName &&
           request.toolCall.name !== prepareVoucherName &&
-          !(startAllowed && request.toolCall.name === monthCloseToolName(role))
+          !(startAllowed && request.toolCall.name === monthCloseToolName(effectiveRole))
         )
           return handler(request)
         return privateLedgerTurn.run(privateChat && hasPrivateQuestion(request.state.messages), () =>
@@ -364,12 +393,83 @@ export class FinanceMarginMiddleware extends FinanceCalculation {
   }
 }
 
+/**
+ * Solo exposes the four finance capabilities through one Assistant-owned
+ * middleware. The underlying strategies remain the source of the existing
+ * business tools and authorization checks, while this composite keeps the
+ * runtime provider and the application role bound to the Solo Assistant.
+ */
+@Injectable()
+@AgentMiddlewareStrategy(bindings.solo.provider)
+export class FinanceSoloMiddleware implements IAgentMiddlewareStrategy<Record<string, never>> {
+  readonly meta: TAgentMiddlewareMeta = {
+    name: bindings.solo.provider,
+    label: { zh_Hans: roles.solo.title, en_US: bindings.solo.label },
+    description: {
+      zh_Hans: roles.solo.responsibility,
+      en_US: bindings.solo.label + ' with ledger, voucher, close and reporting tools.'
+    },
+    icon: ICON,
+    features: [FEATURE, 'project.tasks', ...roleKeys.map((role) => bindings[role].feature), bindings.solo.feature],
+    configSchema: { type: 'object', properties: {}, required: [] }
+  }
+
+  private readonly delegates: readonly FinanceCalculation[]
+
+  constructor(
+    director: FinanceTreasuryMiddleware,
+    accountant: FinanceLedgerMiddleware,
+    reviewer: FinanceReviewMiddleware,
+    analyst: FinanceMarginMiddleware
+  ) {
+    this.delegates = [director, accountant, reviewer, analyst]
+  }
+
+  getToolNames() {
+    return [...new Set(this.delegates.flatMap((delegate) => delegate.getToolNames()))]
+  }
+
+  async createMiddleware(options: Record<string, never>, context: IAgentMiddlewareContext): Promise<AgentMiddleware> {
+    const delegates = await Promise.all(this.delegates.map((delegate) => delegate.createMiddleware(options, context)))
+    const owners = new Map<string, AgentMiddleware>()
+    const tools = [] as NonNullable<AgentMiddleware['tools']>
+    for (const delegate of delegates) {
+      for (const tool of delegate.tools ?? []) {
+        if (owners.has(tool.name)) continue
+        owners.set(tool.name, delegate)
+        tools.push(tool)
+      }
+    }
+
+    return {
+      name: this.meta.name,
+      tools,
+      wrapModelCall: async (request, handler) => {
+        let invoke = handler
+        for (const delegate of delegates) {
+          if (!delegate.wrapModelCall) continue
+          const next = invoke
+          const wrap = delegate.wrapModelCall
+          invoke = (nextRequest) => wrap(nextRequest, next)
+        }
+        return invoke(request)
+      },
+      wrapToolCall: (request, handler) => {
+        const owner = owners.get(request.toolCall.name)
+        return owner?.wrapToolCall ? owner.wrapToolCall(request, handler) : handler(request)
+      }
+    }
+  }
+}
+
 export const financeMiddlewares = [
   FinanceTreasuryMiddleware,
   FinanceLedgerMiddleware,
   FinanceReviewMiddleware,
   FinanceMarginMiddleware
 ]
+
+export const financeToolMiddlewares = [...financeMiddlewares, FinanceSoloMiddleware]
 
 @ViewExtensionProvider(PROVIDER)
 export class FinanceViewProvider implements IXpertViewExtensionProvider {
@@ -400,7 +500,7 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
     const owner = scopeOf(context)
     const page = access.pages.find((p) => p.pageKey === (query.parameters?.pageKey ?? access.home))
     if (!page) throw new ForbiddenException()
-    const books = await this.store.list(owner, true)
+    const books = (await this.store.list(owner, true)).filter((book) => access.role !== 'solo' || isSoloBook(book))
     const principal = {
       ...owner,
       assistant: context.hostId,
@@ -494,7 +594,9 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
     }
     if (actionKey === 'quote') {
       const owner = scopeOf(context)
-      const data = await resolvePageQuote(access.role, page, request.input, () => this.store.list(owner))
+      const data = await resolvePageQuote(access.role, page, request.input, async () =>
+        (await this.store.list(owner)).filter((book) => access.role !== 'solo' || isSoloBook(book))
+      )
       return { success: true, refresh: false, data }
     }
     if (this.insights && (actionKey === 'insightDecision' || actionKey === 'readInsights')) {
@@ -553,6 +655,18 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
       return { success: true, data, refresh: false }
     }
     if (actionKey !== 'createBook' && actionKey !== 'runCommand') throw new NotFoundException()
+    if (access.role === 'solo') {
+      if (actionKey === 'createBook' && (request.input as { shared?: boolean }).shared)
+        throw new ForbiddenException('FINANCE_SOLO_BOOK_REQUIRED')
+      if (actionKey === 'runCommand') {
+        const input = request.input as { bookId?: string; entityId?: string }
+        const owner = scopeOf(context)
+        const target = (await this.store.list(owner)).find(
+          (book) => book.id === input.bookId && book.entityId === input.entityId && isSoloBook(book)
+        )
+        if (!target) throw new ForbiddenException('FINANCE_SOLO_BOOK_REQUIRED')
+      }
+    }
     const data = await this.store.act(scopeOf(context), actionKey, request.input)
     const receipt = data.ok
       ? {
@@ -609,7 +723,7 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
     FollowUpWake,
     FollowUpWorker,
     ...monthCloseProviders,
-    ...financeMiddlewares,
+    ...financeToolMiddlewares,
     FinanceViewProvider
   ]
 })

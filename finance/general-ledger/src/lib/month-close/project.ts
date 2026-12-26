@@ -22,7 +22,20 @@ import { FinanceStore, type FinanceScope, type FinanceLedgerEntity } from '../pl
 import { roleIn } from '../platform/collaboration.js'
 import { scopeSchema } from '../platform/schemas.js'
 import { monthCloseStatus } from '../../domain/month-close.js'
-import { configuration, nodeSpec, projectType, slots, subjectRef, templateRef } from './configuration.js'
+import { isSoloBook } from '../../domain/types.js'
+import {
+  configuration,
+  nodeSpec,
+  projectType,
+  slots,
+  soloConfiguration,
+  soloSlots,
+  soloTemplateRef,
+  subjectRef,
+  templateForBook,
+  templateRef,
+  slotsForBook
+} from './configuration.js'
 import {
   check,
   closeState,
@@ -61,16 +74,19 @@ function validateAccess(c: ProjectPipelineContext, access?: ProjectHumanAccess) 
     throw forbidden()
   return access
 }
-function selection(saved: ProjectPipelineSavedConfiguration, slot: string) {
+function selection(saved: ProjectPipelineSavedConfiguration, slot: string, solo = false) {
   const { binding, template } = saved.configuration
+  const expectedSlots = solo ? soloSlots : slots
+  const expectedTemplate = solo ? soloConfiguration : configuration
+  const expectedTemplateRef = solo ? soloTemplateRef : templateRef
   const executor = binding.executorBindings?.[slot]
   if (
-    binding.templateRef !== templateRef ||
-    digest(template) !== digest(configuration.template) ||
+    binding.templateRef !== expectedTemplateRef ||
+    digest(template) !== digest(expectedTemplate.template) ||
     executor?.kind !== 'assistant' ||
     !executor.selectionKey ||
     !executor.appointmentId ||
-    executor.roleKey !== slots[slot]
+    executor.roleKey !== expectedSlots[slot]
   )
     throw invalid()
   return { xpertId: executor.selectionKey, appointmentId: executor.appointmentId }
@@ -95,7 +111,10 @@ export class CloseProject {
   async bind(actor: FinanceScope, xpertId: string, raw: unknown) {
     const target = bindInput.parse(raw)
     let row = await this.store.closeRow(actor, target)
-    if (roleIn(row, actor) !== 'owner' || !row.newCompany) throw forbidden()
+    // Solo books may be created under an existing accounting entity, so they do
+    // not carry `newCompany`. Shared ledgers keep the original restriction that
+    // only the primary new-company book can own the month-close project.
+    if (roleIn(row, actor) !== 'owner' || (row.book.workflowMode !== 'solo' && !row.newCompany)) throw forbidden()
     const assistant = uuid.parse(xpertId)
     if (!row.book.monthCloseProjectId) {
       if (row.revision !== target.expectedRevision) throw new ConflictException('STALE_BOOK')
@@ -161,21 +180,30 @@ export class CloseProject {
     const c = { actor, projectId }
     const access = validateAccess(c, await this.projects.assertManage({ ...c, includeApplicationBindings: forStart }))
     if (!access.canManage || access.role === 'assistant' || (forStart && !access.applicationBindings)) throw forbidden()
-    const saved = await this.binding(c)
-    const director = selection(saved, 'director_slot')
+    const solo = isSoloBook(row.book)
+    const saved = await this.binding(c, solo)
+    const director = selection(saved, 'director_slot', solo)
     if (director.xpertId !== chosen.xpertId || director.appointmentId !== chosen.appointmentId) throw forbidden()
-    const participants = forStart ? Object.keys(slots).map((slot) => selection(saved, slot)) : [director]
-    if (new Set(participants.map((p) => p.xpertId)).size !== participants.length) throw invalid()
+    const expectedSlots = slotsForBook(row.book)
+    const participants = forStart
+      ? Object.keys(expectedSlots).map((slot) => selection(saved, slot, solo))
+      : [director]
+    // A personal book intentionally reuses the all-in-one assistant for every
+    // assistant slot. Collaborative books still require four distinct
+    // appointments so the independent duties remain separated.
+    if (!isSoloBook(row.book) && new Set(participants.map((p) => p.xpertId)).size !== participants.length)
+      throw invalid()
     for (const member of participants)
       validateAccess(c, await this.projects.assertAssistant({ ...c, assistantId: member.xpertId }))
     return row
   }
 
-  private async binding(c: ProjectPipelineContext) {
+  private async binding(c: ProjectPipelineContext, solo = false) {
+    const expectedTemplateRef = solo ? soloTemplateRef : templateRef
     let after: string | undefined
     do {
       const page = await this.catalog.bindings(c, { after, limit: 100, protocol: 3 })
-      const saved = page.items.find((x) => x.configuration.binding.templateRef === templateRef)
+      const saved = page.items.find((x) => x.configuration.binding.templateRef === expectedTemplateRef)
       if (saved) return saved
       after = page.next ?? undefined
     } while (after)
@@ -183,9 +211,12 @@ export class CloseProject {
   }
 
   async followUpSelection(c: ProjectPipelineContext, role: 'reviewer' | 'director' | 'accountant') {
+    const book = await this.projectBook(scope(c), c.projectId)
+    const solo = isSoloBook(book)
     return selection(
-      await this.binding(c),
-      role === 'reviewer' ? 'check_slot' : role === 'director' ? 'director_slot' : 'accounting_slot'
+      await this.binding(c, solo),
+      role === 'reviewer' ? 'check_slot' : role === 'director' ? 'director_slot' : 'accounting_slot',
+      solo
     )
   }
 
@@ -215,8 +246,9 @@ export class CloseProject {
       throw new ConflictException('RECTIFICATION_REQUIRED')
   }
   async graph(c: ProjectPipelineContext, key: string) {
+    const book = await this.projectBook(scope(c), c.projectId)
     let after: string | undefined
-    const sourceKey = JSON.stringify([configuration.template.key, subjectRef, key])
+    const sourceKey = JSON.stringify([templateForBook(book).key, subjectRef, key])
     let instanceId: string | undefined
     do {
       const page = await this.pipelines.list(c, { after, limit: 100 })
@@ -251,11 +283,13 @@ export class CloseProject {
       })
     const access = validateAccess(c, await this.projects.assertManage({ ...c, includeApplicationBindings: true }))
     if (!access.applicationBindings) throw invalid()
-    const saved = await this.binding(c)
-    const director = selection(saved, 'director_slot')
+    const solo = isSoloBook(row.book)
+    const saved = await this.binding(c, solo)
+    const director = selection(saved, 'director_slot', solo)
     if (director.xpertId !== xpertId || (appointmentId && director.appointmentId !== appointmentId)) throw forbidden()
-    const participants = Object.keys(slots).map((slot) => selection(saved, slot))
-    if (new Set(participants.map((p) => p.xpertId)).size !== 4) throw invalid()
+    const expectedSlots = slotsForBook(row.book)
+    const participants = Object.keys(expectedSlots).map((slot) => selection(saved, slot, solo))
+    if (!isSoloBook(row.book) && new Set(participants.map((p) => p.xpertId)).size !== 4) throw invalid()
     for (const member of participants)
       validateAccess(c, await this.projects.assertAssistant({ ...c, assistantId: member.xpertId }))
     const p = period(row.book, target.periodId)
@@ -317,8 +351,12 @@ export class CloseProject {
     // The catalog is management-only. A generic start cannot bypass the launch policy.
     const access = validateAccess(c, await this.projects.assertManage({ ...c, includeApplicationBindings: true }))
     if (!access.applicationBindings) throw invalid()
+    const solo = isSoloBook(row.book)
     const saved = await this.catalog.binding(c, target.bindingId, { protocol: 3 })
-    if (new Set(Object.keys(slots).map((slot) => selection(saved, slot).xpertId)).size !== 4) throw invalid()
+    const expectedSlots = slotsForBook(row.book)
+    for (const slot of Object.keys(expectedSlots)) selection(saved, slot, solo)
+    if (!solo && new Set(Object.keys(expectedSlots).map((slot) => selection(saved, slot).xpertId)).size !== 4)
+      throw invalid()
     if (!p.monthClose || monthCloseStatus(p).delivered || p.monthClose.work.some((w) => w.manualBrief))
       throw new BadRequestException('USE_FINANCE_MONTH_CLOSE_START')
     closeState(row.book, p)
@@ -344,14 +382,15 @@ export class CloseProject {
       node?.executorXpertId ??
       host ??
       latest?.executor?.xpertId ??
-      selection(await this.binding(c), 'director_slot').xpertId
+      selection(await this.binding(c, isSoloBook(row.book)), 'director_slot', isSoloBook(row.book)).xpertId
     validateAccess(c, await this.projects.assertAssistant({ ...c, assistantId: xpertId }))
     return { xpertId, viewKey: 'finance__finance-workbench', parameters: { ...target } }
   }
   async selected(c: ProjectPipelineOperationContext, slot: string) {
     const input = launchInput.parse(c.context)
     const saved = await this.catalog.binding(c, input.bindingId, { protocol: 3 })
-    return selection(saved, slot)
+    const row = await this.store.closeRow(scope(c), input)
+    return selection(saved, slot, isSoloBook(row.book))
   }
   async pinned(c: ProjectPipelineOperationContext) {
     const [s] = c.subjects
@@ -369,6 +408,10 @@ export class CloseProject {
   }
   async active(c: ProjectPipelineContext, work: ProjectPipelineWorkContext, node: string) {
     const graph = await this.pipelines.graph(c, work.instanceId)
+    const subjectVersion = (c as Partial<ProjectPipelineOperationContext>).subjects?.[0]
+    const expectedTemplate = subjectVersion
+      ? templateForBook((await this.visible(c, parseKey(subjectVersion.objectKey))).row.book)
+      : configuration.template
     const item = graph.nodes.find((n) => n.id === work.nodeInstanceId)
     if (
       graph.projectId !== c.projectId ||
@@ -380,7 +423,7 @@ export class CloseProject {
       graph.historical ||
       graph.round.state !== 'active' ||
       !['active', 'waiting'].includes(graph.runState) ||
-      digest(graph.definition) !== digest(configuration.template) ||
+      digest(graph.definition) !== digest(expectedTemplate) ||
       !item ||
       item.projection.nodeKey !== node ||
       item.projection.state.freshness !== 'current' ||

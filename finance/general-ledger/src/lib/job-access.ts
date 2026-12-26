@@ -1,8 +1,7 @@
 import { ForbiddenException } from '@nestjs/common'
 import type { XpertResolvedViewHostContext, XpertAppPageGrant, XpertViewActionRequest } from '@xpert-ai/contracts'
-import { bindings, roleKeys } from './capabilities.js'
 import { FEATURE } from './workbench.js'
-import type { Book, Command } from '../domain/types.js'
+import { isSoloBook, type Book, type Command } from '../domain/types.js'
 import type { FinanceRole } from './roles.js'
 import { runSchema } from './platform/schemas.js'
 import { pageData } from '../domain/page-data.js'
@@ -12,13 +11,15 @@ import type { FinanceProjection } from './session.js'
 export function viewAccess(context: XpertResolvedViewHostContext) {
   const access = context.appAccess
   if (context.hostType !== 'agent' || access?.appName !== 'finance') return
-  const role = roleKeys.find((k) => k === access.roleKey)
+  const definition = jobRoles.find((item) => item.key === access.roleKey)
+  const role = definition?.key as FinanceRole | undefined
   const features = context.capabilities?.features ?? []
   const home = access.landingPage
   if (
+    !definition ||
     !role ||
     !features.includes(FEATURE) ||
-    !features.includes(bindings[role].feature) ||
+    !definition.requiredFeatures.every((feature) => features.includes(feature)) ||
     !home ||
     !access.pages.some((p) => p.pageKey === home)
   )
@@ -65,6 +66,7 @@ export function enforceAction(pages: readonly XpertAppPageGrant[], action: strin
 
 /** A page receives only its own accounting material. Source blobs and pipeline work never leave the server. */
 export function projectBook(book: Book, role: FinanceRole, page: string, grant?: XpertAppPageGrant): FinanceProjection {
+  if (role === 'solo' && !isSoloBook(book)) throw new ForbiddenException('FINANCE_SOLO_BOOK_REQUIRED')
   const definition = jobRoles.find((d) => d.key === role)?.access.views[0].pages.find((p) => p.pageKey === page)
   if (!definition || (grant && (grant.pageKey !== page || grant.projection !== definition.projection)))
     throw new ForbiddenException('FINANCE_PROJECTION_DENIED')
@@ -91,7 +93,7 @@ export function projectBook(book: Book, role: FinanceRole, page: string, grant?:
 
   const { id, entityId, revision, name, company, currency, sample, active } = book
   const viewer = book.team?.as === 'viewer'
-  const detail = !viewer && (role === 'accountant' || role === 'reviewer')
+  const detail = !viewer && (role === 'accountant' || role === 'reviewer' || role === 'solo')
   const summary = !viewer && ['overview', 'analysis', 'reports', 'close'].includes(page)
   const entries = detail && !summary && !['documents', 'payroll', 'accounts', 'opening', 'audit'].includes(page)
   const index = detail && ['documents', 'journal', 'review'].includes(page)
@@ -101,6 +103,7 @@ export function projectBook(book: Book, role: FinanceRole, page: string, grant?:
       status: p.status,
       published: p.published,
       sequence: p.sequence,
+      postedVoucherCount: p.vouchers.filter((voucher) => voucher.status === 'posted').length,
       vouchers: entries ? p.vouchers : [],
       sources: entries && ['journal', 'review', 'cashbook'].includes(page) ? p.sources : [],
       cashRecords: entries && ['cashbook', 'banking', 'journal'].includes(page) ? p.cashRecords : undefined,
@@ -130,13 +133,18 @@ export function projectBook(book: Book, role: FinanceRole, page: string, grant?:
       : undefined,
     accounts: detail && !summary ? book.accounts : [],
     opening: detail && !summary ? book.opening : [],
+    // The opening editor needs to know that its current draft was persisted before
+    // enabling the self-check/approval action. Keep the actor markers scoped to
+    // detailed ledger pages so overview projections do not expose them.
+    openingPreparedBy: detail && page === 'opening' ? book.openingPreparedBy : undefined,
+    openingReviewedBy: detail && page === 'opening' ? book.openingReviewedBy : undefined,
     logs: detail && page === 'audit' ? book.logs : [],
     team: !book.team
       ? undefined
       : viewer || page === 'team'
         ? book.team
         : { members: [], as: book.team.as, rights: book.team.rights },
-    monthCloseProjectId: role === 'director' ? book.monthCloseProjectId : undefined,
+    monthCloseProjectId: role === 'director' || role === 'solo' ? book.monthCloseProjectId : undefined,
     controls: page === 'controls' ? book.controls : undefined,
     banking: entries && ['banking', 'cashbook'].includes(page) ? book.banking : undefined,
     documents:

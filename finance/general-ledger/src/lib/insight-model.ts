@@ -4,7 +4,8 @@ export const subjects = {
   director: ['liquidity', 'collections', 'close', 'performance'],
   accountant: ['journal', 'banking', 'reconciliation', 'settlement'],
   reviewer: ['review', 'correction', 'evidence', 'close'],
-  analyst: ['margin', 'cash', 'project', 'performance']
+  analyst: ['margin', 'cash', 'project', 'performance'],
+  solo: ['journal', 'review', 'close', 'performance']
 } as const
 export type Resolution = 'accepted' | 'dismissed' | 'resolved'
 export type InsightView = {

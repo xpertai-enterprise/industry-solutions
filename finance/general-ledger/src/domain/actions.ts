@@ -10,7 +10,7 @@ import {
   enableDemoBackfill
 } from './operations.js'
 import { auditLabel, type AuditAction, type Log } from './audit.js'
-import type { Book, Command, Draft, Entry, Locale, Period, Voucher } from './types.js'
+import { isSoloBook, type Book, type Command, type Draft, type Entry, type Locale, type Period, type Voucher } from './types.js'
 import {
   checkPeriod,
   closingOnlyMessage,
@@ -177,7 +177,8 @@ export function execute(
     if (error) return fail(error)
     return event(
       command.activate ? 'openingActivated' : 'openingSaved',
-      money(book.opening.reduce((n, e) => n + e.debit, 0))
+      (command.activate && isSoloBook(book) ? t('单人自查确认 · ', 'Solo self-check confirmed · ') : '') +
+        money(book.opening.reduce((n, e) => n + e.debit, 0))
     )
   }
   if (!book.active) return fail(t('请先审核启用期初', 'Approve opening balances first'))
@@ -446,7 +447,8 @@ export function execute(
   if (type === 'post' && !cashTotalsFit(book, p)) return fail(cashOverflow)
   return event(
     type,
-    rows.map((v) => (v.number ?? v.id) + ' ' + v.summary).join(' / ') +
+    (isSoloBook(book) && (type === 'approve' || type === 'reject') ? t('单人自查确认 · ', 'Solo self-check · ') : '') +
+      rows.map((v) => (v.number ?? v.id) + ' ' + v.summary).join(' / ') +
       (type === 'reject' ? ' · ' + command.reason : ''),
     rows.length
   )

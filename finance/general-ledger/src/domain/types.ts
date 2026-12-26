@@ -91,6 +91,8 @@ export type Period = {
   id: string
   status: 'open' | 'closed' | 'future'
   vouchers: Voucher[]
+  /** Posted-voucher count for summary projections that intentionally omit voucher details. */
+  postedVoucherCount?: number
   sources: Source[]
   published: boolean
   sequence?: number
@@ -101,6 +103,8 @@ export type Period = {
   decisions?: Decision[]
 }
 export type Book = {
+  /** Explicit workflow for newly created books. Missing values retain legacy personal-book behavior. */
+  workflowMode?: 'solo' | 'collaborative'
   monthCloseProjectId?: string
   pendingPayroll?: string[]
   payroll?: import('./payroll.js').PayrollState
@@ -125,6 +129,10 @@ export type Book = {
   periods: Period[]
   logs: Log[]
   sample: boolean
+}
+/** Personal books have no collaboration team and use the signed-in user for every duty. */
+export function isSoloBook(book: Pick<Book, 'team' | 'workflowMode'>): boolean {
+  return !book.team && book.workflowMode !== 'collaborative'
 }
 export type Command =
   | import('./payroll.js').PayrollCommand

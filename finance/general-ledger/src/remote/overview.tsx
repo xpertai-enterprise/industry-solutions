@@ -239,7 +239,7 @@ export function Overview(p: FinanceProps) {
             )}
           </div>
           <div className="grid gap-1">
-            {team.map((r) => (
+            {(p.assistantRole === 'solo' ? (['solo'] as const) : team).map((r) => (
               <div className="fn-person" key={r}>
                 <Face role={r} size={35} />
                 <span className="min-w-0 flex-1 grid gap-0.5 text-left">
@@ -266,7 +266,8 @@ export function Overview(p: FinanceProps) {
                             t('收入 ', 'Revenue ') +
                             money(s.revenue) +
                             t(' · 现金净变动 ', ' · Cash Δ ') +
-                            money(s.cashChange)
+                            money(s.cashChange),
+                          solo: t('全流程自查与确认', 'Self-check and confirm each step')
                         }[r]
                       : signal(p, r)}
                   </span>

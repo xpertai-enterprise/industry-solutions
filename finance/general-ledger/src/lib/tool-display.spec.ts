@@ -62,7 +62,11 @@ describe('Finance ChatKit titles', () => {
     expect(tools.map((t) => t.name).sort()).toEqual(
       strategy
         .getToolNames()
-        .filter((name) => name !== monthCloseToolName(role))
+        .filter(
+          (name) =>
+            name !== monthCloseToolName(role) &&
+            !(role === 'director' && name === monthCloseToolName('solo'))
+        )
         .sort()
     )
     expect(tools).toHaveLength(role === 'accountant' ? 5 : 4)

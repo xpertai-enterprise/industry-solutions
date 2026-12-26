@@ -24,7 +24,12 @@ try {
       await page.exposeFunction('query', (key) => {
         const grant = grants.find((g) => g.pageKey === (key ?? home))
         assert.ok(grant)
-        const b = projectBook(sample, role, grant.pageKey, grant)
+          // The solo appointment is intentionally tested against a personal
+          // book. A collaborative sample is rejected by the same access guard
+          // used by the live View, which otherwise hides the real failure
+          // behind the later .fi-insight wait.
+          const source = role === 'solo' ? { ...sample, workflowMode: 'solo' } : sample
+          const b = projectBook(source, role, grant.pageKey, grant)
         return {
           mode: 'platform',
           persistence: 'database',

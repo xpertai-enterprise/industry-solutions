@@ -29,8 +29,10 @@ import type { Command } from '../../domain/types.js'
 import {
   MonthCloseContribution,
   configuration,
+  soloConfiguration,
   nodes,
   slots,
+  soloSlots,
   nodeSpec,
   proposalNode,
   projectType
@@ -48,7 +50,7 @@ afterEach(async () => {
 })
 
 /** Real SQL.js ledger + isolated host fixtures. No deployed API, live model or real account. */
-async function harness(empty = false) {
+async function harness(empty = false, soloExistingEntity = false) {
   db = await new DataSource({ type: 'sqljs', entities: [FinanceLedgerEntity], synchronize: true }).initialize()
   const repo = db.getRepository(FinanceLedgerEntity)
   const store = new FinanceStore(repo)
@@ -93,19 +95,24 @@ async function harness(empty = false) {
   const book = empty
     ? await zeroBook()
     : demoBook('zh-CN', { id: t.bookId, entityId: t.entityId, name: '企业主账', company: '宁松设计' })
-  if (!empty) {
-    book.team = {
-      members: [
-        { code: memberCode(reviewer), role: 'review', expires: '2099-12-31' },
-        { code: memberCode(viewer), role: 'viewer', expires: '2099-12-31' }
-      ]
-    }
+  if (soloExistingEntity) {
+    book.workflowMode = 'solo'
+    delete book.team
+  }
+  if (!empty || soloExistingEntity) {
+    if (!soloExistingEntity)
+      book.team = {
+        members: [
+          { code: memberCode(reviewer), role: 'review', expires: '2099-12-31' },
+          { code: memberCode(viewer), role: 'viewer', expires: '2099-12-31' }
+        ]
+      }
     await repo.insert({
       ...actor,
       bookId: t.bookId,
       entityId: t.entityId,
       name: book.name,
-      newCompany: book.company,
+      newCompany: soloExistingEntity ? null : book.company,
       createRequestId: id(),
       createFingerprint: 'synthetic',
       memberIndex: memberIndex(book),
@@ -114,12 +121,14 @@ async function harness(empty = false) {
       receipts: []
     })
   }
-  const identities = Object.fromEntries(Object.keys(slots).map((k) => [k, { xpertId: id(), appointmentId: id() }]))
-  const selected = structuredClone(configuration)
+  const selectedSlots = soloExistingEntity ? soloSlots : slots
+  const selectedTemplate = soloExistingEntity ? soloConfiguration : configuration
+  const identities = Object.fromEntries(Object.keys(selectedSlots).map((k) => [k, { xpertId: id(), appointmentId: id() }]))
+  const selected = structuredClone(selectedTemplate)
   for (const [slot, identity] of Object.entries(identities))
     selected.binding.executorBindings![slot] = {
       kind: 'assistant',
-      roleKey: slots[slot],
+      roleKey: selectedSlots[slot],
       selectionKey: identity.xpertId,
       appointmentId: identity.appointmentId
     }
@@ -137,7 +146,7 @@ async function harness(empty = false) {
     roundId: id(),
     round: { generation: 1, inputDigest: '', state: 'active' },
     historical: false,
-    definition: configuration.template,
+    definition: selectedTemplate.template,
     tasks: { executions: [] },
     attentions: new Array<{ state: string; kind: string }>(),
     nodes: nodes.map((n) => ({
@@ -208,7 +217,7 @@ async function harness(empty = false) {
                   id: graph.instance.id,
                   authority: 'platform',
                   sourceKey: JSON.stringify([
-                    configuration.template.key,
+                    selectedTemplate.template.key,
                     'finance.book_period@1',
                     [t.entityId, t.bookId, t.periodId].join('/')
                   ])
@@ -273,7 +282,7 @@ async function harness(empty = false) {
     const op = work(node)
     const slot = nodeSpec(node).executorSlot
     const who = identities[slot]
-    const role = slots[slot]
+    const role = selectedSlots[slot]
     const c: ProjectPipelineAssistantContext = {
       ...op,
       executor: {
@@ -450,6 +459,23 @@ async function harness(empty = false) {
 }
 
 describe('Governed monthly close', () => {
+  it('binds a Solo month-close project for a book under an existing entity', async () => {
+    const h = await harness(false, true)
+    const row = await h.store.closeRow(h.actor, { bookId: h.t.bookId, entityId: h.t.entityId })
+    expect(row.book.workflowMode).toBe('solo')
+    expect(row.book.team).toBeUndefined()
+    expect(row.newCompany).toBeNull()
+    expect(
+      await h.service.bind(h.actor, h.director, {
+        entityId: h.t.entityId,
+        bookId: h.t.bookId,
+        expectedRevision: row.revision
+      })
+    ).toEqual({
+      projectId: h.scope.projectId
+    })
+  })
+
   it('registers the native graph, four empty positions and a live adapter for each descriptor', () => {
     const defs = projectPipelineContributionSchema.parse(new MonthCloseContribution())
     expect(
@@ -462,6 +488,15 @@ describe('Governed monthly close', () => {
     expect(nodes).toHaveLength(26)
     expect(nodes.filter((n) => n.kind === 'human_gate')).toHaveLength(5)
     expect(defs.forms![0].assistantSlots).toHaveLength(4)
+    expect(defs.forms![1].assistantSlots).toHaveLength(4)
+    expect(defs.configurations).toHaveLength(2)
+    expect(defs.configurations[1].binding.templateRef).toBe('finance.month_close_solo@1.0.0')
+    expect(defs.configurations[1].binding.executorBindings?.director_slot).toMatchObject({
+      kind: 'assistant',
+      roleKey: 'solo',
+      appointmentId: null,
+      selectionKey: null
+    })
     expect(defs.configurations[0].binding.executorBindings?.check_slot).toMatchObject({
       kind: 'assistant',
       appointmentId: null,

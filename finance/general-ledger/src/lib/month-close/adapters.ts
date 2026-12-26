@@ -32,7 +32,10 @@ import { outputSchema } from './facts.js'
 class BookPeriod {
   readonly kind = 'subject'
   readonly ref = subjectRef
-  readonly nodeWorkbenches = [{ definitionKey: 'finance.month_close', version: '1.0.0', routeToExecutor: true }]
+  readonly nodeWorkbenches = [
+    { definitionKey: 'finance.month_close', version: '1.0.0', routeToExecutor: true },
+    { definitionKey: 'finance.month_close_solo', version: '1.0.0', routeToExecutor: true }
+  ]
   constructor(@Inject(CloseProject) private readonly project: CloseProject) {}
   resolve(c: ProjectPipelineContext, input: unknown) {
     return this.project.resolve(c, input)

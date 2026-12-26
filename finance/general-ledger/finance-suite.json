@@ -7,30 +7,37 @@
   "roles": [
     {
       "key": "accountant",
-      "name": "finance-accountant",
+      "name": "finance-role-accountant",
       "templateKey": "finance-accountant",
       "title": "林溪 · 总账会计",
       "primaryAgentKey": "Agent_FinanceAccountant"
     },
     {
       "key": "reviewer",
-      "name": "finance-reviewer",
+      "name": "finance-role-reviewer",
       "templateKey": "finance-reviewer",
       "title": "顾言 · 复核会计",
       "primaryAgentKey": "Agent_FinanceReviewer"
     },
     {
       "key": "analyst",
-      "name": "finance-analyst",
+      "name": "finance-role-analyst",
       "templateKey": "finance-analyst",
       "title": "程澄 · 财务分析师",
       "primaryAgentKey": "Agent_FinanceAnalyst"
+    },
+    {
+      "key": "solo",
+      "name": "finance-role-solo",
+      "templateKey": "finance-solo",
+      "title": "全能助手 · 全能财务助手",
+      "primaryAgentKey": "Agent_FinanceSolo"
     }
   ],
   "orchestrator": {
     "key": "finance",
     "templateKey": "finance-director",
-    "name": "finance-director",
+    "name": "finance-assistant",
     "title": "沈知衡 · 财务负责人",
     "primaryAgentKey": "Agent_FinanceDirector",
     "externalRoleKeys": []

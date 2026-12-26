@@ -904,3 +904,22 @@ export const monthCloseDefinition = {
     unknownExecution: 'inspect_without_replay'
   }
 }
+
+/**
+ * The Solo workflow keeps the same governed close graph and human decisions,
+ * while all four Assistant execution lanes are assigned to the single
+ * all-in-one finance Assistant.  It has a separate template identity so the
+ * Project UI can offer an explicit setup choice without changing existing
+ * collaborative configurations or runs.
+ */
+export const monthCloseSoloDefinition = {
+  ...monthCloseDefinition,
+  key: 'finance.month_close_solo',
+  title: '月度财务结账 · 小微企业单人模式',
+  roles: [...monthCloseDefinition.roles, { key: 'solo', allowedKinds: ['assistant'] }],
+  lanes: monthCloseDefinition.lanes.map((lane) =>
+    ['director_lane', 'accounts_lane', 'check_lane', 'analysis_lane'].includes(lane.key)
+      ? { ...lane, roleKey: 'solo', label: '全能财务助手' }
+      : lane
+  )
+}

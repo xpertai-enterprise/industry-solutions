@@ -10,7 +10,7 @@ import { LedgerService, requiredDuty } from '../../application/ledger-service.js
 import { keyOf, type LedgerKey, type Receipt } from '../../application/repository.js'
 import type { Book } from '../../domain/types.js'
 import { MemoryLedgerRepository } from '../../infrastructure/memory-ledger.js'
-import { demoBook, people } from '../../simulation/actions.js'
+import { demoBook } from '../../simulation/actions.js'
 import { accountingMonths } from '../../domain/book.js'
 import { extendedChart, chart, months, sources } from '../../simulation/fixtures.js'
 import { FinanceLedgerEntity } from './finance-ledger.entity.js'
@@ -56,7 +56,7 @@ function evaluate(row: FinanceLedgerEntity, input: RunPayload, principal: string
   const snapshot = new CommandSnapshot(row)
   // The row owner is the platform user. These names only represent distinct duties in the practice book.
   const outcome = new LedgerService(snapshot).dispatch(
-    { kind: 'human', actorId: row.book.team ? principal : people[duty], duties: [duty], key, monthCloseDecision },
+    { kind: 'human', actorId: principal, duties: [duty], key, monthCloseDecision },
     { key, requestId, expectedRevision, periodId, command },
     locale
   )
@@ -89,7 +89,7 @@ function newBook(input: CreatePayload, principal: string) {
   return service.open(
     {
       kind: 'human',
-      actorId: input.shared ? principal : people.close,
+      actorId: principal,
       duties: ['close'],
       key: { bookId: id, entityId }
     },
@@ -147,7 +147,10 @@ export class FinanceStore {
       bookId: target.bookId,
       entityId: target.entityId
     })
-    if (!row || !usable(row) || !row.book.team || !roleIn(row, actor) || roleIn(row, actor) === 'viewer')
+    // Private Solo books intentionally have no team. The authenticated owner is
+    // still the authorized month-close actor, while shared books continue to
+    // require a non-viewer role resolved by roleIn().
+    if (!row || !usable(row) || !roleIn(row, actor) || roleIn(row, actor) === 'viewer')
       throw new ForbiddenException('SHARED_LEDGER_ACCESS_REQUIRED')
     return row
   }
@@ -289,6 +292,7 @@ export class FinanceStore {
       if (!parent) return missing()
     }
     const book = newBook(input, memberCode(scope))
+    book.workflowMode = input.shared ? 'collaborative' : 'solo'
     if (input.shared) book.team = { members: [] }
     try {
       await this.ledgers.insert({

@@ -2,7 +2,7 @@ import { financeApp } from './lib/finance-app.js'
 import { createRequire } from 'node:module'
 import type { XpertPlugin } from '@xpert-ai/plugin-sdk'
 import { z } from 'zod'
-import { bindings, roleKeys, roleTitle } from './lib/capabilities.js'
+import { allRoleKeys, bindings, roleKeys, roleTitle } from './lib/capabilities.js'
 import { roles } from './lib/roles.js'
 import { FOLLOW_UP_SCOPE } from './lib/follow-up/wake.js'
 import { FinanceModule } from './lib/provider.js'
@@ -40,7 +40,7 @@ const plugin: XpertPlugin<z.infer<typeof schema>> = {
               displayName: template.title,
               description: template.description
             })),
-            ...roleKeys.map((role) => ({
+            ...allRoleKeys.map((role) => ({
               type: 'middleware',
               name: bindings[role].provider,
               displayName: roleTitle(role),
@@ -49,7 +49,7 @@ const plugin: XpertPlugin<z.infer<typeof schema>> = {
           ]
         },
         runtime: {
-          middlewareProviders: roleKeys.map((role) => bindings[role].provider),
+          middlewareProviders: allRoleKeys.map((role) => bindings[role].provider),
           viewProviders: [PROVIDER]
         }
       }

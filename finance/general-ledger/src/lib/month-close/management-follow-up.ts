@@ -3,6 +3,7 @@ import { z } from 'zod/v3'
 import type { ManualBrief } from '../../domain/month-close.js'
 import type { Book, Period } from '../../domain/types.js'
 import { briefDelivery, signedBasis } from './brief-recovery.js'
+import { templateForBook } from './configuration.js'
 import { digest, type Target } from './facts.js'
 
 export const pendingManagementFollowUp = {
@@ -52,7 +53,7 @@ export function managementFollowUp(
   try {
     if (!book.monthCloseProjectId || !period.published) return pendingManagementFollowUp
     const values = signedBasis(book, period)
-    const { delivered } = briefDelivery(graph, values, book.monthCloseProjectId, chosen)
+    const { delivered } = briefDelivery(graph, values, book.monthCloseProjectId, chosen, templateForBook(book))
     const receipt = values.work.manualBrief
     if (!delivered || !receipt || !z.string().date().safeParse(receipt.dueDate).success)
       return pendingManagementFollowUp

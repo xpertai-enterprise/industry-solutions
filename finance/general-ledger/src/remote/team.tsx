@@ -232,6 +232,11 @@ export function signal(p: FinanceProps, role: Role) {
       pending + ' pending · ' + changes + ' corrections.'
     )
   }
+  if (role === 'solo')
+    return t(
+      '由同一用户完成制证、自查确认、记账和结账，所有操作均保留审计记录。',
+      'The same user prepares, self-checks, posts and closes. Every action is audited.'
+    )
   return t(
     '资金净变动 ' + money(m.cashChange) + '，与利润相差 ' + money(Math.abs(m.cashChange - m.profit)) + '。',
     'Cash change ' + money(m.cashChange) + ' · profit gap ' + money(Math.abs(m.cashChange - m.profit)) + '.'
@@ -241,7 +246,8 @@ const enDuty = {
   director: 'Coordinate closing, cash and business decisions.',
   accountant: 'Organize evidence, draft entries and reconcile balances.',
   reviewer: 'Independently check journal entries and their support.',
-  analyst: 'Explain profit, cash movements and changes in margins.'
+  analyst: 'Explain profit, cash movements and changes in margins.',
+  solo: 'Prepare, self-check, post and close a personal book with an audit trail.'
 }
 export function Team(p: FinanceProps) {
   const t = tr(p.locale)

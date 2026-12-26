@@ -16,14 +16,18 @@ import type { Repository } from 'typeorm'
 import { FollowUpEntity } from '../follow-up/entity.js'
 import { readStatus, directorIdentity, type DirectorContext, type StatusTarget } from './status.js'
 import { Inject, Injectable, ConflictException, ForbiddenException } from '@nestjs/common'
-import type { ProjectPipelineAssistantContext as Assistant, ProjectPipelineContext } from '@xpert-ai/plugin-sdk'
+import type {
+  ProjectPipelineAssistantContext as Assistant,
+  ProjectPipelineContext,
+  ProjectPipelineOperationContext
+} from '@xpert-ai/plugin-sdk'
 import type { ProjectPipelineEvidenceRef } from '@xpert-ai/contracts'
 import type { FinanceRole } from '../roles.js'
 import type { ReadingContext } from '../platform/evidence.js'
 import { memberCode } from '../platform/collaboration.js'
 import type { FinanceScope } from '../platform/index.js'
 import { bookLabel } from '../ledger-tools.js'
-import { nodeSpec, slots } from './configuration.js'
+import { nodeSpec, slotsForBook } from './configuration.js'
 import { CloseProject, scope } from './project.js'
 import { acceptedInput, workAt } from './decisions.js'
 import {
@@ -115,7 +119,7 @@ export class MonthCloseService {
     const { row, p } = await this.project.pinned(c)
     await this.project.active(c, c.work, node)
     const spec = nodeSpec(node),
-      role = slots[spec.executorSlot]
+      role = slotsForBook(row.book)[spec.executorSlot]
     const chosen = await this.project.selected(c, spec.executorSlot)
     if (
       !role ||
@@ -255,14 +259,14 @@ export class MonthCloseService {
       w.executor.appointmentId !== appointmentId ||
       w.executor.conversationId !== conversationId ||
       w.executor.actor !== memberCode(actor) ||
-      slots[nodeSpec(w.node).executorSlot] !== role
+        slotsForBook(row.book)[nodeSpec(w.node).executorSlot] !== role
     )
       throw new ForbiddenException('WRONG_FINANCE_EXECUTOR')
     const s = subject(row.book, p)
     if (s.digest !== w.subjectDigest || w.inputDigest !== digest([s]) || w.target !== targetDigest(p))
       throw new ConflictException('FINANCE_TASK_CHANGED')
     await this.project.visible(c, parseKey(s.objectKey))
-    const graph = await this.project.active(c, w, w.node)
+    const graph = await this.project.active({ ...c, subjects: [s] } as ProjectPipelineOperationContext, w, w.node)
     const attempts = graph.nodes.find((n) => n.id === w.nodeInstanceId)?.executionIds
     // executionIds identify Project Task attempts. Only agentExecutionId identifies an Assistant turn.
     const known = graph.tasks.executions.filter((e) => e.id && attempts?.includes(e.id) && !!e.agentExecutionId)

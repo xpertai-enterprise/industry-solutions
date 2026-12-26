@@ -1,4 +1,5 @@
 import type { Locale, Book, Period, Command } from '../domain/types'
+import type { FinanceRole } from '../lib/roles'
 export type Page =
   | 'payroll'
   | 'migration'
@@ -24,6 +25,7 @@ export type Page =
   | 'team'
   | 'audit'
 export type FinanceProps = {
+  assistantRole?: FinanceRole
   locale: Locale
   book: Book
   followUps?: import('../domain/follow-up-view').FollowUpCard[]

@@ -9,7 +9,7 @@ import type { FinanceScope } from '../platform/index.js'
 import { memberCode } from '../platform/collaboration.js'
 import { CloseProject, scope } from './project.js'
 import { acceptedInput } from './decisions.js'
-import { configuration, subjectRef } from './configuration.js'
+import { subjectRef, templateForBook } from './configuration.js'
 import {
   acceptance,
   amounts,
@@ -322,7 +322,8 @@ export function briefDelivery(
   graph: ProjectPipelineGraph,
   values: ReturnType<typeof signedBasis>,
   projectId: string,
-  chosen: { xpertId: string; appointmentId: string }
+  chosen: { xpertId: string; appointmentId: string },
+  template = templateForBook({ workflowMode: 'collaborative' })
 ) {
   const { work, executor, report, analysis, key } = values
   if (
@@ -331,12 +332,12 @@ export function briefDelivery(
     graph.tasks.projectId !== projectId ||
     graph.instance.authority !== 'platform' ||
     graph.instance.id !== work.instanceId ||
-    graph.instance.sourceKey !== JSON.stringify([configuration.template.key, subjectRef, key]) ||
+    graph.instance.sourceKey !== JSON.stringify([template.key, subjectRef, key]) ||
     graph.runId !== work.runId ||
     graph.roundId !== work.roundId ||
     graph.round.inputDigest !== work.inputDigest ||
     graph.round.generation !== work.generation ||
-    digest(graph.definition) !== digest(configuration.template) ||
+    digest(graph.definition) !== digest(template) ||
     chosen.appointmentId !== executor.appointmentId ||
     chosen.xpertId !== executor.xpertId ||
     !matchesEvidence(currentNode(graph, 'load_signed'), key, report) ||
@@ -375,7 +376,7 @@ async function inspect(
   const { work, key } = values
   const graph = await project.graph(c, key)
   if (!graph) throw conflict()
-  const { node, result, verified, delivered } = briefDelivery(graph, values, projectId, chosen)
+  const { node, result, verified, delivered } = briefDelivery(graph, values, projectId, chosen, templateForBook(row.book))
   if (!verified && !failedAttempt(graph, node, work)) throw unavailable()
   return { ...values, row, delivered, result }
 }

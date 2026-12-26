@@ -3,14 +3,14 @@ import { monthCloseToolName } from './month-close/index.js'
 import { portraits } from './portraits.js'
 import { XpertTypeEnum, XpertWorkbenchInitialLayoutEnum, type TXpertAgentOptions } from '@xpert-ai/contracts'
 import type { XpertTemplateContribution } from '@xpert-ai/plugin-sdk'
-import { bindings, roleKeys, roleTitle } from './capabilities.js'
+import { allRoleKeys, bindings, roleKeys, roleTitle } from './capabilities.js'
 import { roles, type FinanceRole } from './roles.js'
 import { FEATURE, PLUGIN, PROVIDER, VIEW } from './workbench.js'
 import { prepareVoucherName, selectLedgerName } from './ledger-interaction.js'
 import { ledgerToolName } from './ledger-tools.js'
 
 export const TEMPLATE = 'finance-director'
-export const templateCapabilities = [FEATURE, 'project.tasks', ...roleKeys.map((role) => bindings[role].feature)]
+export const templateCapabilities = [FEATURE, 'project.tasks', ...allRoleKeys.map((role) => bindings[role].feature)]
 const avatar = (role: FinanceRole) => ({ url: portraits[role] })
 const scope = [
   '只用本次工具定义列出的操作取证，引用实际期间和版本。岗位未授权的操作不能通过更换业务参数获得权限。依据不足时说明已核实与未核实的范围，不代拟其他岗位意见。',
@@ -201,4 +201,129 @@ function makeTemplate(role: FinanceRole, index: number): XpertTemplateContributi
   }
 }
 
-export const financeTemplates = roleKeys.map(makeTemplate)
+function makeSoloTemplate(index: number): XpertTemplateContribution {
+  const base = makeTemplate('director', 0)
+  const graph = JSON.parse(base.dslContent!)
+  const sourceRoles = ['director', 'accountant', 'reviewer', 'analyst'] as const
+  const sourceGraphs = sourceRoles.map((role) =>
+    role === 'director' ? graph : JSON.parse(makeTemplate(role, 0).dslContent!)
+  )
+  const person = roles.solo
+  const title = roleTitle('solo')
+  const key = 'finance-solo'
+  const agentKey = bindings.solo.agent
+  const baselineMiddleware = graph.nodes.filter((node: { entity?: { provider?: string } }) =>
+    ['RequestUserInputMiddleware', 'BlockingWidgetMiddleware', 'ContextCompressionMiddleware', 'todoListMiddleware'].includes(
+      node.entity?.provider ?? ''
+    )
+  )
+  const sourceFinanceNodes = sourceGraphs.map((source, roleIndex) => {
+    const node = source.nodes.find(
+      (candidate: { entity?: { provider?: string } }) =>
+        candidate.entity?.provider === bindings[sourceRoles[roleIndex]].provider
+    ) as
+      | {
+          key: string
+          entity: { provider?: string; tools?: Record<string, boolean>; [key: string]: unknown }
+          [key: string]: unknown
+        }
+      | undefined
+    if (!node) throw new Error('Missing finance middleware for ' + sourceRoles[roleIndex])
+    return node
+  })
+  const soloTools = Object.assign({}, ...sourceFinanceNodes.map((node) => node.entity.tools ?? {}), {
+    [monthCloseToolName('solo')]: true
+  })
+  const soloFinanceNode = {
+    ...sourceFinanceNodes[0],
+    key: 'Middleware_FinanceSolo',
+    entity: {
+      ...sourceFinanceNodes[0].entity,
+      key: 'Middleware_FinanceSolo',
+      title,
+      provider: bindings.solo.provider,
+      tools: soloTools
+    }
+  }
+  const middleware = [...baselineMiddleware, soloFinanceNode]
+  const allMiddleware = middleware
+    .filter((node): node is { key: string; [key: string]: unknown } => !!node)
+    .map((node, i) => ({
+      ...node,
+      position: { x: i * 400, y: 320 }
+    }))
+  const agent = {
+    ...graph.nodes.find((node: { key: string }) => node.key === graph.team.agent.key),
+    key: agentKey,
+    entity: {
+      ...graph.nodes.find((node: { key: string }) => node.key === graph.team.agent.key).entity,
+      key: agentKey,
+      options: {
+        ...graph.nodes.find((node: { key: string }) => node.key === graph.team.agent.key).entity.options,
+        middlewares: { order: [...allMiddleware.map((node) => node.key)] }
+      },
+      name: key,
+      title,
+      description: person.responsibility,
+      avatar: avatar('solo'),
+      prompt: [
+        '你是' + person.name + '，担任' + person.title + '。' + person.voice,
+        person.responsibility,
+        bindings.solo.prompt,
+        '每一步先读取当前个人账的最新版本，再展示摘要并等待用户明确确认。保存、送审、自查确认、记账、结账和发布都要保留操作回执。单人自查确认必须明确标注，不能称为独立复核。',
+        scope,
+        collaboration
+      ].join('\n')
+    }
+  }
+  const soloGraph = {
+    team: {
+      ...graph.team,
+      name: key,
+      title,
+      description: person.responsibility,
+      avatar: avatar('solo'),
+      version: '1',
+      options: {
+        ...graph.team.options,
+        templateKey: key,
+        suggestedAppRoles: [{ pluginName: PLUGIN, appName: 'finance', roleKey: 'solo' }]
+      },
+      agent: { key: agentKey },
+      features: {
+        ...graph.team.features,
+        opener: { enabled: true, message: '我是' + title + '。' + person.responsibility, questions: [bindings.solo.question] }
+      }
+    },
+    nodes: [agent, ...allMiddleware],
+    connections: allMiddleware.map((node: { key: string }) => ({
+      type: 'workflow',
+      key: agentKey + '/' + node.key,
+      from: agentKey,
+      to: node.key,
+      required: true
+    }))
+  }
+  return {
+    ...base,
+    key,
+    name: key,
+    xpertName: key,
+    title,
+    description: person.responsibility,
+    avatar: soloGraph.team.avatar,
+    startPrompts: [bindings.solo.question],
+    targetAppMeta: {
+      xpert: {
+        types: ['assistant-template'],
+        capabilities: templateCapabilities,
+        requiredPlugins: [PLUGIN]
+      }
+    },
+    dslContent: JSON.stringify(soloGraph, null, 2),
+    order: 68 + index,
+    default: false
+  }
+}
+
+export const financeTemplates = [...roleKeys.map(makeTemplate), makeSoloTemplate(roleKeys.length)]

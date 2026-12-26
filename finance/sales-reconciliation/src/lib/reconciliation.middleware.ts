@@ -144,6 +144,11 @@ export class SalesReconciliationMiddleware implements IAgentMiddlewareStrategy<R
     }
   }
 
+  /** Expose the stable tool allow-list for App Role eligibility checks. */
+  getToolNames(): readonly string[] {
+    return SALES_RECONCILIATION_TOOL_NAMES
+  }
+
   createMiddleware(
     _options: Record<string, never>,
     context: IAgentMiddlewareContext

@@ -1,6 +1,8 @@
 jest.mock('@xpert-ai/plugin-sdk', () => ({ pluginArtifactTableName: (namespace: string, key: string) => `plugin_${namespace}_${key}` }))
 import { salesReconciliationAppConfig as app } from './reconciliation-app'
 import { salesReconciliationTemplates } from './reconciliation.templates'
+import { salesReconciliationAppRoles } from './reconciliation-roles'
+import { SALES_RECONCILIATION_VIEW_KEY } from './constants'
 
 describe('Sales Reconciliation app initialization contract', () => {
   it('links exactly one same-plugin Assistant template available in Xpert', () => {
@@ -31,5 +33,15 @@ describe('Sales Reconciliation app initialization contract', () => {
       expect(value.zh_Hans.trim().length).toBeGreaterThan(0)
     }
     expect(new Set(p.features.map(feature => feature.key)).size).toBe(p.features.length)
+  })
+
+  it('declares one managed operator role with call-shaped tool grants', () => {
+    expect(salesReconciliationAppRoles).toHaveLength(1)
+    expect(salesReconciliationAppRoles[0]).toMatchObject({
+      key: 'operator',
+      requiredFeatures: ['sales_reconciliation_workbench', 'sales_reconciliation_automation']
+    })
+    expect(salesReconciliationAppRoles[0].access.tools.every((tool) => tool.operations.length === 1 && tool.operations[0] === 'call')).toBe(true)
+    expect(salesReconciliationAppRoles[0].access.views[0].pages[0].pageKey).toBe(SALES_RECONCILIATION_VIEW_KEY)
   })
 })

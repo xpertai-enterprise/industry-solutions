@@ -60,7 +60,9 @@ export const app = {
       tools: (key === "coordinator" ? ["start"] : ["read", "finalize"]).map((operation) => ({
         provider: middleware(key),
         toolName: operation === "start" ? "margin_start_pipeline" : "margin_" + key + "_" + operation,
-        operations: [operation],
+        // These tools have no composite `op` input. The host therefore authorizes
+        // their single invocation operation as `call`.
+        operations: ["call"],
         projection: "margin_improvement." + key + "." + operation + ".v1",
       })),
     },
@@ -102,7 +104,7 @@ export const app = {
         "Governed manufacturing demonstration",
         "制造业经营闭环演示",
       ),
-      sharing: "organization",
+      sharing: "private",
     },
     knowledgebases: [],
     modelRequirements: { primary: true },
@@ -180,5 +182,27 @@ export const app = {
       ],
     },
     entry: { type: "assistant-chat" },
+  },
+  projectPipelines: {
+    scenarios: [
+      {
+        sopKey: "margin_improvement.closed_loop@1",
+        title: text("Margin improvement closed loop", "经营偏差闭环"),
+        launchAssistant: { primary: true },
+        targets: [
+          {
+            contributionKey: "margin_improvement",
+            templateRef: "margin_improvement.closed_loop@1.0.1",
+          },
+        ],
+      },
+    ],
+    entrypoints: [
+      {
+        assistant: { primary: true },
+        projectTypeKey: "improvement",
+        sopKeys: ["margin_improvement.closed_loop@1"],
+      },
+    ],
   },
 } satisfies PluginMarketplaceContribution;

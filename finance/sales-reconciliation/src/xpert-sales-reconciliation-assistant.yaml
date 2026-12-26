@@ -4,8 +4,11 @@ team:
   title: 销售对账助手
   description: 导入 SAP、金税和主数据，执行可审计销售对账并处理异常
   avatar: null
-  starters: null
   options:
+    suggestedAppRoles:
+      - pluginName: '@xpert-ai/plugin-sales-reconciliation'
+        appName: sales_reconciliation-app
+        roleKey: operator
     workspaceScope:
       mode: project-required
       projectType:
@@ -38,7 +41,7 @@ team:
     recursionLimit: 10000
   memory: null
   summarize: null
-  version: '1'
+  version: '2'
   agent:
     key: Agent_SalesReconciliation
   copilotModel:

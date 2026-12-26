@@ -17,6 +17,7 @@ import {
 } from './lib/constants'
 import { SalesReconciliationPlugin } from './lib/reconciliation.plugin'
 import { salesReconciliationTemplates } from './lib/reconciliation.templates'
+import { salesReconciliationAppRoles } from './lib/reconciliation-roles'
 
 export const salesReconciliationTargetMeta = {
   types: ['workbench-view', 'assistant-tool', 'business-app', 'assistant-template'],
@@ -26,6 +27,7 @@ export const salesReconciliationTargetMeta = {
       {
         type: 'app',
         name: SALES_RECONCILIATION_APP_KEY,
+        appRoles: salesReconciliationAppRoles,
         displayName: { en_US: 'Sales Reconciliation', zh_Hans: '销售对账' },
         appConfig: salesReconciliationAppConfig,
         projectTypes: [{ key: 'reconciliation', title: { en_US: 'Sales reconciliation project', zh_Hans: '销售对账项目' },

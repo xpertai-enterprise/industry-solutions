@@ -26,6 +26,216 @@
           {
             "type": "app",
             "name": "sales_reconciliation-app",
+            "appRoles": [
+              {
+                "key": "operator",
+                "title": {
+                  "en_US": "Sales reconciliation operator",
+                  "zh_Hans": "销售对账经办人"
+                },
+                "requiredFeatures": [
+                  "sales_reconciliation_workbench",
+                  "sales_reconciliation_automation"
+                ],
+                "access": {
+                  "tools": [
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_get_current_project",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_attach_source",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_validate_sources",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_start_run",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_get_run_status",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_get_summary",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_list_invoices",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_list_exceptions",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_save_invoice_drafts",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_submit_exception_review",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_upsert_rule",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_seal_batch",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_export_batch",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    }
+                  ],
+                  "views": [
+                    {
+                      "viewKey": "sales_reconciliation_workbench_provider__sales_reconciliation-workbench",
+                      "pages": [
+                        {
+                          "pageKey": "sales_reconciliation-workbench",
+                          "projection": "sales_reconciliation.workbench.v1",
+                          "actions": [
+                            {
+                              "actionKey": "refresh",
+                              "operations": [
+                                "call"
+                              ]
+                            },
+                            {
+                              "actionKey": "create_batch",
+                              "operations": [
+                                "call"
+                              ]
+                            },
+                            {
+                              "actionKey": "open_project",
+                              "operations": [
+                                "call"
+                              ]
+                            },
+                            {
+                              "actionKey": "create_revision",
+                              "operations": [
+                                "call"
+                              ]
+                            },
+                            {
+                              "actionKey": "validate_sources",
+                              "operations": [
+                                "call"
+                              ]
+                            },
+                            {
+                              "actionKey": "start_run",
+                              "operations": [
+                                "call"
+                              ]
+                            },
+                            {
+                              "actionKey": "save_invoice_drafts",
+                              "operations": [
+                                "call"
+                              ]
+                            },
+                            {
+                              "actionKey": "submit_exception_review",
+                              "operations": [
+                                "call"
+                              ]
+                            },
+                            {
+                              "actionKey": "upsert_rule",
+                              "operations": [
+                                "call"
+                              ]
+                            },
+                            {
+                              "actionKey": "set_rule_status",
+                              "operations": [
+                                "call"
+                              ]
+                            },
+                            {
+                              "actionKey": "seal_batch",
+                              "operations": [
+                                "call"
+                              ]
+                            },
+                            {
+                              "actionKey": "export_batch",
+                              "operations": [
+                                "call"
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "landing": {
+                    "viewKey": "sales_reconciliation_workbench_provider__sales_reconciliation-workbench",
+                    "pageKey": "sales_reconciliation-workbench"
+                  }
+                }
+              }
+            ],
             "displayName": {
               "en_US": "Sales Reconciliation",
               "zh_Hans": "销售对账"
@@ -298,6 +508,216 @@
           {
             "type": "app",
             "name": "sales_reconciliation-app",
+            "appRoles": [
+              {
+                "key": "operator",
+                "title": {
+                  "en_US": "Sales reconciliation operator",
+                  "zh_Hans": "销售对账经办人"
+                },
+                "requiredFeatures": [
+                  "sales_reconciliation_workbench",
+                  "sales_reconciliation_automation"
+                ],
+                "access": {
+                  "tools": [
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_get_current_project",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_attach_source",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_validate_sources",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_start_run",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_get_run_status",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_get_summary",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_list_invoices",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_list_exceptions",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_save_invoice_drafts",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_submit_exception_review",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_upsert_rule",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_seal_batch",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    },
+                    {
+                      "provider": "SalesReconciliationMiddleware",
+                      "toolName": "sales_reconciliation_export_batch",
+                      "operations": [
+                        "call"
+                      ],
+                      "projection": "sales_reconciliation.operator.v1"
+                    }
+                  ],
+                  "views": [
+                    {
+                      "viewKey": "sales_reconciliation_workbench_provider__sales_reconciliation-workbench",
+                      "pages": [
+                        {
+                          "pageKey": "sales_reconciliation-workbench",
+                          "projection": "sales_reconciliation.workbench.v1",
+                          "actions": [
+                            {
+                              "actionKey": "refresh",
+                              "operations": [
+                                "call"
+                              ]
+                            },
+                            {
+                              "actionKey": "create_batch",
+                              "operations": [
+                                "call"
+                              ]
+                            },
+                            {
+                              "actionKey": "open_project",
+                              "operations": [
+                                "call"
+                              ]
+                            },
+                            {
+                              "actionKey": "create_revision",
+                              "operations": [
+                                "call"
+                              ]
+                            },
+                            {
+                              "actionKey": "validate_sources",
+                              "operations": [
+                                "call"
+                              ]
+                            },
+                            {
+                              "actionKey": "start_run",
+                              "operations": [
+                                "call"
+                              ]
+                            },
+                            {
+                              "actionKey": "save_invoice_drafts",
+                              "operations": [
+                                "call"
+                              ]
+                            },
+                            {
+                              "actionKey": "submit_exception_review",
+                              "operations": [
+                                "call"
+                              ]
+                            },
+                            {
+                              "actionKey": "upsert_rule",
+                              "operations": [
+                                "call"
+                              ]
+                            },
+                            {
+                              "actionKey": "set_rule_status",
+                              "operations": [
+                                "call"
+                              ]
+                            },
+                            {
+                              "actionKey": "seal_batch",
+                              "operations": [
+                                "call"
+                              ]
+                            },
+                            {
+                              "actionKey": "export_batch",
+                              "operations": [
+                                "call"
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "landing": {
+                    "viewKey": "sales_reconciliation_workbench_provider__sales_reconciliation-workbench",
+                    "pageKey": "sales_reconciliation-workbench"
+                  }
+                }
+              }
+            ],
             "displayName": {
               "en_US": "Sales Reconciliation",
               "zh_Hans": "销售对账"

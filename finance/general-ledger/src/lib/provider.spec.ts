@@ -264,6 +264,54 @@ describe('Xpert Finance contribution', () => {
     ])
   })
 
+  it('shares the ledger picker identity across Solo delegates', async () => {
+    const picker = {
+      bindTurn: vi.fn(() => ({ selection: vi.fn(async () => undefined), issue: vi.fn() }))
+    }
+    const [director, accountant, reviewer, analyst] = [
+      new financeMiddlewares[0](store, undefined, undefined, picker as never),
+      new financeMiddlewares[1](store, undefined, undefined, picker as never),
+      new financeMiddlewares[2](store, undefined, undefined, picker as never),
+      new financeMiddlewares[3](store, undefined, undefined, picker as never)
+    ]
+    const solo = new FinanceSoloMiddleware(director, accountant, reviewer, analyst)
+    await solo.createMiddleware(
+      {},
+      {
+        ...context,
+        threadId: 'thread',
+        executionId: 'execution',
+        runtime: roleRuntime(async () => appointment('solo')),
+        workspaceId: 'workspace',
+        node: {} as never,
+        tools: new Map()
+      }
+    )
+    expect(picker.bindTurn).toHaveBeenCalledTimes(4)
+    expect(picker.bindTurn.mock.calls.map(([, , role]) => role)).toEqual(['solo', 'solo', 'solo', 'solo'])
+  })
+
+  it('keeps collaborative picker identities isolated by role', async () => {
+    const picker = {
+      bindTurn: vi.fn(() => ({ selection: vi.fn(async () => undefined), issue: vi.fn() }))
+    }
+    const director = new financeMiddlewares[0](store, undefined, undefined, picker as never)
+    await director.createMiddleware(
+      {},
+      {
+        ...context,
+        threadId: 'thread',
+        executionId: 'execution',
+        runtime: roleRuntime(async () => appointment('director')),
+        workspaceId: 'workspace',
+        node: {} as never,
+        tools: new Map()
+      }
+    )
+    expect(picker.bindTurn).toHaveBeenCalledTimes(1)
+    expect(picker.bindTurn.mock.calls[0]?.[2]).toBe('director')
+  })
+
   it('withholds tools when runtime role capability or the matching appointment is absent', async () => {
     const strategy = new financeMiddlewares[0](store)
     for (const runtime of [

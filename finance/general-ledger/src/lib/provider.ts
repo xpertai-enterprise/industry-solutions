@@ -227,9 +227,15 @@ abstract class FinanceCalculation implements IAgentMiddlewareStrategy<Record<str
         (b) => b.id === trigger.bookId && (current.roleKey !== 'solo' || isSoloBook(b))
       )
     }
+    // Solo delegates share one appointment and one ledger scope. Binding the
+    // picker to the delegate's legacy role would make the card belong to (for
+    // example) the analyst while the next accountant query cannot consume it.
+    // Keep the collaborative roles isolated, but use the Solo role as the
+    // shared picker identity when the host resolved the all-in-one assistant.
+    const pickerRole: FinanceRole = current.roleKey === 'solo' ? 'solo' : this.role
     const picker =
       this.picker && !context.eventReceiptId && context.runtime && context.threadId && context.executionId
-        ? this.picker.bindTurn({ ...context, runtime: context.runtime }, current.appointmentId, this.role)
+        ? this.picker.bindTurn({ ...context, runtime: context.runtime }, current.appointmentId, pickerRole)
         : undefined
     const applicable = queryOps.filter((op) => op !== 'close_status' || (canReadStatus && close))
     const query = applicable.length

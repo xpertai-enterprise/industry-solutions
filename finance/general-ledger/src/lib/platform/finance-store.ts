@@ -8,7 +8,7 @@ import { InjectRepository } from '@nestjs/typeorm'
 import { Like, MoreThan, type Repository } from 'typeorm'
 import { LedgerService, requiredDuty } from '../../application/ledger-service.js'
 import { keyOf, type LedgerKey, type Receipt } from '../../application/repository.js'
-import type { Book } from '../../domain/types.js'
+import type { Book, Command } from '../../domain/types.js'
 import { MemoryLedgerRepository } from '../../infrastructure/memory-ledger.js'
 import { demoBook } from '../../simulation/actions.js'
 import { accountingMonths } from '../../domain/book.js'
@@ -49,18 +49,23 @@ class CommandSnapshot extends MemoryLedgerRepository {
   }
 }
 
-function evaluate(row: FinanceLedgerEntity, input: RunPayload, principal: string, monthCloseDecision?: string) {
+function evaluate(
+  row: FinanceLedgerEntity,
+  input: RunPayload,
+  principal: string,
+  monthCloseDecision?: string,
+  repository: CommandSnapshot = new CommandSnapshot(row)
+) {
   const { requestId, expectedRevision, periodId, command, locale } = input
   const key = keyOf(row.book)
   const duty = requiredDuty(command)
-  const snapshot = new CommandSnapshot(row)
   // The row owner is the platform user. These names only represent distinct duties in the practice book.
-  const outcome = new LedgerService(snapshot).dispatch(
+  const outcome = new LedgerService(repository).dispatch(
     { kind: 'human', actorId: principal, duties: [duty], key, monthCloseDecision },
     { key, requestId, expectedRevision, periodId, command },
     locale
   )
-  return { outcome, receipt: snapshot.receipt(key, requestId) }
+  return { outcome, receipt: repository.receipt(key, requestId) }
 }
 
 function creationFingerprint(input: CreatePayload) {
@@ -191,6 +196,64 @@ export class FinanceStore {
         { revision: book.revision, book, receipts }
       )
     const result = decision ? await this.saveWithEvents(row, book, decision.id, update) : await update(this.ledgers)
+    if (result.affected === 0) throw new ConflictException('MONTH_CLOSE_RELOAD_REQUIRED')
+    if (result.affected !== 1) throw new Error('MONTH_CLOSE_WRITE_UNKNOWN')
+    return book
+  }
+
+  /**
+   * Apply a Solo confirmation as one CAS update while retaining one ledger
+   * receipt and audit log for every underlying command. The command factory is
+   * evaluated against the in-memory snapshot after each successful command so
+   * generated voucher IDs and report versions remain authoritative.
+   */
+  async saveCloseBatch(
+    row: FinanceLedgerEntity,
+    change: (book: Book) => void,
+    decision: { id: string; actor: FinanceScope; input: RunPayload },
+    nextCommand: (book: Book, step: number) => Command | undefined
+  ) {
+    const { actor, id, input } = decision
+    if (
+      !id ||
+      !row.book.monthCloseProjectId ||
+      !row.book.periods.find((p) => p.id === input.periodId)?.monthClose ||
+      input.bookId !== row.bookId ||
+      input.entityId !== row.entityId
+    )
+      throw new ForbiddenException('MONTH_CLOSE_DECISION_REQUIRED')
+
+    const key = keyOf(row.book)
+    const snapshot = new CommandSnapshot(row)
+    const receipts = [] as import('../../application/repository.js').Receipt[]
+    let current = row.book
+    for (let step = 0; step < 8; step++) {
+      const command = nextCommand(current, step)
+      if (!command) break
+      const requestId = input.requestId + ':' + step
+      const result = evaluate(
+        row,
+        { ...input, requestId, expectedRevision: current.revision, command },
+        memberCode(actor),
+        id,
+        snapshot
+      )
+      if (!result.outcome.ok) throw new ConflictException(result.outcome.message)
+      if (!result.receipt || result.outcome.replayed) throw new ConflictException('MONTH_CLOSE_RECEIPT_CONFLICT')
+      receipts.push(result.receipt)
+      current = result.outcome.book
+    }
+    if (!receipts.length) throw new ConflictException('MONTH_CLOSE_BATCH_EMPTY')
+
+    const book = structuredClone(current)
+    change(book)
+    const { tenantId, organizationId, userId, bookId, entityId, revision } = row
+    const update = (repo: Repository<FinanceLedgerEntity>) =>
+      repo.update(
+        { tenantId, organizationId, userId, bookId, entityId, revision },
+        { revision: book.revision, book, receipts: [...row.receipts, ...receipts] }
+      )
+    const result = await this.saveWithEvents(row, book, id, update)
     if (result.affected === 0) throw new ConflictException('MONTH_CLOSE_RELOAD_REQUIRED')
     if (result.affected !== 1) throw new Error('MONTH_CLOSE_WRITE_UNKNOWN')
     return book

@@ -10,13 +10,13 @@ export const financeApp = {
      {
        sopKey:'finance.month_close@1',
        title:{zh_Hans:'月度财务结账 · 协作账',en_US:'Monthly financial close · shared ledger'},
-       launchAssistant:{primary:true},
+       launchAssistant:{primary:true,viewKey:'finance__finance-workbench'},
        targets:[{contributionKey:'finance',templateRef:'finance.month_close@1.0.0'}]
      },
      {
        sopKey:'finance.month_close_solo@1',
        title:{zh_Hans:'月度财务结账 · 小微企业单人模式',en_US:'Monthly financial close · solo small business'},
-       launchAssistant:{memberKey:'solo'},
+       launchAssistant:{memberKey:'solo',viewKey:'finance__finance-workbench'},
        targets:[{contributionKey:'finance',templateRef:'finance.month_close_solo@1.0.0'}]
      }
    ],

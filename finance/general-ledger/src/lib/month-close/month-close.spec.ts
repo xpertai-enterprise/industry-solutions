@@ -408,7 +408,8 @@ async function harness(empty = false, soloExistingEntity = false) {
     refs.set(node, receipt.outputs.result)
     expect(await actions.operation(c, node, false)).toEqual(receipt)
     expect(await actions.operation(c, node, true)).toEqual(receipt)
-    expect((await state()).revision).toBe(old + 1)
+    const delta = soloExistingEntity && node === 'apply_closing' ? 3 : soloExistingEntity && node === 'apply_close' ? 2 : 1
+    expect((await state()).revision).toBe(old + delta)
     expect(await project.current(c, s)).toBe(true)
   }
   async function direct(command: Command, human = actor) {
@@ -485,8 +486,27 @@ describe('Governed monthly close', () => {
         { kind: 'completion', ref: 'platform.output-validated@1' }
       ]).issues
     ).toEqual([])
+    expect(
+      checkProjectPipelineConfiguration(soloConfiguration, [
+        ...defs.descriptors,
+        { kind: 'schema', ref: 'platform.human-decision@1' },
+        { kind: 'completion', ref: 'platform.output-validated@1' }
+      ]).issues
+    ).toEqual([])
     expect(nodes).toHaveLength(26)
     expect(nodes.filter((n) => n.kind === 'human_gate')).toHaveLength(5)
+    expect(soloConfiguration.template.nodes.filter((n) => n.kind === 'human_gate')).toHaveLength(2)
+    expect(soloConfiguration.template.nodes.filter((n) => n.kind === 'human_gate').map((n) => n.label)).toEqual([
+      '确认结转并记账',
+      '确认关账并签发'
+    ])
+    expect(soloConfiguration.template.stages.map((stage) => stage.label)).toEqual([
+      '月末准备',
+      '自查',
+      '结转并记账',
+      '关账并签发',
+      '经营汇报'
+    ])
     expect(defs.forms![0].assistantSlots).toHaveLength(4)
     expect(defs.forms![1].assistantSlots).toHaveLength(4)
     expect(defs.configurations).toHaveLength(2)
@@ -592,6 +612,24 @@ describe('Governed monthly close', () => {
     expect(receipts.map((r) => r.command)).toEqual(['closing', 'approve', 'post', 'close', 'publish'])
     expect(receipts[1].actorId).toBe(memberCode(h.reviewer))
     expect(receipts[0].actorId).toBe(memberCode(h.actor))
+  })
+  it('runs the Solo two-confirmation pipeline with command-level audit receipts', async () => {
+    const h = await harness(false, true)
+    await h.assistant('prepare_accounts')
+    await h.assistant('check_journals')
+    expect(await h.actions.route(h.work('ready'), 'ready')).toMatchObject({ outcome: 'transfer' })
+    await h.assistant('propose_transfer')
+    expect(await h.gate('confirm_closing', h.actor)).toBe(true)
+    await h.execute('apply_closing')
+    expect((await h.period()).vouchers.at(-1)?.status).toBe('posted')
+    expect((await h.state()).receipts.map((r) => r.command)).toEqual(['closing', 'approve', 'post'])
+    await h.assistant('final_check')
+    expect(await h.gate('confirm_close', h.actor)).toBe(true)
+    await h.execute('apply_close')
+    await h.execute('load_reports')
+    await h.execute('load_signed')
+    expect((await h.period()).published).toBe(true)
+    expect((await h.state()).receipts.map((r) => r.command)).toEqual(['closing', 'approve', 'post', 'close', 'publish'])
   })
   it('rechecks a human reviewer after decision and rejects a different command from that decision', async () => {
     const h = await harness()

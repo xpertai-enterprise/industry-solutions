@@ -23,21 +23,34 @@ export function CloseProgress({ p, compact = false }: { p: FinanceProps; compact
     ? typeof recovery.status === 'object' && recovery.status.state === 'delivered'
     : !!state?.delivered
   const complete = (key: string) => !!state?.completed?.includes(key)
-  const stages: [string, boolean][] = [
-    [t('账务归集', 'Preparation'), closed || complete('prepare_accounts')],
-    [t(solo ? '自查确认' : '独立复核', solo ? 'Self-check' : 'Review'), closed || complete('check_journals')],
-    [t('损益结转', 'Transfer'), closed || transfer?.status === 'posted' || complete('final_check')],
-    [t('关账签发', 'Sign-off'), !!period.published],
-    [t('经营简报', 'Brief'), done]
-  ]
+  const stages: [string, boolean][] = solo
+    ? [
+        [t('账务归集', 'Preparation'), closed || complete('prepare_accounts')],
+        [t('自查', 'Self-check'), closed || complete('check_journals')],
+        [t('结转并记账', 'Transfer and post'), closed || transfer?.status === 'posted' || complete('apply_closing')],
+        [t('关账并签发', 'Close and sign'), !!period.published],
+        [t('经营简报', 'Brief'), done]
+      ]
+    : [
+        [t('账务归集', 'Preparation'), closed || complete('prepare_accounts')],
+        [t('独立复核', 'Review'), closed || complete('check_journals')],
+        [t('损益结转', 'Transfer'), closed || transfer?.status === 'posted' || complete('final_check')],
+        [t('关账签发', 'Sign-off'), !!period.published],
+        [t('经营简报', 'Brief'), done]
+      ]
   const skipTransfer = !transfer && closed && p.data?.closing?.remaining === 0
-  const gates: [string, boolean | null][] = [
-    [t('生成结转凭证', 'Transfer'), skipTransfer ? null : !!transfer],
-    [t('审核', 'Approval'), skipTransfer ? null : transfer?.status === 'approved' || transfer?.status === 'posted'],
-    [t('记账', 'Posting'), skipTransfer ? null : transfer?.status === 'posted'],
-    [t('结账', 'Close'), closed],
-    [t('签发三表', 'Sign statements'), !!period.published]
-  ]
+  const gates: [string, boolean | null][] = solo
+    ? [
+        [t('确认结转并记账', 'Confirm transfer and post'), skipTransfer ? null : transfer?.status === 'posted'],
+        [t('确认关账并签发', 'Confirm close and sign'), !!period.published]
+      ]
+    : [
+        [t('生成结转凭证', 'Transfer'), skipTransfer ? null : !!transfer],
+        [t('审核', 'Approval'), skipTransfer ? null : transfer?.status === 'approved' || transfer?.status === 'posted'],
+        [t('记账', 'Posting'), skipTransfer ? null : transfer?.status === 'posted'],
+        [t('结账', 'Close'), closed],
+        [t('签发三表', 'Sign statements'), !!period.published]
+      ]
   const label = !project
     ? t('启用月结项目', 'Enable project')
     : state

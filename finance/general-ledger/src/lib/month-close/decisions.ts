@@ -96,7 +96,10 @@ function gateCommand(
     gate === 'confirm_approve' &&
     status === 'pending' &&
     transfer &&
-    transfer.author !== memberCode(actor) &&
+    // Collaborative books require a distinct reviewer. Solo books intentionally
+    // keep the human confirmation/audit gate while allowing the owner to confirm
+    // the same transfer that the all-in-one assistant prepared.
+    (transfer.author !== memberCode(actor) || row.book.workflowMode === 'solo') &&
     (!confirm || (errors.every((k) => k === 'posted') && state.open.length === 1))
   )
     command = confirm
@@ -259,33 +262,36 @@ export class CloseDecisions {
       return { status: 'succeeded', receiptKey, outputs: { result: reference(s.objectKey, existing) } }
     }
     if (!execute) return { status: 'unknown', receiptKey }
-    const desired: Record<string, string> = {
+    const desired: Record<string, string | string[]> = {
       load_approved: 'approved',
-      load_reports: 'closed',
+      load_reports: ['closed', 'published'],
       load_signed: 'published'
     }
     const action = gateActions[node] ? await this.signed(c, node, row, p) : undefined
     if (!action) {
       await this.project.active(c, c.work, node)
-      if (!desired[node] || closeState(row.book, p) !== desired[node])
+      const expected = desired[node]
+      if (!expected || !(Array.isArray(expected) ? expected : [expected]).includes(closeState(row.book, p)))
         throw new ConflictException('MISSING_LEDGER_FACT')
     }
     const work = workAt(c, p, node)
-    await this.project.store.saveClose(
-      row,
-      (book: Book) => {
+    const change = (book: Book) => {
         const next = period(book, p.id)
         if (action) {
           work.decisionId = action.id
-          work.receipt = action.input.requestId
+          work.receipt =
+            row.book.workflowMode === 'solo'
+              ? action.input.requestId + (node === 'apply_closing' ? ':2' : ':1')
+              : action.input.requestId
         }
         const transfer = next.vouchers.find((v) => v.kind === 'closing')
         const description: Record<string, string> = {
-          apply_closing: '结转凭证已生成，待真人复核',
+          apply_closing:
+            row.book.workflowMode === 'solo' ? '结转凭证已生成、复核并记账' : '结转凭证已生成，待真人复核',
           apply_approve: '结转凭证已复核',
           apply_reject: '结转凭证已退回，待原制单人撤回整改',
           apply_post: '结转凭证已记账',
-          apply_close: '已关账，三表待签发',
+          apply_close: row.book.workflowMode === 'solo' ? '已关账并签发三表' : '已关账，三表待签发',
           apply_publish: '三表已签发',
           load_approved: '已核对审核签名和结转版本',
           load_reports: '已核对关账三表，待签发',
@@ -314,9 +320,26 @@ export class CloseDecisions {
           ...(next.reportRun ? { reportVersion: next.reportRun.version } : {})
         }
         next.monthClose!.work.push(work)
-      },
-      action
-    )
+      }
+    if (action && row.book.workflowMode === 'solo' && node === 'apply_closing') {
+      await this.project.store.saveCloseBatch(row, change, action, (book, step) => {
+        const current = book.periods.find((item) => item.id === p.id)!
+        const transfer = current.vouchers.find((voucher) => voucher.kind === 'closing')
+        if (step === 0) return { type: 'closing' }
+        if (!transfer) throw new ConflictException('MONTH_CLOSE_TRANSFER_MISSING')
+        if (step === 1) return { type: 'approve', ids: [transfer.id] }
+        if (step === 2) return { type: 'post', ids: [transfer.id] }
+        return
+      })
+    } else if (action && row.book.workflowMode === 'solo' && node === 'apply_close') {
+      await this.project.store.saveCloseBatch(row, change, action, (_book, step) => {
+        if (step === 0) return { type: 'close' }
+        if (step === 1) return { type: 'publish' }
+        return
+      })
+    } else {
+      await this.project.store.saveClose(row, change, action)
+    }
     return { status: 'succeeded', receiptKey, outputs: { result: reference(s.objectKey, work) } }
   }
 }

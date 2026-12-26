@@ -12,10 +12,8 @@ import {
   type ProjectPipelineAssistantContext as Assistant
 } from '@xpert-ai/plugin-sdk'
 import {
-  assistantNodes,
-  services,
-  policies,
-  workNodes,
+  allWorkNodes,
+  allPolicies,
   inputSchemaRef,
   subjectRef,
   evidenceRef,
@@ -166,8 +164,18 @@ export const adapters = [
   BookPeriod,
   BookPeriodIdentity,
   MonthEvidence,
-  ...workNodes.map((n) => schemaAdapter(n.key)),
-  ...assistantNodes.map((n) => assistantAdapter(n.key, n.operationRef)),
-  ...services.map((n) => ledgerAdapter(n.key, n.operationRef)),
-  ...policies.map((n) => policyAdapter(n.key, n.policyRef, n.kind === 'human_gate' ? n.candidateRoleKey : undefined))
+  ...allWorkNodes.map((n) => schemaAdapter(n.key)),
+  ...allWorkNodes
+    .filter((n) => n.executorSlot !== 'ledger_slot')
+    .filter((n) => !!n.operationRef)
+    .map((n) => assistantAdapter(n.key, n.operationRef!)),
+  ...allWorkNodes
+    .filter((n) => n.executorSlot === 'ledger_slot')
+    .filter((n) => !!n.operationRef)
+    .map((n) => ledgerAdapter(n.key, n.operationRef!)),
+  ...allPolicies
+    .filter((n) => !!n.policyRef)
+    .map((n) =>
+      policyAdapter(n.key, n.policyRef!, n.kind === 'human_gate' ? n.candidateRoleKey : undefined)
+    )
 ]

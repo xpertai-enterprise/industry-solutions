@@ -906,20 +906,92 @@ export const monthCloseDefinition = {
 }
 
 /**
- * The Solo workflow keeps the same governed close graph and human decisions,
- * while all four Assistant execution lanes are assigned to the single
- * all-in-one finance Assistant.  It has a separate template identity so the
- * Project UI can offer an explicit setup choice without changing existing
- * collaborative configurations or runs.
+ * Solo has its own graph.  The assistant still performs the preparation,
+ * self-check and report work, but the owner confirms two governed batches:
+ * transfer + posting, then close + publish.  The collaborative graph above is
+ * intentionally left unchanged.
  */
+type MonthCloseNode = (typeof monthCloseDefinition.nodes)[number]
+const soloNode = (key: string, override: Partial<MonthCloseNode> = {}): MonthCloseNode => {
+  const node = monthCloseDefinition.nodes.find((item) => item.key === key)
+  if (!node) throw new Error('Missing month-close node ' + key)
+  return { ...node, ...override } as MonthCloseNode
+}
+
 export const monthCloseSoloDefinition = {
-  ...monthCloseDefinition,
+  executionAuthority: monthCloseDefinition.executionAuthority,
+  hostRequirements: monthCloseDefinition.hostRequirements,
   key: 'finance.month_close_solo',
+  version: '1.0.0',
   title: '月度财务结账 · 小微企业单人模式',
+  projectTypes: monthCloseDefinition.projectTypes,
+  subjectResolverRef: monthCloseDefinition.subjectResolverRef,
+  topology: monthCloseDefinition.topology,
   roles: [...monthCloseDefinition.roles, { key: 'solo', allowedKinds: ['assistant'] }],
   lanes: monthCloseDefinition.lanes.map((lane) =>
     ['director_lane', 'accounts_lane', 'check_lane', 'analysis_lane'].includes(lane.key)
       ? { ...lane, roleKey: 'solo', label: '全能财务助手' }
       : lane
-  )
-}
+  ),
+  stages: monthCloseDefinition.stages.map((stage) =>
+    stage.key === 'audit'
+      ? { ...stage, label: '自查' }
+      : stage.key === 'carry'
+      ? { ...stage, label: '结转并记账' }
+      : stage.key === 'seal'
+        ? { ...stage, label: '关账并签发' }
+        : stage
+  ),
+  nodes: [
+    soloNode('period_state'),
+    soloNode('prepare_accounts'),
+    soloNode('check_journals', { label: '自查账务与凭证' }),
+    soloNode('ready', { label: '检查是否具备结转条件' }),
+    soloNode('propose_transfer'),
+    soloNode('confirm_closing', {
+      label: '确认结转并记账',
+      outcomeLabels: { confirm: '确认结转并记账', decline: '暂不办理' }
+    }),
+    soloNode('apply_closing', { label: '执行并核实 · 确认结转并记账' }),
+    soloNode('final_check', { label: '关账前自查与风险核验' }),
+    soloNode('confirm_close', {
+      label: '确认关账并签发',
+      outcomeLabels: { confirm: '确认关账并签发', decline: '暂不办理' }
+    }),
+    soloNode('apply_close', { label: '执行并核实 · 确认关账并签发' }),
+    soloNode('load_reports'),
+    soloNode('load_signed'),
+    soloNode('analyze'),
+    soloNode('brief'),
+    soloNode('delivered'),
+    soloNode('deferred'),
+    soloNode('rework')
+  ],
+  edges: [
+    { from: 'period_state', to: 'prepare_accounts', outcome: 'open' },
+    { from: 'period_state', to: 'rework', outcome: 'pending' },
+    { from: 'period_state', to: 'rework', outcome: 'approved' },
+    { from: 'period_state', to: 'final_check', outcome: 'posted' },
+    { from: 'period_state', to: 'load_reports', outcome: 'closed' },
+    { from: 'period_state', to: 'load_signed', outcome: 'published' },
+    { from: 'prepare_accounts', to: 'check_journals' },
+    { from: 'check_journals', to: 'ready' },
+    { from: 'ready', to: 'rework', outcome: 'fix' },
+    { from: 'ready', to: 'propose_transfer', outcome: 'transfer' },
+    { from: 'ready', to: 'final_check', outcome: 'clear' },
+    { from: 'propose_transfer', to: 'confirm_closing' },
+    { from: 'confirm_closing', to: 'apply_closing', outcome: 'confirm' },
+    { from: 'confirm_closing', to: 'deferred', outcome: 'decline' },
+    { from: 'apply_closing', to: 'final_check' },
+    { from: 'final_check', to: 'confirm_close' },
+    { from: 'confirm_close', to: 'apply_close', outcome: 'confirm' },
+    { from: 'confirm_close', to: 'deferred', outcome: 'decline' },
+    { from: 'apply_close', to: 'load_reports' },
+    { from: 'load_reports', to: 'load_signed' },
+    { from: 'load_signed', to: 'analyze' },
+    { from: 'analyze', to: 'brief' },
+    { from: 'brief', to: 'delivered' }
+  ],
+  roundPolicy: monthCloseDefinition.roundPolicy,
+  failurePolicy: monthCloseDefinition.failurePolicy
+} satisfies typeof monthCloseDefinition

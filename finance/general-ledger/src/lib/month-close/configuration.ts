@@ -62,6 +62,10 @@ function makeConfiguration(
 export const configuration = makeConfiguration(monthCloseDefinition, templateRef, slots)
 export const soloConfiguration = makeConfiguration(monthCloseSoloDefinition, soloTemplateRef, soloSlots)
 
+const allTemplates = [monthCloseDefinition, monthCloseSoloDefinition] as typeof monthCloseDefinition[]
+const uniqueByKey = <T extends { key: string }>(items: T[]) => [...new Map(items.map((item) => [item.key, item])).values()]
+export const allNodes = uniqueByKey(allTemplates.flatMap((template) => template.nodes))
+
 export function isSoloTemplate(ref: string) {
   return ref === soloTemplateRef
 }
@@ -79,17 +83,19 @@ export function slotsForBook(book: Pick<Book, 'workflowMode'>) {
 }
 if (configuration.template.executionAuthority !== 'platform') throw new Error('FINANCE_AUTHORITY_REQUIRED')
 export const nodes = configuration.template.nodes
+export const allWorkNodes = allNodes.filter((n) => n.kind === 'work')
+export const allPolicies = allNodes.filter((n) => n.kind === 'human_gate' || n.kind === 'router')
 export const workNodes = nodes.filter((n) => n.kind === 'work')
 export const policies = nodes.filter((n) => n.kind === 'human_gate' || n.kind === 'router')
 export const assistantNodes = workNodes.filter((n) => n.executorSlot !== 'ledger_slot')
 export const services = workNodes.filter((n) => n.executorSlot === 'ledger_slot')
 export function nodeSpec(key: string) {
-  const node = workNodes.find((n) => n.key === key)
+  const node = allWorkNodes.find((n) => n.key === key)
   if (!node) throw new Error('UNKNOWN_FINANCE_WORK')
   return node
 }
 export function proposalNode(gate: string) {
-  const spec = policies.find((n) => n.key === gate)
+  const spec = allPolicies.find((n) => n.key === gate)
   const from = spec?.inputBindings?.proposal
   if (!from || from.from !== 'node_output') throw new Error('INVALID_FINANCE_GATE')
   return from.nodeKey
@@ -98,12 +104,13 @@ const descriptors: ProjectPipelineExtensionDescriptor[] = [
   { kind: 'schema', ref: inputSchemaRef },
   { kind: 'subject', ref: subjectRef, outputSchemaRef: inputSchemaRef }
 ]
-for (const node of workNodes) {
+for (const node of allWorkNodes) {
+  if (!node.operationRef) continue
   const inputs = Object.fromEntries(
     Object.entries(node.inputBindings ?? {}).map(([port, input]) => {
       let schemaRef = inputSchemaRef
       if (input.from === 'node_output')
-        schemaRef = input.port === 'decision' ? 'platform.human-decision@1' : resultRef(input.nodeKey)
+        schemaRef = input.port === 'decision' ? 'platform.human-decision@1' : resultRef(input.nodeKey ?? '')
       return [port, { schemaRef, cardinality: 'one' as const }]
     })
   )
@@ -121,7 +128,12 @@ for (const node of workNodes) {
     }
   )
 }
-for (const policy of policies) descriptors.push({ kind: 'policy', ref: policy.policyRef, outcomes: policy.outcomes })
+const policyRefs = new Set<string>()
+for (const policy of allPolicies) {
+  if (!('policyRef' in policy) || !policy.policyRef || policyRefs.has(policy.policyRef)) continue
+  policyRefs.add(policy.policyRef)
+  descriptors.push({ kind: 'policy', ref: policy.policyRef, outcomes: policy.outcomes })
+}
 
 @Injectable()
 @ProjectPipelineContributor('finance')

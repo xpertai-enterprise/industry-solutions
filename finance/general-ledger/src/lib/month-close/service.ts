@@ -118,8 +118,9 @@ export class MonthCloseService {
   async prepare(c: Assistant, node: string) {
     const { row, p } = await this.project.pinned(c)
     await this.project.active(c, c.work, node)
-    const spec = nodeSpec(node),
-      role = slotsForBook(row.book)[spec.executorSlot]
+    const spec = nodeSpec(node)
+    if (!spec.executorSlot) throw new ForbiddenException('FINANCE_EXECUTOR_MISMATCH')
+    const role = slotsForBook(row.book)[spec.executorSlot]
     const chosen = await this.project.selected(c, spec.executorSlot)
     if (
       !role ||
@@ -259,7 +260,7 @@ export class MonthCloseService {
       w.executor.appointmentId !== appointmentId ||
       w.executor.conversationId !== conversationId ||
       w.executor.actor !== memberCode(actor) ||
-        slotsForBook(row.book)[nodeSpec(w.node).executorSlot] !== role
+        !nodeSpec(w.node).executorSlot || slotsForBook(row.book)[nodeSpec(w.node).executorSlot!] !== role
     )
       throw new ForbiddenException('WRONG_FINANCE_EXECUTOR')
     const s = subject(row.book, p)

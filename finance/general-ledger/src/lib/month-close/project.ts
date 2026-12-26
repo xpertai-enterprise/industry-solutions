@@ -375,7 +375,10 @@ export class CloseProject {
     const latest = p.monthClose?.work
       .slice()
       .reverse()
-      .find((w) => w.executor && slots[nodeSpec(w.node).executorSlot] === preferred)
+      .find((w) => {
+        const slot = nodeSpec(w.node).executorSlot
+        return !!w.executor && !!slot && slots[slot] === preferred
+      })
     // Human gates have no Assistant executor. Prefer a trusted host or this period's actual
     // execution, so reviewers need no permission to read the Project's full configuration.
     const xpertId =

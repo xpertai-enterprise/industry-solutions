@@ -85,7 +85,11 @@ export function formWidget(provider: string, id: string, version: number) {
     values[key] = value
     return add({ TextField: { label: literal(label), text: { path: '/' + key } } })
   }
-  function render(status: 'pending' | 'submitted' | 'cancelled', style: Style = {}): TMessageContentWidget {
+  function render(
+    status: 'pending' | 'submitted' | 'cancelled',
+    style: Style = {},
+    css?: string
+  ): TMessageContentWidget {
     const Card = {
       child: column(content, { gap: 'var(--density-padding)' }),
       style: { width: '100%', maxWidth: '48rem', ...style }
@@ -100,6 +104,7 @@ export function formWidget(provider: string, id: string, version: number) {
         widgets: [
           {
             name: status === 'pending' ? surfaceId : status,
+            ...(css ? { css } : {}),
             // The initial list may arrive before the agent has reached the input checkpoint.
             requiresIdleThread: status === 'pending',
             serverActions: [...actions],

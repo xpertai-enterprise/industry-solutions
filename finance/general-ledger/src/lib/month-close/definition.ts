@@ -915,7 +915,16 @@ type MonthCloseNode = (typeof monthCloseDefinition.nodes)[number]
 const soloNode = (key: string, override: Partial<MonthCloseNode> = {}): MonthCloseNode => {
   const node = monthCloseDefinition.nodes.find((item) => item.key === key)
   if (!node) throw new Error('Missing month-close node ' + key)
-  return { ...node, ...override } as MonthCloseNode
+  const defaults =
+    node.kind === 'work'
+      ? {
+          laneKey: node.executorSlot === 'ledger_slot' ? 'ledger_lane' : 'solo_assistant_lane',
+          ...(node.executorSlot === 'ledger_slot' ? {} : { executorSlot: 'solo_assistant_slot' })
+        }
+      : node.kind === 'human_gate'
+        ? { laneKey: 'solo_human_lane', candidateRoleKey: 'owner' }
+        : {}
+  return { ...node, ...defaults, ...override } as MonthCloseNode
 }
 
 export const monthCloseSoloDefinition = {
@@ -927,12 +936,16 @@ export const monthCloseSoloDefinition = {
   projectTypes: monthCloseDefinition.projectTypes,
   subjectResolverRef: monthCloseDefinition.subjectResolverRef,
   topology: monthCloseDefinition.topology,
-  roles: [...monthCloseDefinition.roles, { key: 'solo', allowedKinds: ['assistant'] }],
-  lanes: monthCloseDefinition.lanes.map((lane) =>
-    ['director_lane', 'accounts_lane', 'check_lane', 'analysis_lane'].includes(lane.key)
-      ? { ...lane, roleKey: 'solo', label: '全能财务助手' }
-      : lane
-  ),
+  roles: [
+    { key: 'solo', allowedKinds: ['assistant'] },
+    { key: 'owner', allowedKinds: ['human'] },
+    { key: 'ledger', allowedKinds: ['service'] }
+  ],
+  lanes: [
+    { key: 'solo_assistant_lane', roleKey: 'solo', label: '全能财务助手', order: 0 },
+    { key: 'solo_human_lane', roleKey: 'owner', label: '本人确认', order: 1 },
+    { key: 'ledger_lane', roleKey: 'ledger', label: 'Finance 总账', order: 2 }
+  ],
   stages: monthCloseDefinition.stages.map((stage) =>
     stage.key === 'audit'
       ? { ...stage, label: '自查' }

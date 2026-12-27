@@ -15,7 +15,7 @@ import type { FollowUpEntity } from '../follow-up/entity.js'
 import { roles } from '../roles.js'
 import { memberCode } from '../platform/collaboration.js'
 import type { ReadingContext } from '../platform/evidence.js'
-import { assistantNodes, subjectRef, slotsForBook, templateForBook } from './configuration.js'
+import { assistantNodesForBook, subjectRef, slotsForBook, templateForBook } from './configuration.js'
 import { check, closeState, digest, objectKey, period, reference, subject, targetSchema } from './facts.js'
 import { managementFollowUp, pendingManagementFollowUp } from './management-follow-up.js'
 import type { CloseProject } from './project.js'
@@ -109,7 +109,7 @@ function completed(g: ProjectPipelineGraph, key: string) {
 /** Match the accepted output against the references actually used by the router. */
 function workFacts(g: ProjectPipelineGraph, book: Book, p: Period, key: string, gaps: Set<string>) {
   const route = completed(g, 'ready')
-  const work = assistantNodes.flatMap((spec) => {
+  const work = assistantNodesForBook(book).flatMap((spec) => {
     const n = completed(g, spec.key)
     if (!n) return []
     const w = p.monthClose?.work.find(
@@ -155,6 +155,7 @@ function workFacts(g: ProjectPipelineGraph, book: Book, p: Period, key: string, 
     const reviewed = spec.key === 'prepare_accounts' || spec.key === 'check_journals'
     const used = route && reviewed && route.projection.evidence.some((ref) => digest(ref) === digest(reference(key, w)))
     if (route && reviewed && !used) gaps.add('route_evidence')
+    if (!spec.executorSlot) return []
     return [
       {
         node: spec.key,
@@ -299,7 +300,9 @@ function reworkBrief(
   work: ReturnType<typeof workFacts>,
   followUps: NonNullable<ReturnType<typeof followUpFactsFor>>[]
 ) {
-  const used = work.filter((w) => w.usedByRoute).map((w) => roles[w.role].title + '的“' + w.task + '”')
+  const roleTitle = (role: unknown) =>
+    typeof role === 'string' && role in roles ? roles[role as keyof typeof roles].title : '全能财务助手'
+  const used = work.filter((w) => w.usedByRoute).map((w) => roleTitle(w.role) + '的“' + w.task + '”')
   const handover = followUps.flatMap((t) => {
     if (!t.executionHistory) return []
     const outcome =

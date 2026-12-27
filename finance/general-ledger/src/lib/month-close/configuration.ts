@@ -11,11 +11,9 @@ export const slots: Record<string, FinanceRole> = {
   check_slot: 'reviewer',
   analysis_slot: 'analyst'
 }
+export const soloAssistantSlot = 'solo_assistant_slot'
 export const soloSlots: Record<string, FinanceRole> = {
-  director_slot: 'solo',
-  accounting_slot: 'solo',
-  check_slot: 'solo',
-  analysis_slot: 'solo'
+  [soloAssistantSlot]: 'solo'
 }
 export const templateRef = 'finance.month_close@1.0.0'
 export const soloTemplateRef = 'finance.month_close_solo@1.0.0'
@@ -24,11 +22,14 @@ export const evidenceRef = 'finance.month_close_evidence@1'
 export const inputSchemaRef = 'finance.book_period_identity@1'
 export const projectType = monthCloseDefinition.projectTypes[0]
 export const humanRoles = ['owner', 'manager', 'editor'] as const
+export const soloHumanRoles = ['owner'] as const
 export const resultRef = (node: string) => 'finance.' + node + '_result@1'
 function makeConfiguration(
   template: typeof monthCloseDefinition,
   ref: string,
-  assistantSlots: Record<string, FinanceRole>
+  assistantSlots: Record<string, FinanceRole>,
+  humanSelectionKeys: readonly string[] = ['maker', 'checker', 'poster', 'signer'],
+  approvalRoles: readonly string[] = humanRoles
 ) {
   return projectPipelineConfigurationSchema.parse({
     schemaVersion: 1,
@@ -36,12 +37,12 @@ function makeConfiguration(
     binding: {
       templateRef: ref,
       roleBindings: Object.fromEntries(
-        ['maker', 'checker', 'poster', 'signer'].map((selectionKey) => [
+        humanSelectionKeys.map((selectionKey) => [
           selectionKey,
           {
             kind: 'human',
             selectionKey,
-            approval: { projectRoles: humanRoles }
+            approval: { projectRoles: approvalRoles }
           }
         ])
       ),
@@ -60,10 +61,20 @@ function makeConfiguration(
   })
 }
 export const configuration = makeConfiguration(monthCloseDefinition, templateRef, slots)
-export const soloConfiguration = makeConfiguration(monthCloseSoloDefinition, soloTemplateRef, soloSlots)
+export const soloConfiguration = makeConfiguration(
+  monthCloseSoloDefinition,
+  soloTemplateRef,
+  soloSlots,
+  ['owner'],
+  soloHumanRoles
+)
 
 const allTemplates = [monthCloseDefinition, monthCloseSoloDefinition] as typeof monthCloseDefinition[]
-const uniqueByKey = <T extends { key: string }>(items: T[]) => [...new Map(items.map((item) => [item.key, item])).values()]
+const uniqueByKey = <T extends { key: string }>(items: T[]) => {
+  const unique = new Map<string, T>()
+  for (const item of items) if (!unique.has(item.key)) unique.set(item.key, item)
+  return [...unique.values()]
+}
 export const allNodes = uniqueByKey(allTemplates.flatMap((template) => template.nodes))
 
 export function isSoloTemplate(ref: string) {
@@ -71,7 +82,7 @@ export function isSoloTemplate(ref: string) {
 }
 
 export function templateForBook(book: Pick<Book, 'workflowMode'>) {
-  return book.workflowMode === 'solo' ? soloConfiguration.template : configuration.template
+  return book.workflowMode === 'solo' ? monthCloseSoloDefinition : monthCloseDefinition
 }
 
 export function templateRefForBook(book: Pick<Book, 'workflowMode'>) {
@@ -89,8 +100,12 @@ export const workNodes = nodes.filter((n) => n.kind === 'work')
 export const policies = nodes.filter((n) => n.kind === 'human_gate' || n.kind === 'router')
 export const assistantNodes = workNodes.filter((n) => n.executorSlot !== 'ledger_slot')
 export const services = workNodes.filter((n) => n.executorSlot === 'ledger_slot')
-export function nodeSpec(key: string) {
-  const node = allWorkNodes.find((n) => n.key === key)
+export function assistantNodesForBook(book: Pick<Book, 'workflowMode'>) {
+  return templateForBook(book).nodes.filter((n) => n.kind === 'work' && n.executorSlot !== 'ledger_slot')
+}
+export function nodeSpec(key: string, solo = false) {
+  const source = solo ? monthCloseSoloDefinition.nodes : allWorkNodes
+  const node = source.find((n) => n.key === key)
   if (!node) throw new Error('UNKNOWN_FINANCE_WORK')
   return node
 }
@@ -158,9 +173,9 @@ export class MonthCloseContribution implements ProjectPipelineContribution {
     {
       templateRef: soloTemplateRef,
       description: {
-        zh_Hans: '小微企业单人月结。四个执行槽都复用全能财务助手，保留自查、真人确认和审计记录。',
+        zh_Hans: '小微企业单人月结。一个全能财务助手泳道和一个本人确认泳道，保留自查、异常暂停和审计记录。',
         en_US:
-          'Solo monthly close for small businesses. Reuse one all-in-one finance Assistant in every execution slot while retaining self-checks, human confirmations and audit records.'
+          'Solo monthly close for small businesses. Use one all-in-one finance Assistant lane and one owner confirmation lane while retaining self-checks, pauses and audit records.'
       },
       assistantSlots: Object.keys(soloSlots).map((slot) => ({
         slot,

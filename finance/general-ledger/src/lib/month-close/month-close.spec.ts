@@ -32,6 +32,8 @@ import {
   soloConfiguration,
   nodes,
   slots,
+  soloAssistantSlot,
+  soloHumanRoles,
   soloSlots,
   nodeSpec,
   proposalNode,
@@ -123,7 +125,10 @@ async function harness(empty = false, soloExistingEntity = false) {
   }
   const selectedSlots = soloExistingEntity ? soloSlots : slots
   const selectedTemplate = soloExistingEntity ? soloConfiguration : configuration
-  const identities = Object.fromEntries(Object.keys(selectedSlots).map((k) => [k, { xpertId: id(), appointmentId: id() }]))
+  const soloIdentity = soloExistingEntity ? { xpertId: id(), appointmentId: id() } : undefined
+  const identities = Object.fromEntries(
+    Object.keys(selectedSlots).map((k) => [k, soloIdentity ?? { xpertId: id(), appointmentId: id() }])
+  )
   const selected = structuredClone(selectedTemplate)
   for (const [slot, identity] of Object.entries(identities))
     selected.binding.executorBindings![slot] = {
@@ -149,7 +154,7 @@ async function harness(empty = false, soloExistingEntity = false) {
     definition: selectedTemplate.template,
     tasks: { executions: [] },
     attentions: new Array<{ state: string; kind: string }>(),
-    nodes: nodes.map((n) => ({
+    nodes: selectedTemplate.template.nodes.map((n) => ({
       id: id(),
       projection: {
         nodeKey: n.key,
@@ -169,7 +174,9 @@ async function harness(empty = false, soloExistingEntity = false) {
     canManage: true,
     projectId: '',
     archived: false,
-    applicationBindings: { coordinatorId: identities.director_slot.xpertId },
+    applicationBindings: {
+      coordinatorId: identities[soloExistingEntity ? soloAssistantSlot : 'director_slot'].xpertId
+    },
     assistantIds: Object.values(identities).map((x) => x.xpertId)
   }
   const ensure = vi.fn(async ({ projectId }: { projectId: string }) => {
@@ -238,7 +245,8 @@ async function harness(empty = false, soloExistingEntity = false) {
   const project = new CloseProject(store, runtime)
   const service = new MonthCloseService(project)
   const actions = new CloseDecisions(project)
-  const director = identities.director_slot.xpertId
+  const primarySlot = soloExistingEntity ? soloAssistantSlot : 'director_slot'
+  const director = identities[primarySlot].xpertId
   const binding = { entityId: t.entityId, bookId: t.bookId, expectedRevision: book.revision }
   const { projectId } = await service.bind(actor, director, binding)
   expect(await service.bind(actor, director, binding)).toEqual({ projectId })
@@ -253,7 +261,7 @@ async function harness(empty = false, soloExistingEntity = false) {
   const refs = new Map<string, ProjectPipelineEvidenceRef>()
   const scope = { actor, projectId }
   function work(node: string): ProjectPipelineOperationContext {
-    const spec = nodes.find((n) => n.key === node)!
+    const spec = selectedTemplate.template.nodes.find((n) => n.key === node)!
     if (!('inputBindings' in spec)) throw Error(node)
     const inputs: ProjectPipelineOperationContext['inputs'] = {}
     for (const [port, binding] of Object.entries(spec.inputBindings ?? {})) {
@@ -280,7 +288,7 @@ async function harness(empty = false, soloExistingEntity = false) {
   }
   async function assistant(node: string, exercise = false) {
     const op = work(node)
-    const slot = nodeSpec(node).executorSlot
+    const slot = nodeSpec(node, soloExistingEntity).executorSlot
     const who = identities[slot]
     const role = selectedSlots[slot]
     const c: ProjectPipelineAssistantContext = {
@@ -365,7 +373,7 @@ async function harness(empty = false, soloExistingEntity = false) {
   }
   async function gate(node: string, human = actor, outcome = 'confirm') {
     const c = { ...work(node), actor: human }
-    const candidateSelectionKey = nodes.find((n) => n.key === node && n.kind === 'human_gate')
+    const candidateSelectionKey = selectedTemplate.template.nodes.find((n) => n.key === node && n.kind === 'human_gate')
     if (candidateSelectionKey?.kind !== 'human_gate') throw Error(node)
     const eligible = await actions.authorize(c, node, {
       candidateSelectionKey: candidateSelectionKey.candidateRoleKey,
@@ -487,7 +495,7 @@ describe('Governed monthly close', () => {
     })
   })
 
-  it('registers the native graph, four empty positions and a live adapter for each descriptor', () => {
+  it('registers one Solo Assistant lane, one owner lane and a live adapter for each descriptor', () => {
     const defs = projectPipelineContributionSchema.parse(new MonthCloseContribution())
     expect(
       checkProjectPipelineConfiguration(configuration, [
@@ -518,14 +526,32 @@ describe('Governed monthly close', () => {
       '经营汇报'
     ])
     expect(defs.forms![0].assistantSlots).toHaveLength(4)
-    expect(defs.forms![1].assistantSlots).toHaveLength(4)
+    expect(defs.forms![1].assistantSlots).toHaveLength(1)
     expect(defs.configurations).toHaveLength(2)
     expect(defs.configurations[1].binding.templateRef).toBe('finance.month_close_solo@1.0.0')
-    expect(defs.configurations[1].binding.executorBindings?.director_slot).toMatchObject({
+    expect(defs.configurations[1].binding.executorBindings?.[soloAssistantSlot]).toMatchObject({
       kind: 'assistant',
       roleKey: 'solo',
       appointmentId: null,
       selectionKey: null
+    })
+    expect(Object.keys(defs.configurations[1].binding.executorBindings ?? {})).toEqual([
+      soloAssistantSlot,
+      'ledger_slot'
+    ])
+    expect(soloConfiguration.template.lanes.map((lane) => lane.key)).toEqual([
+      'solo_assistant_lane',
+      'solo_human_lane',
+      'ledger_lane'
+    ])
+    expect(soloConfiguration.template.lanes.filter((lane) => lane.roleKey === 'solo')).toHaveLength(1)
+    expect(soloConfiguration.template.lanes.filter((lane) => lane.roleKey === 'owner')).toHaveLength(1)
+    expect(soloConfiguration.binding.roleBindings).toEqual({
+      owner: {
+        kind: 'human',
+        selectionKey: 'owner',
+        approval: { projectRoles: [...soloHumanRoles] }
+      }
     })
     expect(defs.configurations[0].binding.executorBindings?.check_slot).toMatchObject({
       kind: 'assistant',

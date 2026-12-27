@@ -18,6 +18,9 @@ import {
   type WorkbenchLocale
 } from '../lib/session.js'
 
+// Keep the browser bridge independent from the server-side pipeline configuration
+// module. That module imports Nest/runtime capabilities and must never enter the
+// remote component bundle.
 const protocol = { channel: 'xpertai.remote_component', protocolVersion: 1 } as const
 interface HostStyle {
   mode?: 'light' | 'dark'
@@ -104,8 +107,15 @@ export interface PlatformClient {
   homePage?: string
   pageKeys?: string[]
   pageKey?: string
+  /** Host Project currently mounting this View. Used only for explicit rebinding. */
+  projectId?: string
   loadPage: (key: string) => Promise<Book[] | null>
-  monthClose: (action: 'bindCloseProject' | 'startMonthClose', book: Book, month: string) => Promise<boolean>
+  monthClose: (
+    action: 'bindCloseProject' | 'startMonthClose',
+    book: Book,
+    month: string,
+    projectId?: string
+  ) => Promise<boolean>
   canExport: (book: Book) => Promise<boolean>
   inspect: (lookup: Lookup) => Promise<Inspection | null>
   collaborationCode?: string
@@ -265,6 +275,7 @@ export function startSession(render: (state: SessionRender) => void) {
               expectedRevision?: number
               triggerKey?: string
               periodId?: string
+              projectId?: string
             }
           }
         | { actionKey: 'readInsights'; input: { bookId: string; revision: number } }
@@ -458,12 +469,12 @@ export function startSession(render: (state: SessionRender) => void) {
         for (const [id, ref] of Object.entries(item.bookRefs ?? {})) selectors.set(id, ref)
         return item.books
       },
-      async monthClose(actionKey, book, month) {
+      async monthClose(actionKey, book, month, projectId) {
         const input = {
           entityId: book.entityId,
           bookId: book.id,
           ...(actionKey === 'bindCloseProject'
-            ? { expectedRevision: book.revision }
+            ? { expectedRevision: book.revision, ...(projectId ? { projectId } : {}) }
             : { periodId: month, triggerKey: crypto.randomUUID() })
         }
         const reply = await request(scope, { type: 'executeAction', actionKey, input })
@@ -620,6 +631,7 @@ export function startSession(render: (state: SessionRender) => void) {
     platform.pageKey = item.pageKey
     platform.pageKeys = item.pageKeys
     platform.homePage = item.homePage
+    platform.projectId = item.projectId
     // Starting a new conversation changes the host revision in the same frame.
     // Keep editor state only if the newly authorized books have identical versions.
     const sameBooks =

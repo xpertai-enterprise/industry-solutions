@@ -3,13 +3,13 @@ import { ConflictException, ForbiddenException, Logger } from '@nestjs/common'
 import { z } from 'zod/v3'
 import type { ProjectPipelineGraph } from '@xpert-ai/contracts'
 import type { ProjectPipelineAssistantContext } from '@xpert-ai/plugin-sdk'
-import type { Book, Period } from '../../domain/types.js'
+import { isSoloBook, type Book, type Period } from '../../domain/types.js'
 import { closeResult, type BriefRecovery, type CloseWork } from '../../domain/month-close.js'
 import type { FinanceScope } from '../platform/index.js'
 import { memberCode } from '../platform/collaboration.js'
 import { CloseProject, scope } from './project.js'
 import { acceptedInput } from './decisions.js'
-import { subjectRef, templateForBook } from './configuration.js'
+import { soloAssistantSlot, subjectRef, templateForBook } from './configuration.js'
 import {
   acceptance,
   amounts,
@@ -234,7 +234,7 @@ export async function reconcileBrief(project: CloseProject, c: ProjectPipelineAs
   briefEvent(c.executor.executionId, 'reconcile', 'entered')
   const { row, p } = await project.pinned(c)
   const { work, executor, key } = signedBasis(row.book, p)
-  const chosen = await project.selected(c, 'director_slot')
+  const chosen = await project.selected(c, isSoloBook(row.book) ? soloAssistantSlot : 'director_slot')
   if (
     c.work.operationId !== work.operationId ||
     c.work.instanceId !== work.instanceId ||

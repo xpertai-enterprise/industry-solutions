@@ -1,4 +1,4 @@
-import type { Book } from '../../domain/types.js'
+import { isSoloBook, type Book } from '../../domain/types.js'
 import { closeResult } from '../../domain/month-close.js'
 import {
   briefEvent,
@@ -65,8 +65,8 @@ export class MonthCloseService {
     @Inject(FollowUpWake) private readonly wake?: FollowUpWake,
     @InjectRepository(FollowUpEntity) private readonly records?: Repository<FollowUpEntity>
   ) {}
-  bind(actor: FinanceScope, xpertId: string, raw: unknown) {
-    return this.project.bind(actor, xpertId, raw)
+  bind(actor: FinanceScope, xpertId: string, raw: unknown, hostProjectId?: string) {
+    return this.project.bind(actor, xpertId, raw, hostProjectId)
   }
   start(actor: FinanceScope, xpertId: string, raw: unknown) {
     return this.project.start(actor, xpertId, raw)
@@ -118,7 +118,7 @@ export class MonthCloseService {
   async prepare(c: Assistant, node: string) {
     const { row, p } = await this.project.pinned(c)
     await this.project.active(c, c.work, node)
-    const spec = nodeSpec(node)
+    const spec = nodeSpec(node, isSoloBook(row.book))
     if (!spec.executorSlot) throw new ForbiddenException('FINANCE_EXECUTOR_MISMATCH')
     const role = slotsForBook(row.book)[spec.executorSlot]
     const chosen = await this.project.selected(c, spec.executorSlot)
@@ -138,8 +138,17 @@ export class MonthCloseService {
       (['analyze', 'brief'].includes(node) && status !== 'published')
     )
       throw new ConflictException('MONTH_CLOSE_STAGE_NOT_READY')
-    for (const [port, binding] of Object.entries(spec.inputBindings ?? {}))
-      if (binding.from === 'node_output') acceptedInput(c, p, port, binding.nodeKey)
+    for (const [port, binding] of Object.entries(spec.inputBindings ?? {})) {
+      if (
+        binding &&
+        typeof binding === 'object' &&
+        'from' in binding &&
+        binding.from === 'node_output' &&
+        'nodeKey' in binding &&
+        typeof binding.nodeKey === 'string'
+      )
+        acceptedInput(c, p, port, binding.nodeKey)
+    }
     const work = workAt(c, p, node)
     work.executor = {
       ...chosen,
@@ -260,7 +269,8 @@ export class MonthCloseService {
       w.executor.appointmentId !== appointmentId ||
       w.executor.conversationId !== conversationId ||
       w.executor.actor !== memberCode(actor) ||
-        !nodeSpec(w.node).executorSlot || slotsForBook(row.book)[nodeSpec(w.node).executorSlot!] !== role
+        !nodeSpec(w.node, isSoloBook(row.book)).executorSlot ||
+        slotsForBook(row.book)[nodeSpec(w.node, isSoloBook(row.book)).executorSlot!] !== role
     )
       throw new ForbiddenException('WRONG_FINANCE_EXECUTOR')
     const s = subject(row.book, p)

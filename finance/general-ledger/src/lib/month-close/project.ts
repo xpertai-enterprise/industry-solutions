@@ -27,6 +27,7 @@ import {
   configuration,
   nodeSpec,
   projectType,
+  soloAssistantSlot,
   slots,
   soloConfiguration,
   soloSlots,
@@ -50,7 +51,11 @@ import {
 } from './facts.js'
 
 const uuid = z.string().uuid()
-const bindInput = keySchema.extend({ expectedRevision: z.number().int().nonnegative() })
+const bindInput = keySchema.extend({
+  expectedRevision: z.number().int().nonnegative(),
+  /** An explicitly selected, already configured project replaces a stale ledger link. */
+  projectId: uuid.optional()
+})
 const startInput = targetSchema.extend({ triggerKey: uuid })
 const launchInput = targetSchema.extend({ bindingId: uuid })
 const forbidden = () => new ForbiddenException('FINANCE_PROJECT_ACCESS_REQUIRED')
@@ -108,7 +113,7 @@ export class CloseProject {
     return this.runtime.require(ProjectPipelineCatalogRuntimeCapability)
   }
 
-  async bind(actor: FinanceScope, xpertId: string, raw: unknown) {
+  async bind(actor: FinanceScope, xpertId: string, raw: unknown, hostProjectId?: string) {
     const target = bindInput.parse(raw)
     let row = await this.store.closeRow(actor, target)
     // Solo books may be created under an existing accounting entity, so they do
@@ -116,6 +121,52 @@ export class CloseProject {
     // only the primary new-company book can own the month-close project.
     if (roleIn(row, actor) !== 'owner' || (row.book.workflowMode !== 'solo' && !row.newCompany)) throw forbidden()
     const assistant = uuid.parse(xpertId)
+    const hadExistingProject = !!row.book.monthCloseProjectId
+    const selectedProjectId = target.projectId
+    if (selectedProjectId && row.revision !== target.expectedRevision) throw new ConflictException('STALE_BOOK')
+    if (selectedProjectId && selectedProjectId !== row.book.monthCloseProjectId) {
+      const candidate = { actor, projectId: selectedProjectId }
+      const prior = (await this.projects.listReadable({ actor, projectIds: [selectedProjectId] }))[0]
+      validateAccess(candidate, prior)
+      const access = validateAccess(candidate, await this.projects.assertManage({ ...candidate, includeApplicationBindings: true }))
+      if (!access.applicationBindings || !prior.assistantIds?.includes(assistant)) throw forbidden()
+      // Refuse an unconfigured or collaborative pipeline here. The user can fix
+      // the project in its setup UI before trying the bind again.
+      if (isSoloBook(row.book)) await this.ensureSoloBinding(candidate, assistant)
+      else await this.binding(candidate, false)
+      await this.store.saveClose(row, (b) => {
+        b.monthCloseProjectId = selectedProjectId
+      })
+      return { projectId: selectedProjectId }
+    }
+    // The ledger page's explicit "create or bind" action is also the upgrade
+    // path for a Solo close project whose saved definition is immutable. Keep
+    // the old project and its audit trail intact, then create a new project
+    // with the current Solo template and move only the ledger's active link.
+    // The host project id is supplied by the View runtime and is checked by
+    // the platform provisioning boundary before a replacement is created.
+    if (isSoloBook(row.book) && !selectedProjectId && hostProjectId === row.book.monthCloseProjectId && hadExistingProject) {
+      if (row.revision !== target.expectedRevision) throw new ConflictException('STALE_BOOK')
+      const replacement = randomUUID()
+      await this.store.saveClose(row, (b) => {
+        b.monthCloseProjectId = replacement
+      })
+      row = await this.store.closeRow(actor, target)
+      const c = { actor, projectId: replacement }
+      const result = await this.runtime.require(ProjectProvisioningRuntimeCapability).ensure({
+        projectId: replacement,
+        replaceHostProjectId: hostProjectId,
+        xpertId: assistant,
+        projectType,
+        status: 'active',
+        name: (row.book.company + ' · ' + row.book.name + ' · 月结').slice(0, 120)
+      })
+      if (result.projectId !== replacement || !result.xpertIds.includes(assistant)) throw forbidden()
+      const access = validateAccess(c, await this.projects.assertManage({ ...c, includeApplicationBindings: true }))
+      if (!access.applicationBindings) throw invalid()
+      await this.ensureSoloBinding(c, assistant)
+      return { projectId: replacement }
+    }
     if (!row.book.monthCloseProjectId) {
       if (row.revision !== target.expectedRevision) throw new ConflictException('STALE_BOOK')
       const projectId = randomUUID()
@@ -129,17 +180,61 @@ export class CloseProject {
       }
       row = await this.store.closeRow(actor, target)
     }
-    const projectId = uuid.parse(row.book.monthCloseProjectId)
-    const c = { actor, projectId }
-    const prior = (await this.projects.listReadable({ actor, projectIds: [projectId] }))[0]
+    let projectId = uuid.parse(row.book.monthCloseProjectId)
+    let c = { actor, projectId }
+    let prior: ProjectHumanAccess | undefined = (await this.projects.listReadable({ actor, projectIds: [projectId] }))[0]
+    if (!prior && hadExistingProject && !target.projectId) {
+      if (row.revision !== target.expectedRevision) throw new ConflictException('STALE_BOOK')
+      const replacement = randomUUID()
+      await this.store.saveClose(row, (b) => {
+        b.monthCloseProjectId = replacement
+      })
+      row = await this.store.closeRow(actor, target)
+      projectId = replacement
+      c = { actor, projectId }
+      prior = undefined
+    }
     if (prior) {
       validateAccess(c, prior)
       const access = validateAccess(c, await this.projects.assertManage({ ...c, includeApplicationBindings: true }))
-      if (!access.applicationBindings || !prior.assistantIds?.includes(assistant)) throw forbidden()
+      // A project created before the Finance application installation was
+      // resolved can still be readable and retain the Assistant member, but
+      // it cannot expose Finance pipeline appointments. Treat that project as
+      // an orphan and provision a fresh one instead of trying to configure
+      // against an incomplete application boundary.
+      if (!access.applicationBindings) {
+        if (!isSoloBook(row.book) || row.revision !== target.expectedRevision) throw forbidden()
+        const replacement = randomUUID()
+        await this.store.saveClose(row, (b) => {
+          b.monthCloseProjectId = replacement
+        })
+        row = await this.store.closeRow(actor, target)
+        projectId = replacement
+        c = { actor, projectId }
+        const result = await this.runtime.require(ProjectProvisioningRuntimeCapability).ensure({
+          projectId,
+          ...(hostProjectId && hostProjectId !== projectId ? { replaceHostProjectId: hostProjectId } : {}),
+          xpertId: assistant,
+          projectType,
+          status: 'active',
+          name: (row.book.company + ' · ' + row.book.name + ' · 月结').slice(0, 120)
+        })
+        if (result.projectId !== projectId || !result.xpertIds.includes(assistant)) throw forbidden()
+        const replacementAccess = validateAccess(
+          c,
+          await this.projects.assertManage({ ...c, includeApplicationBindings: true })
+        )
+        if (!replacementAccess.applicationBindings) throw invalid()
+        if (isSoloBook(row.book)) await this.ensureSoloBinding(c, assistant)
+        return { projectId }
+      }
+      if (!prior.assistantIds?.includes(assistant)) throw forbidden()
+      if (isSoloBook(row.book)) await this.ensureSoloBinding(c, assistant)
       return { projectId }
     }
     const result = await this.runtime.require(ProjectProvisioningRuntimeCapability).ensure({
       projectId,
+      ...(hostProjectId && hostProjectId !== projectId ? { replaceHostProjectId: hostProjectId } : {}),
       xpertId: assistant,
       projectType,
       status: 'active',
@@ -148,6 +243,7 @@ export class CloseProject {
     if (result.projectId !== projectId || !result.xpertIds.includes(assistant)) throw forbidden()
     const access = validateAccess(c, await this.projects.assertManage({ ...c, includeApplicationBindings: true }))
     if (!access.applicationBindings) throw invalid()
+    if (isSoloBook(row.book)) await this.ensureSoloBinding(c, assistant)
     return { projectId }
   }
 
@@ -182,15 +278,14 @@ export class CloseProject {
     if (!access.canManage || access.role === 'assistant' || (forStart && !access.applicationBindings)) throw forbidden()
     const solo = isSoloBook(row.book)
     const saved = await this.binding(c, solo)
-    const director = selection(saved, 'director_slot', solo)
+    const director = selection(saved, solo ? soloAssistantSlot : 'director_slot', solo)
     if (director.xpertId !== chosen.xpertId || director.appointmentId !== chosen.appointmentId) throw forbidden()
     const expectedSlots = slotsForBook(row.book)
     const participants = forStart
       ? Object.keys(expectedSlots).map((slot) => selection(saved, slot, solo))
       : [director]
-    // A personal book intentionally reuses the all-in-one assistant for every
-    // assistant slot. Collaborative books still require four distinct
-    // appointments so the independent duties remain separated.
+    // A personal book has one all-in-one Assistant slot. Collaborative books
+    // still require four distinct appointments so the independent duties remain separated.
     if (!isSoloBook(row.book) && new Set(participants.map((p) => p.xpertId)).size !== participants.length)
       throw invalid()
     for (const member of participants)
@@ -210,12 +305,66 @@ export class CloseProject {
     throw invalid()
   }
 
+  /** Configure the Finance-declared Solo template after provisioning a project. */
+  private async ensureSoloBinding(c: ProjectPipelineContext, assistantId: string) {
+    let after: string | undefined
+    do {
+      const page = await this.catalog.bindings(c, { after, limit: 100, protocol: 3 })
+      for (const item of page.items) {
+        if (
+          item.configuration.binding.templateRef !== soloTemplateRef ||
+          digest(item.configuration.template) !== digest(soloConfiguration.template)
+        )
+          continue
+        try {
+          const configured = Object.keys(soloSlots).every((slot) => {
+            const selected = selection(item, slot, true)
+            return selected.xpertId === assistantId
+          })
+          if (configured) return
+        } catch {
+          // The template may exist with stale or incomplete executor bindings.
+          // Reconfigure it below instead of allowing a later start to fail with
+          // CHECK_FINANCE_MONTH_CLOSE_CONFIGURATION.
+        }
+      }
+      after = page.next ?? undefined
+    } while (after)
+    const catalog = await this.catalog.list(c, { protocol: 3 })
+    const item = catalog.items.find(
+      (candidate) =>
+        candidate.contributionKey === 'finance' &&
+        candidate.configuration.binding.templateRef === soloTemplateRef &&
+        !!candidate.form
+    )
+    const appointment = item?.assistants.find((candidate) => candidate.id === assistantId && candidate.roleKey === 'solo')
+    if (!item || !item.form || !appointment) throw invalid()
+    const appointmentIds = Object.fromEntries(Object.keys(soloSlots).map((slot) => [slot, appointment.appointmentId]))
+    const parameters = Object.fromEntries(
+      item.form.parameters.map((field) => [field.key, item.configuration.binding.parameters?.[field.key] ?? null])
+    )
+    await this.catalog.configure(c, {
+      requestId: randomUUID(),
+      contributionKey: item.contributionKey,
+      templateRef: soloTemplateRef,
+      appointmentIds,
+      parameters
+    })
+    await this.binding(c, true)
+  }
+
   async followUpSelection(c: ProjectPipelineContext, role: 'reviewer' | 'director' | 'accountant') {
     const book = await this.projectBook(scope(c), c.projectId)
     const solo = isSoloBook(book)
     return selection(
       await this.binding(c, solo),
-      role === 'reviewer' ? 'check_slot' : role === 'director' ? 'director_slot' : 'accounting_slot',
+      solo
+        ? soloAssistantSlot
+        : role === 'reviewer'
+          ? 'check_slot'
+          : role === 'director'
+            ? 'director_slot'
+            : 'accounting_slot',
       solo
     )
   }
@@ -285,7 +434,7 @@ export class CloseProject {
     if (!access.applicationBindings) throw invalid()
     const solo = isSoloBook(row.book)
     const saved = await this.binding(c, solo)
-    const director = selection(saved, 'director_slot', solo)
+    const director = selection(saved, solo ? soloAssistantSlot : 'director_slot', solo)
     if (director.xpertId !== xpertId || (appointmentId && director.appointmentId !== appointmentId)) throw forbidden()
     const expectedSlots = slotsForBook(row.book)
     const participants = Object.keys(expectedSlots).map((slot) => selection(saved, slot, solo))
@@ -370,14 +519,15 @@ export class CloseProject {
   async entry(c: ProjectPipelineContext, key: string, host?: string, node?: { executorXpertId?: string }) {
     const target = parseKey(key)
     const { row, p } = await this.visible(c, target)
+    const solo = isSoloBook(row.book)
     const role = roleIn(row, scope(c))
     const preferred = role === 'review' || role === 'post' ? 'reviewer' : role === 'prepare' ? 'accountant' : 'director'
     const latest = p.monthClose?.work
       .slice()
       .reverse()
       .find((w) => {
-        const slot = nodeSpec(w.node).executorSlot
-        return !!w.executor && !!slot && slots[slot] === preferred
+        const slot = nodeSpec(w.node, solo).executorSlot
+        return !!w.executor && !!slot && (solo ? slot === soloAssistantSlot : slots[slot] === preferred)
       })
     // Human gates have no Assistant executor. Prefer a trusted host or this period's actual
     // execution, so reviewers need no permission to read the Project's full configuration.
@@ -385,7 +535,11 @@ export class CloseProject {
       node?.executorXpertId ??
       host ??
       latest?.executor?.xpertId ??
-      selection(await this.binding(c, isSoloBook(row.book)), 'director_slot', isSoloBook(row.book)).xpertId
+      selection(
+        await this.binding(c, solo),
+        solo ? soloAssistantSlot : 'director_slot',
+        solo
+      ).xpertId
     validateAccess(c, await this.projects.assertAssistant({ ...c, assistantId: xpertId }))
     return { xpertId, viewKey: 'finance__finance-workbench', parameters: { ...target } }
   }

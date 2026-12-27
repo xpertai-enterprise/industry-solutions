@@ -17,7 +17,7 @@ import type { FinanceLedgerEntity } from '../platform/finance-ledger.entity.js'
 import type { FinanceScope } from '../platform/schemas.js'
 import { canAct, memberCode } from '../platform/collaboration.js'
 import { CloseProject, scope } from './project.js'
-import { policies, proposalNode } from './configuration.js'
+import { proposalNode, templateForBook } from './configuration.js'
 import { amounts, check, closeState, digest, parseKey, period, reference, targetDigest } from './facts.js'
 
 const decision = z
@@ -152,7 +152,12 @@ export class CloseDecisions {
       evidence: ProjectPipelineEvidenceRef[]
     }
   ) {
-    const spec = policies.find((n) => n.key === gate)
+    // The shared and Solo templates use the same policy refs and gate keys,
+    // but Solo deliberately binds both human gates to the project owner.
+    // Resolve the candidate role from the active book template instead of the
+    // shared-template registry, which would incorrectly require `signer`.
+    const { row, p } = await this.project.pinned(c)
+    const spec = templateForBook(row.book).nodes.find((n) => n.key === gate)
     if (
       spec?.kind !== 'human_gate' ||
       !input.approval ||
@@ -160,7 +165,6 @@ export class CloseDecisions {
       !spec.outcomes.includes(input.outcome)
     )
       return false
-    const { row, p } = await this.project.pinned(c)
     await this.project.active(c, c.work, gate)
     const access = await this.project.runtime.require(ProjectAccessRuntimeCapability).assertEdit(c)
     if (access.role === 'assistant' || access.archived || access.projectId !== c.projectId) return false

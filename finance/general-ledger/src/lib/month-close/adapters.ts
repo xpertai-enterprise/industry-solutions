@@ -18,6 +18,7 @@ import {
   subjectRef,
   evidenceRef,
   humanRoles,
+  soloHumanRoles,
   resultRef
 } from './configuration.js'
 import { CloseProject } from './project.js'
@@ -132,6 +133,16 @@ function ledgerAdapter(node: string, ref: string) {
   }
   return LedgerAction
 }
+export function recipientRolesForPolicy(role: string | undefined, selection: string, approval?: ApprovalRule) {
+  if (!approval || !role) return [] as const
+  // Shared and Solo templates reuse policy refs. The runtime registry keeps
+  // one adapter per ref, so the active candidate key must select the bounded
+  // project roles instead of relying only on the role captured from the first
+  // template registered for that ref.
+  if (selection === 'owner') return soloHumanRoles
+  if (['maker', 'checker', 'poster', 'signer'].includes(selection) && role === selection) return humanRoles
+  return [] as const
+}
 function policyAdapter(node: string, ref: string, role?: string) {
   @Injectable()
   @Adapter('policy', ref)
@@ -144,7 +155,7 @@ function policyAdapter(node: string, ref: string, role?: string) {
       return this.service.route(c, node)
     }
     decisionRecipientRoles(selection: string, approval?: ApprovalRule) {
-      return approval && role === selection ? humanRoles : []
+      return recipientRolesForPolicy(role, selection, approval)
     }
     authorizeDecision(
       c: Operation,

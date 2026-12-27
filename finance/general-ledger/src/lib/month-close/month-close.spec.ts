@@ -42,7 +42,7 @@ import { CloseProject } from './project.js'
 import { MonthCloseService } from './service.js'
 import { monthCloseTool } from './tools.js'
 import { digest, subject, outputSchema, type Target } from './facts.js'
-import { adapters } from './adapters.js'
+import { adapters, recipientRolesForPolicy } from './adapters.js'
 
 let db: DataSource
 afterEach(async () => {
@@ -460,6 +460,16 @@ async function harness(empty = false, soloExistingEntity = false) {
 }
 
 describe('Governed monthly close', () => {
+  it('resolves shared and Solo human candidates from the active selection key', () => {
+    const approval = { projectRoles: ['owner'] as const }
+    expect(recipientRolesForPolicy('signer', 'signer', approval)).toEqual(['owner', 'manager', 'editor'])
+    expect(recipientRolesForPolicy('signer', 'owner', approval)).toEqual(['owner'])
+    expect(recipientRolesForPolicy('maker', 'owner', approval)).toEqual(['owner'])
+    expect(recipientRolesForPolicy('signer', 'checker', approval)).toEqual([])
+    expect(recipientRolesForPolicy(undefined, 'owner', approval)).toEqual([])
+    expect(recipientRolesForPolicy('signer', 'owner')).toEqual([])
+  })
+
   it('binds a Solo month-close project for a book under an existing entity', async () => {
     const h = await harness(false, true)
     const row = await h.store.closeRow(h.actor, { bookId: h.t.bookId, entityId: h.t.entityId })

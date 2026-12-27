@@ -6,7 +6,7 @@
 
 Which supplier left shipping out of a quote? Which journal entry is holding up the month-end close? Which parts went into a motor that came back for repair? Pick one of **14 apps** and try a scenario with fictional data.
 
-[Explore the apps](#available-apps) · [Product roadmap](#product-roadmap) · [Community ideas](#community-ideas) · [Contribute a solution](#contribute-a-solution) · [Follow development](https://github.com/xpertai-enterprise/industry-solutions/commits/main/)
+[Explore the apps](#available-apps) · [Product roadmap](#product-roadmap) · [Agentic ERP plan](#open-source-agentic-erp-plan) · [Community ideas](#community-ideas) · [Contribute a solution](#contribute-a-solution) · [Follow development](https://github.com/xpertai-enterprise/industry-solutions/commits/main/)
 
 ## Start with a prompt in Coding Project
 
@@ -105,7 +105,85 @@ XpertAI **Coding Project** already supports software development, independent ac
 | **Xpert Accounting · Multi-client bookkeeping** | A single company's ledger and collaborative close exercises | Give supervisors a view of missing documents, review progress, and deadlines across clients while keeping access separate for each client. |
 | **Xpert Procurement · Purchasing** | Requirements and supplier quote comparison | Follow the selected quote through ordering, receiving, and invoicing. Flag discrepancies in quantity, unit price, and delivery. |
 
-### Community ideas
+## Open-source Agentic ERP plan
+
+> This is a community-facing planning draft. We want to build a self-hostable, auditable ERP for mid-sized companies on XpertAI Apps and Plugins. Each module should be useful on its own and connect through shared master data, business documents, events, evidence, and financial posting.
+
+### Research summary
+
+[ERPLite](https://www.erplite.cn/) and its [Gitee source repository](https://gitee.com/known/ERPLite) show a useful lightweight ERP baseline for growing companies. Its shared master data, document state machines, approvals, audit trail, “approve then post” workflow, and SQLite-first deployment connect sales, purchasing, inventory, manufacturing, HR, finance, and business requests. The site describes nine modules, while the source README also exposes business requests and cross-cutting settings.
+
+| Capability | ERPLite reference | Direction for Xpert Agentic ERP |
+| --- | --- | --- |
+| Shared foundation | Items, customers, suppliers, warehouses, locations, numbering, approvals, permissions, audit, CSV import, Excel export, printing, SQLite / PostgreSQL | Stable cross-plugin IDs for parties, items, units, organizations, locations, currencies, taxes, projects, documents, evidence, and events |
+| Commercial flow | Sales order → shipment → return → receivable; purchase order → receipt → return → accrued payable | Quote-to-cash and procure-to-pay with CRM, inventory, AR / AP, bank, and general-ledger links |
+| Operations | Stock ledger, movements, opening balance, count, transfer, moving weighted-average cost, BOM, shortages, work orders, issue / return, reporting, completion, payroll posting | Inventory reservations, batch / serial traceability, engineering change, MRP, production, quality, maintenance, and cost collection |
+| Finance and controls | Vouchers, receipts / payments, bank-slip matching, aging, assets, depreciation, close, trial balance, balance sheet, income statement, red-letter reversal | Extend the existing [General Ledger](finance/general-ledger/) with AR / AP, banking, assets, budget, cash flow, multi-entity boundaries, and governed posting |
+| Agent experience | One workbench, approvals, role permissions, and auditable business records | Query facts, prepare drafts, and execute only within explicit authorization, with evidence and human confirmation for irreversible actions |
+
+We compared [ERPNext](https://docs.frappe.io/erpnext) and [its GPLv3 repository](https://github.com/frappe/erpnext), [Dolibarr](https://www.dolibarr.org/?lang=en&v=2) and [its GPL-3+ repository](https://github.com/Dolibarr/dolibarr), [Tryton](https://www.tryton.org/) and [its documentation](https://docs.tryton.org/latest/), [Odoo’s app catalogue](https://www.odoo.com/page/all-apps) and its [open-core explanation](https://www.odoo.com/documents/content/1BYI1cxgRgm1ELmEf7MiQwo2dcf7), and [Axelor ERP](https://axelor.com/erp/). ERPNext is the broadest all-in-one reference. Dolibarr demonstrates lightweight, switch-on modules. Tryton demonstrates strict accounting and composable domain modules. Odoo is valuable for product experience, with some capabilities in Enterprise. Axelor is useful for configurable BPM, portals, connectors, and Agentic ERP direction. We will learn from these products without copying their code, schemas, or brand assets.
+
+### Product boundary
+
+Agentic ERP has four layers.
+
+1. **Business facts** contain master data, documents, state machines, stock movements, journal entries, project progress, and evidence.
+2. **Controls** contain approvals, segregation of duties, permissions, idempotency, reversal, audit, version checks, and human confirmation points.
+3. **Agent capabilities** expose typed query, analysis, draft, and execute tools within the caller’s authorization, leaving inputs, evidence, and results on business records.
+4. **Workbench and integrations** provide cross-module queues, metrics, exceptions, files, and connectors for banks, tax, e-commerce, MES, and other systems.
+
+Each App / Plugin slice should ship its domain rules, state machine, Remote View, Assistant template, tool schemas, permission policy, event contract, fictional fixtures, deterministic verification, tests, docs, license, and third-party notices. Posting, payment, payroll, inventory adjustment, close, reversal, deletion, and permission changes require human confirmation and a complete audit trail.
+
+### Module map and delivery order
+
+| Stage | Apps / Plugins | Existing starting points |
+| --- | --- | --- |
+| P0 foundation | `erp-core` and `erp-workbench` for master data, documents, approvals, policy, audit, evidence, events, and navigation | `packages/shadcn-ui` and the existing plugin Remote View / Assistant patterns |
+| P1 commercial and finance loop | CRM, quoting / sales, procurement, inventory, AR / AP, banking, and general ledger | `sales/crm`, `finance/general-ledger`, and procurement quote comparison |
+| P2 manufacturing and delivery | BOM / engineering change, planning / MRP, production, quality, maintenance, batch / serial traceability | BOM, BOM lifecycle, material identity governance, smart maintenance, EV motor lifecycle, and factory operations |
+| P3 people, projects, and service | HR, attendance, payroll sandbox, projects, timesheets, service tickets, knowledge, and customer follow-up | ERPLite’s HR map and the Finance collaboration / permission work |
+| P4 ecosystem and scale | Budgeting, cash flow, BI, bank / tax / e-commerce / MES connectors, POS, imports / exports, migrations, upgrades, localization, and multi-entity support | Sales reconciliation, margin improvement, and existing industry apps |
+
+The first end-to-end acceptance chain should be **party / item master data → quote → sales order → purchasing or production → receipt → shipment → receivable / collection → general ledger → management view**. The second should be **purchase request → inquiry / comparison → purchase order → receipt → payable / payment → general ledger**. Every result must link back to source documents, approvals, Agent evidence, and audit records.
+
+### Phased roadmap
+
+| Phase | Outcome | Work required | Acceptance |
+| --- | --- | --- | --- |
+| [P0 contracts](docs/agentic-erp/p0/) | Multiple contributors can work in parallel | Inventory current plugins, define IDs / events / permissions / errors, choose `erp-core` ownership, write RFCs and ADRs, define fixtures and licensing rules | A cross-plugin master-data, document, and evidence example passes build, typecheck, and contract tests |
+| P1 order and cash | Existing ledger receives real operating documents | Deliver master data, sales, procurement, inventory, AR / AP, banking, posting, reversal, idempotency, audit, and workbench links | A fictional sale and purchase complete their flows and cross-link inventory, ledger, and evidence cards |
+| P2 production | An order can be planned, built, checked, and delivered | Deliver BOM, change impact, shortage / planning, work orders, issue / return, reporting, completion, quality, batch / serial, maintenance, and costing | A drawing revision identifies affected stock, work orders, and open purchases, with quantities, cost, quality, and shipment traceability |
+| P3 people and projects | Service and project companies can adopt the suite | Deliver organization, employees, attendance, payroll sandbox, projects, timesheets, service, and sensitive-data controls | Authorized users can trace project cost, effort, service commitments, and collections. Payroll and payment still require human confirmation |
+| P4 ecosystem | The community can install, upgrade, and connect the suite | Deliver budget / cash flow, BI, connectors, imports / exports, migrations, backups, observability, localization, and multi-entity support | At least one connector has mapping, retry, idempotency, health checks, offline verification, and an upgrade rehearsal |
+
+### Community work packages
+
+| Contributor profile | Good first slice |
+| --- | --- |
+| Finance and controls | AR / AP, banking, assets, budgeting, close, posting rules, segregation of duties, and fictional acceptance cases |
+| Procurement and supply chain | Inquiry, comparison, purchasing, receiving, inventory, batches, and supplier performance |
+| Manufacturing and quality | BOM, engineering change, MRP, work orders, quality, traceability, and maintenance |
+| HR, projects, and service | Organization, employees, attendance, payroll sandbox, projects, timesheets, and service workflows |
+| Domain engineering | Models, services, events, migrations, idempotency, permissions, and audit for a bounded Plugin slice |
+| Agent design | Assistant templates, typed tools, evidence references, risk warnings, delegation, and recovery scripts |
+| UI and Remote View | Workbenches, lists, details, status actions, evidence cards, responsive states, and accessibility |
+| QA and release | Fixtures, domain / contract / UI tests, build, dist verification, migration, upgrade, and release reports |
+| Connectors and localization | Bank, tax, e-commerce, MES, import / export, Chinese / English, and regional rules |
+| Documentation and community | Product guides, design RFCs, example ledgers, contribution templates, issue triage, and demos |
+
+To claim work, open an [Issue](https://github.com/xpertai-enterprise/industry-solutions/issues/new) with `[Claim] module · business scenario · role`, expected results, dependencies, and a rough effort. Wait for maintainers to confirm the boundary, then use a branch such as `feat/erp-<module>-<slice>`. A PR should include scope and exclusions, rules and states, permissions and confirmation points, fictional data, run steps, tests and exit codes, UI or Remote View evidence, migration / compatibility notes, license, and third-party notices.
+
+### Definition of done
+
+- Documents have explicit states, source and target links, versions, idempotency keys, and reversible operations.
+- Agent tools have strict schemas, authorization boundaries, evidence, and recovery paths.
+- Human confirmation and audit cover posting, payment, payroll, inventory adjustment, close, reversal, and permission changes.
+- UI, Assistant, events, and APIs use the same business IDs and can return to the source document.
+- Fictional fixtures, domain tests, contract tests, necessary UI / runtime checks, and explicit exit codes are included.
+- A clean environment can build, package, install, upgrade, and migrate the slice with documentation that matches the shipped version.
+- Secrets, real customer data, sensitive personal information, and unlicensed third-party material stay out of the repository.
+
+## Community ideas
 
 These **36 ideas are open for contributions** and have no scheduled release dates. Each includes a small test you can run with fictional data. Pick an idea, adapt an existing app to your industry, or [propose a new solution](#contribute-a-solution).
 

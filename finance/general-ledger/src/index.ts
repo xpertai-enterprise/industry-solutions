@@ -9,6 +9,9 @@ import { FinanceModule } from './lib/provider.js'
 import { financeTemplates, templateCapabilities } from './lib/template.js'
 import { DESCRIPTION, ICON, PLUGIN, PROVIDER, TITLE, VIEW } from './lib/workbench.js'
 
+export * from './lib/erp-adapter.js'
+export * from './lib/erp-tools.js'
+
 const pkg = z
   .object({ name: z.literal(PLUGIN), version: z.string().min(1) })
   .parse(createRequire(import.meta.url)('../package.json'))

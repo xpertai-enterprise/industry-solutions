@@ -38,7 +38,8 @@
     "build:ui": "corepack pnpm --filter @xpert-ai/shadcn-ui build",
     "build": "corepack pnpm run build:ui && tsc -p tsconfig.lib.json && node scripts/copy-assets.mjs",
     "lint": "echo \"(todo) add lint\"",
-    "test": "tsc -p tsconfig.spec.json --noEmit"
+    "test": "tsc -p tsconfig.spec.json --noEmit",
+    "test:erp-contracts": "vitest run src/lib/erp-adapter.contract.spec.ts"
   },
   "xpert": {
     "plugin": {
@@ -47,6 +48,7 @@
     }
   },
   "dependencies": {
+    "@xpert-ai/erp-core": "workspace:*",
     "tslib": "^2.3.0",
     "xlsx": "^0.18.5"
   },
@@ -55,8 +57,8 @@
     "@nestjs/common": "^11.1.6",
     "@nestjs/core": "^11.1.6",
     "@nestjs/typeorm": "^11.0.0",
-    "@xpert-ai/contracts": "^3.37.0",
-    "@xpert-ai/plugin-sdk": "^3.37.0",
+    "@xpert-ai/contracts": "3.44.2",
+    "@xpert-ai/plugin-sdk": "3.44.2",
     "react": ">=18",
     "react-dom": ">=18",
     "typeorm": "^0.3.24",
@@ -71,13 +73,14 @@
     "@types/node": "^20.19.9",
     "@xpert-ai/shadcn-ui": "workspace:*",
     "esbuild": "0.28.1",
-    "@xpert-ai/contracts": "3.38.0",
-    "@xpert-ai/plugin-sdk": "3.38.0",
+    "@xpert-ai/contracts": "3.44.2",
+    "@xpert-ai/plugin-sdk": "3.44.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "reflect-metadata": "^0.2.2",
     "typeorm": "^0.3.24",
     "typescript": "^5.9.2",
+    "vitest": "^3.2.7",
     "zod": "3.25.67"
   },
   "publishConfig": {

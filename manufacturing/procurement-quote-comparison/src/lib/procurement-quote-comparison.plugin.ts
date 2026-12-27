@@ -20,6 +20,8 @@ import {
 import { ProcurementQuoteComparisonMiddleware } from './procurement-quote-comparison.middleware.js'
 import { ProcurementQuoteComparisonService } from './procurement-quote-comparison.service.js'
 import { ProcurementQuoteComparisonViewProvider } from './procurement-quote-comparison-view.provider.js'
+import { ProcurementErpTools } from './erp-tools.js'
+import { procurementPipelineProviders } from './procurement-pipeline.js'
 
 export const PROCUREMENT_QUOTE_COMPARISON_ENTITIES = [
   QuoteEventRoute,
@@ -49,7 +51,9 @@ export const PROCUREMENT_QUOTE_COMPARISON_ENTITIES = [
     QuoteEvents,
     ProcurementQuoteComparisonService,
     ProcurementQuoteComparisonMiddleware,
-    ProcurementQuoteComparisonViewProvider
+    ProcurementQuoteComparisonViewProvider,
+    ProcurementErpTools,
+    ...procurementPipelineProviders
   ],
   exports: [ProcurementQuoteComparisonService]
 })

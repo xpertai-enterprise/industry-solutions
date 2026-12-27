@@ -1,0 +1,55 @@
+{
+  "name": "@xpert-ai/erp-core",
+  "version": "0.1.0",
+  "description": "Shared, platform-neutral contracts for Xpert Agentic ERP apps and plugins",
+  "author": {
+    "name": "XpertAI",
+    "url": "https://xpertai.cn"
+  },
+  "license": "AGPL-3.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xpertai-enterprise/industry-solutions.git",
+    "directory": "packages/erp-core"
+  },
+  "bugs": {
+    "url": "https://github.com/xpertai-enterprise/industry-solutions/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "THIRD_PARTY_NOTICES.md",
+    "!**/*.tsbuildinfo"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.lib.json",
+    "typecheck": "tsc -p tsconfig.lib.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
+    "test": "vitest run",
+    "verify:dist": "node scripts/verify-dist.mjs",
+    "verify": "pnpm run typecheck && pnpm run test && pnpm run build && pnpm run verify:dist",
+    "prepack": "pnpm run build"
+  },
+  "dependencies": {
+    "zod": "3.25.67"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.7"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -13,6 +13,7 @@
     "typecheck": "pnpm -r --if-present run typecheck",
     "test": "pnpm -r --if-present run test",
     "verify": "pnpm -r --if-present run verify",
+    "verify:erp-contracts": "pnpm --filter @xpert-ai/erp-core verify && pnpm --filter @xpert-ai/plugin-finance exec tsc -p tsconfig.lib.json --noEmit && pnpm --filter @xpert-ai/plugin-finance exec vitest run src/lib/erp-adapter.spec.ts src/lib/erp-tools.spec.ts && pnpm --filter @xpert-ai/plugin-procurement-quote-comparison test && pnpm --filter @xpert-ai/plugin-procurement-quote-comparison test:erp-contracts && pnpm --filter @xpert-ai/plugin-procurement-quote-comparison exec vitest run src/lib/erp-tools-and-pipeline.spec.ts",
     "remote-view:preview": "node tools/remote-view-preview/cli.mjs"
   }
 }

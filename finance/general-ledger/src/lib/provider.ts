@@ -530,7 +530,6 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
         mode: 'platform',
         persistence: 'database',
         version: 1,
-        ...(context.runtimeScope?.projectId ? { projectId: context.runtimeScope.projectId } : {}),
         assistantRole: access.role,
         ...(requested ? { selection: located?.kind === 'voucher' && located.focus ? located : null } : {}),
         pageKey: page.pageKey,
@@ -626,12 +625,7 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
       return {
         success: true,
         refresh: false,
-        data: await this.close.bind(
-          scopeOf(context),
-          context.hostId,
-          request.input,
-          context.runtimeScope?.projectId ?? undefined
-        )
+        data: await this.close.bind(scopeOf(context), context.hostId, request.input)
       }
     if (actionKey === 'startMonthClose' && this.close)
       return {

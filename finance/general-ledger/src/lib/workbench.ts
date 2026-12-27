@@ -37,6 +37,7 @@ export function workbenchManifests(hostType: string, slot: string): XpertExtensi
         { key: 'assistant.chat.send_message', label: { zh_Hans: '请助手分析', en_US: 'Request analysis' } },
         { key: 'assistant.composer.insert', label: { zh_Hans: '继续讨论', en_US: 'Discuss' } },
         { key: 'workbench.navigation.open', label: { zh_Hans: '查看月结流水线', en_US: 'Open pipeline' } },
+        { key: 'project.create.open', label: { zh_Hans: '新建月结项目', en_US: 'Create close project' } },
         { key: 'event-subscription.open', label: { zh_Hans: '管理订阅授权', en_US: 'Manage subscription access' } },
         { key: ASSISTANT_COMPOSER_APPEND_REFERENCES_COMMAND, label: { zh_Hans: '引用到对话', en_US: 'Quote in chat' } }
       ],

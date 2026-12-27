@@ -12,10 +12,8 @@ const isProjectId = (value?: string): value is string =>
 export function CloseProgress({ p, compact = false }: { p: FinanceProps; compact?: boolean }) {
   const { book, period, client, allows } = p
   const [confirm, ask] = useState(false)
-  const [bindIntent, setBindIntent] = useState(false)
-  // Keep the host project's id out of the editable binding field. It is an
-  // implementation detail used by the server to authorize replacement, not a
-  // configured month-close project that the user should copy or bind.
+  const [showProjectActions, setShowProjectActions] = useState(false)
+  const [projectAction, setProjectAction] = useState<'reconfigure' | 'bind' | null>(null)
   const [candidateProjectId, setCandidateProjectId] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, show] = useState('')
@@ -70,33 +68,50 @@ export function CloseProgress({ p, compact = false }: { p: FinanceProps; compact
       ? t('定位或续办月结', 'Resume close')
       : t('启动本月结账', 'Start close')
   const bindLabel = t('新建/绑定月结项目', 'Create or bind close project')
+  const reconfigureLabel = t('重新配置当前项目', 'Reconfigure current project')
+  const bindExistingLabel = t('绑定已有项目', 'Bind existing project')
+  const createProjectLabel = t('前往项目界面新建月结项目', 'Create a close project in Projects')
+  const projectActionsId = `finance-close-project-actions-${book.id}-${period.id}`
   async function run() {
     if (!client || busy) return
     ask(false)
     setBusy(true)
     try {
-      const binding = bindIntent || !project || canBindTargetProject
+      const binding = projectAction === 'bind' || projectAction === 'reconfigure'
       await client.monthClose(
         binding ? 'bindCloseProject' : 'startMonthClose',
         book,
         period.id,
-        binding ? targetProjectId : undefined
+        projectAction === 'bind' ? targetProjectId : undefined
       )
-      const successMessage = binding && !project && !targetProjectId
-        ? solo
-          ? t('已新建并配置 Solo 月结项目。请刷新后启动本月结账。', 'A Solo close project was created and configured. Refresh, then start the close.')
-          : t('已新建并配置月结项目。请刷新后启动本月结账。', 'A close project was created and configured. Refresh, then start the close.')
-        : binding
-          ? t('已新建或绑定月结项目。请刷新后继续。', 'The close project was created or bound. Refresh to continue.')
-        : project
-          ? t('已定位流程。请在项目流水线查看当前节点与真人待办。', 'Check the project for the active step.')
-          : solo
-            ? t('请在项目内核对全能助手及真人确认候选。', 'Confirm the all-in-one assistant and human approvals in the project.')
-            : t('请在项目内核对四岗及真人候选。', 'Confirm the four appointments and human candidates in the project.')
-      show(successMessage)
+      show(
+        projectAction === 'reconfigure'
+          ? t('当前月结项目已重新配置。请刷新后继续。', 'The current close project was reconfigured. Refresh to continue.')
+          : projectAction === 'bind'
+            ? t('已有月结项目已绑定。请刷新后继续。', 'The existing close project was bound. Refresh to continue.')
+            : project
+              ? t('已定位流程。请在项目流水线查看当前节点与真人待办。', 'Check the project for the active step.')
+              : t('请先新建或绑定月结项目。', 'Create or bind a close project first.')
+      )
+      setProjectAction(null)
       await p.refresh?.()
     } catch (e) {
-      show(e instanceof Error ? e.message : t('请刷新核实处理结果。', 'Refresh to verify.'))
+      const code = e instanceof Error ? e.message : ''
+      show(
+        code === 'FINANCE_MONTH_CLOSE_PROJECT_UNAVAILABLE'
+          ? t(
+              '当前月结项目不可访问。请先在项目界面新建月结项目，再回到账簿绑定。',
+              'The current close project is unavailable. Create a project in Projects, then bind it here.'
+            )
+          : code === 'FINANCE_MONTH_CLOSE_PROJECT_RECONFIGURE_REQUIRED'
+            ? t(
+                '当前项目缺少财务应用配置。请打开项目配置流水线后，再重新配置当前项目。',
+                'The current project has no Finance application configuration. Configure its pipeline, then reconfigure it here.'
+              )
+            : e instanceof Error
+              ? e.message
+              : t('请刷新核实处理结果。', 'Refresh to verify.')
+      )
     } finally {
       setBusy(false)
     }
@@ -133,11 +148,9 @@ export function CloseProgress({ p, compact = false }: { p: FinanceProps; compact
                   size="sm"
                   variant="outline"
                   disabled={busy}
-                  onClick={() => {
-                    setBindIntent(true)
-                    setCandidateProjectId('')
-                    ask(true)
-                  }}
+                  aria-expanded={showProjectActions}
+                  aria-controls={projectActionsId}
+                  onClick={() => setShowProjectActions((visible) => !visible)}
                 >
                   {bindLabel}
                 </Button>
@@ -151,7 +164,7 @@ export function CloseProgress({ p, compact = false }: { p: FinanceProps; compact
                     size="sm"
                     disabled={busy || waiting}
                     onClick={() => {
-                      setBindIntent(false)
+                      setProjectAction(null)
                       ask(true)
                     }}
                   >
@@ -162,8 +175,42 @@ export function CloseProgress({ p, compact = false }: { p: FinanceProps; compact
           )}
         </div>
       </div>
-      {!compact && !done && !recovery.status && allows?.('bindCloseProject') && (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+      {!compact && !done && !recovery.status && showProjectActions && allows?.('bindCloseProject') && (
+        <div id={projectActionsId} className="mt-3 flex flex-wrap items-center gap-2">
+          {project && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                setProjectAction('reconfigure')
+                ask(true)
+              }}
+            >
+              {reconfigureLabel}
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true)
+              try {
+                if (!(await client?.openProjectCreate(book)))
+                  show(
+                    t(
+                      '当前宿主暂不支持直接打开项目创建页，请从项目列表新建。',
+                      'This host cannot open project creation directly. Create it from Projects.'
+                    )
+                  )
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            {createProjectLabel}
+          </Button>
           <Input
             value={candidateProjectId}
             onChange={(event) => setCandidateProjectId(event.target.value)}
@@ -176,11 +223,11 @@ export function CloseProgress({ p, compact = false }: { p: FinanceProps; compact
             variant="outline"
             disabled={busy || !canBindTargetProject}
             onClick={() => {
-              setBindIntent(true)
+              setProjectAction('bind')
               ask(true)
             }}
           >
-            {t('绑定已配置项目', 'Bind configured project')}
+            {bindExistingLabel}
           </Button>
         </div>
       )}
@@ -225,8 +272,8 @@ export function CloseProgress({ p, compact = false }: { p: FinanceProps; compact
       {recovery.status && <BriefPanel key={book.id + ':' + period.id + ':' + book.revision} p={p} {...recovery} />}
       {confirm && (
         <Confirm
-          heading={bindIntent ? bindLabel : label}
-          approve={bindIntent ? bindLabel : label}
+          heading={projectAction === 'reconfigure' ? reconfigureLabel : projectAction === 'bind' ? bindExistingLabel : label}
+          approve={projectAction === 'reconfigure' ? reconfigureLabel : projectAction === 'bind' ? bindExistingLabel : label}
           locale={p.locale}
           close={() => ask(false)}
           action={run}

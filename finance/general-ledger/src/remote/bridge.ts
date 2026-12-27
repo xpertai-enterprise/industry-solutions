@@ -97,6 +97,7 @@ export interface PlatformClient {
   followUp: (book: Book, periodId: string, ticket?: Ticket & { operation: 'claim' | 'retry' }) => Promise<number>
   readInsights: (book: Book) => Promise<import('../lib/insight-model').InsightView[] | null>
   openPipeline: (projectId: string) => Promise<boolean>
+  openProjectCreate: (book: Book) => Promise<boolean>
   analyze: (book: Book, month: string, label: string, discuss?: string) => Promise<boolean>
   decideInsight: (
     book: Book,
@@ -107,8 +108,6 @@ export interface PlatformClient {
   homePage?: string
   pageKeys?: string[]
   pageKey?: string
-  /** Host Project currently mounting this View. Used only for explicit rebinding. */
-  projectId?: string
   loadPage: (key: string) => Promise<Book[] | null>
   monthClose: (
     action: 'bindCloseProject' | 'startMonthClose',
@@ -414,6 +413,18 @@ export function startSession(render: (state: SessionRender) => void) {
         })
         return reply?.result?.success === true
       },
+      async openProjectCreate(book) {
+        const reply = await request(scope, {
+          type: 'invokeClientCommand',
+          commandKey: 'project.create.open',
+          payload: {
+            applicationKey: '@xpert-ai/plugin-finance:finance',
+            projectTypeKey: 'general-ledger',
+            sopKey: book.workflowMode === 'solo' ? 'finance.month_close_solo@1' : 'finance.month_close@1'
+          }
+        })
+        return reply?.result?.success === true
+      },
       async decideInsight(book, id, decision, observed) {
         const reply = await request(scope, {
           type: 'executeAction',
@@ -631,7 +642,6 @@ export function startSession(render: (state: SessionRender) => void) {
     platform.pageKey = item.pageKey
     platform.pageKeys = item.pageKeys
     platform.homePage = item.homePage
-    platform.projectId = item.projectId
     // Starting a new conversation changes the host revision in the same frame.
     // Keep editor state only if the newly authorized books have identical versions.
     const sameBooks =

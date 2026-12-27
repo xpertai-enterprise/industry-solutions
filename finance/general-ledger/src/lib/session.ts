@@ -25,8 +25,6 @@ export type PlatformSession = {
   mode: 'platform'
   persistence: 'database'
   version: 1
-  /** The host project currently mounting this View, when opened from a Project. */
-  projectId?: string
   /** Public ledger selectors for the active frame. No grant of access. */
   bookRefs?: Record<string, string>
   books: FinanceProjection[]

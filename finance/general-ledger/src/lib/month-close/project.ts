@@ -53,7 +53,7 @@ import {
 const uuid = z.string().uuid()
 const bindInput = keySchema.extend({
   expectedRevision: z.number().int().nonnegative(),
-  /** An explicitly selected, already configured project replaces a stale ledger link. */
+  /** An explicitly selected, already configured project is bound to the ledger. */
   projectId: uuid.optional()
 })
 const startInput = targetSchema.extend({ triggerKey: uuid })
@@ -113,7 +113,7 @@ export class CloseProject {
     return this.runtime.require(ProjectPipelineCatalogRuntimeCapability)
   }
 
-  async bind(actor: FinanceScope, xpertId: string, raw: unknown, hostProjectId?: string) {
+  async bind(actor: FinanceScope, xpertId: string, raw: unknown) {
     const target = bindInput.parse(raw)
     let row = await this.store.closeRow(actor, target)
     // Solo books may be created under an existing accounting entity, so they do
@@ -121,7 +121,6 @@ export class CloseProject {
     // only the primary new-company book can own the month-close project.
     if (roleIn(row, actor) !== 'owner' || (row.book.workflowMode !== 'solo' && !row.newCompany)) throw forbidden()
     const assistant = uuid.parse(xpertId)
-    const hadExistingProject = !!row.book.monthCloseProjectId
     const selectedProjectId = target.projectId
     if (selectedProjectId && row.revision !== target.expectedRevision) throw new ConflictException('STALE_BOOK')
     if (selectedProjectId && selectedProjectId !== row.book.monthCloseProjectId) {
@@ -139,110 +138,39 @@ export class CloseProject {
       })
       return { projectId: selectedProjectId }
     }
-    // The ledger page's explicit "create or bind" action is also the upgrade
-    // path for a Solo close project whose saved definition is immutable. Keep
-    // the old project and its audit trail intact, then create a new project
-    // with the current Solo template and move only the ledger's active link.
-    // The host project id is supplied by the View runtime and is checked by
-    // the platform provisioning boundary before a replacement is created.
-    if (isSoloBook(row.book) && !selectedProjectId && hostProjectId === row.book.monthCloseProjectId && hadExistingProject) {
+    if (!row.book.monthCloseProjectId) {
       if (row.revision !== target.expectedRevision) throw new ConflictException('STALE_BOOK')
-      const replacement = randomUUID()
-      await this.store.saveClose(row, (b) => {
-        b.monthCloseProjectId = replacement
-      })
-      row = await this.store.closeRow(actor, target)
-      const c = { actor, projectId: replacement }
+      const projectId = randomUUID()
+      const c = { actor, projectId }
       const result = await this.runtime.require(ProjectProvisioningRuntimeCapability).ensure({
-        projectId: replacement,
-        replaceHostProjectId: hostProjectId,
+        projectId,
         xpertId: assistant,
         projectType,
         status: 'active',
         name: (row.book.company + ' · ' + row.book.name + ' · 月结').slice(0, 120)
       })
-      if (result.projectId !== replacement || !result.xpertIds.includes(assistant)) throw forbidden()
+      if (result.projectId !== projectId || !result.xpertIds.includes(assistant)) throw forbidden()
       const access = validateAccess(c, await this.projects.assertManage({ ...c, includeApplicationBindings: true }))
       if (!access.applicationBindings) throw invalid()
-      await this.ensureSoloBinding(c, assistant)
-      return { projectId: replacement }
-    }
-    if (!row.book.monthCloseProjectId) {
-      if (row.revision !== target.expectedRevision) throw new ConflictException('STALE_BOOK')
-      const projectId = randomUUID()
-      try {
-        await this.store.saveClose(row, (b) => {
-          b.monthCloseProjectId = projectId
-        })
-      } catch (error) {
-        row = await this.store.closeRow(actor, target)
-        if (!row.book.monthCloseProjectId) throw error
-      }
-      row = await this.store.closeRow(actor, target)
-    }
-    let projectId = uuid.parse(row.book.monthCloseProjectId)
-    let c = { actor, projectId }
-    let prior: ProjectHumanAccess | undefined = (await this.projects.listReadable({ actor, projectIds: [projectId] }))[0]
-    if (!prior && hadExistingProject && !target.projectId) {
-      if (row.revision !== target.expectedRevision) throw new ConflictException('STALE_BOOK')
-      const replacement = randomUUID()
-      await this.store.saveClose(row, (b) => {
-        b.monthCloseProjectId = replacement
-      })
-      row = await this.store.closeRow(actor, target)
-      projectId = replacement
-      c = { actor, projectId }
-      prior = undefined
-    }
-    if (prior) {
-      validateAccess(c, prior)
-      const access = validateAccess(c, await this.projects.assertManage({ ...c, includeApplicationBindings: true }))
-      // A project created before the Finance application installation was
-      // resolved can still be readable and retain the Assistant member, but
-      // it cannot expose Finance pipeline appointments. Treat that project as
-      // an orphan and provision a fresh one instead of trying to configure
-      // against an incomplete application boundary.
-      if (!access.applicationBindings) {
-        if (!isSoloBook(row.book) || row.revision !== target.expectedRevision) throw forbidden()
-        const replacement = randomUUID()
-        await this.store.saveClose(row, (b) => {
-          b.monthCloseProjectId = replacement
-        })
-        row = await this.store.closeRow(actor, target)
-        projectId = replacement
-        c = { actor, projectId }
-        const result = await this.runtime.require(ProjectProvisioningRuntimeCapability).ensure({
-          projectId,
-          ...(hostProjectId && hostProjectId !== projectId ? { replaceHostProjectId: hostProjectId } : {}),
-          xpertId: assistant,
-          projectType,
-          status: 'active',
-          name: (row.book.company + ' · ' + row.book.name + ' · 月结').slice(0, 120)
-        })
-        if (result.projectId !== projectId || !result.xpertIds.includes(assistant)) throw forbidden()
-        const replacementAccess = validateAccess(
-          c,
-          await this.projects.assertManage({ ...c, includeApplicationBindings: true })
-        )
-        if (!replacementAccess.applicationBindings) throw invalid()
-        if (isSoloBook(row.book)) await this.ensureSoloBinding(c, assistant)
-        return { projectId }
-      }
-      if (!prior.assistantIds?.includes(assistant)) throw forbidden()
       if (isSoloBook(row.book)) await this.ensureSoloBinding(c, assistant)
+      // Keep the ledger unlinked until provisioning and Finance configuration
+      // have succeeded. A failed setup must remain retryable and must not leave
+      // a dead project ID that would mask the recovery actions.
+      await this.store.saveClose(row, (b) => {
+        b.monthCloseProjectId = projectId
+      })
       return { projectId }
     }
-    const result = await this.runtime.require(ProjectProvisioningRuntimeCapability).ensure({
-      projectId,
-      ...(hostProjectId && hostProjectId !== projectId ? { replaceHostProjectId: hostProjectId } : {}),
-      xpertId: assistant,
-      projectType,
-      status: 'active',
-      name: (row.book.company + ' · ' + row.book.name + ' · 月结').slice(0, 120)
-    })
-    if (result.projectId !== projectId || !result.xpertIds.includes(assistant)) throw forbidden()
+    let projectId = uuid.parse(row.book.monthCloseProjectId)
+    const c = { actor, projectId }
+    const prior: ProjectHumanAccess | undefined = (await this.projects.listReadable({ actor, projectIds: [projectId] }))[0]
+    if (!prior) throw new ConflictException('FINANCE_MONTH_CLOSE_PROJECT_UNAVAILABLE')
+    validateAccess(c, prior)
     const access = validateAccess(c, await this.projects.assertManage({ ...c, includeApplicationBindings: true }))
-    if (!access.applicationBindings) throw invalid()
+    if (!access.applicationBindings) {
+      throw new ConflictException('FINANCE_MONTH_CLOSE_PROJECT_RECONFIGURE_REQUIRED')
+    }
+    if (!prior.assistantIds?.includes(assistant)) throw forbidden()
     if (isSoloBook(row.book)) await this.ensureSoloBinding(c, assistant)
     return { projectId }
   }

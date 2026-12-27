@@ -65,8 +65,8 @@ export class MonthCloseService {
     @Inject(FollowUpWake) private readonly wake?: FollowUpWake,
     @InjectRepository(FollowUpEntity) private readonly records?: Repository<FollowUpEntity>
   ) {}
-  bind(actor: FinanceScope, xpertId: string, raw: unknown, hostProjectId?: string) {
-    return this.project.bind(actor, xpertId, raw, hostProjectId)
+  bind(actor: FinanceScope, xpertId: string, raw: unknown) {
+    return this.project.bind(actor, xpertId, raw)
   }
   start(actor: FinanceScope, xpertId: string, raw: unknown) {
     return this.project.start(actor, xpertId, raw)

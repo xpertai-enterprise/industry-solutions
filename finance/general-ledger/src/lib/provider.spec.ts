@@ -482,6 +482,7 @@ describe('Xpert Finance contribution', () => {
       'assistant.chat.send_message',
       'assistant.composer.insert',
       'workbench.navigation.open',
+      'project.create.open',
       'event-subscription.open',
       'assistant.composer.append_references'
     ])

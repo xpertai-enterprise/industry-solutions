@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc" data-app="project-pipeline">
+  <title id="title">Project Pipeline / 项目流水线</title><desc id="desc">Original semantic icon in the Xpert Agentic ERP visual system for Project Pipeline / 项目流水线</desc>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#334155"/><stop offset="1" stop-color="#334155" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#g)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><circle cx="34" cy="38" r="9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="94" cy="38" r="9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="64" cy="90" r="9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M43 38h25M84 45 70 80M54 80 40 45" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m63 38 7-5v10zM66 79l8-2-5 8zM42 47l-8-1 5 8z" fill="#fff"/></g>
+</svg>

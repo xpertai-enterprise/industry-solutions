@@ -1,0 +1,641 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 2440" role="img" aria-labelledby="title desc">
+<title id="title">Xpert Agentic ERP app icon series</title>
+<desc id="desc">Unified visual system with a unique semantic icon for each of the 55 ERP apps.</desc>
+<rect width="100%" height="100%" fill="#f8fafc"/>
+<text x="32" y="48" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="26" font-weight="700" fill="#0f172a">Xpert Agentic ERP · App icon series</text>
+<rect x="16" y="72" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="32" y="88" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-erp-control-center" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#334155"/><stop offset="1" stop-color="#334155" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-erp-control-center)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><rect x="29" y="31" width="28" height="24" rx="5" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="68" y="31" width="28" height="24" rx="5" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="29" y="67" width="28" height="24" rx="5" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="68" y="67" width="28" height="24" rx="5" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M57 43h11M43 55v12M82 55v12M57 79h11" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="116" y="111" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">ERP Control</text>
+<text x="116" y="128" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Center</text>
+<text x="116" y="147" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#334155">ERP 控制中心</text>
+<text x="116" y="173" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Foundation &amp;</text>
+<text x="116" y="186" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">governance</text>
+<rect x="292" y="72" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="308" y="88" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-master-data" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#334155"/><stop offset="1" stop-color="#334155" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-master-data)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><ellipse cx="64" cy="35" rx="31" ry="12" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M33 35v30c0 7 14 12 31 12s31-5 31-12V35" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M33 50c0 7 14 12 31 12s31-5 31-12" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M33 65c0 7 14 12 31 12s31-5 31-12" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="392" y="118" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Master Data</text>
+<text x="392" y="140" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#334155">主数据</text>
+<text x="392" y="173" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Foundation &amp;</text>
+<text x="392" y="186" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">governance</text>
+<rect x="568" y="72" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="584" y="88" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-documents-evidence" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#334155"/><stop offset="1" stop-color="#334155" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-documents-evidence)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M37 25h37l17 17v61H37z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M74 25v18h17M51 59h27M51 72h18" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="83" cy="84" r="16" fill="#fff" opacity=".24"/><path d="m75 84 6 6 11-13" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="668" y="111" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Documents &amp;</text>
+<text x="668" y="128" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Evidence</text>
+<text x="668" y="147" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#334155">文档与证据</text>
+<text x="668" y="173" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Foundation &amp;</text>
+<text x="668" y="186" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">governance</text>
+<rect x="844" y="72" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="860" y="88" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-approvals-controls" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#334155"/><stop offset="1" stop-color="#334155" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-approvals-controls)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M64 24 98 37v24c0 20-14 34-34 43C44 95 30 81 30 61V37z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m46 63 12 12 25-28" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="944" y="111" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Approvals &amp;</text>
+<text x="944" y="128" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Controls</text>
+<text x="944" y="147" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#334155">审批与控制</text>
+<text x="944" y="173" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Foundation &amp;</text>
+<text x="944" y="186" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">governance</text>
+<rect x="16" y="240" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="32" y="256" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-project-pipeline" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#334155"/><stop offset="1" stop-color="#334155" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-project-pipeline)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><circle cx="34" cy="38" r="9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="94" cy="38" r="9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="64" cy="90" r="9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M43 38h25M84 45 70 80M54 80 40 45" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m63 38 7-5v10zM66 79l8-2-5 8zM42 47l-8-1 5 8z" fill="#fff"/></g>
+</svg>
+<text x="116" y="286" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Project Pipeline</text>
+<text x="116" y="308" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#334155">项目流水线</text>
+<text x="116" y="341" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Foundation &amp;</text>
+<text x="116" y="354" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">governance</text>
+<rect x="292" y="240" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="308" y="256" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-general-ledger" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0F766E"/><stop offset="1" stop-color="#0F766E" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-general-ledger)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M34 28h45a15 15 0 0 1 15 15v57H49a15 15 0 0 1-15-15z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M49 28v72M58 48h24M58 63h24M58 78h17" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M30 100h64" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="392" y="286" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">General Ledger</text>
+<text x="392" y="308" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#0F766E">总账</text>
+<text x="392" y="341" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Finance</text>
+<rect x="568" y="240" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="584" y="256" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-margin-improvement" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0F766E"/><stop offset="1" stop-color="#0F766E" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-margin-improvement)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M29 91V36M29 91h70" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m35 78 18-20 14 10 24-29" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m78 39h13v13" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="53" cy="58" r="5" fill="#fff"/></g>
+</svg>
+<text x="668" y="286" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Margin Improvement</text>
+<text x="668" y="308" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#0F766E">利润改善</text>
+<text x="668" y="341" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Finance</text>
+<rect x="844" y="240" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="860" y="256" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-accounts-receivable" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0F766E"/><stop offset="1" stop-color="#0F766E" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-accounts-receivable)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><rect x="28" y="29" width="61" height="70" rx="6" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M42 47h32M42 61h17M42 75h13" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M89 75h20M100 66l9 9-9 9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="944" y="279" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Accounts</text>
+<text x="944" y="296" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Receivable</text>
+<text x="944" y="315" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#0F766E">应收账款</text>
+<text x="944" y="341" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Finance</text>
+<rect x="16" y="408" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="32" y="424" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-accounts-payable" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0F766E"/><stop offset="1" stop-color="#0F766E" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-accounts-payable)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><rect x="28" y="29" width="61" height="70" rx="6" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M42 47h32M42 61h17M42 75h13" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M108 75H88M97 66l-9 9 9 9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="116" y="447" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Accounts</text>
+<text x="116" y="464" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Payable</text>
+<text x="116" y="483" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#0F766E">应付账款</text>
+<text x="116" y="509" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Finance</text>
+<rect x="292" y="408" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="308" y="424" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-cash-banking" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0F766E"/><stop offset="1" stop-color="#0F766E" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-cash-banking)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M25 48h78v48H25zM20 48l44-24 44 24z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M40 61v19M64 61v19M88 61v19M20 96h88" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="64" cy="39" r="5" fill="#fff"/></g>
+</svg>
+<text x="392" y="447" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Cash &amp;</text>
+<text x="392" y="464" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Banking</text>
+<text x="392" y="483" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#0F766E">现金与银行</text>
+<text x="392" y="509" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Finance</text>
+<rect x="568" y="408" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="584" y="424" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-expenses-assets" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0F766E"/><stop offset="1" stop-color="#0F766E" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-expenses-assets)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M27 43h53a12 12 0 0 1 12 12v32a12 12 0 0 1-12 12H27z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M92 58h9a8 8 0 0 1 0 16H90" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="91" cy="66" r="3" fill="#fff"/><path d="M42 58h25M42 73h20" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="668" y="447" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Expenses &amp;</text>
+<text x="668" y="464" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Assets</text>
+<text x="668" y="483" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#0F766E">费用与资产</text>
+<text x="668" y="509" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Finance</text>
+<rect x="844" y="408" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="860" y="424" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-budget-management" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0F766E"/><stop offset="1" stop-color="#0F766E" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-budget-management)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M28 92V40M28 92h72" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m38 80 15-18 15 9 23-28" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M42 39h18M42 48h10M84 36h16v16" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="944" y="447" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Budget &amp;</text>
+<text x="944" y="464" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Mgmt Accounting</text>
+<text x="944" y="483" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#0F766E">预算与管理会计</text>
+<text x="944" y="509" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Finance</text>
+<rect x="16" y="576" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="32" y="592" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-crm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2563EB"/><stop offset="1" stop-color="#2563EB" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-crm)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><circle cx="48" cy="44" r="12" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="81" cy="48" r="9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M26 93c2-17 12-25 22-25s20 8 22 25M73 69c10 0 19 7 21 20" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M60 48h10" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="116" y="622" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">CRM</text>
+<text x="116" y="644" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#2563EB">客户关系管理</text>
+<text x="116" y="677" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Sales &amp;</text>
+<text x="116" y="690" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">customer</text>
+<rect x="292" y="576" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="308" y="592" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-sales-quotes-orders" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2563EB"/><stop offset="1" stop-color="#2563EB" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-sales-quotes-orders)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M30 26h51l17 17v58H30z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M81 26v18h17M45 59h38M45 73h24" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m72 91 8-8 8 8-8 8z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="392" y="615" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Sales Quotes</text>
+<text x="392" y="632" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">&amp; Orders</text>
+<text x="392" y="651" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#2563EB">销售报价与订单</text>
+<text x="392" y="677" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Sales &amp;</text>
+<text x="392" y="690" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">customer</text>
+<rect x="568" y="576" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="584" y="592" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-contracts-billing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2563EB"/><stop offset="1" stop-color="#2563EB" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-contracts-billing)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M35 26h57v76H35z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M35 40h57M48 57h28M48 70h21" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m47 87 9-7 9 7" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M56 80v15" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="668" y="615" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Contracts &amp;</text>
+<text x="668" y="632" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Billing</text>
+<text x="668" y="651" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#2563EB">合同与计费</text>
+<text x="668" y="677" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Sales &amp;</text>
+<text x="668" y="690" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">customer</text>
+<rect x="844" y="576" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="860" y="592" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-customer-success" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2563EB"/><stop offset="1" stop-color="#2563EB" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-customer-success)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><circle cx="54" cy="42" r="13" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M31 96c2-18 12-27 23-27s21 9 23 27" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m91 46 4 9 10 1-8 7 3 10-9-5-9 5 3-10-8-7 10-1z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="944" y="622" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Customer Success</text>
+<text x="944" y="644" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#2563EB">客户成功</text>
+<text x="944" y="677" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Sales &amp;</text>
+<text x="944" y="690" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">customer</text>
+<rect x="16" y="744" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="32" y="760" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-sales-reconciliation" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2563EB"/><stop offset="1" stop-color="#2563EB" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-sales-reconciliation)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><rect x="27" y="32" width="45" height="60" rx="5" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="56" y="42" width="45" height="60" rx="5" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M39 50h21M39 64h18M68 61h21M68 75h18" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M76 31v11" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="116" y="783" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Sales</text>
+<text x="116" y="800" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Reconciliation</text>
+<text x="116" y="819" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#2563EB">销售对账</text>
+<text x="116" y="845" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Sales &amp;</text>
+<text x="116" y="858" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">customer</text>
+<rect x="292" y="744" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="308" y="760" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-sales-ontology" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2563EB"/><stop offset="1" stop-color="#2563EB" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-sales-ontology)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><circle cx="38" cy="42" r="9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="91" cy="35" r="9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="82" cy="87" r="9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="43" cy="88" r="9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m46 44 36-7M43 51l-1 28M52 86l21 1M85 44l-2 34" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="392" y="783" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Sales Ontology</text>
+<text x="392" y="800" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Decision App</text>
+<text x="392" y="819" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#2563EB">销售本体决策</text>
+<text x="392" y="845" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Sales &amp;</text>
+<text x="392" y="858" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">customer</text>
+<rect x="568" y="744" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="584" y="760" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-procurement-quote-comparison" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D97706"/><stop offset="1" stop-color="#D97706" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-procurement-quote-comparison)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M25 39h36v48H25zM67 39h36v48H67z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M33 51h20M33 65h16M75 51h20M75 65h16" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M44 95h40M64 87v8M54 95l10 10 10-10" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="668" y="783" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Procurement Quote</text>
+<text x="668" y="800" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Comparison</text>
+<text x="668" y="819" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#D97706">采购比价</text>
+<text x="668" y="845" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Procurement &amp;</text>
+<text x="668" y="858" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">supply</text>
+<rect x="844" y="744" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="860" y="760" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-purchase-orders" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D97706"/><stop offset="1" stop-color="#D97706" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-purchase-orders)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M34 25h46l16 16v62H34z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M80 25v17h16M49 59h33M49 72h29M49 85h18" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m49 42 8 8 15-16" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="944" y="790" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Purchase Orders</text>
+<text x="944" y="812" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#D97706">采购订单</text>
+<text x="944" y="845" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Procurement &amp;</text>
+<text x="944" y="858" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">supply</text>
+<rect x="16" y="912" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="32" y="928" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-supplier-management" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D97706"/><stop offset="1" stop-color="#D97706" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-supplier-management)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M24 95h80M32 95V52l32-25 32 25v43" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M46 95V70h36v25M43 56h8M60 56h8M77 56h8" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m91 28 4 8 9 1-7 6 2 9-8-4-8 4 2-9-7-6 9-1z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="116" y="951" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Supplier</text>
+<text x="116" y="968" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Management</text>
+<text x="116" y="987" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#D97706">供应商管理</text>
+<text x="116" y="1013" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Procurement &amp;</text>
+<text x="116" y="1026" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">supply</text>
+<rect x="292" y="912" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="308" y="928" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-product-catalog" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D97706"/><stop offset="1" stop-color="#D97706" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-product-catalog)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="m28 42 31-16 39 39-31 16-39-39z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="48" cy="46" r="5" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="48" y="68" width="14" height="14" rx="3" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="67" y="57" width="14" height="14" rx="3" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="86" y="76" width="14" height="14" rx="3" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="392" y="958" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Product Catalog</text>
+<text x="392" y="980" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#D97706">产品目录</text>
+<text x="392" y="1013" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Procurement &amp;</text>
+<text x="392" y="1026" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">supply</text>
+<rect x="568" y="912" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="584" y="928" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-inventory-warehouse" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D97706"/><stop offset="1" stop-color="#D97706" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-inventory-warehouse)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="m24 53 40-23 40 23v43H24z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M24 53h80M44 64h16v16H44zM68 64h16v16H68zM44 89h40" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="668" y="951" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Inventory &amp;</text>
+<text x="668" y="968" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Warehouse</text>
+<text x="668" y="987" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#D97706">库存与仓储</text>
+<text x="668" y="1013" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Procurement &amp;</text>
+<text x="668" y="1026" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">supply</text>
+<rect x="844" y="912" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="860" y="928" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-logistics-fulfillment" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D97706"/><stop offset="1" stop-color="#D97706" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-logistics-fulfillment)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M23 45h54v39H23zM77 59h17l12 13v12H77z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="43" cy="91" r="9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="91" cy="91" r="9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M85 59v13h21" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="944" y="951" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Logistics &amp;</text>
+<text x="944" y="968" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Fulfillment</text>
+<text x="944" y="987" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#D97706">物流与履约</text>
+<text x="944" y="1013" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Procurement &amp;</text>
+<text x="944" y="1026" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">supply</text>
+<rect x="16" y="1080" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="32" y="1096" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-bom-document-intake" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C3AED"/><stop offset="1" stop-color="#7C3AED" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-bom-document-intake)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M31 24h45l18 18v62H31z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M76 24v19h18M45 59h29M45 72h19" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M64 78v28M53 95l11 11 11-11" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="116" y="1119" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">BOM Document</text>
+<text x="116" y="1136" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Intake</text>
+<text x="116" y="1155" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#7C3AED">BOM 文档接收</text>
+<text x="116" y="1181" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Manufacturing &amp;</text>
+<text x="116" y="1194" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">quality</text>
+<rect x="292" y="1080" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="308" y="1096" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-bom-lifecycle" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C3AED"/><stop offset="1" stop-color="#7C3AED" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-bom-lifecycle)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><circle cx="64" cy="31" r="10" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="38" cy="89" r="10" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="90" cy="89" r="10" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M58 39 43 80M70 39l15 41" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="64" cy="63" r="8" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="392" y="1126" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">BOM Lifecycle</text>
+<text x="392" y="1148" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#7C3AED">BOM 生命周期</text>
+<text x="392" y="1181" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Manufacturing &amp;</text>
+<text x="392" y="1194" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">quality</text>
+<rect x="568" y="1080" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="584" y="1096" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-mrp-shop-floor" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C3AED"/><stop offset="1" stop-color="#7C3AED" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-mrp-shop-floor)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M23 96V56h26V39h30v17h26v40z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M35 69h10M35 82h10M59 55v12M75 55v12M94 69h8M94 82h8" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m64 78 4 7 8 1-6 6 2 8-8-4-8 4 2-8-6-6 8-1z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="668" y="1119" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">MRP &amp;</text>
+<text x="668" y="1136" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Shop Floor</text>
+<text x="668" y="1155" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#7C3AED">计划与车间</text>
+<text x="668" y="1181" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Manufacturing &amp;</text>
+<text x="668" y="1194" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">quality</text>
+<rect x="844" y="1080" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="860" y="1096" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-quality-management" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C3AED"/><stop offset="1" stop-color="#7C3AED" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-quality-management)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M64 23 98 36v24c0 20-14 35-34 44C44 95 30 80 30 60V36z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="64" cy="60" r="15" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m56 60 6 6 11-13" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="944" y="1119" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Quality</text>
+<text x="944" y="1136" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Management</text>
+<text x="944" y="1155" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#7C3AED">质量管理</text>
+<text x="944" y="1181" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Manufacturing &amp;</text>
+<text x="944" y="1194" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">quality</text>
+<rect x="16" y="1248" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="32" y="1264" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-smart-maintenance" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C3AED"/><stop offset="1" stop-color="#7C3AED" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-smart-maintenance)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="m83 25 20 20-13 13-20-20a20 20 0 0 1-25 25L29 99l-8-8 16-16a20 20 0 0 1 25-25L75 37z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="42" cy="86" r="5" fill="#fff"/></g>
+</svg>
+<text x="116" y="1287" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Smart</text>
+<text x="116" y="1304" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Maintenance</text>
+<text x="116" y="1323" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#7C3AED">智能维护</text>
+<text x="116" y="1349" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Manufacturing &amp;</text>
+<text x="116" y="1362" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">quality</text>
+<rect x="292" y="1248" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="308" y="1264" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-serial-batch-traceability" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C3AED"/><stop offset="1" stop-color="#7C3AED" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-serial-batch-traceability)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><rect x="27" y="28" width="74" height="70" rx="7" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M40 42v41M47 42v41M55 42v41M68 42v41M76 42v41M88 42v41" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M35 88h58" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="392" y="1287" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Serial &amp;</text>
+<text x="392" y="1304" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Batch Traceability</text>
+<text x="392" y="1323" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#7C3AED">序列号与批次追溯</text>
+<text x="392" y="1349" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Manufacturing &amp;</text>
+<text x="392" y="1362" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">quality</text>
+<rect x="568" y="1248" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="584" y="1264" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-ev-motor-lifecycle" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C3AED"/><stop offset="1" stop-color="#7C3AED" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-ev-motor-lifecycle)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><rect x="27" y="38" width="74" height="52" rx="20" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><ellipse cx="64" cy="64" rx="15" ry="24" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M64 40v48M51 64h26M37 51v26M91 51v26" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m76 22-13 22h12L62 67l22-28H72z" fill="#fff"/></g>
+</svg>
+<text x="668" y="1287" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">EV Motor</text>
+<text x="668" y="1304" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Lifecycle</text>
+<text x="668" y="1323" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#7C3AED">电驱电机生命周期</text>
+<text x="668" y="1349" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Manufacturing &amp;</text>
+<text x="668" y="1362" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">quality</text>
+<rect x="844" y="1248" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="860" y="1264" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-material-identity-governance" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C3AED"/><stop offset="1" stop-color="#7C3AED" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-material-identity-governance)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="m25 50 39-25 39 25-39 25z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M25 50v25l39 26 39-26V50M64 75v26" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m50 53 9 9 19-19" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="944" y="1287" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Material Identity</text>
+<text x="944" y="1304" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Governance</text>
+<text x="944" y="1323" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#7C3AED">物料身份治理</text>
+<text x="944" y="1349" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Manufacturing &amp;</text>
+<text x="944" y="1362" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">quality</text>
+<rect x="16" y="1416" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="32" y="1432" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-valve-business-workbench" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C3AED"/><stop offset="1" stop-color="#7C3AED" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-valve-business-workbench)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><circle cx="64" cy="64" r="21" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="64" cy="64" r="6" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M64 27v16M64 85v16M27 64h16M85 64h16M38 38l11 11M79 79l11 11M90 38 79 49M49 79 38 90" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="116" y="1455" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Valve Business</text>
+<text x="116" y="1472" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Workbench</text>
+<text x="116" y="1491" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#7C3AED">阀门业务工作台</text>
+<text x="116" y="1517" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Manufacturing &amp;</text>
+<text x="116" y="1530" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">quality</text>
+<rect x="292" y="1416" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="308" y="1432" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-factory-operations" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C3AED"/><stop offset="1" stop-color="#7C3AED" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-factory-operations)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M23 98V56l28 16V56l28 16V42h26v56z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M36 80h10M36 91h10M60 80h10M60 91h10M85 58h10M85 72h10M85 86h10" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M28 40h22M39 29v22" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="392" y="1455" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Factory</text>
+<text x="392" y="1472" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Operations</text>
+<text x="392" y="1491" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#7C3AED">工厂运营</text>
+<text x="392" y="1517" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Manufacturing &amp;</text>
+<text x="392" y="1530" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">quality</text>
+<rect x="568" y="1416" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="584" y="1432" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-order-evidence" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C3AED"/><stop offset="1" stop-color="#7C3AED" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-order-evidence)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M27 44h57l17 17v39H27z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M84 44v18h17M43 74h35M43 87h25" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="91" cy="33" r="13" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m84 33 5 5 9-10" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="668" y="1462" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Order Evidence</text>
+<text x="668" y="1484" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#7C3AED">订单证据</text>
+<text x="668" y="1517" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Manufacturing &amp;</text>
+<text x="668" y="1530" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">quality</text>
+<rect x="844" y="1416" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="860" y="1432" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-customer-projects" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0891B2"/><stop offset="1" stop-color="#0891B2" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-customer-projects)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M24 42h35l10 10h35v46H24z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M24 55h80" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M80 25v45M70 35h20" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="80" cy="25" r="8" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="944" y="1462" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Customer Projects</text>
+<text x="944" y="1484" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#0891B2">客户项目</text>
+<text x="944" y="1517" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Projects &amp;</text>
+<text x="944" y="1530" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">services</text>
+<rect x="16" y="1584" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="32" y="1600" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-timesheets" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0891B2"/><stop offset="1" stop-color="#0891B2" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-timesheets)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><circle cx="64" cy="64" r="37" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M64 42v25l18 11M64 20v8M64 100v8M20 64h8M100 64h8" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="116" y="1630" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Timesheets</text>
+<text x="116" y="1652" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#0891B2">工时</text>
+<text x="116" y="1685" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Projects &amp;</text>
+<text x="116" y="1698" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">services</text>
+<rect x="292" y="1584" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="308" y="1600" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-field-service" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0891B2"/><stop offset="1" stop-color="#0891B2" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-field-service)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M26 92c0-23 15-40 38-40s38 17 38 40" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="64" cy="31" r="12" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m94 32 7 13 14 2-10 10 2 14-13-7-13 7 2-14-10-10 14-2z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="392" y="1630" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Field Service</text>
+<text x="392" y="1652" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#0891B2">现场服务</text>
+<text x="392" y="1685" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Projects &amp;</text>
+<text x="392" y="1698" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">services</text>
+<rect x="568" y="1584" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="584" y="1600" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-helpdesk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0891B2"/><stop offset="1" stop-color="#0891B2" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-helpdesk)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M26 70V56a38 38 0 0 1 76 0v14" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M26 70a12 12 0 0 0 12 12h7V60h-7a12 12 0 0 0-12 10M102 70a12 12 0 0 1-12 12h-7V60h7a12 12 0 0 1 12 10" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M83 94H66a12 12 0 0 1-12-12" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="668" y="1630" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Helpdesk</text>
+<text x="668" y="1652" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#0891B2">服务台</text>
+<text x="668" y="1685" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Projects &amp;</text>
+<text x="668" y="1698" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">services</text>
+<rect x="844" y="1584" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="860" y="1600" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-knowledge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0891B2"/><stop offset="1" stop-color="#0891B2" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-knowledge)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M26 29h34c8 0 14 6 14 14v56H40c-8 0-14-6-14-14z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M102 29H68c-8 0-14 6-14 14v56h34c8 0 14-6 14-14z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M42 52h16M42 66h16M74 52h16M74 66h16" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="944" y="1630" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Knowledge</text>
+<text x="944" y="1652" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#0891B2">知识库</text>
+<text x="944" y="1685" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Projects &amp;</text>
+<text x="944" y="1698" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">services</text>
+<rect x="16" y="1752" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="32" y="1768" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-appointments" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0891B2"/><stop offset="1" stop-color="#0891B2" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-appointments)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><rect x="26" y="29" width="76" height="70" rx="7" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M26 51h76M44 21v16M84 21v16M43 68h17M68 68h17M43 82h17" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="89" cy="88" r="14" fill="#fff" opacity=".24"/><path d="M89 81v8l6 3" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="116" y="1798" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Appointments</text>
+<text x="116" y="1820" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#0891B2">预约与日程</text>
+<text x="116" y="1853" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Projects &amp;</text>
+<text x="116" y="1866" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">services</text>
+<rect x="292" y="1752" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="308" y="1768" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-employees-organization" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#DB2777"/><stop offset="1" stop-color="#DB2777" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-employees-organization)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><circle cx="64" cy="28" r="9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="35" cy="83" r="9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="93" cy="83" r="9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M64 37v25M35 74V62h58v12M35 62h58" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="392" y="1791" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Employees &amp;</text>
+<text x="392" y="1808" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Organization</text>
+<text x="392" y="1827" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#DB2777">员工与组织</text>
+<text x="392" y="1853" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">People &amp;</text>
+<text x="392" y="1866" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">workplace</text>
+<rect x="568" y="1752" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="584" y="1768" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-recruitment" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#DB2777"/><stop offset="1" stop-color="#DB2777" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-recruitment)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><circle cx="56" cy="42" r="13" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M31 96c2-18 13-27 25-27s23 9 25 27" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="95" cy="80" r="14" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M95 72v16M87 80h16" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="668" y="1798" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Recruitment</text>
+<text x="668" y="1820" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#DB2777">招聘</text>
+<text x="668" y="1853" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">People &amp;</text>
+<text x="668" y="1866" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">workplace</text>
+<rect x="844" y="1752" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="860" y="1768" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-attendance-time-off" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#DB2777"/><stop offset="1" stop-color="#DB2777" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-attendance-time-off)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><rect x="26" y="29" width="76" height="70" rx="7" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M26 51h76M44 21v16M84 21v16" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m44 72 8 8 15-17M76 72h13" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="944" y="1791" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Attendance &amp;</text>
+<text x="944" y="1808" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Time Off</text>
+<text x="944" y="1827" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#DB2777">考勤与休假</text>
+<text x="944" y="1853" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">People &amp;</text>
+<text x="944" y="1866" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">workplace</text>
+<rect x="16" y="1920" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="32" y="1936" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-payroll" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#DB2777"/><stop offset="1" stop-color="#DB2777" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-payroll)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M30 32h68v64H30z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M30 49h68M43 64h18M43 78h24" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="83" cy="79" r="12" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M83 71v16M78 75c1-5 10-5 10 0 0 5-10 3-10 8 0 5 9 5 10 0" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="116" y="1966" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Payroll</text>
+<text x="116" y="1988" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#DB2777">薪资</text>
+<text x="116" y="2021" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">People &amp;</text>
+<text x="116" y="2034" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">workplace</text>
+<rect x="292" y="1920" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="308" y="1936" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-performance-learning" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#DB2777"/><stop offset="1" stop-color="#DB2777" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-performance-learning)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><circle cx="53" cy="64" r="25" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="53" cy="64" r="10" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M53 28v11M53 89v11M17 64h11M78 64h11" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m68 30 31 18v12H68z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M68 60v10M99 48l-16 9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="392" y="1959" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Performance &amp;</text>
+<text x="392" y="1976" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Learning</text>
+<text x="392" y="1995" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#DB2777">绩效与学习</text>
+<text x="392" y="2021" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">People &amp;</text>
+<text x="392" y="2034" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">workplace</text>
+<rect x="568" y="1920" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="584" y="1936" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-ecommerce" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EA580C"/><stop offset="1" stop-color="#EA580C" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-ecommerce)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M25 31h78v59H25z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M25 46h78M38 39h1M48 39h1" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M43 67h40l-5 17H49zM43 67l-6-11H27" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="54" cy="94" r="4" fill="#fff"/><circle cx="77" cy="94" r="4" fill="#fff"/></g>
+</svg>
+<text x="668" y="1966" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">eCommerce</text>
+<text x="668" y="1988" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#EA580C">电子商务</text>
+<text x="668" y="2021" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Commerce &amp;</text>
+<text x="668" y="2034" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">marketing</text>
+<rect x="844" y="1920" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="860" y="1936" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-point-of-sale" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EA580C"/><stop offset="1" stop-color="#EA580C" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-point-of-sale)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><rect x="27" y="31" width="74" height="43" rx="7" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M36 85h56M49 74v11M79 74v11" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M42 45h44M42 57h18M84 57h2" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M43 85v13h42V85" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="944" y="1959" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Point of</text>
+<text x="944" y="1976" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Sale</text>
+<text x="944" y="1995" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#EA580C">零售收银</text>
+<text x="944" y="2021" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Commerce &amp;</text>
+<text x="944" y="2034" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">marketing</text>
+<rect x="16" y="2088" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="32" y="2104" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-marketing-automation" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EA580C"/><stop offset="1" stop-color="#EA580C" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-marketing-automation)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M25 63h22l38-25v50L47 63H25z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M47 63v20H35l-10-20M85 55c8 3 8 13 0 16M94 46c16 8 16 26 0 34" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="116" y="2127" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Marketing</text>
+<text x="116" y="2144" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Automation</text>
+<text x="116" y="2163" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#EA580C">营销自动化</text>
+<text x="116" y="2189" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Commerce &amp;</text>
+<text x="116" y="2202" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">marketing</text>
+<rect x="292" y="2088" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="308" y="2104" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-events-surveys" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EA580C"/><stop offset="1" stop-color="#EA580C" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-events-surveys)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M25 40h78v52H25z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M25 56h78M41 32v16M87 32v16" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M42 70h20M42 82h32" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="85" cy="75" r="10" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m80 75 4 4 7-9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="392" y="2127" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Events &amp;</text>
+<text x="392" y="2144" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Surveys</text>
+<text x="392" y="2163" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#EA580C">活动与调研</text>
+<text x="392" y="2189" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Commerce &amp;</text>
+<text x="392" y="2202" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">marketing</text>
+<rect x="568" y="2088" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="584" y="2104" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-dashboards-bi" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#475569"/><stop offset="1" stop-color="#475569" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-dashboards-bi)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><rect x="25" y="27" width="78" height="72" rx="7" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M39 82V64M55 82V48M71 82V57M87 82V39M35 87h58" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M35 43h20" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="668" y="2127" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Dashboards &amp;</text>
+<text x="668" y="2144" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">BI</text>
+<text x="668" y="2163" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#475569">仪表盘与 BI</text>
+<text x="668" y="2189" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Analytics &amp;</text>
+<text x="668" y="2202" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">ecosystem</text>
+<rect x="844" y="2088" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="860" y="2104" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-tax-e-invoicing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#475569"/><stop offset="1" stop-color="#475569" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-tax-e-invoicing)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M29 26h47l20 20v55H29z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M76 26v21h20M43 61h33M43 75h19" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="84" cy="86" r="13" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M79 91l10-10" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="80" cy="82" r="2" fill="#fff"/><circle cx="88" cy="90" r="2" fill="#fff"/></g>
+</svg>
+<text x="944" y="2127" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Tax &amp;</text>
+<text x="944" y="2144" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">E-invoicing</text>
+<text x="944" y="2163" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#475569">税务与电子发票</text>
+<text x="944" y="2189" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Analytics &amp;</text>
+<text x="944" y="2202" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">ecosystem</text>
+<rect x="16" y="2256" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="32" y="2272" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-bank-payment-connectors" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#475569"/><stop offset="1" stop-color="#475569" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-bank-payment-connectors)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M24 51h45v43H24zM20 51l26-19 23 15" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M36 63v18M49 63v18M62 63v18M20 94h49" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M69 73h18V61M87 61l9 9-9 9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M96 70h8" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="116" y="2295" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Bank &amp;</text>
+<text x="116" y="2312" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Payment Connectors</text>
+<text x="116" y="2331" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#475569">银行与支付连接器</text>
+<text x="116" y="2357" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Analytics &amp;</text>
+<text x="116" y="2370" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">ecosystem</text>
+<rect x="292" y="2256" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="308" y="2272" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-mes-iot-connectors" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#475569"/><stop offset="1" stop-color="#475569" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-mes-iot-connectors)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><rect x="28" y="39" width="38" height="48" rx="6" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="47" cy="63" r="9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M66 63h15M81 63c0-14-9-25-22-29M81 63c0 14-9 25-22 29M93 63c0-23-15-40-34-45M93 63c0 23-15 40-34 45" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="392" y="2295" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">MES &amp;</text>
+<text x="392" y="2312" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">IoT Connectors</text>
+<text x="392" y="2331" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#475569">MES 与 IoT 连接器</text>
+<text x="392" y="2357" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Analytics &amp;</text>
+<text x="392" y="2370" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">ecosystem</text>
+<rect x="568" y="2256" width="260" height="152" rx="18" fill="#fff" stroke="#e2e8f0"/>
+<svg x="584" y="2272" width="72" height="72" viewBox="0 0 128 128" aria-hidden="true">
+  <defs><linearGradient id="icon-g-import-migration" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#475569"/><stop offset="1" stop-color="#475569" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-g-import-migration)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M32 28h64v31H32zM32 79h64v21H32z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M64 59v20M54 69l10 10 10-10" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M45 43h38M45 89h20" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>
+<text x="668" y="2295" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">Import &amp;</text>
+<text x="668" y="2312" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="500" fill="#334155">Migration</text>
+<text x="668" y="2331" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#475569">导入与迁移</text>
+<text x="668" y="2357" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">Analytics &amp;</text>
+<text x="668" y="2370" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="500" fill="#64748b">ecosystem</text>
+<text x="32" y="2426" text-anchor="start" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="500" fill="#64748b">Same frame and color language · unique semantic glyphs · full names in app-catalog.json</text>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc" data-app="helpdesk">
+  <title id="title">Helpdesk / 服务台</title><desc id="desc">Original semantic icon in the Xpert Agentic ERP visual system for Helpdesk / 服务台</desc>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0891B2"/><stop offset="1" stop-color="#0891B2" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#g)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M26 70V56a38 38 0 0 1 76 0v14" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M26 70a12 12 0 0 0 12 12h7V60h-7a12 12 0 0 0-12 10M102 70a12 12 0 0 1-12 12h-7V60h7a12 12 0 0 1 12 10" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M83 94H66a12 12 0 0 1-12-12" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>

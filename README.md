@@ -2,15 +2,15 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-**Tell XpertAI how your team works. In a Coding Project, a single prompt can ask your project assistant to install an app as it is or tailor it to your workflow.**
+**Tell XpertAI how your team works. In a [Coding Project](https://github.com/xpert-ai/loop-factory), a single prompt can ask your project assistant to install an app as it is or tailor it to your workflow.**
 
 Which supplier left shipping out of a quote? Which journal entry is holding up the month-end close? Which parts went into a motor that came back for repair? Pick one of **14 apps** and try a scenario with fictional data.
 
 [Explore the apps](#available-apps) · [Product roadmap](#product-roadmap) · [Agentic ERP plan](#open-source-agentic-erp-plan) · [Community ideas](#community-ideas) · [Contribute a solution](#contribute-a-solution) · [Follow development](https://github.com/xpertai-enterprise/industry-solutions/commits/main/)
 
-## Start with a prompt in Coding Project
+## Start with a prompt in [Coding Project](https://github.com/xpert-ai/loop-factory)
 
-Open an XpertAI **Coding Project** with software delivery enabled and send one of these prompts to the project assistant. Track progress and review independent test results in the same project. Once you approve the result, the app can be installed in an authorized XpertAI environment. To try it locally first, choose local acceptance testing.
+Open an XpertAI **[Coding Project](https://github.com/xpert-ai/loop-factory)** with software delivery enabled and send one of these prompts to the project assistant. Track progress and review independent test results in the same project. Once you approve the result, the app can be installed in an authorized XpertAI environment. To try it locally first, choose local acceptance testing.
 
 **Try an existing app to compare supplier quotes**
 
@@ -87,13 +87,13 @@ Select an app to read its guide. Use fictional data for trials. Simulations let 
 
 ## Product roadmap
 
-XpertAI **Coding Project** already supports software development, independent acceptance testing, and delivery. We plan to connect sales, project management, and finance so teams can trace a customer commitment from the proposal and quote to the person responsible, the customer's sign-off, and the payment record.
+XpertAI **[Coding Project](https://github.com/xpert-ai/loop-factory)** already supports software development, independent acceptance testing, and delivery. We plan to connect sales, project management, and finance so teams can trace a customer commitment from the proposal and quote to the person responsible, the customer's sign-off, and the payment record.
 
 ### Next priorities
 
 | Order | Planned app | First use case |
 | --- | --- | --- |
-| 1 | **Xpert Delivery · Customer projects** | What's blocking a customer pilot? Extract commitments from meeting notes, link them to Coding Project deliverables, and identify who needs to supply each missing item for customer sign-off. |
+| 1 | **Xpert Delivery · Customer projects** | What's blocking a customer pilot? Extract commitments from meeting notes, link them to [Coding Project](https://github.com/xpert-ai/loop-factory) deliverables, and identify who needs to supply each missing item for customer sign-off. |
 | 2 | **Xpert QA · Testing and acceptance** | Which results still hold after an assistant upgrade or an environment change? Save test data, expected answers, and run histories. Compare versions question by question and resume at the last failed step. |
 | 3 | **Xpert Contract · Contract fulfillment and collections** | Is a final payment outstanding because sign-off is pending, an invoice is missing, or the payment schedule changed? Review the terms, acceptance records, invoices, and receipts together and assign the next follow-up. |
 
@@ -104,6 +104,129 @@ XpertAI **Coding Project** already supports software development, independent ac
 | **Xpert Quality · Quality management** | Order traceability, material data checks, and factory incident simulations | Trace incoming defects to a supplier's previous issues, track 8D corrective actions, and check later batches for recurrence. |
 | **Xpert Accounting · Multi-client bookkeeping** | A single company's ledger and collaborative close exercises | Give supervisors a view of missing documents, review progress, and deadlines across clients while keeping access separate for each client. |
 | **Xpert Procurement · Purchasing** | Requirements and supplier quote comparison | Follow the selected quote through ordering, receiving, and invoicing. Flag discrepancies in quantity, unit price, and delivery. |
+
+## Agentic ERP application catalog
+
+We use the [Odoo All Apps catalogue](https://www.odoo.com/page/all-apps) as a coverage checklist. Its broad groupings across Website, Sales, Finance, Inventory & Manufacturing, Human Resources, Marketing, Services, Productivity, and Customization are useful for planning a complete business suite. Our catalogue keeps the useful coverage while adding an Xpert-specific foundation for Agentic roles, SOPs, evidence, approvals, Project Pipeline execution, and auditable cross-App handoffs.
+
+The target portfolio below contains 55 Apps across nine domains. “Existing” means a repository App already exists. “Platform capability” means the capability is already in `erp-core`, `erp-xpert-runtime`, or Xpert host services. “Planned” is a product boundary for community delivery and does not claim that implementation is complete.
+
+![Agentic ERP app panorama](docs/agentic-erp/assets/erp-apps-panorama.svg)
+
+*The panorama uses the shared icon series. Green marks existing Apps, blue marks platform capabilities, and gray marks planned Apps.*
+
+### Domain catalogue
+
+#### Foundation & governance · 基础与治理
+
+**Target phase:** `P0` · **Primary color:** `#334155`
+
+- <img src="docs/agentic-erp/assets/icons/erp-control-center.svg" alt="ERP Control Center" width="28" height="28"> **ERP Control Center** · `erp-control-center` · **Platform capability** · `P0` — shared contracts, registry, runtime health and installation state · [`packages/erp-core`](packages/erp-core/), [`packages/erp-xpert-runtime`](packages/erp-xpert-runtime/)
+- <img src="docs/agentic-erp/assets/icons/master-data.svg" alt="Master Data" width="28" height="28"> **Master Data** · `master-data` · **Planned** · `P0` — parties, products, units, tax, currency, locations and organizations
+- <img src="docs/agentic-erp/assets/icons/documents-evidence.svg" alt="Documents & Evidence" width="28" height="28"> **Documents & Evidence** · `documents-evidence` · **Planned** · `P0` — document lifecycle, evidence, revisions and source traceability
+- <img src="docs/agentic-erp/assets/icons/approvals-controls.svg" alt="Approvals & Controls" width="28" height="28"> **Approvals & Controls** · `approvals-controls` · **Platform capability** · `P0` — approval policies, segregation of duties, audit and human confirmation
+- <img src="docs/agentic-erp/assets/icons/project-pipeline.svg" alt="Project Pipeline" width="28" height="28"> **Project Pipeline** · `project-pipeline` · **Platform capability** · `P0` — cross-App SOP orchestration, execution receipts and recovery · [`packages/erp-xpert-runtime`](packages/erp-xpert-runtime/)
+
+#### Finance · 财务
+
+**Target phase:** `P1` · **Primary color:** `#0F766E`
+
+- <img src="docs/agentic-erp/assets/icons/general-ledger.svg" alt="General Ledger" width="28" height="28"> **General Ledger** · `general-ledger` · **Existing** · `P1` — journal entries, close, review and controlled posting · [`finance/general-ledger`](finance/general-ledger/)
+- <img src="docs/agentic-erp/assets/icons/margin-improvement.svg" alt="Margin Improvement" width="28" height="28"> **Margin Improvement** · `margin-improvement` · **Existing** · `P1` — margin variance, evidence-based causes and corrective action · [`finance/margin-improvement`](finance/margin-improvement/)
+- <img src="docs/agentic-erp/assets/icons/accounts-receivable.svg" alt="Accounts Receivable" width="28" height="28"> **Accounts Receivable** · `accounts-receivable` · **Planned** · `P1` — invoices, receivables, collections and aging
+- <img src="docs/agentic-erp/assets/icons/accounts-payable.svg" alt="Accounts Payable" width="28" height="28"> **Accounts Payable** · `accounts-payable` · **Planned** · `P1` — supplier invoices, payables, payment proposals and aging
+- <img src="docs/agentic-erp/assets/icons/cash-banking.svg" alt="Cash & Banking" width="28" height="28"> **Cash & Banking** · `cash-banking` · **Planned** · `P1` — bank accounts, statements, matching and cash position
+- <img src="docs/agentic-erp/assets/icons/expenses-assets.svg" alt="Expenses & Assets" width="28" height="28"> **Expenses & Assets** · `expenses-assets` · **Planned** · `P2` — employee expenses, fixed assets and depreciation
+- <img src="docs/agentic-erp/assets/icons/budget-management.svg" alt="Budget & Management Accounting" width="28" height="28"> **Budget & Management Accounting** · `budget-management` · **Planned** · `P2` — budgets, cost centers, allocations and management reporting
+
+#### Sales & customer · 销售与客户
+
+**Target phase:** `P1` · **Primary color:** `#2563EB`
+
+- <img src="docs/agentic-erp/assets/icons/crm.svg" alt="CRM" width="28" height="28"> **CRM** · `crm` · **Existing** · `P1` — parties, opportunities, contacts and customer workbench · [`sales/crm`](sales/crm/)
+- <img src="docs/agentic-erp/assets/icons/sales-quotes-orders.svg" alt="Sales Quotes & Orders" width="28" height="28"> **Sales Quotes & Orders** · `sales-quotes-orders` · **Planned** · `P1` — quote, order, commitment and fulfilment handoff
+- <img src="docs/agentic-erp/assets/icons/contracts-billing.svg" alt="Contracts & Billing" width="28" height="28"> **Contracts & Billing** · `contracts-billing` · **Planned** · `P1` — contract terms, milestones, invoices and collections
+- <img src="docs/agentic-erp/assets/icons/customer-success.svg" alt="Customer Success" width="28" height="28"> **Customer Success** · `customer-success` · **Planned** · `P3` — onboarding, renewals, risks and customer commitments
+- <img src="docs/agentic-erp/assets/icons/sales-reconciliation.svg" alt="Sales Reconciliation" width="28" height="28"> **Sales Reconciliation** · `sales-reconciliation` · **Existing** · `P1` — invoice, tax and external sales-system reconciliation · [`finance/sales-reconciliation`](finance/sales-reconciliation/)
+- <img src="docs/agentic-erp/assets/icons/sales-ontology.svg" alt="Sales Ontology Decision App" width="28" height="28"> **Sales Ontology Decision App** · `sales-ontology` · **Existing** · `P1` — sales ontology, targets, risks and decision workbench · [`sales/sales-ontology`](sales/sales-ontology/)
+
+#### Procurement & supply · 采购与供应链
+
+**Target phase:** `P1` · **Primary color:** `#D97706`
+
+- <img src="docs/agentic-erp/assets/icons/procurement-quote-comparison.svg" alt="Procurement Quote Comparison" width="28" height="28"> **Procurement Quote Comparison** · `procurement-quote-comparison` · **Existing** · `P1` — requirements, supplier quotes, comparison and controlled recommendation · [`manufacturing/procurement-quote-comparison`](manufacturing/procurement-quote-comparison/)
+- <img src="docs/agentic-erp/assets/icons/purchase-orders.svg" alt="Purchase Orders" width="28" height="28"> **Purchase Orders** · `purchase-orders` · **Planned** · `P1` — purchase request, order, receipt and invoice handoff
+- <img src="docs/agentic-erp/assets/icons/supplier-management.svg" alt="Supplier Management" width="28" height="28"> **Supplier Management** · `supplier-management` · **Planned** · `P1` — supplier qualification, performance, risk and terms
+- <img src="docs/agentic-erp/assets/icons/product-catalog.svg" alt="Product Catalog" width="28" height="28"> **Product Catalog** · `product-catalog` · **Planned** · `P1` — product, variant, unit, price and sourcing data
+- <img src="docs/agentic-erp/assets/icons/inventory-warehouse.svg" alt="Inventory & Warehouse" width="28" height="28"> **Inventory & Warehouse** · `inventory-warehouse` · **Planned** · `P2` — stock ledger, locations, reservations, counts and transfers
+- <img src="docs/agentic-erp/assets/icons/logistics-fulfillment.svg" alt="Logistics & Fulfillment" width="28" height="28"> **Logistics & Fulfillment** · `logistics-fulfillment` · **Planned** · `P2` — pick, pack, ship, returns and delivery exceptions
+
+#### Manufacturing & quality · 制造与质量
+
+**Target phase:** `P2` · **Primary color:** `#7C3AED`
+
+- <img src="docs/agentic-erp/assets/icons/bom-document-intake.svg" alt="BOM Document Intake" width="28" height="28"> **BOM Document Intake** · `bom-document-intake` · **Existing** · `P2` — extract and review BOM changes from source documents · [`manufacturing/bom`](manufacturing/bom/)
+- <img src="docs/agentic-erp/assets/icons/bom-lifecycle.svg" alt="BOM Lifecycle" width="28" height="28"> **BOM Lifecycle** · `bom-lifecycle` · **Existing** · `P2` — engineering revision, approval, release and downstream impact · [`manufacturing/bom-lifecycle`](manufacturing/bom-lifecycle/)
+- <img src="docs/agentic-erp/assets/icons/mrp-shop-floor.svg" alt="MRP & Shop Floor" width="28" height="28"> **MRP & Shop Floor** · `mrp-shop-floor` · **Planned** · `P2` — demand, work orders, materials and operator execution
+- <img src="docs/agentic-erp/assets/icons/quality-management.svg" alt="Quality Management" width="28" height="28"> **Quality Management** · `quality-management` · **Planned** · `P2` — inspection plans, nonconformance, CAPA and release
+- <img src="docs/agentic-erp/assets/icons/smart-maintenance.svg" alt="Smart Maintenance" width="28" height="28"> **Smart Maintenance** · `smart-maintenance` · **Existing** · `P2` — maintenance intake, work orders and similar-case evidence · [`manufacturing/smart-maintenance`](manufacturing/smart-maintenance/)
+- <img src="docs/agentic-erp/assets/icons/serial-batch-traceability.svg" alt="Serial & Batch Traceability" width="28" height="28"> **Serial & Batch Traceability** · `serial-batch-traceability` · **Planned** · `P2` — serial, batch, material identity and recall traceability · [`manufacturing/ev-motor-lifecycle`](manufacturing/ev-motor-lifecycle/), [`manufacturing/material-identity-governance`](manufacturing/material-identity-governance/)
+- <img src="docs/agentic-erp/assets/icons/ev-motor-lifecycle.svg" alt="EV Motor Lifecycle" width="28" height="28"> **EV Motor Lifecycle** · `ev-motor-lifecycle` · **Existing** · `P2` — traction-motor order, engineering, delivery and field-quality lifecycle · [`manufacturing/ev-motor-lifecycle`](manufacturing/ev-motor-lifecycle/)
+- <img src="docs/agentic-erp/assets/icons/material-identity-governance.svg" alt="Material Identity Governance" width="28" height="28"> **Material Identity Governance** · `material-identity-governance` · **Existing** · `P2` — material identity, duplicate codes and governed publication · [`manufacturing/material-identity-governance`](manufacturing/material-identity-governance/)
+- <img src="docs/agentic-erp/assets/icons/valve-business-workbench.svg" alt="Valve Business Workbench" width="28" height="28"> **Valve Business Workbench** · `valve-business-workbench` · **Existing** · `P2` — valve engineering objects, governed actions and ontology workbench · [`manufacturing/valve-business-workbench`](manufacturing/valve-business-workbench/)
+- <img src="docs/agentic-erp/assets/icons/factory-operations.svg" alt="Factory Operations" width="28" height="28"> **Factory Operations** · `factory-operations` · **Existing** · `P2` — incident investigation, recovery plan and production evidence · [`manufacturing/factory-operations`](manufacturing/factory-operations/)
+- <img src="docs/agentic-erp/assets/icons/order-evidence.svg" alt="Order Evidence" width="28" height="28"> **Order Evidence** · `order-evidence` · **Existing** · `P2` — cross-function order documents, approvals and delivery readiness · [`manufacturing/order-evidence`](manufacturing/order-evidence/)
+
+#### Projects & services · 项目与服务
+
+**Target phase:** `P3` · **Primary color:** `#0891B2`
+
+- <img src="docs/agentic-erp/assets/icons/customer-projects.svg" alt="Customer Projects" width="28" height="28"> **Customer Projects** · `customer-projects` · **Planned** · `P3` — delivery commitments, milestones, risks and customer sign-off
+- <img src="docs/agentic-erp/assets/icons/timesheets.svg" alt="Timesheets" width="28" height="28"> **Timesheets** · `timesheets` · **Planned** · `P3` — time capture, project cost and approval
+- <img src="docs/agentic-erp/assets/icons/field-service.svg" alt="Field Service" width="28" height="28"> **Field Service** · `field-service` · **Planned** · `P3` — dispatch, onsite work, materials and acceptance
+- <img src="docs/agentic-erp/assets/icons/helpdesk.svg" alt="Helpdesk" width="28" height="28"> **Helpdesk** · `helpdesk` · **Planned** · `P3` — tickets, SLAs, escalation and resolution evidence
+- <img src="docs/agentic-erp/assets/icons/knowledge.svg" alt="Knowledge" width="28" height="28"> **Knowledge** · `knowledge` · **Planned** · `P3` — controlled operating knowledge, procedures and lessons learned
+- <img src="docs/agentic-erp/assets/icons/appointments.svg" alt="Appointments" width="28" height="28"> **Appointments** · `appointments` · **Planned** · `P3` — bookings, capacity and service handoff
+
+#### People & workplace · 组织与员工
+
+**Target phase:** `P3` · **Primary color:** `#DB2777`
+
+- <img src="docs/agentic-erp/assets/icons/employees-organization.svg" alt="Employees & Organization" width="28" height="28"> **Employees & Organization** · `employees-organization` · **Planned** · `P3` — people, departments, positions, access and lifecycle
+- <img src="docs/agentic-erp/assets/icons/recruitment.svg" alt="Recruitment" width="28" height="28"> **Recruitment** · `recruitment` · **Planned** · `P3` — requisitions, candidates, interviews and offers
+- <img src="docs/agentic-erp/assets/icons/attendance-time-off.svg" alt="Attendance & Time Off" width="28" height="28"> **Attendance & Time Off** · `attendance-time-off` · **Planned** · `P3` — attendance, leave, approvals and time boundaries
+- <img src="docs/agentic-erp/assets/icons/payroll.svg" alt="Payroll" width="28" height="28"> **Payroll** · `payroll` · **Planned** · `P3` — payroll preparation, review, posting preview and confirmation
+- <img src="docs/agentic-erp/assets/icons/performance-learning.svg" alt="Performance & Learning" width="28" height="28"> **Performance & Learning** · `performance-learning` · **Planned** · `P4` — goals, reviews, skills and learning plans
+
+#### Commerce & marketing · 商业与营销
+
+**Target phase:** `P4` · **Primary color:** `#EA580C`
+
+- <img src="docs/agentic-erp/assets/icons/ecommerce.svg" alt="eCommerce" width="28" height="28"> **eCommerce** · `ecommerce` · **Planned** · `P4` — catalog, orders, payment and fulfilment handoffs
+- <img src="docs/agentic-erp/assets/icons/point-of-sale.svg" alt="Point of Sale" width="28" height="28"> **Point of Sale** · `point-of-sale` · **Planned** · `P4` — counter sales, sessions, payments and inventory impact
+- <img src="docs/agentic-erp/assets/icons/marketing-automation.svg" alt="Marketing Automation" width="28" height="28"> **Marketing Automation** · `marketing-automation` · **Planned** · `P4` — segments, campaigns, consent and measurable outcomes
+- <img src="docs/agentic-erp/assets/icons/events-surveys.svg" alt="Events & Surveys" width="28" height="28"> **Events & Surveys** · `events-surveys` · **Planned** · `P4` — events, registration, feedback and follow-up
+
+#### Analytics & ecosystem · 分析与生态
+
+**Target phase:** `P4` · **Primary color:** `#475569`
+
+- <img src="docs/agentic-erp/assets/icons/dashboards-bi.svg" alt="Dashboards & BI" width="28" height="28"> **Dashboards & BI** · `dashboards-bi` · **Planned** · `P4` — role-based metrics, drill-down and evidence links
+- <img src="docs/agentic-erp/assets/icons/tax-e-invoicing.svg" alt="Tax & E-invoicing" width="28" height="28"> **Tax & E-invoicing** · `tax-e-invoicing` · **Planned** · `P4` — tax rules, e-invoice exchange and reconciliation
+- <img src="docs/agentic-erp/assets/icons/bank-payment-connectors.svg" alt="Bank & Payment Connectors" width="28" height="28"> **Bank & Payment Connectors** · `bank-payment-connectors` · **Planned** · `P4` — scoped connectors, mapping, retries and idempotency
+- <img src="docs/agentic-erp/assets/icons/mes-iot-connectors.svg" alt="MES & IoT Connectors" width="28" height="28"> **MES & IoT Connectors** · `mes-iot-connectors` · **Planned** · `P4` — machine signals, production events and health checks
+- <img src="docs/agentic-erp/assets/icons/import-migration.svg" alt="Import & Migration" width="28" height="28"> **Import & Migration** · `import-migration` · **Planned** · `P4` — CSV/API import, mapping, dry runs, upgrades and rollback evidence
+
+### Icon system and catalogue files
+
+Every App has an original SVG logo in [`docs/agentic-erp/assets/icons/`](docs/agentic-erp/assets/icons/). The series shares a rounded-square frame, domain primary color, line weight, corner treatment, and accessible SVG metadata. Each App has its own semantic glyph, such as a ledger, shield, truck, calendar, factory, or connector, so the icon remains recognizable without relying on an initials label. The gallery and panorama inline the icon bodies, so their rendering does not depend on external SVG requests.
+
+- [Icon gallery](docs/agentic-erp/assets/app-icons-overview.svg)
+- [Icon index](docs/agentic-erp/assets/README.md)
+- [Machine-readable app catalogue](docs/agentic-erp/assets/app-catalog.json)
+- [ERP app panorama SVG](docs/agentic-erp/assets/erp-apps-panorama.svg)
+
+The catalogue is a planning artifact. Each App still needs its own appConfig, role set, Assistants, SOP pipelines, Workbench View, project types, contract tests, and runtime/UI acceptance before it is considered delivered.
 
 ## Open-source Agentic ERP plan
 
@@ -265,7 +388,7 @@ These **36 ideas are open for contributions** and have no scheduled release date
 | A workflow, sample, or test case | [Propose a solution](https://github.com/xpertai-enterprise/industry-solutions/issues/new?title=%5BCommunity%20proposal%5D%20App%20and%20use%20case&body=%23%23%23%20Industry%20and%20related%20app%0A%0A%0A%23%23%23%20Roles%20and%20responsibilities%0A%0A%0A%23%23%23%20Fictional%20example%20and%20inputs%0A%0A%0A%23%23%23%20Workflow%20and%20human%20approval%20steps%0A%0A%0A%23%23%23%20Expected%20results%20and%20how%20to%20verify%20them%0A%0A%0A%23%23%23%20Where%20you%20would%20like%20help%0A%0A%0APlease%20use%20fictional%20or%20fully%20anonymized%20material%20that%20you%20have%20permission%20to%20publish.). Describe the roles, inputs, and expected results. Link an existing app or an idea from the list above. |
 | A working app or improvement | [Open a pull request](https://github.com/xpertai-enterprise/industry-solutions/compare). Include trial instructions, fictional examples, test results, and any steps that still require human confirmation. |
 
-**You can also ask XpertAI Coding Project to turn your experience into a working example.**
+**You can also ask XpertAI [Coding Project](https://github.com/xpert-ai/loop-factory) to turn your experience into a working example.**
 
 ```text
 Using https://github.com/xpertai-enterprise/industry-solutions as a reference,

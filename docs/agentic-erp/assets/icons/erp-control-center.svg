@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc" data-app="erp-control-center">
+  <title id="title">ERP Control Center / ERP 控制中心</title><desc id="desc">Original semantic icon in the Xpert Agentic ERP visual system for ERP Control Center / ERP 控制中心</desc>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#334155"/><stop offset="1" stop-color="#334155" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#g)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><rect x="29" y="31" width="28" height="24" rx="5" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="68" y="31" width="28" height="24" rx="5" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="29" y="67" width="28" height="24" rx="5" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="68" y="67" width="28" height="24" rx="5" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M57 43h11M43 55v12M82 55v12M57 79h11" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>

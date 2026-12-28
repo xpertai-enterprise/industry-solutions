@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc" data-app="point-of-sale">
+  <title id="title">Point of Sale / 零售收银</title><desc id="desc">Original semantic icon in the Xpert Agentic ERP visual system for Point of Sale / 零售收银</desc>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EA580C"/><stop offset="1" stop-color="#EA580C" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#g)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><rect x="27" y="31" width="74" height="43" rx="7" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M36 85h56M49 74v11M79 74v11" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M42 45h44M42 57h18M84 57h2" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M43 85v13h42V85" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>

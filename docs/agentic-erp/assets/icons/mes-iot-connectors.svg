@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc" data-app="mes-iot-connectors">
+  <title id="title">MES &amp; IoT Connectors / MES 与 IoT 连接器</title><desc id="desc">Original semantic icon in the Xpert Agentic ERP visual system for MES &amp; IoT Connectors / MES 与 IoT 连接器</desc>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#475569"/><stop offset="1" stop-color="#475569" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#g)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><rect x="28" y="39" width="38" height="48" rx="6" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="47" cy="63" r="9" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M66 63h15M81 63c0-14-9-25-22-29M81 63c0 14-9 25-22 29M93 63c0-23-15-40-34-45M93 63c0 23-15 40-34 45" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg>

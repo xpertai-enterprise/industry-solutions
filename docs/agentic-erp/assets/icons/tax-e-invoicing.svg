@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc" data-app="tax-e-invoicing">
+  <title id="title">Tax &amp; E-invoicing / 税务与电子发票</title><desc id="desc">Original semantic icon in the Xpert Agentic ERP visual system for Tax &amp; E-invoicing / 税务与电子发票</desc>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#475569"/><stop offset="1" stop-color="#475569" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#g)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="M29 26h47l20 20v55H29z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M76 26v21h20M43 61h33M43 75h19" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="84" cy="86" r="13" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M79 91l10-10" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="80" cy="82" r="2" fill="#fff"/><circle cx="88" cy="90" r="2" fill="#fff"/></g>
+</svg>

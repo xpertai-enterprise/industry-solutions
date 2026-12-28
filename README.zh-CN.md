@@ -2,15 +2,15 @@
 
 [English](README.md) · **简体中文**
 
-**在 XpertAI 的软件开发项目（Coding Project）里，用一句话说清需求，让项目助手帮你安装现有应用，或按公司的流程改好再交付。**
+**在 XpertAI 的[软件开发项目（Coding Project）](https://github.com/xpert-ai/loop-factory)里，用一句话说清需求，让项目助手帮你安装现有应用，或按公司的流程改好再交付。**
 
 采购想知道哪家供应商漏报了运费，财务想查清月结卡在哪张凭证，售后想从一台报修设备追到当初的装配记录。这里有 **14 个应用项目**，选一个最贴近你们日常工作的场景，从一笔虚构业务开始试用。
 
 [选一个应用](#已有应用) · [产品路线图](#产品路线图) · [Agentic ERP 开源规划](#agentic-erp-开源规划调研后草案) · [行业共建清单](#行业共建清单) · [贡献解决方案](#贡献解决方案) · [关注仓库进展](https://github.com/xpertai-enterprise/industry-solutions/commits/main/)
 
-## 在 Coding Project 里提交需求
+## 在 [Coding Project](https://github.com/xpert-ai/loop-factory) 里提交需求
 
-在 XpertAI 中打开已启用软件交付的 **Coding Project**，把下面任意一句发给项目助手。你可以在同一个项目里查看交付进度和独立验收结果，确认后再安装到已授权的 XpertAI 环境。只想先试用时，选择本地验收即可。
+在 XpertAI 中打开已启用软件交付的 **[Coding Project](https://github.com/xpert-ai/loop-factory)**，把下面任意一句发给项目助手。你可以在同一个项目里查看交付进度和独立验收结果，确认后再安装到已授权的 XpertAI 环境。只想先试用时，选择本地验收即可。
 
 **用现有应用，试一次采购比价**
 
@@ -83,13 +83,13 @@
 
 ## 产品路线图
 
-XpertAI 的 **Coding Project** 已支持软件开发、独立验收和交付。接下来，我们计划把销售、项目经理和财务的工作也串起来，让团队能从一条客户承诺查到对应的标书和报价、交付责任人、客户验收单和到账记录。
+XpertAI 的 **[Coding Project](https://github.com/xpert-ai/loop-factory)** 已支持软件开发、独立验收和交付。接下来，我们计划把销售、项目经理和财务的工作也串起来，让团队能从一条客户承诺查到对应的标书和报价、交付责任人、客户验收单和到账记录。
 
 ### 近期优先推进
 
 | 顺序 | 计划中的应用 | 第一版想解决的问题 |
 | --- | --- | --- |
-| 1 | **Xpert Delivery · 客户项目交付** | 客户试点卡在哪一步？从会议纪要提取承诺，关联 Coding Project 的交付成果，标出还缺哪些客户验收材料、由谁补齐。 |
+| 1 | **Xpert Delivery · 客户项目交付** | 客户试点卡在哪一步？从会议纪要提取承诺，关联 [Coding Project](https://github.com/xpert-ai/loop-factory) 的交付成果，标出还缺哪些客户验收材料、由谁补齐。 |
 | 2 | **Xpert QA · 智能测试与验收** | 换了环境或升级了助手，哪些结果还可信？保存测试数据、预期答案和执行记录，逐题比较新旧版本，让接手人从上次未通过的步骤继续。 |
 | 3 | **Xpert Contract · 合同履约与回款** | 一笔尾款没到账，是还没验收、缺发票，还是客户更改了付款计划？把合同条款、验收单、开票记录和到账凭据放在一起，明确下一步由谁跟进。 |
 
@@ -100,6 +100,129 @@ XpertAI 的 **Coding Project** 已支持软件开发、独立验收和交付。�
 | **Xpert Quality · 质量管理** | 订单追溯、物料治理、工厂异常演练 | 从来料缺陷开始，追查同一供应商的历史问题，跟进 8D 整改，并用后续批次验证是否有效。 |
 | **Xpert Accounting · 多企业代账** | 单家企业的总账与协作月结演练 | 让主管一次看到各家客户的缺件、复核进度和交付期限，按授权分户办理。 |
 | **Xpert Procurement · 智能采购** | 采购需求与多家报价比对 | 从选定供应商继续到订单、收货和发票核对，找出数量、单价和到货差异。 |
+
+## Agentic ERP 应用目录
+
+我们参考 [Odoo All Apps 应用目录](https://www.odoo.com/page/all-apps) 做完整性检查。Odoo 将产品按 Website、Sales、Finance、Inventory & Manufacturing、Human Resources、Marketing、Services、Productivity、Customization 等域组织，这种覆盖方式适合中型企业套件规划。我们的目录保留这些业务覆盖，同时增加 Xpert 专属的 Agent 角色、SOP、证据、审批、Project Pipeline 执行回执和可审计跨 App 衔接。
+
+下面的目标组合包含九个业务域、55 个 App。“已存在”表示仓库中已有对应 App。“平台能力”表示能力已经落在 `erp-core`、`erp-xpert-runtime` 或 Xpert 主机服务中。“规划中”表示社区共建边界，不代表功能已经实现。
+
+![Agentic ERP 应用全景图](docs/agentic-erp/assets/erp-apps-panorama.svg)
+
+*全景图使用统一图标系列。绿色表示已存在 App，蓝色表示平台能力，灰色表示规划中 App。*
+
+### 业务域目录
+
+#### 基础与治理 · Foundation & governance
+
+**目标阶段：** `P0` · **主色：** `#334155`
+
+- <img src="docs/agentic-erp/assets/icons/erp-control-center.svg" alt="ERP 控制中心" width="28" height="28"> **ERP 控制中心** · `erp-control-center` · **平台能力** · `P0` — 共享契约、注册表、运行健康与安装状态 · [`packages/erp-core`](packages/erp-core/), [`packages/erp-xpert-runtime`](packages/erp-xpert-runtime/)
+- <img src="docs/agentic-erp/assets/icons/master-data.svg" alt="主数据" width="28" height="28"> **主数据** · `master-data` · **规划中** · `P0` — 组织、往来方、产品、单位、税率、币种和地点主数据
+- <img src="docs/agentic-erp/assets/icons/documents-evidence.svg" alt="文档与证据" width="28" height="28"> **文档与证据** · `documents-evidence` · **规划中** · `P0` — 文档生命周期、证据、版本与来源追溯
+- <img src="docs/agentic-erp/assets/icons/approvals-controls.svg" alt="审批与控制" width="28" height="28"> **审批与控制** · `approvals-controls` · **平台能力** · `P0` — 审批策略、职责分离、审计与人工确认
+- <img src="docs/agentic-erp/assets/icons/project-pipeline.svg" alt="项目流水线" width="28" height="28"> **项目流水线** · `project-pipeline` · **平台能力** · `P0` — 跨 App SOP 编排、执行回执与恢复 · [`packages/erp-xpert-runtime`](packages/erp-xpert-runtime/)
+
+#### 财务 · Finance
+
+**目标阶段：** `P1` · **主色：** `#0F766E`
+
+- <img src="docs/agentic-erp/assets/icons/general-ledger.svg" alt="总账" width="28" height="28"> **总账** · `general-ledger` · **已存在** · `P1` — 记账凭证、结账、复核与受控过账 · [`finance/general-ledger`](finance/general-ledger/)
+- <img src="docs/agentic-erp/assets/icons/margin-improvement.svg" alt="利润改善" width="28" height="28"> **利润改善** · `margin-improvement` · **已存在** · `P1` — 利润差异、证据化原因分析与改进行动 · [`finance/margin-improvement`](finance/margin-improvement/)
+- <img src="docs/agentic-erp/assets/icons/accounts-receivable.svg" alt="应收账款" width="28" height="28"> **应收账款** · `accounts-receivable` · **规划中** · `P1` — 发票、应收、催收与账龄
+- <img src="docs/agentic-erp/assets/icons/accounts-payable.svg" alt="应付账款" width="28" height="28"> **应付账款** · `accounts-payable` · **规划中** · `P1` — 供应商发票、应付、付款建议与账龄
+- <img src="docs/agentic-erp/assets/icons/cash-banking.svg" alt="现金与银行" width="28" height="28"> **现金与银行** · `cash-banking` · **规划中** · `P1` — 银行账户、对账单、匹配与现金头寸
+- <img src="docs/agentic-erp/assets/icons/expenses-assets.svg" alt="费用与资产" width="28" height="28"> **费用与资产** · `expenses-assets` · **规划中** · `P2` — 员工费用、固定资产与折旧
+- <img src="docs/agentic-erp/assets/icons/budget-management.svg" alt="预算与管理会计" width="28" height="28"> **预算与管理会计** · `budget-management` · **规划中** · `P2` — 预算、成本中心、分摊与经营分析
+
+#### 销售与客户 · Sales & customer
+
+**目标阶段：** `P1` · **主色：** `#2563EB`
+
+- <img src="docs/agentic-erp/assets/icons/crm.svg" alt="客户关系管理" width="28" height="28"> **客户关系管理** · `crm` · **已存在** · `P1` — 往来方、商机、联系人与客户工作台 · [`sales/crm`](sales/crm/)
+- <img src="docs/agentic-erp/assets/icons/sales-quotes-orders.svg" alt="销售报价与订单" width="28" height="28"> **销售报价与订单** · `sales-quotes-orders` · **规划中** · `P1` — 报价、订单、承诺与履约衔接
+- <img src="docs/agentic-erp/assets/icons/contracts-billing.svg" alt="合同与计费" width="28" height="28"> **合同与计费** · `contracts-billing` · **规划中** · `P1` — 合同条款、里程碑、开票与回款
+- <img src="docs/agentic-erp/assets/icons/customer-success.svg" alt="客户成功" width="28" height="28"> **客户成功** · `customer-success` · **规划中** · `P3` — 客户上线、续约、风险与客户承诺
+- <img src="docs/agentic-erp/assets/icons/sales-reconciliation.svg" alt="销售对账" width="28" height="28"> **销售对账** · `sales-reconciliation` · **已存在** · `P1` — 发票、税务与外部销售系统对账 · [`finance/sales-reconciliation`](finance/sales-reconciliation/)
+- <img src="docs/agentic-erp/assets/icons/sales-ontology.svg" alt="销售本体决策" width="28" height="28"> **销售本体决策** · `sales-ontology` · **已存在** · `P1` — 销售本体、目标、风险与决策工作台 · [`sales/sales-ontology`](sales/sales-ontology/)
+
+#### 采购与供应链 · Procurement & supply
+
+**目标阶段：** `P1` · **主色：** `#D97706`
+
+- <img src="docs/agentic-erp/assets/icons/procurement-quote-comparison.svg" alt="采购比价" width="28" height="28"> **采购比价** · `procurement-quote-comparison` · **已存在** · `P1` — 采购需求、供应商报价、比价与受控推荐 · [`manufacturing/procurement-quote-comparison`](manufacturing/procurement-quote-comparison/)
+- <img src="docs/agentic-erp/assets/icons/purchase-orders.svg" alt="采购订单" width="28" height="28"> **采购订单** · `purchase-orders` · **规划中** · `P1` — 采购申请、订单、收货与发票衔接
+- <img src="docs/agentic-erp/assets/icons/supplier-management.svg" alt="供应商管理" width="28" height="28"> **供应商管理** · `supplier-management` · **规划中** · `P1` — 供应商准入、绩效、风险与商务条款
+- <img src="docs/agentic-erp/assets/icons/product-catalog.svg" alt="产品目录" width="28" height="28"> **产品目录** · `product-catalog` · **规划中** · `P1` — 产品、变体、单位、价格与寻源数据
+- <img src="docs/agentic-erp/assets/icons/inventory-warehouse.svg" alt="库存与仓储" width="28" height="28"> **库存与仓储** · `inventory-warehouse` · **规划中** · `P2` — 库存账、库位、预留、盘点与调拨
+- <img src="docs/agentic-erp/assets/icons/logistics-fulfillment.svg" alt="物流与履约" width="28" height="28"> **物流与履约** · `logistics-fulfillment` · **规划中** · `P2` — 拣货、打包、发运、退货与交付异常
+
+#### 制造与质量 · Manufacturing & quality
+
+**目标阶段：** `P2` · **主色：** `#7C3AED`
+
+- <img src="docs/agentic-erp/assets/icons/bom-document-intake.svg" alt="BOM 文档接收" width="28" height="28"> **BOM 文档接收** · `bom-document-intake` · **已存在** · `P2` — 从源文档提取并复核 BOM 变更 · [`manufacturing/bom`](manufacturing/bom/)
+- <img src="docs/agentic-erp/assets/icons/bom-lifecycle.svg" alt="BOM 生命周期" width="28" height="28"> **BOM 生命周期** · `bom-lifecycle` · **已存在** · `P2` — 工程版本、审批、发布与下游影响 · [`manufacturing/bom-lifecycle`](manufacturing/bom-lifecycle/)
+- <img src="docs/agentic-erp/assets/icons/mrp-shop-floor.svg" alt="计划与车间" width="28" height="28"> **计划与车间** · `mrp-shop-floor` · **规划中** · `P2` — 需求、工单、物料与操作员执行
+- <img src="docs/agentic-erp/assets/icons/quality-management.svg" alt="质量管理" width="28" height="28"> **质量管理** · `quality-management` · **规划中** · `P2` — 检验计划、不合格、CAPA 与放行
+- <img src="docs/agentic-erp/assets/icons/smart-maintenance.svg" alt="智能维护" width="28" height="28"> **智能维护** · `smart-maintenance` · **已存在** · `P2` — 维护接报、工单与相似案例证据 · [`manufacturing/smart-maintenance`](manufacturing/smart-maintenance/)
+- <img src="docs/agentic-erp/assets/icons/serial-batch-traceability.svg" alt="序列号与批次追溯" width="28" height="28"> **序列号与批次追溯** · `serial-batch-traceability` · **规划中** · `P2` — 序列号、批次、物料身份与召回追溯 · [`manufacturing/ev-motor-lifecycle`](manufacturing/ev-motor-lifecycle/), [`manufacturing/material-identity-governance`](manufacturing/material-identity-governance/)
+- <img src="docs/agentic-erp/assets/icons/ev-motor-lifecycle.svg" alt="电驱电机生命周期" width="28" height="28"> **电驱电机生命周期** · `ev-motor-lifecycle` · **已存在** · `P2` — 电驱电机订单、工程、交付与现场质量生命周期 · [`manufacturing/ev-motor-lifecycle`](manufacturing/ev-motor-lifecycle/)
+- <img src="docs/agentic-erp/assets/icons/material-identity-governance.svg" alt="物料身份治理" width="28" height="28"> **物料身份治理** · `material-identity-governance` · **已存在** · `P2` — 物料身份、重复编码与受控发布 · [`manufacturing/material-identity-governance`](manufacturing/material-identity-governance/)
+- <img src="docs/agentic-erp/assets/icons/valve-business-workbench.svg" alt="阀门业务工作台" width="28" height="28"> **阀门业务工作台** · `valve-business-workbench` · **已存在** · `P2` — 阀门工程对象、受控动作与本体工作台 · [`manufacturing/valve-business-workbench`](manufacturing/valve-business-workbench/)
+- <img src="docs/agentic-erp/assets/icons/factory-operations.svg" alt="工厂运营" width="28" height="28"> **工厂运营** · `factory-operations` · **已存在** · `P2` — 工厂异常调查、恢复方案与生产证据 · [`manufacturing/factory-operations`](manufacturing/factory-operations/)
+- <img src="docs/agentic-erp/assets/icons/order-evidence.svg" alt="订单证据" width="28" height="28"> **订单证据** · `order-evidence` · **已存在** · `P2` — 跨职能订单文档、审批与交付就绪证据 · [`manufacturing/order-evidence`](manufacturing/order-evidence/)
+
+#### 项目与服务 · Projects & services
+
+**目标阶段：** `P3` · **主色：** `#0891B2`
+
+- <img src="docs/agentic-erp/assets/icons/customer-projects.svg" alt="客户项目" width="28" height="28"> **客户项目** · `customer-projects` · **规划中** · `P3` — 交付承诺、里程碑、风险与客户验收
+- <img src="docs/agentic-erp/assets/icons/timesheets.svg" alt="工时" width="28" height="28"> **工时** · `timesheets` · **规划中** · `P3` — 工时记录、项目成本与审批
+- <img src="docs/agentic-erp/assets/icons/field-service.svg" alt="现场服务" width="28" height="28"> **现场服务** · `field-service` · **规划中** · `P3` — 派工、现场作业、物料与验收
+- <img src="docs/agentic-erp/assets/icons/helpdesk.svg" alt="服务台" width="28" height="28"> **服务台** · `helpdesk` · **规划中** · `P3` — 工单、SLA、升级与解决证据
+- <img src="docs/agentic-erp/assets/icons/knowledge.svg" alt="知识库" width="28" height="28"> **知识库** · `knowledge` · **规划中** · `P3` — 受控运营知识、流程与经验复盘
+- <img src="docs/agentic-erp/assets/icons/appointments.svg" alt="预约与日程" width="28" height="28"> **预约与日程** · `appointments` · **规划中** · `P3` — 预约、容量与服务衔接
+
+#### 组织与员工 · People & workplace
+
+**目标阶段：** `P3` · **主色：** `#DB2777`
+
+- <img src="docs/agentic-erp/assets/icons/employees-organization.svg" alt="员工与组织" width="28" height="28"> **员工与组织** · `employees-organization` · **规划中** · `P3` — 人员、部门、岗位、访问与任职生命周期
+- <img src="docs/agentic-erp/assets/icons/recruitment.svg" alt="招聘" width="28" height="28"> **招聘** · `recruitment` · **规划中** · `P3` — 招聘需求、候选人、面试与 offer
+- <img src="docs/agentic-erp/assets/icons/attendance-time-off.svg" alt="考勤与休假" width="28" height="28"> **考勤与休假** · `attendance-time-off` · **规划中** · `P3` — 考勤、休假、审批与工时边界
+- <img src="docs/agentic-erp/assets/icons/payroll.svg" alt="薪资" width="28" height="28"> **薪资** · `payroll` · **规划中** · `P3` — 薪资准备、复核、过账预览与确认
+- <img src="docs/agentic-erp/assets/icons/performance-learning.svg" alt="绩效与学习" width="28" height="28"> **绩效与学习** · `performance-learning` · **规划中** · `P4` — 目标、评估、技能与学习计划
+
+#### 商业与营销 · Commerce & marketing
+
+**目标阶段：** `P4` · **主色：** `#EA580C`
+
+- <img src="docs/agentic-erp/assets/icons/ecommerce.svg" alt="电子商务" width="28" height="28"> **电子商务** · `ecommerce` · **规划中** · `P4` — 商品目录、订单、支付与履约衔接
+- <img src="docs/agentic-erp/assets/icons/point-of-sale.svg" alt="零售收银" width="28" height="28"> **零售收银** · `point-of-sale` · **规划中** · `P4` — 门店销售、班次、支付与库存影响
+- <img src="docs/agentic-erp/assets/icons/marketing-automation.svg" alt="营销自动化" width="28" height="28"> **营销自动化** · `marketing-automation` · **规划中** · `P4` — 客群、活动、同意记录与可量化结果
+- <img src="docs/agentic-erp/assets/icons/events-surveys.svg" alt="活动与调研" width="28" height="28"> **活动与调研** · `events-surveys` · **规划中** · `P4` — 活动、报名、反馈与后续跟进
+
+#### 分析与生态 · Analytics & ecosystem
+
+**目标阶段：** `P4` · **主色：** `#475569`
+
+- <img src="docs/agentic-erp/assets/icons/dashboards-bi.svg" alt="仪表盘与 BI" width="28" height="28"> **仪表盘与 BI** · `dashboards-bi` · **规划中** · `P4` — 按岗位的指标、下钻与证据链接
+- <img src="docs/agentic-erp/assets/icons/tax-e-invoicing.svg" alt="税务与电子发票" width="28" height="28"> **税务与电子发票** · `tax-e-invoicing` · **规划中** · `P4` — 税务规则、电子发票交换与对账
+- <img src="docs/agentic-erp/assets/icons/bank-payment-connectors.svg" alt="银行与支付连接器" width="28" height="28"> **银行与支付连接器** · `bank-payment-connectors` · **规划中** · `P4` — 受控连接器、映射、重试与幂等
+- <img src="docs/agentic-erp/assets/icons/mes-iot-connectors.svg" alt="MES 与 IoT 连接器" width="28" height="28"> **MES 与 IoT 连接器** · `mes-iot-connectors` · **规划中** · `P4` — 设备信号、生产事件与健康检查
+- <img src="docs/agentic-erp/assets/icons/import-migration.svg" alt="导入与迁移" width="28" height="28"> **导入与迁移** · `import-migration` · **规划中** · `P4` — CSV/API 导入、映射、试运行、升级与回滚证据
+
+### 图标系统与目录文件
+
+每个 App 都有一个位于 [`docs/agentic-erp/assets/icons/`](docs/agentic-erp/assets/icons/) 的原创 SVG Logo。图标系列统一使用圆角方形底板、业务域主色、线宽、圆角处理和可访问 SVG 元数据。每个 App 都有自己的语义图形，例如总账、盾牌、卡车、日历、工厂或连接器，不依赖双字母文字也能识别，让 App 启动器、Workbench 标题、Assistant 资料页和文档保持一致。图标总览和全景图会直接内嵌图标内容，不依赖额外的 SVG 网络请求。
+
+- [图标总览](docs/agentic-erp/assets/app-icons-overview.svg)
+- [图标索引](docs/agentic-erp/assets/README.md)
+- [机器可读 App 目录](docs/agentic-erp/assets/app-catalog.json)
+- [ERP 应用全景图 SVG](docs/agentic-erp/assets/erp-apps-panorama.svg)
+
+这份目录是规划文档。每个 App 仍需补齐自己的 appConfig、岗位、Assistants、SOP 流水线、Workbench View、项目类型、契约测试和运行时/UI 验收，才能被标记为已交付。
 
 ## Agentic ERP 开源规划（调研后草案）
 
@@ -134,7 +257,7 @@ XpertAI 的 **Coding Project** 已支持软件开发、独立验收和交付。�
 | [Odoo Community / Apps](https://www.odoo.com/page/all-apps) · [产品说明](https://www.odoo.com/documents/content/1BYI1cxgRgm1ELmEf7MiQwo2dcf7) | 社区版是开源产品，Odoo 官方明确采用 open-core，部分会计、Studio、Timesheet 和服务能力在 Enterprise | 交互和应用目录很成熟，适合做产品体验参考；不能直接当作“全部功能都开源”的基线 | 应用目录、统一导航、报价到发票的连续体验和生态化分发方式 |
 | [Axelor ERP](https://axelor.com/erp/) | 开源业务套件，强调 30+ 业务应用、低代码 / 无代码 BPM、门户、BI 和连接器 | 适合参考可配置流程和 Agentic ERP 的产品方向；采用前需单独核对版本、许可证和可用源码 | BPM、可配置字段 / 视图、连接器和跨应用流程编排 |
 
-我们的选择是借鉴这些项目的业务覆盖和交付方法，保持 Xpert 的 Plugin、Assistant、Remote View、权限和 Coding Project 验收边界。不会直接复制其他项目的代码、数据模型或品牌资产。
+我们的选择是借鉴这些项目的业务覆盖和交付方法，保持 Xpert 的 Plugin、Assistant、Remote View、权限和 [Coding Project](https://github.com/xpert-ai/loop-factory) 验收边界。不会直接复制其他项目的代码、数据模型或品牌资产。
 
 ### 2. 产品定义：什么是 Agentic ERP
 
@@ -302,7 +425,7 @@ Agent 的动作分为三档：**查询事实、提出草稿、执行已授权动
 | 一套流程、样例或验收题 | [分享解决方案](https://github.com/xpertai-enterprise/industry-solutions/issues/new?title=%5B%E6%96%B9%E6%A1%88%E5%85%B1%E5%BB%BA%5D%20%E5%BA%94%E7%94%A8%E5%90%8D%20%C2%B7%20%E4%B8%9A%E5%8A%A1%E5%9C%BA%E6%99%AF&body=%23%23%23%20%E9%80%82%E7%94%A8%E8%A1%8C%E4%B8%9A%E5%92%8C%E5%85%B3%E8%81%94%E5%BA%94%E7%94%A8%0A%0A%0A%23%23%23%20%E4%BD%BF%E7%94%A8%E5%B2%97%E4%BD%8D%E4%B8%8E%E5%88%86%E5%B7%A5%0A%0A%0A%23%23%23%20%E8%99%9A%E6%9E%84%E6%A0%B7%E4%BE%8B%E5%92%8C%E8%BE%93%E5%85%A5%E6%9D%90%E6%96%99%0A%0A%0A%23%23%23%20%E5%8A%9E%E7%90%86%E6%AD%A5%E9%AA%A4%E4%B8%8E%E4%BA%BA%E5%B7%A5%E7%A1%AE%E8%AE%A4%E7%82%B9%0A%0A%0A%23%23%23%20%E9%A2%84%E6%9C%9F%E7%BB%93%E6%9E%9C%E5%92%8C%E9%AA%8C%E6%94%B6%E6%96%B9%E6%B3%95%0A%0A%0A%23%23%23%20%E5%B8%8C%E6%9C%9B%E5%A4%A7%E5%AE%B6%E4%B8%80%E8%B5%B7%E5%AE%8C%E5%96%84%E7%9A%84%E9%83%A8%E5%88%86%0A%0A%0A%E8%AF%B7%E4%BB%85%E4%BD%BF%E7%94%A8%E6%9C%89%E6%9D%83%E5%85%AC%E5%BC%80%E7%9A%84%E8%99%9A%E6%9E%84%E6%88%96%E5%85%85%E5%88%86%E8%84%B1%E6%95%8F%E8%B5%84%E6%96%99%E3%80%82)，写清岗位分工、输入材料和预期结果。可以关联已有应用或上面的候选方向。 |
 | 可以试用的应用或改进 | [提交贡献（Pull Request）](https://github.com/xpertai-enterprise/industry-solutions/compare)，附上试用步骤、虚构样例和验证结果，说明哪些环节仍需人工确认。 |
 
-**也可以把你的行业经验直接交给 XpertAI 的 Coding Project，先做出一个大家能试的版本。**
+**也可以把你的行业经验直接交给 XpertAI 的 [Coding Project](https://github.com/xpert-ai/loop-factory)，先做出一个大家能试的版本。**
 
 ```text
 我们经营连锁餐厅，请参考 https://github.com/xpertai-enterprise/industry-solutions

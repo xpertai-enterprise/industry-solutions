@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc" data-app="smart-maintenance">
+  <title id="title">Smart Maintenance / 智能维护</title><desc id="desc">Original semantic icon in the Xpert Agentic ERP visual system for Smart Maintenance / 智能维护</desc>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C3AED"/><stop offset="1" stop-color="#7C3AED" stop-opacity="0.76"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#g)"/>
+  <circle cx="26" cy="25" r="18" fill="#fff" opacity=".08"/>
+  <g><path d="m83 25 20 20-13 13-20-20a20 20 0 0 1-25 25L29 99l-8-8 16-16a20 20 0 0 1 25-25L75 37z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="42" cy="86" r="5" fill="#fff"/></g>
+</svg>

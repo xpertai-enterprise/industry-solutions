@@ -135,13 +135,20 @@ function actions(actionKeys: readonly string[]): XpertAppActionGrant[] {
   return actionKeys.map((actionKey) => ({ actionKey, operations: ['execute'] }))
 }
 
+export function canonicalBomViewPageKey(publicOrManifestViewKey: string): string {
+  const separatorIndex = publicOrManifestViewKey.indexOf('__')
+  return separatorIndex >= 0
+    ? publicOrManifestViewKey.slice(separatorIndex + 2)
+    : publicOrManifestViewKey
+}
+
 function viewGrant(
   roleKey: string,
   viewKey: string,
-  pageKey: string,
   actionKeys: readonly string[],
   filePurposes?: readonly XpertViewFileAccessPurpose[],
 ): XpertAppWorkbenchGrant {
+  const pageKey = canonicalBomViewPageKey(viewKey)
   return {
     viewKey,
     pages: [
@@ -364,14 +371,15 @@ export const BOM_LIFECYCLE_APP_ROLES: readonly XpertAppRoleDefinition[] = [
         ...toolGrants('orchestrator', BOM_CASE_KNOWLEDGE_RETRIEVAL_MIDDLEWARE_NAME, BOM_CASE_KNOWLEDGE_RETRIEVAL_TOOL_NAMES),
       ],
       views: [
-        viewGrant('orchestrator', FLOW_VIEW, 'overview', ['refresh']),
-        viewGrant('orchestrator', NODE_WORKBENCH_VIEW, 'overview', ['refresh']),
-        viewGrant('orchestrator', DOCUMENT_CENTER_VIEW, 'documents', DOCUMENT_CENTER_READ_ACTIONS, ['preview', 'download']),
-        viewGrant('orchestrator', CONTRACT_STUDIO_VIEW, 'overview', STUDIO_READ_ACTIONS, ['preview', 'download']),
-        viewGrant('orchestrator', SALES_ORDER_STUDIO_VIEW, 'overview', STUDIO_READ_ACTIONS, ['preview', 'download']),
-        viewGrant('orchestrator', PBOM_LIBRARY_VIEW, 'catalog', ['refresh']),
+        viewGrant('orchestrator', FLOW_VIEW, ['refresh']),
+        viewGrant('orchestrator', NODE_WORKBENCH_VIEW, ['refresh']),
+        viewGrant('orchestrator', DOCUMENT_CENTER_VIEW, DOCUMENT_CENTER_READ_ACTIONS, ['preview', 'download']),
+        viewGrant('orchestrator', CONTRACT_STUDIO_VIEW, STUDIO_READ_ACTIONS, ['preview', 'download']),
+        viewGrant('orchestrator', SALES_ORDER_STUDIO_VIEW, STUDIO_READ_ACTIONS, ['preview', 'download']),
+        viewGrant('orchestrator', QUOTATION_VIEW, ['refresh'], ['download']),
+        viewGrant('orchestrator', PBOM_LIBRARY_VIEW, ['refresh']),
       ],
-      landing: { viewKey: FLOW_VIEW, pageKey: 'overview' },
+      landing: { viewKey: FLOW_VIEW, pageKey: canonicalBomViewPageKey(FLOW_VIEW) },
     },
   },
   {
@@ -384,11 +392,11 @@ export const BOM_LIFECYCLE_APP_ROLES: readonly XpertAppRoleDefinition[] = [
         ...toolGrants('sales_inquiry_coordinator', BOM_SALES_INQUIRY_MIDDLEWARE_NAME, SALES_INQUIRY_SALES_TOOLS),
       ],
       views: [
-        viewGrant('sales_inquiry_coordinator', FLOW_VIEW, 'sales_inquiry', SALES_FLOW_ACTIONS),
-        viewGrant('sales_inquiry_coordinator', NODE_WORKBENCH_VIEW, 'sales_inquiry', SALES_FLOW_ACTIONS),
-        viewGrant('sales_inquiry_coordinator', DOCUMENT_CENTER_VIEW, 'documents', DOCUMENT_CENTER_WRITE_ACTIONS, ['preview', 'download']),
+        viewGrant('sales_inquiry_coordinator', FLOW_VIEW, SALES_FLOW_ACTIONS),
+        viewGrant('sales_inquiry_coordinator', NODE_WORKBENCH_VIEW, SALES_FLOW_ACTIONS),
+        viewGrant('sales_inquiry_coordinator', DOCUMENT_CENTER_VIEW, DOCUMENT_CENTER_WRITE_ACTIONS, ['preview', 'download']),
       ],
-      landing: { viewKey: FLOW_VIEW, pageKey: 'sales_inquiry' },
+      landing: { viewKey: FLOW_VIEW, pageKey: canonicalBomViewPageKey(FLOW_VIEW) },
     },
   },
   {
@@ -409,13 +417,13 @@ export const BOM_LIFECYCLE_APP_ROLES: readonly XpertAppRoleDefinition[] = [
         ...toolGrants('inquiry_engineer', BOM_SALES_INQUIRY_MIDDLEWARE_NAME, SALES_INQUIRY_TECHNICAL_TOOLS),
       ],
       views: [
-        viewGrant('inquiry_engineer', FLOW_VIEW, 'requirements', INQUIRY_FLOW_ACTIONS),
-        viewGrant('inquiry_engineer', NODE_WORKBENCH_VIEW, 'requirements', INQUIRY_FLOW_ACTIONS),
-        viewGrant('inquiry_engineer', DOCUMENT_CENTER_VIEW, 'documents', DOCUMENT_CENTER_WRITE_ACTIONS, ['preview', 'download']),
-        viewGrant('inquiry_engineer', CONTRACT_STUDIO_VIEW, 'intake', STUDIO_INTAKE_ACTIONS, ['preview', 'download']),
-        viewGrant('inquiry_engineer', SALES_ORDER_STUDIO_VIEW, 'intake', STUDIO_INTAKE_ACTIONS, ['preview', 'download']),
+        viewGrant('inquiry_engineer', FLOW_VIEW, INQUIRY_FLOW_ACTIONS),
+        viewGrant('inquiry_engineer', NODE_WORKBENCH_VIEW, INQUIRY_FLOW_ACTIONS),
+        viewGrant('inquiry_engineer', DOCUMENT_CENTER_VIEW, DOCUMENT_CENTER_WRITE_ACTIONS, ['preview', 'download']),
+        viewGrant('inquiry_engineer', CONTRACT_STUDIO_VIEW, STUDIO_INTAKE_ACTIONS, ['preview', 'download']),
+        viewGrant('inquiry_engineer', SALES_ORDER_STUDIO_VIEW, STUDIO_INTAKE_ACTIONS, ['preview', 'download']),
       ],
-      landing: { viewKey: FLOW_VIEW, pageKey: 'requirements' },
+      landing: { viewKey: FLOW_VIEW, pageKey: canonicalBomViewPageKey(FLOW_VIEW) },
     },
   },
   {
@@ -441,14 +449,14 @@ export const BOM_LIFECYCLE_APP_ROLES: readonly XpertAppRoleDefinition[] = [
         ...toolGrants('bom_engineer', CONFLICT_INVESTIGATION_MIDDLEWARE_NAME, CONFLICT_INVESTIGATION_TOOLS),
       ],
       views: [
-        viewGrant('bom_engineer', FLOW_VIEW, 'engineering', BOM_FLOW_ACTIONS),
-        viewGrant('bom_engineer', NODE_WORKBENCH_VIEW, 'engineering', BOM_FLOW_ACTIONS),
-        viewGrant('bom_engineer', DOCUMENT_CENTER_VIEW, 'documents', DOCUMENT_CENTER_READ_ACTIONS, ['preview', 'download']),
-        viewGrant('bom_engineer', CONTRACT_STUDIO_VIEW, 'engineering', STUDIO_ENGINEERING_ACTIONS, ['preview', 'download']),
-        viewGrant('bom_engineer', SALES_ORDER_STUDIO_VIEW, 'engineering', STUDIO_ENGINEERING_ACTIONS, ['preview', 'download']),
-        viewGrant('bom_engineer', PBOM_LIBRARY_VIEW, 'catalog', ['refresh']),
+        viewGrant('bom_engineer', FLOW_VIEW, BOM_FLOW_ACTIONS),
+        viewGrant('bom_engineer', NODE_WORKBENCH_VIEW, BOM_FLOW_ACTIONS),
+        viewGrant('bom_engineer', DOCUMENT_CENTER_VIEW, DOCUMENT_CENTER_READ_ACTIONS, ['preview', 'download']),
+        viewGrant('bom_engineer', CONTRACT_STUDIO_VIEW, STUDIO_ENGINEERING_ACTIONS, ['preview', 'download']),
+        viewGrant('bom_engineer', SALES_ORDER_STUDIO_VIEW, STUDIO_ENGINEERING_ACTIONS, ['preview', 'download']),
+        viewGrant('bom_engineer', PBOM_LIBRARY_VIEW, ['refresh']),
       ],
-      landing: { viewKey: FLOW_VIEW, pageKey: 'engineering' },
+      landing: { viewKey: FLOW_VIEW, pageKey: canonicalBomViewPageKey(FLOW_VIEW) },
     },
   },
   {
@@ -465,7 +473,6 @@ export const BOM_LIFECYCLE_APP_ROLES: readonly XpertAppRoleDefinition[] = [
         viewGrant(
           'commercial_engineer',
           QUOTATION_VIEW,
-          'workbench',
           [
             'refresh',
             'create_costing_revision',
@@ -479,10 +486,10 @@ export const BOM_LIFECYCLE_APP_ROLES: readonly XpertAppRoleDefinition[] = [
           ],
           ['download'],
         ),
-        viewGrant('commercial_engineer', FLOW_VIEW, 'overview', FLOW_READ_ACTIONS),
-        viewGrant('commercial_engineer', DOCUMENT_CENTER_VIEW, 'documents', DOCUMENT_CENTER_READ_ACTIONS, ['preview', 'download']),
+        viewGrant('commercial_engineer', FLOW_VIEW, FLOW_READ_ACTIONS),
+        viewGrant('commercial_engineer', DOCUMENT_CENTER_VIEW, DOCUMENT_CENTER_READ_ACTIONS, ['preview', 'download']),
       ],
-      landing: { viewKey: QUOTATION_VIEW, pageKey: 'workbench' },
+      landing: { viewKey: QUOTATION_VIEW, pageKey: canonicalBomViewPageKey(QUOTATION_VIEW) },
     },
   },
   {
@@ -499,21 +506,19 @@ export const BOM_LIFECYCLE_APP_ROLES: readonly XpertAppRoleDefinition[] = [
         viewGrant(
           'fulfillment_coordinator',
           CONTRACT_VIEW,
-          'workbench',
           ['refresh', 'export_document', 'prepare_contract', 'update_contract_draft', 'confirm_contract_signed'],
           ['preview', 'download'],
         ),
         viewGrant(
           'fulfillment_coordinator',
           PRODUCTION_VIEW,
-          'workbench',
           ['refresh', 'export_document', 'prepare_production', 'update_production_draft', 'confirm_production_accepted'],
           ['preview', 'download'],
         ),
-        viewGrant('fulfillment_coordinator', FLOW_VIEW, 'overview', FLOW_READ_ACTIONS),
-        viewGrant('fulfillment_coordinator', DOCUMENT_CENTER_VIEW, 'documents', DOCUMENT_CENTER_READ_ACTIONS, ['preview', 'download']),
+        viewGrant('fulfillment_coordinator', FLOW_VIEW, FLOW_READ_ACTIONS),
+        viewGrant('fulfillment_coordinator', DOCUMENT_CENTER_VIEW, DOCUMENT_CENTER_READ_ACTIONS, ['preview', 'download']),
       ],
-      landing: { viewKey: CONTRACT_VIEW, pageKey: 'workbench' },
+      landing: { viewKey: CONTRACT_VIEW, pageKey: canonicalBomViewPageKey(CONTRACT_VIEW) },
     },
   },
   {
@@ -531,7 +536,7 @@ export const BOM_LIFECYCLE_APP_ROLES: readonly XpertAppRoleDefinition[] = [
         ...toolGrants('base_data_administrator', BOM_COMPONENT_SUBSTITUTION_POLICY_MIDDLEWARE_NAME, BOM_COMPONENT_SUBSTITUTION_POLICY_TOOL_NAMES),
       ],
       views: [
-        viewGrant('base_data_administrator', APPLICATION_MANAGEMENT_VIEW, 'governance', [
+        viewGrant('base_data_administrator', APPLICATION_MANAGEMENT_VIEW, [
           'refresh',
           'publish_rule_baseline',
           'initialize_four_layers',
@@ -542,7 +547,7 @@ export const BOM_LIFECYCLE_APP_ROLES: readonly XpertAppRoleDefinition[] = [
           'upload_source_document',
           'save_feature_evaluation_model',
         ]),
-        viewGrant('base_data_administrator', ONTOLOGY_SYNC_VIEW, 'ontology', [
+        viewGrant('base_data_administrator', ONTOLOGY_SYNC_VIEW, [
           'refresh',
           'sync_bom_ontology_definition',
           'export_bom_ontology_template',
@@ -550,7 +555,6 @@ export const BOM_LIFECYCLE_APP_ROLES: readonly XpertAppRoleDefinition[] = [
         viewGrant(
           'base_data_administrator',
           SUPER_BOM_VIEW,
-          'super_bom',
           [
             'refresh',
             'generate_feature_mapping',
@@ -577,7 +581,6 @@ export const BOM_LIFECYCLE_APP_ROLES: readonly XpertAppRoleDefinition[] = [
         viewGrant(
           'base_data_administrator',
           PBOM_LIBRARY_VIEW,
-          'pbom_library',
           [
             'refresh',
             'import_pbom_object_package',
@@ -600,18 +603,16 @@ export const BOM_LIFECYCLE_APP_ROLES: readonly XpertAppRoleDefinition[] = [
         viewGrant(
           'base_data_administrator',
           MATERIAL_PRICE_VIEW,
-          'material_prices',
           ['refresh', 'download_price_template', 'import_price_workbook', 'generate_simulated_prices', 'set_price_list_status'],
           ['download'],
         ),
         viewGrant(
           'base_data_administrator',
           MATERIAL_CATALOG_VIEW,
-          'material_catalog',
           ['download_catalog_template', 'import_catalog', 'update_catalog_settings', 'publish_catalog'],
           ['download'],
         ),
-        viewGrant('base_data_administrator', SUBSTITUTION_POLICY_VIEW, 'substitution_policies', [
+        viewGrant('base_data_administrator', SUBSTITUTION_POLICY_VIEW, [
           'refresh',
           'create_policy_draft',
           'update_policy_draft',
@@ -621,7 +622,7 @@ export const BOM_LIFECYCLE_APP_ROLES: readonly XpertAppRoleDefinition[] = [
           'derive_policy_draft',
         ]),
       ],
-      landing: { viewKey: APPLICATION_MANAGEMENT_VIEW, pageKey: 'governance' },
+      landing: { viewKey: APPLICATION_MANAGEMENT_VIEW, pageKey: canonicalBomViewPageKey(APPLICATION_MANAGEMENT_VIEW) },
     },
   },
   {
@@ -634,7 +635,6 @@ export const BOM_LIFECYCLE_APP_ROLES: readonly XpertAppRoleDefinition[] = [
         viewGrant(
           'case_operations_manager',
           CASE_OPERATIONS_VIEW,
-          'cases',
           [
             'refresh_operations_projection',
             'update_case_operations',
@@ -652,7 +652,7 @@ export const BOM_LIFECYCLE_APP_ROLES: readonly XpertAppRoleDefinition[] = [
           ['download'],
         ),
       ],
-      landing: { viewKey: CASE_OPERATIONS_VIEW, pageKey: 'cases' },
+      landing: { viewKey: CASE_OPERATIONS_VIEW, pageKey: canonicalBomViewPageKey(CASE_OPERATIONS_VIEW) },
     },
   },
   {
@@ -665,12 +665,11 @@ export const BOM_LIFECYCLE_APP_ROLES: readonly XpertAppRoleDefinition[] = [
         viewGrant(
           'operations_executive_analyst',
           OPERATIONS_DASHBOARD_VIEW,
-          'dashboard',
           ['refresh_operations_projection', 'export_case_operations_csv'],
           ['download'],
         ),
       ],
-      landing: { viewKey: OPERATIONS_DASHBOARD_VIEW, pageKey: 'dashboard' },
+      landing: { viewKey: OPERATIONS_DASHBOARD_VIEW, pageKey: canonicalBomViewPageKey(OPERATIONS_DASHBOARD_VIEW) },
     },
   },
 ] as const

@@ -136,7 +136,7 @@ export class BomDocumentStudioViewProvider implements IXpertViewExtensionProvide
         const sources = await this.sources!.processingStatus(actor, query.selectionId)
         return { ...status, sources, executions: await this.executions!.refresh(actor, query.selectionId), meta: { tableKey: 'studio_status' } }
       }
-      const { table: _table, ...parameters } = query.parameters ?? {}
+      const { table: _table, pageKey: _pageKey, ...parameters } = query.parameters ?? {}
       const location = studioEntrySchema.safeParse({ ...parameters, caseId: query.selectionId })
       if (!location.success || ('pipelineCaseId' in location.data && location.data.pipelineCaseId !== query.selectionId)) {
         throw new BadRequestException('studio_query_invalid')

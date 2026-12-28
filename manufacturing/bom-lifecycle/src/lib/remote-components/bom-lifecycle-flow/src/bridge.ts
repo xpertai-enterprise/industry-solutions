@@ -35,12 +35,14 @@ const eventListeners = new Set<(event: JsonObject) => void>()
 let sequence = 0
 let instanceId: string | null = null
 let initialQuery: JsonObject = {}
+let manifestPageKey: string | null = null
 
 window.addEventListener('message', (event: MessageEvent<unknown>) => {
   if (!isObject(event.data) || event.data['channel'] !== CHANNEL || event.data['protocolVersion'] !== VERSION) return
   const message = event.data as HostMessage
   if (message.type === 'init') {
     instanceId = typeof message.instanceId === 'string' ? message.instanceId : null
+    manifestPageKey = extractManifestPageKey(message['manifest'])
     const init: RemoteInit = {
       locale: typeof message.locale === 'string' ? message.locale : 'en-US',
       debug: readDebug(message['debug']),
@@ -71,6 +73,7 @@ window.addEventListener('message', (event: MessageEvent<unknown>) => {
 
 export const remoteBridge = {
   initialQuery: () => initialQuery,
+  pageKey: () => manifestPageKey,
   ready() {
     post('ready')
   },
@@ -83,17 +86,17 @@ export const remoteBridge = {
     return () => eventListeners.delete(listener)
   },
   requestData(query: JsonObject) {
-    return request('requestData', { query })
+    return request('requestData', { query: withQueryPageKey(query) })
   },
   executeAction(actionKey: string, input: JsonObject, parameters: JsonObject = {}, timeoutMs = 30_000) {
-    return request('executeAction', { actionKey, input, parameters }, [], timeoutMs)
+    return request('executeAction', { actionKey, input, parameters: withPageKeyParameters(parameters) }, [], timeoutMs)
   },
   async executeFileAction(actionKey: string, file: File, input: JsonObject, parameters: JsonObject = {}) {
     const buffer = await file.arrayBuffer()
     return request('executeFileAction', {
       actionKey,
       input,
-      parameters,
+      parameters: withPageKeyParameters(parameters),
       file: { name: file.name, type: file.type, size: file.size, lastModified: file.lastModified, buffer: buffer as unknown as JsonValue }
     }, [buffer])
   },
@@ -151,6 +154,30 @@ function responseRoot(message: HostMessage): JsonObject {
     current = nested
   }
   return current
+}
+
+function extractManifestPageKey(manifest: JsonValue | undefined): string | null {
+  const key = stringValue(objectValue(manifest)?.['key']).trim()
+  if (!key) return null
+  const separatorIndex = key.indexOf('__')
+  const manifestKey = (separatorIndex >= 0 ? key.slice(separatorIndex + 2) : key).trim()
+  return manifestKey || null
+}
+
+function withPageKeyParameters(parameters?: JsonObject): JsonObject {
+  const base = parameters ?? {}
+  if (!manifestPageKey || (typeof base['pageKey'] === 'string' && base['pageKey'].trim().length > 0)) {
+    return base
+  }
+  return { ...base, pageKey: manifestPageKey }
+}
+
+function withQueryPageKey(query: JsonObject): JsonObject {
+  if (!manifestPageKey) return query
+  return {
+    ...query,
+    parameters: withPageKeyParameters(objectValue(query['parameters']))
+  }
 }
 
 function readDebug(value: JsonValue | undefined) {

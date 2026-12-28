@@ -17,7 +17,7 @@ jest.mock('@xpert-ai/plugin-sdk', () => ({
 import { toJsonSchema } from '@langchain/core/utils/json_schema'
 import { parse } from 'yaml'
 import type { XpertAppRoleDefinition } from '@xpert-ai/contracts'
-import { BOM_LIFECYCLE_APP_ROLES } from './app-roles'
+import { BOM_LIFECYCLE_APP_ROLES, canonicalBomViewPageKey } from './app-roles'
 import { bomLifecycleTemplates } from './bom-lifecycle.templates'
 import { ComponentSubstitutionPolicyMiddleware } from './agent/agents/base-data-administrator/component-substitution-policy.middleware'
 import { KnowledgeGovernanceMiddleware } from './agent/agents/base-data-administrator/knowledge-governance.middleware'
@@ -46,7 +46,12 @@ import {
   BOM_LIFECYCLE_APPLICATION_MANAGEMENT_VIEW_KEY,
   BOM_LIFECYCLE_APPLICATION_MANAGEMENT_VIEW_PROVIDER_KEY,
   BOM_LIFECYCLE_PLUGIN_NAME,
+  BOM_QUOTATION_VIEW_KEY,
+  BOM_QUOTATION_VIEW_PROVIDER_KEY,
+  BOM_SUPER_BOM_VIEW_KEY,
+  BOM_SUPER_BOM_VIEW_PROVIDER_KEY,
 } from './constants'
+import { BOM_NODE_WORKBENCH_KEY, BOM_NODE_WORKBENCH_PROVIDER } from './view/bom-node-workbench.constants'
 
 type StrategyLike = {
   meta: { name: string; features?: string[] }
@@ -137,7 +142,9 @@ describe('BOM_LIFECYCLE_APP_ROLES', () => {
       expect(role.access.views.length).toBeGreaterThan(0)
       for (const view of role.access.views) {
         expect(view.viewKey).toMatch(/^[^_].*__[^_].*$/)
-        expect(view.pages.length).toBeGreaterThan(0)
+        expect(view.pages).toHaveLength(1)
+        const expectedPageKey = canonicalBomViewPageKey(view.viewKey)
+        expect(view.pages[0].pageKey).toBe(expectedPageKey)
         for (const page of view.pages) {
           expect(page.pageKey.trim().length).toBeGreaterThan(0)
           expect(page.projection.trim().length).toBeGreaterThan(0)
@@ -145,6 +152,7 @@ describe('BOM_LIFECYCLE_APP_ROLES', () => {
         }
       }
       expect(role.access.landing).toBeDefined()
+      expect(role.access.landing!.pageKey).toBe(canonicalBomViewPageKey(role.access.landing!.viewKey))
       const landingView = role.access.views.find((v) => v.viewKey === role.access.landing!.viewKey)
       expect(landingView?.pages.some((p) => p.pageKey === role.access.landing!.pageKey)).toBe(true)
     }
@@ -154,8 +162,67 @@ describe('BOM_LIFECYCLE_APP_ROLES', () => {
     expect(admin.access.views.some((v) => v.viewKey === expectedAppMgmtView)).toBe(true)
   })
 
+  it('passes host agentViewGrants and checkPage checks across all 9 roles and all granted views including non-landing views', () => {
+    const checkHostPage = (
+      access: { landingPage?: string; pages: readonly { pageKey: string; actions: readonly { actionKey: string; operations: readonly string[] }[] }[] },
+      pageKey: unknown,
+      actionKey?: string,
+    ) => {
+      const target = pageKey === undefined && !actionKey ? access.landingPage : pageKey
+      const page = access.pages.find((item) => item.pageKey === target)
+      if (!page || (actionKey && !page.actions.some((grant) => grant.actionKey === actionKey && grant.operations.length))) {
+        throw new Error('APP_PAGE_FORBIDDEN')
+      }
+    }
+
+    for (const role of BOM_LIFECYCLE_APP_ROLES) {
+      for (const view of role.access.views) {
+        const landing = role.access.landing
+        const landingPage =
+          landing?.viewKey === view.viewKey && view.pages.some((p) => p.pageKey === landing.pageKey)
+            ? landing.pageKey
+            : undefined
+        const appAccess = { landingPage, pages: view.pages }
+        const sentPageKey = canonicalBomViewPageKey(view.viewKey)
+
+        // getViewData succeeds with the canonical pageKey on landing and non-landing views alike.
+        expect(() => checkHostPage(appAccess, sentPageKey)).not.toThrow()
+
+        // Every declared action succeeds on executeAction / executeFileAction with the canonical pageKey.
+        for (const action of view.pages[0].actions) {
+          expect(() => checkHostPage(appAccess, sentPageKey, action.actionKey)).not.toThrow()
+        }
+      }
+    }
+
+    // Confirm non-landing views explicitly lack landingPage under host agentViewGrants semantics.
+    const orchestrator = BOM_LIFECYCLE_APP_ROLES.find((r) => r.key === 'orchestrator')!
+    const nodeWorkbench = orchestrator.access.views.find(
+      (v) => v.viewKey === `${BOM_NODE_WORKBENCH_PROVIDER}__${BOM_NODE_WORKBENCH_KEY}`,
+    )!
+    expect(orchestrator.access.landing!.viewKey).not.toBe(nodeWorkbench.viewKey)
+    expect(() => checkHostPage({ landingPage: undefined, pages: nodeWorkbench.pages }, undefined)).toThrow('APP_PAGE_FORBIDDEN')
+    expect(() =>
+      checkHostPage({ landingPage: undefined, pages: nodeWorkbench.pages }, canonicalBomViewPageKey(nodeWorkbench.viewKey)),
+    ).not.toThrow()
+
+    const admin = BOM_LIFECYCLE_APP_ROLES.find((r) => r.key === 'base_data_administrator')!
+    const superBom = admin.access.views.find(
+      (v) => v.viewKey === `${BOM_SUPER_BOM_VIEW_PROVIDER_KEY}__${BOM_SUPER_BOM_VIEW_KEY}`,
+    )!
+    expect(admin.access.landing!.viewKey).not.toBe(superBom.viewKey)
+    expect(() => checkHostPage({ landingPage: undefined, pages: superBom.pages }, undefined)).toThrow('APP_PAGE_FORBIDDEN')
+    expect(() =>
+      checkHostPage({ landingPage: undefined, pages: superBom.pages }, canonicalBomViewPageKey(superBom.viewKey)),
+    ).not.toThrow()
+  })
+
   it('keeps orchestrator strictly read-only with no write tools or write view actions', () => {
     const orchestrator = BOM_LIFECYCLE_APP_ROLES.find((r) => r.key === 'orchestrator')!
+    const quotationViewKey = `${BOM_QUOTATION_VIEW_PROVIDER_KEY}__${BOM_QUOTATION_VIEW_KEY}`
+    const quotationGrant = orchestrator.access.views.find((v) => v.viewKey === quotationViewKey)
+    expect(quotationGrant).toBeDefined()
+    expect(quotationGrant?.pages[0].actions.map((a) => a.actionKey)).toEqual(['refresh'])
     const writePattern = /(create|upsert|update|delete|publish|retire|lock|bind|reassign|ensure|validate_case_knowledge_scope|move|submit|resolve|cancel|prepare|approve|handoff|select|run_pbom|review_configuration|initialize|synchronize|rebuild|set_status)/i
     for (const tool of orchestrator.access.tools) {
       expect(tool.toolName).not.toMatch(writePattern)

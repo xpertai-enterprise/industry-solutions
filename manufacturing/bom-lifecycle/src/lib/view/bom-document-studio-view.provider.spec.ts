@@ -143,6 +143,30 @@ describe('Document BOM preview provider', () => {
     await expect(open()).rejects.toThrow('Case access denied')
     expect(sources.refresh).not.toHaveBeenCalled()
   })
+  it('strips host pageKey before strict studio location parsing', async () => {
+    const caseId = '0173aeb3-2b1a-4dff-b50e-cd5fa8813efb'
+    const executions = { refresh: jest.fn(async () => []) }
+    const sources = { refresh: jest.fn(async () => undefined) }
+    const queryService = {
+      assertRead: jest.fn(),
+      assertStudioCase: jest.fn(async () => undefined),
+      studioStep: jest.fn(async () => ({ item: { case: { id: caseId } }, runtime: { products: [] } }))
+    }
+    const liveContext = { ...context, hostState: { agent: { key: 'Agent_BomEngineer' } } }
+    const liveProvider = new BomDocumentStudioViewProvider(
+      executions as never, undefined, queryService as unknown as DocumentQueryService, sources as never
+    )
+    const response = await liveProvider.getViewData(liveContext, DOCUMENT_BOM_BLUEPRINTS[0].viewKey, {
+      selectionId: caseId,
+      parameters: { pageKey: 'bom_lifecycle_contract_bom_studio', tab: 'features' }
+    })
+    expect(response).toMatchObject({ item: { case: { id: caseId } }, runtime: { products: [] }, executions: [] })
+    expect(queryService.studioStep).toHaveBeenCalledWith(expect.anything(), 'contract', caseId, {
+      productLineId: undefined,
+      tab: 'features',
+      page: 1
+    })
+  })
   it('reads current knowledge processing status without refreshing source text or assembling the Case', async () => {
     const caseId = '0173aeb3-2b1a-4dff-b50e-cd5fa8813efb'
     const executions = { refresh: jest.fn(async () => [{ id: 'execution-1', status: 'running' }]) }

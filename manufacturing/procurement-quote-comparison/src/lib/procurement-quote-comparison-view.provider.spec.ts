@@ -233,6 +233,40 @@ describe('ProcurementQuoteComparisonViewProvider', () => {
     )
   })
 
+  it('initiates the Finance handoff through the Project Pipeline launch service', async () => {
+    const service = createService()
+    const pipelineLaunch = {
+      initiateFinanceHandoff: jest.fn().mockResolvedValue({
+        projectId: 'project-1',
+        instanceId: 'instance-1',
+        triggerKey: 'procurement-finance-handoff:case-1:v0'
+      })
+    }
+    const provider = new ProcurementQuoteComparisonViewProvider(service, undefined, undefined, pipelineLaunch)
+
+    const result = await provider.executeViewAction(
+      {
+        tenantId: 'tenant-1',
+        organizationId: 'org-1',
+        workspaceId: 'workspace-1',
+        userId: 'user-1',
+        hostType: 'agent',
+        hostId: 'xpert-1',
+        slots: [{ key: AGENT_WORKBENCH_SLOT, mode: 'sections' }]
+      },
+      PROCUREMENT_QUOTE_COMPARISON_VIEW_KEY,
+      'initiate_finance_handoff',
+      { targetId: 'case-1', input: { caseId: 'case-1' } }
+    )
+
+    expect(result.success).toBe(true)
+    expect(result.refresh).toBe(true)
+    expect(pipelineLaunch.initiateFinanceHandoff).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: 'tenant-1', organizationId: 'org-1', userId: 'user-1' }),
+      'case-1'
+    )
+  })
+
   it('creates a project from an uploaded requirement document in the agent workbench', async () => {
     const service = createService()
     service.createCaseFromRequirementDocument.mockResolvedValue({

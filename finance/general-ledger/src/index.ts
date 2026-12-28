@@ -12,6 +12,7 @@ import { DESCRIPTION, ICON, PLUGIN, PROVIDER, TITLE, VIEW } from './lib/workbenc
 export * from './lib/erp-adapter.js'
 export * from './lib/erp-registry.js'
 export * from './lib/erp-tools.js'
+export * from './lib/sop-handoff-provider.js'
 
 const pkg = z
   .object({ name: z.literal(PLUGIN), version: z.string().min(1) })

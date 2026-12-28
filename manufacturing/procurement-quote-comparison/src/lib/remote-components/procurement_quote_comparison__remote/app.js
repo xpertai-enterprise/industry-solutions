@@ -319,6 +319,32 @@
       }
     }
 
+    async function initiateFinanceHandoff() {
+      if (!selectedCaseId || busy) return
+      const detail = data && data.item
+      setBusy(true)
+      try {
+        const response = await executeAction(
+          'initiate_finance_handoff',
+          selectedCaseId,
+          { caseId: selectedCaseId },
+          { caseId: selectedCaseId }
+        )
+        const result = getResponsePayload(response)
+        if (result && result.success === false) {
+          throw new Error(resolveMessage(result.message) || '发起财务交接失败')
+        }
+        const payload = result && result.data ? result.data : result
+        notify('success', '已发起采购到财务交接，正在打开项目流水线')
+        await reload(selectedCaseId)
+        await openPipeline((payload && payload.projectId) || (detail && detail.case && detail.case.projectId))
+      } catch (error) {
+        notify('error', getErrorMessage(error))
+      } finally {
+        setBusy(false)
+      }
+    }
+
     async function openPipeline(projectId) {
       if (!projectId) {
         notify('error', '当前采购项目还没有绑定 Project')
@@ -566,7 +592,8 @@
           actionButton('解析采购需求', 'ri-file-search-line', () => runAction('start_requirement_parse'), busy || !configuredXpertId),
           actionButton('批量解析报价单', 'ri-stack-line', () => runAction('start_supplier_quote_parse_batch'), busy || !configuredXpertId),
           actionButton('一键解析全部', 'ri-flashlight-line', () => runAction('one_click_parse_all'), busy || !configuredXpertId, true),
-          actionButton('生成比价结果', 'ri-scales-3-line', () => runAction('generate_comparison_result'), busy || !configuredXpertId)
+          actionButton('生成比价结果', 'ri-scales-3-line', () => runAction('generate_comparison_result'), busy || !configuredXpertId),
+          actionButton('发起财务交接', 'ri-arrow-right-line', initiateFinanceHandoff, busy || !item.projectId || item.status !== 'completed')
         )
       ),
       configuredXpertId

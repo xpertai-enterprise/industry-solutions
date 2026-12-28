@@ -86,7 +86,10 @@ function assertScopedEntity(
   if (entity.tenantId !== scope.tenantId || (entity.organizationId && entity.organizationId !== scope.organizationId)) {
     throw new ErpCoreError('scope_mismatch', 'Procurement entity is outside the requested ERP scope')
   }
-  if (entity.workspaceId && entity.workspaceId !== scope.workspaceId) {
+  // Project Pipeline contexts may intentionally omit the legacy workspace
+  // identity. The project and organization checks still constrain the read,
+  // while a supplied workspace remains exact-match enforced.
+  if (scope.workspaceId && entity.workspaceId && entity.workspaceId !== scope.workspaceId) {
     throw new ErpCoreError('scope_mismatch', 'Procurement entity is outside the requested workspace')
   }
   if (entity.projectId && entity.projectId !== scope.projectId) {

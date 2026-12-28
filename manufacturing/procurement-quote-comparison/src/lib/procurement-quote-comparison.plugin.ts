@@ -25,6 +25,8 @@ import { ProcurementErpTools } from './erp-tools.js'
 import { procurementPipelineProviders } from './procurement-pipeline.js'
 import { ProcurementErpRuntimeService } from './procurement-erp-runtime.service.js'
 import { ErpXpertRuntimeRegistry } from '@xpert-ai/erp-xpert-runtime'
+import { ProcurementSopHandoffProvider } from './sop-handoff-provider.js'
+import { ProcurementPipelineLaunchService } from './procurement-pipeline-launch.service.js'
 
 export const PROCUREMENT_QUOTE_COMPARISON_ENTITIES = [
   QuoteEventRoute,
@@ -59,6 +61,8 @@ export const PROCUREMENT_QUOTE_COMPARISON_ENTITIES = [
     ProcurementErpTools,
     ErpXpertRuntimeRegistry,
     ProcurementErpRuntimeService,
+    ProcurementSopHandoffProvider,
+    ProcurementPipelineLaunchService,
     ...procurementPipelineProviders
   ],
   exports: [ProcurementQuoteComparisonService]

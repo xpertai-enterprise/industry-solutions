@@ -32,6 +32,7 @@ import {
 } from './constants.js'
 import { ProcurementQuoteComparisonService } from './procurement-quote-comparison.service.js'
 import { ProcurementErpRuntimeService } from './procurement-erp-runtime.service.js'
+import { ProcurementPipelineLaunchService } from './procurement-pipeline-launch.service.js'
 import { humanDecisionInputSchema, WorkbenchDecisionCapability, XPERT_RUNTIME_CAPABILITIES_TOKEN, type RuntimeCapabilityRegistry } from '@xpert-ai/plugin-sdk'
 import { z } from 'zod/v3'
 import { followUpInput } from './quote-follow-up.js'
@@ -57,7 +58,8 @@ const TOOL_NAMES = [
 export class ProcurementQuoteComparisonViewProvider implements IXpertViewExtensionProvider {
   constructor(private readonly service: ProcurementQuoteComparisonService,
     @Optional() @Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN) private readonly capabilities?: RuntimeCapabilityRegistry,
-    @Optional() private readonly erpRuntime?: ProcurementErpRuntimeService
+    @Optional() private readonly erpRuntime?: ProcurementErpRuntimeService,
+    @Optional() private readonly pipelineLaunch?: ProcurementPipelineLaunchService
   ) {}
 
   supports(context: XpertResolvedViewHostContext) {
@@ -230,6 +232,12 @@ export class ProcurementQuoteComparisonViewProvider implements IXpertViewExtensi
             key: 'generate_comparison_result',
             label: text('Generate Comparison', '生成比价结果'),
             icon: 'ri-scales-3-line',
+            actionType: 'invoke'
+          },
+          {
+            key: 'initiate_finance_handoff',
+            label: text('Initiate Finance handoff', '发起财务交接'),
+            icon: 'ri-arrow-right-line',
             actionType: 'invoke'
           },
           {
@@ -440,6 +448,16 @@ export class ProcurementQuoteComparisonViewProvider implements IXpertViewExtensi
             role: 'comparison'
           },
           refresh: false
+        }
+      }
+
+      if (actionKey === 'initiate_finance_handoff') {
+        if (!this.pipelineLaunch) return failure('Project Pipeline is unavailable', '项目流水线暂不可用')
+        const result = await this.pipelineLaunch.initiateFinanceHandoff(scope, requireCaseId(request))
+        return {
+          ...success('Finance handoff initiated', '已发起采购到财务交接'),
+          data: result,
+          refresh: true
         }
       }
 

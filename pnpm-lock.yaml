@@ -16,6 +16,9 @@ importers:
       '@xpert-ai/erp-core':
         specifier: workspace:*
         version: link:../../packages/erp-core
+      '@xpert-ai/erp-xpert-runtime':
+        specifier: workspace:*
+        version: link:../../packages/erp-xpert-runtime
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2

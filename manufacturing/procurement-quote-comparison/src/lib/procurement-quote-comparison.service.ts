@@ -135,6 +135,16 @@ export class ProcurementQuoteComparisonService {
     limit?: number
   ): Promise<FollowUpRiskRow[]> {
     const caseId = comparisonCase.id
+    // Project Pipeline projections are authorized by project scope and do not
+    // carry the legacy workspace identity. Follow-up reminders belong to the
+    // interactive workbench, so leave that optional projection empty here.
+    if (
+      scope.projectId &&
+      !scope.workspaceId &&
+      (comparisonCase.projectId ?? null) === scope.projectId
+    ) {
+      return []
+    }
     if (
       !scope.userId ||
       comparisonCase.createdById !== scope.userId ||
@@ -865,6 +875,10 @@ export class ProcurementQuoteComparisonService {
       comparisonCase.createdById === scope.userId &&
       scope.userId &&
       this.quoteEvents &&
+      // Project Pipeline supplies project scope without a workbench workspace.
+      // Follow-up rows are workspace-owned and must only be read when the
+      // request carries the same workspace identity as the case.
+      (comparisonCase.workspaceId ?? null) === (scope.workspaceId ?? null) &&
       (!scope.assistantId || scope.assistantId === comparisonCase.xpertId)
         ? await this.followUpRiskRows(scope, comparisonCase)
         : []

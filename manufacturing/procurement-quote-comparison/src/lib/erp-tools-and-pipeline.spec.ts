@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   checkProjectPipelineConfiguration,
   projectPipelineContributionSchema,
@@ -7,7 +7,17 @@ import {
 } from '@xpert-ai/contracts'
 import { describeXpertToolProvider } from '@xpert-ai/plugin-sdk'
 import plugin from '../index.js'
-import { PROCUREMENT_PIPELINE_TEMPLATE_REF, ProcurementPipelineApprovalPolicy, ProcurementPipelineContribution, configuration, descriptors, procurementScope } from './procurement-pipeline.js'
+import {
+  PROCUREMENT_PIPELINE_FINANCE_HANDOFF_OPERATION_REF,
+  PROCUREMENT_PIPELINE_PLATFORM_HANDOFF_OPERATION,
+  PROCUREMENT_PIPELINE_TEMPLATE_REF,
+  ProcurementPipelineApprovalPolicy,
+  ProcurementPipelineContribution,
+  ProcurementPipelineFinanceHandoffOperation,
+  configuration,
+  descriptors,
+  procurementScope
+} from './procurement-pipeline.js'
 import { ProcurementErpTools } from './erp-tools.js'
 
 describe('Procurement ERP native tools and Project Pipeline', () => {
@@ -67,7 +77,11 @@ describe('Procurement ERP native tools and Project Pipeline', () => {
       expect.objectContaining({
         templateRef: PROCUREMENT_PIPELINE_TEMPLATE_REF,
         assistantSlots: [],
-        parameters: []
+        parameters: expect.arrayContaining([
+          expect.objectContaining({ key: 'periodId', type: 'text' }),
+          expect.objectContaining({ key: 'ledgerId', type: 'text' }),
+          expect.objectContaining({ key: 'ledgerRevision', type: 'number' })
+        ])
       })
     ])
     expect(configuration().template.executionAuthority).toBe('platform')
@@ -131,5 +145,100 @@ describe('Procurement ERP native tools and Project Pipeline', () => {
         evidence: [evidence]
       })
     ).resolves.toBe(true)
+  })
+
+  it('builds a Finance handoff envelope and delegates to the platform operation', async () => {
+    const operation = {
+      execute: vi.fn().mockResolvedValue({ status: 'succeeded', receiptKey: 'receipt-1', outputs: {} }),
+      inspect: vi.fn()
+    }
+    const registry = { resolve: vi.fn().mockReturnValue(operation) }
+    const service = {
+      getWorkbenchData: vi.fn().mockResolvedValue({
+        item: {
+          case: {
+            id: 'case-001',
+            tenantId: 'tenant-001',
+            organizationId: 'organization-001',
+            workspaceId: null,
+            projectId: 'project-001',
+            purchaseNo: 'PO-001',
+            status: 'completed'
+          },
+          supplierQuotes: [],
+          recommendation: null,
+          documents: []
+        }
+      })
+    }
+    const handoff = new ProcurementPipelineFinanceHandoffOperation(service as never, registry as never)
+    const proposal = projectPipelineEvidenceRefSchema.parse({
+      resolverRef: 'procurement.comparison_evidence@1',
+      objectKey: 'case-001~3~ledger-001~4',
+      version: 'review-001',
+      digest: 'a'.repeat(64),
+      schemaRef: 'procurement.comparison_projection@1',
+      producerOperationId: '00000000-0000-4000-8000-000000000001'
+    })
+    const approval = projectPipelineEvidenceRefSchema.parse({
+      resolverRef: 'platform.pipeline-decision@1',
+      objectKey: '00000000-0000-4000-8000-000000000002',
+      version: '1',
+      digest: 'b'.repeat(64),
+      schemaRef: 'platform.human-decision@1',
+      producerOperationId: '00000000-0000-4000-8000-000000000003'
+    })
+    const context = {
+      projectId: 'project-001',
+      actor: { tenantId: 'tenant-001', organizationId: 'organization-001', userId: '00000000-0000-4000-8000-000000000004' },
+      work: {
+        instanceId: '00000000-0000-4000-8000-000000000005',
+        runId: '00000000-0000-4000-8000-000000000006',
+        roundId: '00000000-0000-4000-8000-000000000007',
+        nodeInstanceId: '00000000-0000-4000-8000-000000000008',
+        operationId: '00000000-0000-4000-8000-000000000009',
+        inputDigest: 'c'.repeat(64),
+        generation: 1
+      },
+      idempotencyKey: '00000000-0000-4000-8000-000000000009',
+      inputs: { proposal: { kind: 'evidence', value: proposal }, approval: { kind: 'evidence', value: approval } },
+      context: {},
+      parameters: { periodId: '2026-10' },
+      subjects: [
+        {
+          resolverRef: 'procurement.comparison_case@1',
+          objectKey: 'case-001~3~ledger-001~4',
+          version: '3',
+          digest: 'd'.repeat(64)
+        }
+      ]
+    } as ProjectPipelineOperationContext
+
+    await handoff.execute(context)
+
+    expect(registry.resolve).toHaveBeenCalledWith('operation', PROCUREMENT_PIPELINE_PLATFORM_HANDOFF_OPERATION, context.actor)
+    expect(operation.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        parameters: expect.objectContaining({ periodId: '2026-10', handoff: expect.any(Object) })
+      })
+    )
+    const envelope = operation.execute.mock.calls[0][0].parameters.handoff
+    expect(envelope).toMatchObject({
+      templateRef: PROCUREMENT_PIPELINE_TEMPLATE_REF,
+      stepKey: 'finance-handoff',
+      source: { appKey: 'procurement', reference: { id: 'case-001' } },
+      target: { appKey: 'finance', capabilityRef: 'finance.posting-preview@1' },
+      input: {
+        references: [
+          { type: 'ledger', id: 'ledger-001', revision: 4 },
+          { type: 'accounting-period', id: 'ledger-001:2026-10', revision: 4 }
+        ]
+      },
+      approval: { decision: 'approved', decisionId: approval.objectKey }
+    })
+    expect(descriptors.find((item) => item.ref === PROCUREMENT_PIPELINE_FINANCE_HANDOFF_OPERATION_REF)).toMatchObject({
+      kind: 'operation',
+      effects: 'read_only'
+    })
   })
 })

@@ -182,6 +182,35 @@ describe('ProcurementQuoteComparisonService', () => {
     expect(caseRepository.items).toHaveLength(1)
   })
 
+  it('keeps project-pipeline projections independent from workspace follow-up state', async () => {
+    const { service } = createService({
+      cases: [
+        {
+          id: 'case-1',
+          tenantId: scope.tenantId,
+          organizationId: scope.organizationId,
+          workspaceId: 'workbench-workspace',
+          projectId: scope.projectId,
+          createdById: scope.userId,
+          title: 'Pipeline case',
+          purchaseNo: 'PR-PIPELINE',
+          status: 'draft'
+        }
+      ]
+    })
+    // The real plugin has QuoteEvents enabled. Pipeline scopes intentionally
+    // omit workspace identity, so they must not query workspace-owned follow-ups.
+    ;(service as unknown as { quoteEvents: unknown }).quoteEvents = {}
+
+    const pipelineScope = { ...scope, workspaceId: null }
+    const result = await service.getWorkbenchData(pipelineScope, { caseId: 'case-1' })
+    const followUps = await service.listFollowUpRisks(pipelineScope, 'case-1')
+
+    expect(result.item?.case.id).toBe('case-1')
+    expect(result.item?.risks).toEqual([])
+    expect(followUps).toEqual([])
+  })
+
   it('creates a procurement project from an uploaded requirement document', async () => {
     const { service, caseRepository, documentRepository } = createService()
 

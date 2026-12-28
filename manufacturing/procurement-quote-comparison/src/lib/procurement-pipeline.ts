@@ -1,12 +1,14 @@
-import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common'
+import { ConflictException, ForbiddenException, Inject, Injectable } from '@nestjs/common'
 import {
   ProjectPipelineContributor,
   ProjectPipelineRuntimeAdapterProvider as Adapter,
+  type ProjectPipelineRuntimeAdapterRegistry,
   type ProjectPipelineContribution,
   type ProjectPipelineContext,
   type ProjectPipelineOperationContext
 } from '@xpert-ai/plugin-sdk'
 import {
+  projectPipelineEvidenceRefSchema,
   projectPipelineConfigurationSchema,
   projectPipelineSubjectVersionSchema,
   type ProjectPipelineEvidenceRef,
@@ -27,10 +29,19 @@ import {
   type ErpPipelineExecutionReceipt,
 } from '@xpert-ai/erp-core'
 import { PROCUREMENT_QUOTE_COMPARISON_VIEW_KEY } from './constants.js'
-import { erpScopeFromProcurementContext, procurementErpProjectionSchema, readProcurementErpProjection } from './erp-projection.js'
+import {
+  erpScopeFromProcurementContext,
+  procurementErpProjectionSchema,
+  readProcurementErpProjection,
+  type ProcurementErpProjection
+} from './erp-projection.js'
 import { ProcurementQuoteComparisonService } from './procurement-quote-comparison.service.js'
 import { ProcurementErpRuntimeService } from './procurement-erp-runtime.service.js'
 import type { ProcurementScope } from './types.js'
+import {
+  ERP_XPERT_PIPELINE_REGISTRY_TOKEN,
+  type ErpSopHandoffEnvelope
+} from '@xpert-ai/erp-xpert-runtime'
 
 // Xpert stores plugin project types under the namespaced application key that
 // appears in the host project-type catalog. Keeping the same key here lets the
@@ -50,7 +61,12 @@ export const PROCUREMENT_PIPELINE_EVIDENCE_REF = 'procurement.comparison_evidenc
 export const PROCUREMENT_PIPELINE_RECEIPT_SCHEMA_REF = 'erp.pipeline_receipt@1'
 export const PROCUREMENT_PIPELINE_RECEIPT_EVIDENCE_REF = 'procurement.erp_pipeline_receipt@1'
 export const PROCUREMENT_PIPELINE_REVIEW_OPERATION_REF = 'procurement.review_comparison@1'
+export const PROCUREMENT_PIPELINE_FINANCE_HANDOFF_OPERATION_REF = 'procurement.finance_handoff@1'
 export const PROCUREMENT_PIPELINE_APPROVAL_REF = 'procurement.supplier_selection@1'
+export const PROCUREMENT_PIPELINE_FINANCE_HANDOFF_STEP = 'finance-handoff'
+export const PROCUREMENT_PIPELINE_FINANCE_HANDOFF_SCHEMA_REF = 'erp.finance.posting-preview-input@1'
+export const PROCUREMENT_PIPELINE_FINANCE_POSTING_PREVIEW_HANDOFF = 'finance.posting-preview@1'
+export const PROCUREMENT_PIPELINE_PLATFORM_HANDOFF_OPERATION = 'platform.sop-handoff.operation@1'
 
 const subjectInputSchema = z
   .object({
@@ -62,6 +78,77 @@ const subjectInputSchema = z
   .strict()
 
 type SubjectInput = z.infer<typeof subjectInputSchema>
+
+const financeHandoffParametersSchema = z
+  .object({ periodId: z.string().trim().min(1).max(200) })
+  .strict()
+
+function decisionEvidence(c: ProjectPipelineOperationContext) {
+  const input = c.inputs.approval
+  if (!input || input.kind !== 'evidence') throw new ConflictException('PROCUREMENT_APPROVAL_EVIDENCE_REQUIRED')
+  const evidence = projectPipelineEvidenceRefSchema.parse(input.value)
+  if (evidence.schemaRef !== 'platform.human-decision@1')
+    throw new ConflictException('PROCUREMENT_APPROVAL_EVIDENCE_INVALID')
+  return evidence
+}
+
+function projectionEvidence(c: ProjectPipelineOperationContext) {
+  const input = c.inputs.proposal
+  if (!input || input.kind !== 'evidence') throw new ConflictException('PROCUREMENT_PROPOSAL_EVIDENCE_REQUIRED')
+  return projectPipelineEvidenceRefSchema.parse(input.value)
+}
+
+function financeHandoffEnvelope(c: ProjectPipelineOperationContext, value: ProcurementErpProjection): ErpSopHandoffEnvelope {
+  const subject = parseSubjectKey(c.subjects[0]?.objectKey ?? '')
+  if (subject.ledgerRevision === undefined) throw new ConflictException('PROCUREMENT_LEDGER_REVISION_REQUIRED')
+  const { periodId } = financeHandoffParametersSchema.parse(c.parameters)
+  const approval = decisionEvidence(c)
+  const proposal = projectionEvidence(c)
+  const now = new Date().toISOString()
+  return {
+    schemaVersion: 1,
+    handoffId: c.work.operationId,
+    correlationId: c.work.instanceId,
+    causationId: c.work.operationId,
+    idempotencyKey: c.idempotencyKey,
+    scope: erpScope(c),
+    templateRef: PROCUREMENT_PIPELINE_TEMPLATE_REF,
+    stepKey: PROCUREMENT_PIPELINE_FINANCE_HANDOFF_STEP,
+    source: {
+      appKey: 'procurement',
+      roleKey: 'procurement.buyer',
+      reference: { type: 'comparison-case', id: value.case.id, revision: value.case.revision },
+      revision: Number(value.case.revision)
+    },
+    target: {
+      appKey: 'finance',
+      roleKey: 'finance.accountant',
+      capabilityRef: PROCUREMENT_PIPELINE_FINANCE_POSTING_PREVIEW_HANDOFF
+    },
+    input: {
+      schemaRef: PROCUREMENT_PIPELINE_FINANCE_HANDOFF_SCHEMA_REF,
+      references: [
+        { type: 'ledger', id: subject.ledgerId, revision: subject.ledgerRevision },
+        { type: 'accounting-period', id: `${subject.ledgerId}:${periodId}`, revision: subject.ledgerRevision }
+      ],
+      evidence: [
+        { kind: 'approval', ref: approval.resolverRef, digest: approval.digest },
+        { kind: 'comparison-projection', ref: proposal.resolverRef, digest: proposal.digest }
+      ]
+    },
+    approval: {
+      decisionId: approval.objectKey,
+      decision: 'approved',
+      actorRef: c.actor.userId,
+      revision: approval.version,
+      decidedAt: now,
+      evidence: [{ kind: 'approval', ref: approval.resolverRef, digest: approval.digest }]
+    },
+    status: 'requested',
+    createdAt: now,
+    updatedAt: now
+  }
+}
 
 function ledgerReference(c: ProjectPipelineContext, input: SubjectInput): ErpEntityRef {
   return erpEntityRefSchema.parse({
@@ -178,11 +265,27 @@ export function configuration() {
           outputPorts: { decision: 'platform.human-decision@1' }
         },
         {
-          key: 'finance-handoff-ready',
-          label: { zh_Hans: '等待 Finance accountant 生成过账预览', en_US: 'Await Finance accountant posting preview' },
+          key: PROCUREMENT_PIPELINE_FINANCE_HANDOFF_STEP,
+          label: { zh_Hans: '交接 Finance 生成过账预览', en_US: 'Hand off to Finance for posting preview' },
+          kind: 'work',
+          laneKey: 'system',
+          stageKey: 'handoff',
+          executorSlot: 'procurement_service',
+          operationRef: PROCUREMENT_PIPELINE_FINANCE_HANDOFF_OPERATION_REF,
+          completionRef: 'platform.output-validated@1',
+          inputBindings: {
+            subject: { from: 'subject' },
+            proposal: { from: 'node_output', nodeKey: 'review-comparison', port: 'result' },
+            approval: { from: 'node_output', nodeKey: 'approve-supplier', port: 'decision' }
+          },
+          outputPorts: {},
+        },
+        {
+          key: 'finance-handoff-completed',
+          label: { zh_Hans: 'Finance 过账预览已回执', en_US: 'Finance posting preview receipt recorded' },
           kind: 'terminal',
           stageKey: 'handoff',
-          outcome: 'finance_handoff_ready',
+          outcome: 'finance_handoff_completed',
           disposition: 'complete'
         },
         {
@@ -196,7 +299,8 @@ export function configuration() {
       ],
       edges: [
         { from: 'review-comparison', to: 'approve-supplier' },
-        { from: 'approve-supplier', to: 'finance-handoff-ready', outcome: 'approve' },
+        { from: 'approve-supplier', to: PROCUREMENT_PIPELINE_FINANCE_HANDOFF_STEP, outcome: 'approve' },
+        { from: PROCUREMENT_PIPELINE_FINANCE_HANDOFF_STEP, to: 'finance-handoff-completed' },
         { from: 'approve-supplier', to: 'rejected', outcome: 'reject' }
       ],
       roundPolicy: {
@@ -205,7 +309,7 @@ export function configuration() {
         onRework: 'await_new_subject_then_next_round',
         onLimit: 'attention',
         newVersionWhileActive: 'supersede_round',
-        terminalOutcomes: ['finance_handoff_ready', 'rejected']
+        terminalOutcomes: ['finance_handoff_completed', 'rejected']
       },
       failurePolicy: { requiredNodeFailure: 'block_and_attention', unknownExecution: 'inspect_without_replay' }
     },
@@ -221,7 +325,9 @@ export function configuration() {
       executorBindings: {
         procurement_service: { kind: 'service', roleKey: 'system', selectionKey: 'procurement-quote-comparison-service' }
       },
-      parameters: {},
+      // Finance target identity is installed as project configuration. It is
+      // never requested from the Procurement Workbench as a technical field.
+      parameters: { periodId: '', ledgerId: '', ledgerRevision: 0 },
       limits: { maxConcurrentExecutions: 1, maxTechnicalAttemptsPerNode: 2 }
     }
   })
@@ -245,6 +351,20 @@ export const descriptors: ProjectPipelineExtensionDescriptor[] = [
       receipt: PROCUREMENT_PIPELINE_RECEIPT_SCHEMA_REF
     }
   },
+  {
+    kind: 'operation',
+    ref: PROCUREMENT_PIPELINE_FINANCE_HANDOFF_OPERATION_REF,
+    effects: 'read_only',
+    idempotency: 'keyed_receipt',
+    retry: 'after_confirmed_failure',
+    requiredCapabilities: [],
+    inputs: {
+      subject: { schemaRef: PROCUREMENT_PIPELINE_SUBJECT_SCHEMA_REF, cardinality: 'one' },
+      proposal: { schemaRef: PROCUREMENT_PIPELINE_PROJECTION_SCHEMA_REF, cardinality: 'one' },
+      approval: { schemaRef: 'platform.human-decision@1', cardinality: 'one' }
+    },
+    outputs: {}
+  },
   { kind: 'policy', ref: PROCUREMENT_PIPELINE_APPROVAL_REF, outcomes: ['approve', 'reject'] }
 ]
 
@@ -261,10 +381,45 @@ export class ProcurementPipelineContribution implements ProjectPipelineContribut
         zh_Hans: '读取已保存的采购比价投影，并在采购人批准后准备财务交接。',
         en_US: 'Read the saved procurement comparison projection and prepare the Finance handoff after buyer approval.'
       },
-      // The first slice is executed by the plugin-owned service binding. No
-      // Assistant appointment or editable parameter is required at setup.
+      // The first slice is executed by the plugin-owned service binding. The
+      // Finance period is the only administrator-provided handoff parameter.
       assistantSlots: [],
-      parameters: []
+      parameters: [
+        {
+          key: 'periodId',
+          type: 'text' as const,
+          label: { zh_Hans: 'Finance 会计期间', en_US: 'Finance accounting period' },
+          description: {
+            zh_Hans: '填写账簿中的期间标识，例如 2026-10。',
+            en_US: 'Enter the period identifier from the Finance ledger, for example 2026-10.'
+          },
+          minLength: 0,
+          maxLength: 200
+        },
+        {
+          key: 'ledgerId',
+          type: 'text' as const,
+          label: { zh_Hans: 'Finance 账簿引用', en_US: 'Finance ledger reference' },
+          description: {
+            zh_Hans: '由项目管理员配置，工作台不会展示此技术字段。',
+            en_US: 'Configured by the project administrator and hidden from the workbench.'
+          },
+          minLength: 0,
+          maxLength: 256
+        },
+        {
+          key: 'ledgerRevision',
+          type: 'number' as const,
+          integer: true,
+          label: { zh_Hans: 'Finance 账簿版本', en_US: 'Finance ledger revision' },
+          description: {
+            zh_Hans: '与账簿引用一起由项目管理员配置。',
+            en_US: 'Configured with the Finance ledger reference by the project administrator.'
+          },
+          min: 0,
+          max: Number.MAX_SAFE_INTEGER
+        }
+      ]
     }
   ]
 }
@@ -454,6 +609,50 @@ export class ProcurementPipelineReviewOperation {
   }
 }
 
+/** Constructs the cross-App envelope, then delegates execution to the host-owned SOP Handoff operation. */
+@Injectable()
+@Adapter('operation', PROCUREMENT_PIPELINE_FINANCE_HANDOFF_OPERATION_REF)
+export class ProcurementPipelineFinanceHandoffOperation {
+  readonly kind = 'operation'
+  readonly ref = PROCUREMENT_PIPELINE_FINANCE_HANDOFF_OPERATION_REF
+
+  constructor(
+    private readonly service: ProcurementQuoteComparisonService,
+    @Inject(ERP_XPERT_PIPELINE_REGISTRY_TOKEN)
+    private readonly pipelineRegistry: ProjectPipelineRuntimeAdapterRegistry
+  ) {}
+
+  async execute(c: ProjectPipelineOperationContext): Promise<ProjectPipelineOperationReceipt> {
+    const subject = c.subjects[0]
+    if (c.subjects.length !== 1 || !subject) throw new ConflictException('PROCUREMENT_SUBJECT_REQUIRED')
+    const parsed = parseSubjectKey(subject.objectKey)
+    const value = await projection(this.service, c, parsed)
+    const envelope = financeHandoffEnvelope(c, value)
+    return this.platformHandoff(c, envelope, 'execute')
+  }
+
+  async inspect(c: ProjectPipelineOperationContext): Promise<ProjectPipelineOperationReceipt> {
+    const subject = c.subjects[0]
+    if (c.subjects.length !== 1 || !subject) throw new ConflictException('PROCUREMENT_SUBJECT_REQUIRED')
+    const parsed = parseSubjectKey(subject.objectKey)
+    const value = await projection(this.service, c, parsed)
+    const envelope = financeHandoffEnvelope(c, value)
+    return this.platformHandoff(c, envelope, 'inspect')
+  }
+
+  private platformHandoff(
+    c: ProjectPipelineOperationContext,
+    envelope: ErpSopHandoffEnvelope,
+    action: 'execute' | 'inspect'
+  ): Promise<ProjectPipelineOperationReceipt> {
+    const operation = this.pipelineRegistry.resolve('operation', PROCUREMENT_PIPELINE_PLATFORM_HANDOFF_OPERATION, c.actor)
+    const parameters = { ...c.parameters, handoff: envelope }
+    return action === 'execute'
+      ? operation.execute({ ...c, parameters })
+      : operation.inspect({ ...c, parameters }, c.work.operationId)
+  }
+}
+
 @Injectable()
 @Adapter('evidence', PROCUREMENT_PIPELINE_RECEIPT_EVIDENCE_REF)
 export class ProcurementPipelineReceiptEvidence {
@@ -507,5 +706,6 @@ export const procurementPipelineProviders = [
   ProcurementPipelineEvidence,
   ProcurementPipelineReceiptEvidence,
   ProcurementPipelineReviewOperation,
+  ProcurementPipelineFinanceHandoffOperation,
   ProcurementPipelineApprovalPolicy
 ]

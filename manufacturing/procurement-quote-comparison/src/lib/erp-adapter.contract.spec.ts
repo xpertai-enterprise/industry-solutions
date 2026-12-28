@@ -108,4 +108,17 @@ describe('Procurement ERP read-only adapter', () => {
       )
     ).toThrowError(/scope/)
   })
+
+  it('allows a project-scoped pipeline reference when the legacy workspace is omitted', () => {
+    const projectScope = erpScopeSchema.parse({
+      tenantId: scope.tenantId,
+      organizationId: scope.organizationId,
+      projectId: scope.projectId
+    })
+
+    const caseRef = toErpComparisonCaseRef(comparisonCase, projectScope, 3)
+
+    expect(caseRef.scope.workspaceId).toBeUndefined()
+    expect(caseRef.scope.projectId).toBe(scope.projectId)
+  })
 })

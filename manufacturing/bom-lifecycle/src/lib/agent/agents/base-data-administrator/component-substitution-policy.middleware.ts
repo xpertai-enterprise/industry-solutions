@@ -4,7 +4,8 @@ import { AgentMiddlewareStrategy, type AgentMiddleware, type IAgentMiddlewareCon
 import { z } from 'zod/v3'
 import {
   BOM_COMPONENT_SUBSTITUTION_POLICY_MANAGE_FEATURE,
-  BOM_COMPONENT_SUBSTITUTION_POLICY_MIDDLEWARE_NAME
+  BOM_COMPONENT_SUBSTITUTION_POLICY_MIDDLEWARE_NAME,
+  BOM_COMPONENT_SUBSTITUTION_POLICY_TOOL_NAMES
 } from '../../../constants'
 import { ComponentSubstitutionPolicyService } from '../../../technical-notice/application/component-substitution-policy.service'
 import { defineAgentTool } from '../../core/define-agent-tool'
@@ -55,6 +56,10 @@ export class ComponentSubstitutionPolicyMiddleware implements IAgentMiddlewareSt
     features: [BOM_COMPONENT_SUBSTITUTION_POLICY_MANAGE_FEATURE]
   }
 
+  getToolNames(_options?: unknown): readonly string[] {
+    return BOM_COMPONENT_SUBSTITUTION_POLICY_TOOL_NAMES
+  }
+
   createMiddleware(_options: unknown, context: IAgentMiddlewareContext): AgentMiddleware {
     const scope = scopeFromMiddlewareContext(context)
     const tools: NonNullable<AgentMiddleware['tools']> = [
@@ -73,6 +78,6 @@ export class ComponentSubstitutionPolicyMiddleware implements IAgentMiddlewareSt
       'component_substitution_publish',
       'component_substitution_retire',
       'component_substitution_derive_draft'
-    ]), tools, context)
+    ]), tools, context, ['base_data_administrator'])
   }
 }

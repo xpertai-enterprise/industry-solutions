@@ -1,7 +1,7 @@
 import { assertMasterDataManage, canManageMasterData } from '../application/core/master-data-access'
 import { Inject, Injectable, Optional } from '@nestjs/common'
 import type { XpertExtensionViewManifest, XpertResolvedViewHostContext, XpertViewActionRequest, XpertViewActionResult, XpertViewQuery, XpertViewFileAccessRequest } from '@xpert-ai/contracts'
-import { AgentMiddlewareRuntimeCapabilityRegistry, ViewExtensionProvider, WorkspaceFilesRuntimeCapability, XPERT_RUNTIME_CAPABILITIES_TOKEN, type IXpertViewExtensionProvider, type XpertViewFileActionFile, type XpertViewFileResource } from '@xpert-ai/plugin-sdk'
+import { AgentMiddlewareRuntimeCapabilityRegistry, ViewExtensionProvider, WorkspaceFilesRuntimeCapability, XPERT_RUNTIME_CAPABILITIES_TOKEN, type IXpertViewExtensionProvider, type XpertViewFileActionFile, type XpertViewFileResource, type XpertViewProviderRuntime } from '@xpert-ai/plugin-sdk'
 import { z } from 'zod/v3'
 import { AGENT_WORKBENCH_FIXED_SLOT, AGENT_WORKBENCH_MAIN_SLOT, BOM_LIFECYCLE_PLUGIN_NAME, BOM_MATERIAL_CATALOG_FEATURE, BOM_MATERIAL_CATALOG_VIEW_KEY as KEY, BOM_MATERIAL_CATALOG_VIEW_PROVIDER_KEY as PROVIDER, BOM_MATERIAL_CATALOG_REMOTE_ENTRY_KEY as ENTRY } from '../constants'
 import { MATERIAL_PRICE_ICON } from '../ui/module-icons'
@@ -35,8 +35,10 @@ export class BomMaterialCatalogViewProvider implements IXpertViewExtensionProvid
   private assertAccess(context: XpertResolvedViewHostContext, key: string) {
     if (key !== KEY || !context.organizationId || !context.userId || !context.capabilities?.features?.includes(BOM_MATERIAL_CATALOG_FEATURE)) throw new Error('catalog_access_denied')
   }
-  async getViewData(context: XpertResolvedViewHostContext, key: string, query: XpertViewQuery) {
+  async getViewData(context: XpertResolvedViewHostContext, key: string, query: XpertViewQuery, runtime?: XpertViewProviderRuntime) {
     assertMasterDataManage()
+    const _capabilities = runtime?.capabilities ?? this.capabilities
+    void _capabilities
 
     this.assertAccess(context, key)
     const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 50)), offset = (Math.max(1, query.page ?? 1) - 1) * pageSize

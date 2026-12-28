@@ -121,6 +121,11 @@ export class CaseCoordinationMiddleware implements IAgentMiddlewareStrategy<Case
     }
   }
 
+  getToolNames(options?: CaseCoordinationMiddlewareOptions): readonly string[] {
+    const mode = options?.mode && options.mode in CASE_COORDINATION_TOOLS_BY_MODE ? options.mode : 'shared'
+    return CASE_COORDINATION_TOOLS_BY_MODE[mode]
+  }
+
   async createMiddleware(
     options: CaseCoordinationMiddlewareOptions | undefined,
     context: IAgentMiddlewareContext
@@ -197,7 +202,8 @@ export class CaseCoordinationMiddleware implements IAgentMiddlewareStrategy<Case
       providerName: BOM_CASE_COORDINATION_MIDDLEWARE_NAME,
       tools: tools.filter((tool) => allowedToolNames.has(tool.name)),
       progressToolNames: CASE_COORDINATION_PROGRESS_TOOL_NAMES,
-      includeModelContext: true
+      includeModelContext: true,
+      allowedRoleKeys: ['orchestrator', 'inquiry_engineer', 'bom_engineer', 'commercial_engineer', 'fulfillment_coordinator']
     }, context)
   }
 }

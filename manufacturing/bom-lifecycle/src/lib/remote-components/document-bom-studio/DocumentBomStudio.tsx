@@ -72,12 +72,12 @@ export function DocumentBomStudio({ kind }: { kind: DocumentBomKind }) {
           projectSelectionRef.current = selection
           setProjectSelection(selection)
           query = projectCaseQuery(selection, lastQuery.current)
-          if (!selection.projectId && typeof query['selectionId'] === 'string') {
+          if (!selection.readOnly && !selection.projectId && typeof query['selectionId'] === 'string') {
             await openCaseProject(query['selectionId'], blueprint.viewKey, typeof query['parameters'] === 'object' && !Array.isArray(query['parameters']) && query['parameters'] ? query['parameters'] : {}, () => request === sequence.current)
             return
           }
           // A Project may point to a different BOM workflow than the previously opened menu.
-          if (selection.case && selection.projectId && !documentStudioKinds(kind).some(item => documentBomBlueprint(item).viewKey === selection.case?.viewKey)) {
+          if (!selection.readOnly && selection.case && selection.projectId && !documentStudioKinds(kind).some(item => documentBomBlueprint(item).viewKey === selection.case?.viewKey)) {
             assertNavigationSuccess(await remoteBridge.invokeClientCommand('workbench.navigation.open', { target: 'workbench.view', viewKey: selection.case.viewKey, selectionId: selection.case.id }))
             return
           }
@@ -135,12 +135,12 @@ export function DocumentBomStudio({ kind }: { kind: DocumentBomKind }) {
   }, [adoptViewQuery, load])
 
   React.useEffect(() => {
-    if (!location) return
+    if (!location || projectSelection?.readOnly) return
     // Sample identifiers must never become a writable production Case context.
     void remoteBridge.invokeClientCommand('assistant.context.set', clearBomLifecycleAssistantContext()).catch(() => undefined)
     void remoteBridge.invokeClientCommand('assistant.context.set', { key: 'bomLifecycleDocumentPreview', context: { mode: 'preview', businessActionsAvailable: false, viewKey: blueprint.viewKey, sampleProductLineId: location.productLineId, tab: location.tab } }).catch(() => undefined)
     return () => { void remoteBridge.invokeClientCommand('assistant.context.set', { key: 'bomLifecycleDocumentPreview', clear: true }).catch(() => undefined) }
-  }, [blueprint.viewKey, location?.productLineId, location?.tab])
+  }, [blueprint.viewKey, location?.productLineId, location?.tab, projectSelection?.readOnly])
 
   const navigate = async (next: StudioLocation) => {
     if (!snapshot) return

@@ -25,6 +25,7 @@ import {
 } from './bom-lifecycle-runtime-context'
 import { toolDisplayMetadata } from './tool-display-metadata'
 import { withManagedKnowledgeToolGuard } from './managed-knowledge-tools'
+import { withAppRoleGuard } from './app-role-guard'
 
 export const idempotencyKeySchema = z.string().trim().min(8).max(128)
 export const caseIdSchema = z.string().uuid().describe(
@@ -100,6 +101,7 @@ interface LifecycleMiddlewareRuntimeOptions {
   authoritativeDocumentExecution?: NonNullable<Awaited<ReturnType<typeof documentMiddlewarePolicy>>>
   fallbackAgentToolNames?: readonly string[] | null
   requireNodeForWrites?: boolean
+  allowedRoleKeys?: readonly string[]
 }
 
 const directChatReadTools = new Set<string>([
@@ -146,7 +148,7 @@ export function createLifecycleMiddlewareRuntime(
   const singleAttemptToolNames = options.singleAttemptToolNames ?? new Set<string>()
   const attemptedTools = new Set<string>()
   const documentGuard = options.documentToolErrors ? documentToolFailureGuard(options.tools, progressToolNames) : undefined
-  return withManagedKnowledgeToolGuard({
+  const runtime: AgentMiddleware = withManagedKnowledgeToolGuard({
     name: options.providerName,
     contextSchema: bomLifecycleRequestContextSchema,
     stateSchema: bomLifecycleRequestContextSchema,
@@ -303,6 +305,9 @@ export function createLifecycleMiddlewareRuntime(
       }
     }
   }, context)
+  return options.allowedRoleKeys?.length
+    ? withAppRoleGuard(runtime, context, options.allowedRoleKeys, options.providerName)
+    : runtime
 }
 
 function blockedToolMessage(

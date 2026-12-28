@@ -19,8 +19,13 @@ export function createStandaloneRoleTemplate(definition: RoleTemplateDefinition,
     category: 'BOM 全生命周期',
     type: XpertTypeEnum.Agent,
     avatar: { emoji: definition.emoji, background: definition.background },
-    targetApps: ['data-xpert'],
+    targetApps: ['xpert', 'data-xpert'],
     targetAppMeta: {
+      xpert: {
+        types: ['assistant-template', 'business-assistant'],
+        capabilities: [...roleExecutionConfig(definition.role).features],
+        requiredPlugins,
+      },
       'data-xpert': {
         types: ['business-assistant'],
         capabilities: [...roleExecutionConfig(definition.role).features],

@@ -30,7 +30,8 @@ import {
   type IXpertViewExtensionProvider,
   type KnowledgebaseDocumentRecord,
   type XpertViewFileResource,
-  type XpertViewFileActionFile
+  type XpertViewFileActionFile,
+  type XpertViewProviderRuntime
 } from '@xpert-ai/plugin-sdk'
 import { z } from 'zod/v3'
 import { CaseDocumentIntakeService } from '../application/nodes/source-package/case-document-intake.service'
@@ -186,7 +187,7 @@ export class BomLifecycleDocumentCenterViewProvider implements IXpertViewExtensi
     }]
   }
 
-  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery): Promise<XpertViewDataResult> {
+  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery, _runtime?: XpertViewProviderRuntime): Promise<XpertViewDataResult> {
     if (viewKey !== BOM_LIFECYCLE_DOCUMENT_CENTER_VIEW_KEY) return {}
     if (!hasFeature(context, BOM_CASE_DOCUMENTS_FEATURE)) return { meta: { errorCode: 'view_feature_not_available', requiredFeatureKeys: [BOM_CASE_DOCUMENTS_FEATURE] } }
     const scope = scopeFromContext(context)

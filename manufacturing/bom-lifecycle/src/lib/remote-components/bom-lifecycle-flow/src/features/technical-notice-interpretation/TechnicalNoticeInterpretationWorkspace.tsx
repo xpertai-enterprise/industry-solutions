@@ -241,7 +241,7 @@ export function TechnicalNoticeInterpretationWorkspace(props: StepWorkspaceProps
   }, [agentExecutions, i18n, load, props, revision, routeRevision])
 
   React.useEffect(() => {
-    if (!composite || bomChangePlan || loading || runtimePreparationFailure) return
+    if (props.readOnly || !composite || bomChangePlan || loading || runtimePreparationFailure) return
     const signature = `${props.caseId}:${revision}:${routeRevision}`
     if (ensureAttemptRef.current === signature) return
     ensureAttemptRef.current = signature
@@ -356,7 +356,7 @@ export function TechnicalNoticeInterpretationWorkspace(props: StepWorkspaceProps
             ? <Badge variant="outline"><Icon icon={Loading02Icon} className="size-3 animate-spin" />{i18n.t('notice.composite.preparationRunningBadge')}</Badge>
         : <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-700"><Icon icon={AlertCircleIcon} className="size-3" />{i18n.t('notice.awaitingHuman')}</Badge>}
     role={i18n.t('notice.role')} status={workspaceStatus} version={workspaceVersion}
-    overview={props.overview} i18n={i18n} onBack={props.onBack} refreshing={loading || agentExecutions.loading} onRefresh={() => { void load(); void agentExecutions.refresh() }}
+    overview={props.overview} i18n={i18n} readOnly={props.readOnly} onBack={props.onBack} refreshing={loading || agentExecutions.loading} onRefresh={() => { void load(); void agentExecutions.refresh() }}
     refreshIconOnly summaryMode="full" summaryChrome="plain"
     summary={<ReviewSummary
       recognized={recognizedCount}
@@ -407,11 +407,11 @@ export function TechnicalNoticeInterpretationWorkspace(props: StepWorkspaceProps
             busy={busy}
             i18n={i18n}
             onOpenNonBom={() => setCompositeTab('non_bom')}
-            onConfirmPlan={() => setConfirmPlanOpen(true)}
-            onResolveConflict={(conflict, targetNodeKey) => void updateBomChangePlan(conflict, { targetNodeKey })}
-            onSelectMaterial={(conflict, formalMaterialNo) => void updateBomChangePlan(conflict, { formalMaterialNo })}
-            onMarkNewMaterial={(conflict) => void updateBomChangePlan(conflict, { markNewMaterial: true })}
-            onExcludeConflict={(conflict) => void updateBomChangePlan(conflict)}
+            onConfirmPlan={() => { if (!props.readOnly) setConfirmPlanOpen(true) }}
+            onResolveConflict={(conflict, targetNodeKey) => { if (!props.readOnly) void updateBomChangePlan(conflict, { targetNodeKey }) }}
+            onSelectMaterial={(conflict, formalMaterialNo) => { if (!props.readOnly) void updateBomChangePlan(conflict, { formalMaterialNo }) }}
+            onMarkNewMaterial={(conflict) => { if (!props.readOnly) void updateBomChangePlan(conflict, { markNewMaterial: true }) }}
+            onExcludeConflict={(conflict) => { if (!props.readOnly) void updateBomChangePlan(conflict) }}
           /></div><TechnicalNoticeReviewTree
             projection={reviewTree} busy={busy} i18n={i18n}
             embedded
@@ -423,7 +423,7 @@ export function TechnicalNoticeInterpretationWorkspace(props: StepWorkspaceProps
             onOpenDiagnostics={() => setDiagnosticsOpen(true)}
             onNavigateToPbomSelection={() => stageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
           /></TabsContent><TabsContent value="non_bom" className="m-0 p-4"><div className="divide-y rounded-lg border">{clauses.filter((item) => stringValue(item['kind']) === 'non_bom').map((item) => <div key={stringValue(item['id'])} className="grid gap-2 p-3 md:grid-cols-[160px_minmax(0,1fr)_80px]"><Badge variant="outline" className="w-fit">{stringValue(payloadValue(item)?.['category'])}</Badge><div><p className="text-sm">{stringValue(payloadValue(item)?.['rawText'])}</p><p className="mt-1 text-xs text-muted-foreground">{stringValue(payloadValue(item)?.['disposition'])}</p></div><EvidenceHover item={item} i18n={i18n}/></div>)}{!clauses.some((item) => stringValue(item['kind']) === 'non_bom') ? <p className="p-8 text-center text-sm text-muted-foreground">{i18n.t('notice.none')}</p> : null}</div></TabsContent><TabsContent value="audit" className="m-0 p-4"><div className="grid gap-3 md:grid-cols-2"><DiagnosticGroup title={i18n.t('notice.parserDiagnostics')} items={diagnostics.map((item) => ({ title: stringValue(item['itemKey']) || stringValue(item['code']), detail: stringValue(objectValue(item['payload'])?.['message']) || stringValue(item['message']) }))} empty={i18n.t('notice.none')}/><DiagnosticGroup title={i18n.t('notice.composite.referenceAudit')} items={referenceResolutions.map((item) => ({ title: `${stringValue(item['clauseId'])} · ${stringValue(item['referenceRole'])}`, detail: `${stringValue(item['status'])} · ${stringValue(item['matchMethod']) || '—'} · ${stringValue(item['selectedNodeKey']) || stringValue(item['selectedMaterialNo']) || '—'}` }))} empty={i18n.t('notice.none')}/></div></TabsContent></Tabs> : <TechnicalNoticeReviewTree
-            projection={reviewTree} busy={busy} i18n={i18n} embedded reviewActionsEnabled
+            projection={reviewTree} busy={busy} i18n={i18n} embedded reviewActionsEnabled={!props.readOnly}
             onAccept={(item) => void reviewClause(item)} onBatchAccept={(items) => void batchReviewClauses(items)} onEdit={openEditor}
             onOpenDiagnostics={() => setDiagnosticsOpen(true)} onNavigateToPbomSelection={() => props.onNavigate('pbom-selection')}
           />}

@@ -24,7 +24,10 @@ function fixture() {
     return row ? Object.assign(new LifecycleCaseEntity(), row) : null
   })
   jest.spyOn(repository, 'existsBy').mockImplementation(async where => cases.some(item => matches(item, where as FindOptionsWhere<LifecycleCaseEntity>)))
-  jest.spyOn(repository, 'find').mockImplementation(async () => cases)
+  jest.spyOn(repository, 'find').mockImplementation(async options => {
+    const where = options?.where as FindOptionsWhere<LifecycleCaseEntity> | undefined
+    return where ? cases.filter(item => matches(item, where)) : cases
+  })
   jest.spyOn(repository, 'update').mockImplementation(async (where, values) => {
     const row = cases.find(item => matches(item, where as FindOptionsWhere<LifecycleCaseEntity>))
     if (row) Object.assign(row, values)
@@ -201,4 +204,81 @@ it('lists only selectable Projects, preserving unlinked and same-creator pending
   expect(await f.service.availableCaseIds({ tenantId: 'tenant', organizationId: 'org', userId: 'user', xpertId: 'assistant' })).toEqual(['connected', 'pending', 'unlinked'])
   expect(f.listReadable).toHaveBeenCalledTimes(1)
   expect(f.ensure).not.toHaveBeenCalled()
+})
+
+it.each([
+  {
+    name: 'restricted agent public showcase',
+    visitorContext: {
+      hostType: 'agent',
+      hostId: 'assistant',
+      tenantId: 'tenant',
+      organizationId: 'org',
+      userId: 'visitor',
+      slots: [],
+      hostState: { publicProjectId: projectId, restricted: true }
+    } as XpertResolvedViewHostContext
+  },
+  {
+    name: 'project content showcase',
+    visitorContext: {
+      hostType: 'project',
+      hostId: projectId,
+      tenantId: 'tenant',
+      organizationId: 'org',
+      userId: 'visitor',
+      slots: []
+    } as XpertResolvedViewHostContext
+  }
+])('scopes read-only selection and Case reads without membership lookups for $name', async ({ visitorContext }) => {
+  const f = fixture()
+  Object.assign(f.cases[0], { workspaceProjectId: projectId, projectProvisioningStatus: 'ready' })
+  f.cases.push(
+    Object.assign(new LifecycleCaseEntity(), {
+      id: 'other-project-case',
+      tenantId: 'tenant',
+      organizationId: 'org',
+      workspaceProjectId: 'other-project',
+      projectProvisioningStatus: 'ready'
+    }),
+    Object.assign(new LifecycleCaseEntity(), {
+      id: 'pending-same-project-case',
+      tenantId: 'tenant',
+      organizationId: 'org',
+      workspaceProjectId: projectId,
+      projectProvisioningStatus: 'pending'
+    })
+  )
+  f.listReadable.mockRejectedValue(new Error('membership lookup must not run for visitors'))
+
+  expect(await f.service.selection(visitorContext)).toMatchObject({
+    projectId,
+    status: 'ready',
+    readOnly: true,
+    case: { id: caseId }
+  })
+  expect(await f.service.availableCaseIdsForContext(visitorContext)).toEqual([caseId])
+  await expect(f.service.assertCaseReadableInContext(visitorContext, caseId)).resolves.toBeUndefined()
+  await expect(f.service.assertCaseReadableInContext(visitorContext, 'other-project-case')).rejects.toMatchObject({ code: 'case_project_mismatch' })
+  await expect(f.service.assertCaseReadableInContext(visitorContext, 'pending-same-project-case')).rejects.toMatchObject({ code: 'case_project_mismatch' })
+  await expect(f.service.open(visitorContext, caseId)).rejects.toMatchObject({ code: 'case_project_readonly' })
+  expect(f.listReadable).not.toHaveBeenCalled()
+  expect(f.ensure).not.toHaveBeenCalled()
+})
+
+it('returns unlinked readOnly selection and empty Cases when a visitor has no bound project', async () => {
+  const f = fixture()
+  const unboundVisitor: XpertResolvedViewHostContext = {
+    hostType: 'agent',
+    hostId: 'assistant',
+    tenantId: 'tenant',
+    organizationId: 'org',
+    userId: 'visitor',
+    slots: [],
+    hostState: { restricted: true }
+  }
+  f.listReadable.mockRejectedValue(new Error('membership lookup must not run'))
+  expect(await f.service.selection(unboundVisitor)).toMatchObject({ status: 'personal', case: null, readOnly: true })
+  expect(await f.service.availableCaseIdsForContext(unboundVisitor)).toEqual([])
+  await expect(f.service.assertCaseReadableInContext(unboundVisitor, caseId)).rejects.toMatchObject({ code: 'case_project_mismatch' })
 })

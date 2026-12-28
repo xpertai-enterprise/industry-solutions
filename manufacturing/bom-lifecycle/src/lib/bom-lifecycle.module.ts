@@ -138,6 +138,7 @@ import {
 import { SalesInquiryModule } from './sales-inquiry/sales-inquiry.module'
 import { OPERATIONS_PROVIDERS } from './operations/operations.providers'
 import { TechnicalNoticeModule } from './technical-notice/technical-notice.module'
+import { BOM_SOP_PROVIDERS } from './sop-pipeline'
 
 const BOM_LIFECYCLE_PROVIDERS = [
   CaseProjectTypeProvider,
@@ -222,6 +223,7 @@ const BOM_LIFECYCLE_PROVIDERS = [
   BomPipelineAssignmentsService,
   BomPipelineRefreshService,
   BomExecutionObserverService,
+  ...BOM_SOP_PROVIDERS,
   RetryFlowNodeService,
   ...OPERATIONS_PROVIDERS,
   CaseCoordinationMiddleware,

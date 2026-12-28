@@ -152,6 +152,11 @@ export class SalesInquiryMiddleware implements IAgentMiddlewareStrategy<SalesInq
     }
   }
 
+  getToolNames(options?: SalesInquiryMiddlewareOptions): readonly string[] {
+    const mode = options?.mode && options.mode in TOOLS_BY_MODE ? options.mode : 'sales'
+    return TOOLS_BY_MODE[mode].map((name) => lifecycleArtifactName(name))
+  }
+
   async createMiddleware(options: SalesInquiryMiddlewareOptions | undefined, context: IAgentMiddlewareContext): Promise<AgentMiddleware> {
     if (await documentMiddlewarePolicy(this.policyDataSource, context)) return { name: this.meta.name, tools: [] }
     const scope = scopeFromContext(context)
@@ -177,7 +182,8 @@ export class SalesInquiryMiddleware implements IAgentMiddlewareStrategy<SalesInq
       providerName: BOM_SALES_INQUIRY_MIDDLEWARE_NAME,
       tools: scopedTools,
       progressToolNames: new Set(scopedTools.filter((tool) => tool.name !== lifecycleArtifactName('get_sales_inquiry')).map((tool) => tool.name)),
-      includeModelContext: true
+      includeModelContext: true,
+      allowedRoleKeys: ['sales_inquiry_coordinator', 'inquiry_engineer', 'bom_engineer']
     }, context)
   }
 }

@@ -15,8 +15,11 @@ export function buildCaseOperationsManagerTemplate(applicationScenario?: string)
     key: BOM_LIFECYCLE_ASSISTANT_TEMPLATE_KEYS.caseOperationsManager,
     name: 'BOM Lifecycle Case Operations Manager', title: CASE_OPERATIONS_TITLE,
     description: CASE_OPERATIONS_DESCRIPTION, category: 'BOM 全生命周期',
-    type: XpertTypeEnum.Agent, avatar: CASE_OPERATIONS_AVATAR, targetApps: ['data-xpert'],
-    targetAppMeta: { 'data-xpert': { types: ['business-assistant'], capabilities: [BOM_CASE_OPERATIONS_FEATURE], requiredPlugins: [BOM_LIFECYCLE_PLUGIN_NAME], defaultConfig: { assistantKind: 'business-assistant', managedBy: 'data-xpert', businessDomain: 'bom-lifecycle-case-operations', role: 'case_operations_manager' } } },
+    type: XpertTypeEnum.Agent, avatar: CASE_OPERATIONS_AVATAR, targetApps: ['xpert', 'data-xpert'],
+    targetAppMeta: {
+      xpert: { types: ['assistant-template', 'business-assistant'], capabilities: [BOM_CASE_OPERATIONS_FEATURE], requiredPlugins: [BOM_LIFECYCLE_PLUGIN_NAME] },
+      'data-xpert': { types: ['business-assistant'], capabilities: [BOM_CASE_OPERATIONS_FEATURE], requiredPlugins: [BOM_LIFECYCLE_PLUGIN_NAME], defaultConfig: { assistantKind: 'business-assistant', managedBy: 'data-xpert', businessDomain: 'bom-lifecycle-case-operations', role: 'case_operations_manager' } }
+    },
     dslContent: buildCaseOperationsAssistantDsl(applicationScenario), order: 70, default: false,
     startPrompts: [...CASE_OPERATIONS_START_PROMPTS],
     releaseNotes: '独立运营权限，不连接领域写 Middleware。', xpertName: CASE_OPERATIONS_TITLE

@@ -13,7 +13,7 @@ import { WORKBENCH_NAVIGATION_OPEN_COMMAND } from '@xpert-ai/contracts'
 import {
   AgentMiddlewareRuntimeCapabilityRegistry, AssistantTaskRuntimeCapability, ViewExtensionProvider, WorkspaceFilesRuntimeCapability,
   type IXpertViewExtensionProvider, type WorkspacePortableFileReference, type XpertViewFileActionFile,
-  type XpertViewFileResource, XPERT_RUNTIME_CAPABILITIES_TOKEN
+  type XpertViewFileResource, type XpertViewProviderRuntime, XPERT_RUNTIME_CAPABILITIES_TOKEN
 } from '@xpert-ai/plugin-sdk'
 import { SuperBomService } from '../application/capabilities/master-data/super-bom.service'
 import { SuperBomImportService } from '../application/capabilities/master-data/super-bom-import.service'
@@ -103,8 +103,10 @@ export class BomSuperBomViewProvider implements IXpertViewExtensionProvider {
     }]
   }
 
-  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery): Promise<XpertViewDataResult> {
+  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery, runtime?: XpertViewProviderRuntime): Promise<XpertViewDataResult> {
     assertMasterDataManage()
+    const _capabilities = runtime?.capabilities ?? this.runtimeCapabilities
+    void _capabilities
 
     if (viewKey !== BOM_SUPER_BOM_VIEW_KEY) return {}
     const scope = scopeFromContext(context)

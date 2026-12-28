@@ -6,7 +6,7 @@ import type {
 } from '@xpert-ai/contracts'
 import {
   AgentMiddlewareRuntimeCapabilityRegistry, ViewExtensionProvider, WorkspaceFilesRuntimeCapability, XPERT_RUNTIME_CAPABILITIES_TOKEN,
-  type IXpertViewExtensionProvider, type WorkspacePortableFileReference, type XpertViewFileResource
+  type IXpertViewExtensionProvider, type WorkspacePortableFileReference, type XpertViewFileResource, type XpertViewProviderRuntime
 } from '@xpert-ai/plugin-sdk'
 import { z } from 'zod/v3'
 import { BOM_LIFECYCLE_AGENT_KEYS } from '../../assistant/assistant-role.constants'
@@ -72,7 +72,9 @@ export class CaseOperationsViewProvider implements IXpertViewExtensionProvider {
     }]
   }
 
-  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery): Promise<XpertViewDataResult> {
+  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery, runtime?: XpertViewProviderRuntime): Promise<XpertViewDataResult> {
+    const _capabilities = runtime?.capabilities ?? this.runtimeCapabilities
+    void _capabilities
     this.assertAccess(context, viewKey)
     const scope = operationsScope(context)
     const table = parameterString(query.parameters?.['table']) ?? 'cases'

@@ -1,4 +1,12 @@
-import { EXECUTION_OUTPUT_MIDDLEWARE, DEFAULT_AGENT_OUTPUT_INSTRUCTIONS } from './assistant/execution-output-policy'
+jest.mock('./assistant/execution-output-policy', () => {
+  const actual = jest.requireActual('./assistant/execution-output-policy')
+  return {
+    ...actual,
+    withExecutionOutputPolicy: jest.fn(actual.withExecutionOutputPolicy)
+  }
+})
+
+import { EXECUTION_OUTPUT_MIDDLEWARE, DEFAULT_AGENT_OUTPUT_INSTRUCTIONS, withExecutionOutputPolicy } from './assistant/execution-output-policy'
 import { DOCUMENT_BOM_INTAKE_FEATURE, DOCUMENT_BOM_ENGINEERING_FEATURE, DOCUMENT_INTAKE_MIDDLEWARE, DOCUMENT_ENGINEERING_MIDDLEWARE } from './document-bom/runtime/capability-contracts'
 import { DOCUMENT_EVIDENCE_AGENT, DOCUMENT_EVIDENCE_MIDDLEWARE } from './document-bom/runtime/evidence-groups'
 import { parse } from 'yaml'
@@ -10,10 +18,13 @@ jest.mock('@xpert-ai/plugin-sdk', () => ({
 import { BOM_LIFECYCLE_AGENT_KEYS } from './assistant/assistant-role.constants'
 import { FLOW_NODE_EXECUTION_PARAMETERS } from './assistant/dsl/flow-node-execution-contract'
 import {
+  bomLifecycleTemplateProvider,
   bomLifecycleTemplates,
   buildBomLifecycleTemplates,
   BOM_BASE_DATA_ADMINISTRATOR_TEMPLATE_KEY,
-  BOM_LIFECYCLE_TEMPLATE_KEYS
+  BOM_LIFECYCLE_TEMPLATE_CACHE_MAX_ENTRIES,
+  BOM_LIFECYCLE_TEMPLATE_KEYS,
+  BOM_LIFECYCLE_TEMPLATE_MANIFEST_VERSION
 } from './bom-lifecycle.templates'
 import {
   BOM_CASE_COORDINATION_MIDDLEWARE_NAME,
@@ -65,10 +76,64 @@ function directProviders(dsl: ParsedDsl, agentKey: string) {
 
 describe('BOM lifecycle assistant templates', () => {
   it('publishes nine unique, independently parseable Assistant templates', () => {
+    const packageJson = require('../../package.json') as { version: string }
+    expect(BOM_LIFECYCLE_TEMPLATE_MANIFEST_VERSION).toBe(packageJson.version)
+    expect(BOM_LIFECYCLE_TEMPLATE_CACHE_MAX_ENTRIES).toBe(16)
     expect(bomLifecycleTemplates).toHaveLength(9)
     expect(new Set(BOM_LIFECYCLE_TEMPLATE_KEYS).size).toBe(9)
     expect(bomLifecycleTemplates.filter((template) => template.default).map((template) => template.key)).toEqual(['bom-lifecycle-orchestrator'])
-    for (const template of bomLifecycleTemplates) expect(() => parse(template.dslContent ?? '')).not.toThrow()
+    for (const template of bomLifecycleTemplates) {
+      expect(template.manifest).toEqual({ schemaVersion: 2, version: packageJson.version })
+      expect(() => parse(template.dslContent ?? '')).not.toThrow()
+    }
+  })
+
+  it('exposes a catalog template provider with memoized scenario resolution and bounded cache eviction', () => {
+    const packageJson = require('../../package.json') as { version: string }
+    expect(bomLifecycleTemplateProvider.kind).toBe('catalog')
+
+    const mockedWithPolicy = withExecutionOutputPolicy as jest.MockedFunction<typeof withExecutionOutputPolicy>
+    mockedWithPolicy.mockClear()
+
+    const ctx = { config: { applicationScenario: '缓存测试场景A' } } as never
+    const firstList = bomLifecycleTemplateProvider.listTemplates(ctx) as ReturnType<typeof buildBomLifecycleTemplates>
+    expect(mockedWithPolicy).toHaveBeenCalledTimes(9)
+
+    // Repeated listTemplates and resolveTemplate reuse the memoized entry.
+    const secondList = bomLifecycleTemplateProvider.listTemplates(ctx) as ReturnType<typeof buildBomLifecycleTemplates>
+    expect(mockedWithPolicy).toHaveBeenCalledTimes(9)
+    for (const key of BOM_LIFECYCLE_TEMPLATE_KEYS) {
+      const resolved = bomLifecycleTemplateProvider.resolveTemplate(ctx, `  ${key}  `) as ReturnType<typeof buildBomLifecycleTemplates>[number]
+      expect(resolved.key).toBe(key)
+      expect(resolved.manifest).toEqual({ schemaVersion: 2, version: packageJson.version })
+      if (!key.includes('operations')) {
+        expect(resolved.dslContent).toContain('缓存测试场景A')
+      }
+    }
+    expect(mockedWithPolicy).toHaveBeenCalledTimes(9)
+
+    // Mutating returned array or shallow template object must not affect subsequent calls.
+    firstList[0].title = 'MUTATED'
+    firstList.pop()
+    expect(secondList).toHaveLength(9)
+    expect((bomLifecycleTemplateProvider.resolveTemplate(ctx, BOM_LIFECYCLE_TEMPLATE_KEYS[0]) as { title?: unknown }).title).not.toBe('MUTATED')
+
+    // Unknown keys fail fast.
+    expect(() => bomLifecycleTemplateProvider.resolveTemplate(ctx, 'non-existent-template')).toThrow(
+      "Unknown BOM lifecycle assistant template 'non-existent-template'"
+    )
+
+    // Fill beyond BOM_LIFECYCLE_TEMPLATE_CACHE_MAX_ENTRIES (16) and confirm oldest scenario was evicted.
+    mockedWithPolicy.mockClear()
+    for (let i = 1; i <= BOM_LIFECYCLE_TEMPLATE_CACHE_MAX_ENTRIES + 1; i++) {
+      bomLifecycleTemplateProvider.listTemplates({ config: { applicationScenario: `缓存场景-${i}` } } as never)
+    }
+    expect(mockedWithPolicy).toHaveBeenCalledTimes((BOM_LIFECYCLE_TEMPLATE_CACHE_MAX_ENTRIES + 1) * 9)
+
+    // Re-reading scenario 1 must miss the cache (evicted because size is capped at 16).
+    mockedWithPolicy.mockClear()
+    bomLifecycleTemplateProvider.listTemplates({ config: { applicationScenario: '缓存场景-1' } } as never)
+    expect(mockedWithPolicy).toHaveBeenCalledTimes(9)
   })
 
   it('projects one Assistant identity and opener-question contract into catalog, DSL and Studio features', () => {
@@ -90,12 +155,25 @@ describe('BOM lifecycle assistant templates', () => {
       expect(prompts.length).toBeLessThanOrEqual(10)
       expect(new Set(prompts).size).toBe(prompts.length)
       expect(primaryAgent).toBeDefined()
+      expect(template.targetApps).toEqual(['xpert', 'data-xpert'])
+      expect(template.targetAppMeta?.xpert).toMatchObject({
+        types: ['assistant-template', 'business-assistant'],
+        capabilities: template.targetAppMeta?.['data-xpert']?.capabilities,
+        requiredPlugins: template.targetAppMeta?.['data-xpert']?.requiredPlugins,
+      })
+      expect(dsl.team.copilotModel).toBeNull()
+      const role = template.targetAppMeta?.['data-xpert']?.defaultConfig?.['role']
+      expect(dsl.team.options.suggestedAppRoles).toEqual([
+        { pluginName: BOM_LIFECYCLE_PLUGIN_NAME, appName: 'bom-lifecycle', roleKey: role },
+      ])
+      expect(directProviders(dsl, dsl.team.agent.key)).toContain('agent-outbox')
+      expect(primaryAgent?.entity.prompt).toContain('send_notification')
     }
   })
 
   it.each([
-    ['bom-lifecycle-case-operations-manager', BOM_LIFECYCLE_AGENT_KEYS.caseOperationsManager, BOM_CASE_OPERATIONS_FEATURE, BOM_CASE_OPERATIONS_MIDDLEWARE_NAME, 'case_operations_manager', '2'],
-    ['bom-lifecycle-operations-executive-analyst', BOM_LIFECYCLE_AGENT_KEYS.operationsExecutiveAnalyst, BOM_OPERATIONS_ANALYTICS_FEATURE, BOM_OPERATIONS_ANALYTICS_MIDDLEWARE_NAME, 'operations_executive_analyst', '3']
+    ['bom-lifecycle-case-operations-manager', BOM_LIFECYCLE_AGENT_KEYS.caseOperationsManager, BOM_CASE_OPERATIONS_FEATURE, BOM_CASE_OPERATIONS_MIDDLEWARE_NAME, 'case_operations_manager', '3'],
+    ['bom-lifecycle-operations-executive-analyst', BOM_LIFECYCLE_AGENT_KEYS.operationsExecutiveAnalyst, BOM_OPERATIONS_ANALYTICS_FEATURE, BOM_OPERATIONS_ANALYTICS_MIDDLEWARE_NAME, 'operations_executive_analyst', '4']
   ])('keeps %s isolated to its exact operations capability', (key, agentKey, feature, provider, role, version) => {
     const { template, dsl } = templateDsl(key)
     const target = template.targetAppMeta?.['data-xpert']
@@ -103,7 +181,7 @@ describe('BOM lifecycle assistant templates', () => {
     expect(target?.defaultConfig).toMatchObject({ role })
     expect(dsl.team.version).toBe(version)
     expect(dsl.nodes.filter((node) => node.type === 'agent').map((node) => node.key)).toEqual([agentKey])
-    expect(directProviders(dsl, agentKey)).toEqual([provider])
+    expect(directProviders(dsl, agentKey)).toEqual([provider, 'agent-outbox'])
     expect(directProviders(dsl, agentKey)).not.toEqual(expect.arrayContaining([
       BOM_REQUIREMENT_BASELINE_MIDDLEWARE_NAME, BOM_PBOM_CONFIGURATION_MIDDLEWARE_NAME,
       BOM_ENGINEERING_MIDDLEWARE_NAME, BOM_COMMERCIAL_MIDDLEWARE_NAME, BOM_FULFILLMENT_MIDDLEWARE_NAME
@@ -123,18 +201,18 @@ describe('BOM lifecycle assistant templates', () => {
   it.each([
     {
       key: 'bom-lifecycle-bom-engineer', agentKey: BOM_LIFECYCLE_AGENT_KEYS.bom, role: 'bom_engineer',
-      version: '44', features: [DOCUMENT_BOM_ENGINEERING_FEATURE, BOM_REQUIREMENT_BASELINE_FEATURE, BOM_PBOM_CONFIGURATION_FEATURE, BOM_ENGINEERING_FEATURE, BOM_SALES_INQUIRY_FEATURE, BOM_COMPONENT_SUBSTITUTION_POLICY_READ_FEATURE],
+      version: '45', features: [DOCUMENT_BOM_ENGINEERING_FEATURE, BOM_REQUIREMENT_BASELINE_FEATURE, BOM_PBOM_CONFIGURATION_FEATURE, BOM_ENGINEERING_FEATURE, BOM_SALES_INQUIRY_FEATURE, BOM_COMPONENT_SUBSTITUTION_POLICY_READ_FEATURE],
       providers: [DOCUMENT_ENGINEERING_MIDDLEWARE, BOM_REQUIREMENT_BASELINE_MIDDLEWARE_NAME, BOM_PBOM_CONFIGURATION_MIDDLEWARE_NAME, BOM_ENGINEERING_MIDDLEWARE_NAME, BOM_SALES_INQUIRY_MIDDLEWARE_NAME],
       requiredPlugins: [BOM_LIFECYCLE_PLUGIN_NAME, '@xpert-ai/plugin-loop-guard']
     },
     {
       key: 'bom-lifecycle-commercial-engineer', agentKey: BOM_LIFECYCLE_AGENT_KEYS.commercial, role: 'commercial_engineer',
-      version: '9', features: [BOM_COMMERCIAL_FEATURE], providers: [BOM_COMMERCIAL_MIDDLEWARE_NAME],
+      version: '10', features: [BOM_COMMERCIAL_FEATURE], providers: [BOM_COMMERCIAL_MIDDLEWARE_NAME],
       requiredPlugins: [BOM_LIFECYCLE_PLUGIN_NAME]
     },
     {
       key: 'bom-lifecycle-fulfillment-coordinator', agentKey: BOM_LIFECYCLE_AGENT_KEYS.fulfillment, role: 'fulfillment_coordinator',
-      version: '10', features: [BOM_FULFILLMENT_FEATURE], providers: [BOM_FULFILLMENT_MIDDLEWARE_NAME],
+      version: '11', features: [BOM_FULFILLMENT_FEATURE], providers: [BOM_FULFILLMENT_MIDDLEWARE_NAME],
       requiredPlugins: [BOM_LIFECYCLE_PLUGIN_NAME]
     }
   ])('keeps $key directly connected only to common Case and role middleware', ({ key, agentKey, role, version, features, providers, requiredPlugins }) => {
@@ -163,6 +241,7 @@ describe('BOM lifecycle assistant templates', () => {
       BOM_CASE_COORDINATION_MIDDLEWARE_NAME,
       BOM_CASE_KNOWLEDGE_RETRIEVAL_MIDDLEWARE_NAME,
       ...providers.filter((provider) => provider !== DOCUMENT_ENGINEERING_MIDDLEWARE),
+      'agent-outbox',
       ...(role === 'bom_engineer' ? ['knowledgebase-tools', 'bom_lifecycle_conflict_investigation_middleware'] : [])
     ])
     expect(directProviders(dsl, agentKey)).not.toContain('bom_lifecycle.middleware')
@@ -184,7 +263,7 @@ describe('BOM lifecycle assistant templates', () => {
       BOM_SALES_INQUIRY_FEATURE
     ])
     expect(target?.requiredPlugins).toEqual([BOM_LIFECYCLE_PLUGIN_NAME])
-    expect(dsl.team.version).toBe('27')
+    expect(dsl.team.version).toBe('28')
     expect(inquiry?.entity.options).toMatchObject({ fileUnderstanding: { enabled: false } })
     expect(inquiry?.entity.prompt).not.toContain('CASE_MANIFEST')
     expect(inquiry?.entity.prompt).toContain('{{#documentBomExecution}}')
@@ -196,7 +275,8 @@ describe('BOM lifecycle assistant templates', () => {
       BOM_CASE_COORDINATION_MIDDLEWARE_NAME,
       BOM_CASE_KNOWLEDGE_RETRIEVAL_MIDDLEWARE_NAME,
       BOM_REQUIREMENT_BASELINE_MIDDLEWARE_NAME,
-      BOM_SALES_INQUIRY_MIDDLEWARE_NAME
+      BOM_SALES_INQUIRY_MIDDLEWARE_NAME,
+      'agent-outbox'
     ])
     expect(evidence).toBeUndefined()
     expect(inquiry?.entity.prompt).not.toContain('Agent_RequirementEvidenceSpecialist')
@@ -270,12 +350,13 @@ describe('BOM lifecycle assistant templates', () => {
       BOM_CASE_KNOWLEDGE_RETRIEVAL_FEATURE,
       BOM_SALES_INQUIRY_FEATURE
     ])
-    expect(dsl.team.version).toBe('6')
+    expect(dsl.team.version).toBe('7')
     expect(agent?.entity.avatar).toEqual(template.avatar)
     expect(agent?.entity.parameters).toEqual(FLOW_NODE_EXECUTION_PARAMETERS)
     expect(directProviders(dsl, BOM_LIFECYCLE_AGENT_KEYS.salesInquiry)).toEqual([
       BOM_CASE_KNOWLEDGE_RETRIEVAL_MIDDLEWARE_NAME,
-      BOM_SALES_INQUIRY_MIDDLEWARE_NAME
+      BOM_SALES_INQUIRY_MIDDLEWARE_NAME,
+      'agent-outbox'
     ])
   })
 
@@ -292,7 +373,7 @@ describe('BOM lifecycle assistant templates', () => {
       BOM_LIFECYCLE_AGENT_KEYS.fulfillment
     ]
 
-    expect(dsl.team.version).toBe('50')
+    expect(dsl.team.version).toBe('51')
     expect(dsl.team.avatar).toEqual(template.avatar)
     expect(dsl.team.agent.key).toBe(BOM_LIFECYCLE_AGENT_KEYS.orchestrator)
     expect(agents.map((node) => node.key)).toEqual([BOM_LIFECYCLE_AGENT_KEYS.orchestrator])
@@ -319,7 +400,8 @@ describe('BOM lifecycle assistant templates', () => {
       BOM_CASE_COORDINATION_MIDDLEWARE_NAME,
       BOM_CASE_KNOWLEDGE_RETRIEVAL_MIDDLEWARE_NAME,
       BOM_ORCHESTRATOR_VIEW_CAPABILITIES_MIDDLEWARE_NAME,
-      'LoopGuardMiddleware'
+      'LoopGuardMiddleware',
+      'agent-outbox'
     ])
     expect(directProviders(dsl, BOM_LIFECYCLE_AGENT_KEYS.orchestrator)).not.toEqual(expect.arrayContaining([
       BOM_PBOM_CONFIGURATION_MIDDLEWARE_NAME,
@@ -345,10 +427,10 @@ describe('BOM lifecycle assistant templates', () => {
     expect(target?.requiredPlugins).toEqual([BOM_LIFECYCLE_PLUGIN_NAME])
     expect(target?.capabilities).toEqual(BOM_MASTER_DATA_FEATURES)
     expect(dsl.team.options.dataXpert.requiredCapabilities).toEqual(BOM_MASTER_DATA_FEATURES)
-    expect(dsl.team.version).toBe('15')
+    expect(dsl.team.version).toBe('16')
     expect(dsl.team.avatar).toEqual(template.avatar)
     expect(agent?.entity.avatar).toEqual(template.avatar)
-    expect(directProviders(dsl, agent?.key ?? '')).toEqual(BOM_MASTER_DATA_MIDDLEWARE_NAMES)
+    expect(directProviders(dsl, agent?.key ?? '')).toEqual([...BOM_MASTER_DATA_MIDDLEWARE_NAMES, 'agent-outbox'])
     expect(dsl.nodes.some(node => node.entity.provider === 'bom_lifecycle_feature_evolution_draft_middleware')).toBe(false)
     expect(agent?.entity.prompt).toContain('expectedRevision')
     expect(agent?.entity.prompt).toContain('明确确认')

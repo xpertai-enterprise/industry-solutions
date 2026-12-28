@@ -6,6 +6,22 @@ export interface MiddlewareNodeSpec {
   required?: boolean
 }
 
+export const AGENT_OUTBOX_MIDDLEWARE_SPEC: MiddlewareNodeSpec = {
+  key: 'Middleware_AgentOutbox',
+  title: 'Agent 发件箱（站内提醒）',
+  provider: 'agent-outbox'
+}
+
+export const AGENT_OUTBOX_NOTIFICATION_GUIDELINE =
+  '当用户明确要求提醒或异步里程碑、阻断项需要人工关注时，调用 send_notification（默认仅站内通知，title 不超过 60 字，message 不超过 140 字，不得包含敏感明细）。'
+
+export function suggestedAppRolesYaml(pluginName: string, roleKey: string) {
+  return `    suggestedAppRoles:
+      - pluginName: '${pluginName}'
+        appName: bom-lifecycle
+        roleKey: ${roleKey}`
+}
+
 export function indent(value: string, spaces: number) {
   const prefix = ' '.repeat(spaces)
   return value.split('\n').map((line) => `${prefix}${line}`).join('\n')

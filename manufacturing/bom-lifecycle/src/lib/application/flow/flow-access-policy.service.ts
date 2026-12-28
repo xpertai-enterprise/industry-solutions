@@ -40,6 +40,7 @@ export interface FlowViewerContext {
   availableFeatureKeys?: readonly string[]
   availableAgents?: readonly SafeAvailableAgent[]
   availableAssistants?: readonly SafeAvailableAssistant[]
+  readOnly?: boolean
 }
 
 @Injectable()
@@ -55,7 +56,8 @@ export class FlowAccessPolicyService {
       orchestrator,
       availableFeatures,
       availableAgentKeys,
-      viewer.availableAssistants ?? []
+      viewer.availableAssistants ?? [],
+      viewer.readOnly === true
     ))
     const lanes = projection.lanes.map((lane) => this.projectLane(
       lane,
@@ -79,7 +81,7 @@ export class FlowAccessPolicyService {
       },
       lanes,
       nodes,
-      executableNodes: projection.executableNodes.filter((node) => manageableNodeKeys.has(node.nodeKey))
+      executableNodes: viewer.readOnly ? [] : projection.executableNodes.filter((node) => manageableNodeKeys.has(node.nodeKey))
     }
   }
 
@@ -94,7 +96,8 @@ export class FlowAccessPolicyService {
     orchestrator: boolean,
     availableFeatures: ReadonlySet<string>,
     availableAgentKeys: ReadonlySet<string>,
-    availableAssistants: readonly SafeAvailableAssistant[]
+    availableAssistants: readonly SafeAvailableAssistant[],
+    readOnly = false
   ): FlowNodeProjection {
     if (node.executionMode === 'system') {
       return {
@@ -109,9 +112,6 @@ export class FlowAccessPolicyService {
         runtimeBinding: 'system'
       }
     }
-    const agentMatches = orchestrator || Boolean(activeAgentKey && node.executorAgentKey === activeAgentKey)
-    const missingFeature = node.requiredFeatureKeys.some((featureKey) => !availableFeatures.has(featureKey))
-    const accessLevel: FlowAccessLevel = agentMatches && !missingFeature ? 'manage' : 'overview_only'
     const binding = runtimeBindingFor({
       orchestrator,
       activeAgentKey,
@@ -120,6 +120,25 @@ export class FlowAccessPolicyService {
       availableAgentKeys,
       availableAssistants
     })
+    if (readOnly) {
+      return {
+        ...node,
+        workspaceMode: 'read_only',
+        allowedActions: [],
+        requiredFeatureKeys: [],
+        executable: false,
+        accessLevel: 'overview_only',
+        canOpenDetails: true,
+        canOpenWorkspace: Boolean(node.workspaceKey),
+        canExecute: false,
+        accessReason: 'assistant_lane_mismatch',
+        runtimeBinding: binding.runtimeBinding,
+        executionUnavailableReason: binding.reason
+      }
+    }
+    const agentMatches = orchestrator || Boolean(activeAgentKey && node.executorAgentKey === activeAgentKey)
+    const missingFeature = node.requiredFeatureKeys.some((featureKey) => !availableFeatures.has(featureKey))
+    const accessLevel: FlowAccessLevel = agentMatches && !missingFeature ? 'manage' : 'overview_only'
     if (accessLevel === 'manage') {
       return {
         ...node,

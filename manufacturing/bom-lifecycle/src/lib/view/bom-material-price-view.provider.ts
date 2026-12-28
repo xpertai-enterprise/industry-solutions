@@ -2,7 +2,7 @@ import { assertMasterDataManage, canManageMasterData } from '../application/core
 import { MATERIAL_PRICE_ICON as ICON } from '../ui/module-icons'
 import { Inject, Injectable, Optional } from '@nestjs/common'
 import type { IconDefinition, XpertExtensionViewManifest, XpertRemoteComponentEntry, XpertRemoteComponentViewSchema, XpertResolvedViewHostContext, XpertViewActionRequest, XpertViewActionResult, XpertViewDataResult, XpertViewFileAccessRequest, XpertViewQuery } from '@xpert-ai/contracts'
-import { AgentMiddlewareRuntimeCapabilityRegistry, ViewExtensionProvider, WorkspaceFilesRuntimeCapability, type IXpertViewExtensionProvider, type WorkspacePortableFileReference, type XpertViewFileActionFile, type XpertViewFileResource, XPERT_RUNTIME_CAPABILITIES_TOKEN } from '@xpert-ai/plugin-sdk'
+import { AgentMiddlewareRuntimeCapabilityRegistry, ViewExtensionProvider, WorkspaceFilesRuntimeCapability, type IXpertViewExtensionProvider, type WorkspacePortableFileReference, type XpertViewFileActionFile, type XpertViewFileResource, type XpertViewProviderRuntime, XPERT_RUNTIME_CAPABILITIES_TOKEN } from '@xpert-ai/plugin-sdk'
 import { MaterialPriceService } from '../application/nodes/quotation/material-price.service'
 import { AGENT_WORKBENCH_FIXED_SLOT, AGENT_WORKBENCH_MAIN_SLOT, BOM_LIFECYCLE_PLUGIN_NAME, BOM_MATERIAL_PRICE_FEATURE, BOM_MATERIAL_PRICE_MUTATION_TOOL_NAMES, BOM_MATERIAL_PRICE_REMOTE_ENTRY_KEY, BOM_MATERIAL_PRICE_VIEW_KEY, BOM_MATERIAL_PRICE_VIEW_PROVIDER_KEY } from '../constants'
 import { failure, inputString, loadRemoteComponent, parameter, scopeFromContext, success } from './master-data-view.helpers'
@@ -49,7 +49,9 @@ export class BomMaterialPriceViewProvider implements IXpertViewExtensionProvider
     }]
   }
 
-  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery): Promise<XpertViewDataResult> {
+  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery, runtime?: XpertViewProviderRuntime): Promise<XpertViewDataResult> {
+    const _capabilities = runtime?.capabilities ?? this.runtimeCapabilities
+    void _capabilities
     assertMasterDataManage()
 
     if (viewKey !== BOM_MATERIAL_PRICE_VIEW_KEY) return {}

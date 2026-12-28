@@ -1,6 +1,7 @@
 import { knowledgeGuardProvidersFromView } from '../application/capabilities/knowledge/managed-knowledge-policy'
 import { adoptAndAnalyze } from '../document-bom/runtime/adopt-and-analyze'
 import { CaseProjectService } from '../application/core/case-project/case-project.service'
+import { hasViewFeatureOrProjectHost, isReadOnlyViewContext, PROJECT_CONTENT_SLOT, supportsShowcaseViewHost } from './public-visitor-context'
 import { CASE_PROJECT_TABLE, OPEN_CASE_PROJECT_ACTION, openCaseProjectSchema } from '../domain/case-project'
 import { toolCompletedHostEvents } from './tool-completed-host-events'
 import { comparisonQuerySchema } from '../document-bom/comparison-contracts'
@@ -18,7 +19,7 @@ import type { DocumentActor } from '../document-bom/runtime/contracts'
 import { DomainRuleViolation } from '../domain/errors'
 import { BadRequestException, Injectable, Optional } from '@nestjs/common'
 import type { XpertExtensionViewManifest, XpertViewFileAccessRequest, XpertViewActionRequest,  XpertResolvedViewHostContext, XpertViewQuery, XpertViewActionResult, XpertRemoteComponentViewSchema } from '@xpert-ai/contracts'
-import { type XpertViewFileResource, type XpertViewFileActionFile, ViewExtensionProvider, type IXpertViewExtensionProvider } from '@xpert-ai/plugin-sdk'
+import { type XpertViewFileResource, type XpertViewFileActionFile, ViewExtensionProvider, type IXpertViewExtensionProvider, type XpertViewProviderRuntime } from '@xpert-ai/plugin-sdk'
 import { DOCUMENT_BOM_BLUEPRINTS, DOCUMENT_BOM_STUDIO_FEATURE, DOCUMENT_BOM_STUDIO_PROVIDER, documentFlowTemplatePresentation, documentStudioKinds } from '../document-bom/blueprints'
 import { createDocumentBomPreview, previewCaseId } from '../document-bom/preview'
 import { pipelineReturnFocusSchema } from '../domain/pipeline-return-focus'
@@ -41,34 +42,43 @@ export class BomDocumentStudioViewProvider implements IXpertViewExtensionProvide
   private readonly previewEngines = new Map<string, { script: string; css: string }>()
   constructor(@Optional() private readonly executions?: DocumentExecutionService, @Optional() private readonly runtime?: DocumentRuntimeService, @Optional() private readonly queryService?: DocumentQueryService, @Optional() private readonly sources?: DocumentSourceService, @Optional() private readonly knowledge?: CaseKnowledgeScopeService, @Optional() private readonly lifecycleQuery?: LifecycleQueryService, @Optional() private readonly caseProjects?: CaseProjectService, @Optional() private readonly featureBatches?: FeatureExtractionBatchService) {}
 
-  supports(context: XpertResolvedViewHostContext) { return context.hostType === 'agent' }
+  supports(context: XpertResolvedViewHostContext) { return supportsShowcaseViewHost(context) }
 
-  getViewManifests(_context: XpertResolvedViewHostContext, slot: string): XpertExtensionViewManifest[] {
-    if (slot !== AGENT_WORKBENCH_MAIN_SLOT && slot !== AGENT_WORKBENCH_FIXED_SLOT) return []
-    return DOCUMENT_BOM_BLUEPRINTS.filter((blueprint) => slot !== AGENT_WORKBENCH_FIXED_SLOT || blueprint.kind !== 'sales_order').map((blueprint, index) => ({
+  getViewManifests(context: XpertResolvedViewHostContext, slot: string): XpertExtensionViewManifest[] {
+    const isProjectSlot = slot === PROJECT_CONTENT_SLOT
+    if (isProjectSlot ? context.hostType !== 'project' : (slot !== AGENT_WORKBENCH_MAIN_SLOT && slot !== AGENT_WORKBENCH_FIXED_SLOT)) return []
+    const blueprints = DOCUMENT_BOM_BLUEPRINTS.filter((blueprint) => (isProjectSlot ? blueprint.kind !== 'sales_order' : (slot !== AGENT_WORKBENCH_FIXED_SLOT || blueprint.kind !== 'sales_order')))
+    return blueprints.map((blueprint, index) => ({
       key: blueprint.viewKey, title: blueprint.title, description: { en_US: 'Identify products from documents, match BOMs, review changes and lock per-product results.', zh_Hans: '从文档识别产品，匹配 BOM、审核变更并锁定逐产品结果。' },
       icon: DOCUMENT_STUDIO_ICONS[blueprint.kind],
-      hostType: 'agent', slot, order: 42 + index, refreshable: true,
-      activation: { requiredFeatures: [DOCUMENT_BOM_STUDIO_FEATURE] },
-      hostEvents: toolCompletedHostEvents('document-products', ['bom_lifecycle_document_save_product_rows', 'bom_lifecycle_upsert_case_products', 'bom_lifecycle_upsert_case_product']),
-      fileAccess: { purposes: ['preview', 'download'] },
-      ...(slot === AGENT_WORKBENCH_FIXED_SLOT ? { workbench: { fixed: true, menu: { enabled: true, label: blueprint.title, icon: DOCUMENT_STUDIO_ICONS[blueprint.kind], order: 42 + index } } } : {}),
-      ...(blueprint.kind === 'sales_order' ? { workbench: { fixed: false, menu: { enabled: false } } } : {}),
+      hostType: isProjectSlot ? 'project' : 'agent', slot, order: 42 + index, refreshable: true,
+      ...(blueprint.kind !== 'sales_order' ? { access: { publicVisitor: 'allow' as const } } : {}),
+      ...(!isProjectSlot ? {
+        activation: { requiredFeatures: [DOCUMENT_BOM_STUDIO_FEATURE] },
+        hostEvents: toolCompletedHostEvents('document-products', ['bom_lifecycle_document_save_product_rows', 'bom_lifecycle_upsert_case_products', 'bom_lifecycle_upsert_case_product']),
+        fileAccess: { purposes: ['preview', 'download'] as ('preview' | 'download')[] },
+        ...(slot === AGENT_WORKBENCH_FIXED_SLOT ? { workbench: { fixed: true, menu: { enabled: true, label: blueprint.title, icon: DOCUMENT_STUDIO_ICONS[blueprint.kind], order: 42 + index } } } : {}),
+        ...(blueprint.kind === 'sales_order' ? { workbench: { fixed: false, menu: { enabled: false } } } : {})
+      } : {}),
       source: { provider: DOCUMENT_BOM_STUDIO_PROVIDER, plugin: BOM_LIFECYCLE_PLUGIN_NAME },
       view: { type: 'remote_component', runtime: 'react', protocolVersion: 1, component: { isolation: 'iframe', entry: blueprint.entry }, dataSource: { mode: 'platform' } },
       dataSource: { mode: 'platform', querySchema: { supportsPagination: true, defaultPageSize: 20, supportsSelection: true, supportsParameters: true }, cache: { enabled: false } },
-      clientCommands: [{ key: 'workbench.navigation.open', label: { en_US: 'Open Studio step', zh_Hans: '打开工作台步骤' } }, { key: 'assistant.context.set', label: { en_US: 'Set preview context', zh_Hans: '设置预览上下文' } }], actions: [...Object.keys(DOCUMENT_ACTION_SCHEMAS), OPEN_CASE_PROJECT_ACTION, 'ensure_case_scope', 'get_source_processing_options', 'run_document_node', 'adopt_feature_model_and_analyze', 'cancel_product_intake', 'extract_all_features', 'cancel_feature_batch', 'export_result', 'load_source_preview_engines'].map((key) => ({ key, label: { en_US: key, zh_Hans: key }, actionType: 'invoke' as const, placement: 'toolbar' as const, ...(key === 'upload_source' ? { transport: 'file' as const } : {}) }))
+      clientCommands: [{ key: 'workbench.navigation.open', label: { en_US: 'Open Studio step', zh_Hans: '打开工作台步骤' } }, { key: 'assistant.context.set', label: { en_US: 'Set preview context', zh_Hans: '设置预览上下文' } }], actions: [...Object.keys(DOCUMENT_ACTION_SCHEMAS), OPEN_CASE_PROJECT_ACTION, 'ensure_case_scope', 'get_source_processing_options', 'run_document_node', 'adopt_feature_model_and_analyze', 'cancel_product_intake', 'extract_all_features', 'cancel_feature_batch', 'export_result', 'load_source_preview_engines'].map((key) => ({ key, label: { en_US: key, zh_Hans: key }, actionType: 'invoke' as const, placement: 'toolbar' as const, ...(key === 'upload_source' ? { transport: 'file' as const } : {}), ...(key === 'load_source_preview_engines' ? { requiredHostAccess: 'read' as const, access: { publicVisitor: 'allow' as const } } : {}) }))
     }))
   }
 
-  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery) {
-    if (!context.capabilities?.features?.includes(DOCUMENT_BOM_STUDIO_FEATURE)) return { meta: { errorCode: 'view_feature_not_available' } }
+  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery, _runtime?: XpertViewProviderRuntime) {
+    if (!hasViewFeatureOrProjectHost(context, DOCUMENT_BOM_STUDIO_FEATURE)) return { meta: { errorCode: 'view_feature_not_available' } }
     const blueprint = DOCUMENT_BOM_BLUEPRINTS.find((item) => item.viewKey === viewKey)
     if (!blueprint) return { meta: { errorCode: 'studio_view_not_found' } }
     if (this.queryService && !query.selectionId?.startsWith('preview-')) {
       const actor = documentViewActor(context)
       this.queryService.assertRead(actor)
       if (query.parameters?.['table'] === CASE_PROJECT_TABLE) return { item: await this.caseProjects!.selection(context) }
+      if (actor.readOnly && query.selectionId) {
+        if (!this.caseProjects) throw new DomainRuleViolation('case_project_mismatch', '当前公开项目未关联此 Case。')
+        await this.caseProjects.assertCaseReadableInContext(context, query.selectionId)
+      }
       if (query.parameters?.['table'] === 'feature_batch_status') {
         const caseId = z.string().uuid().parse(query.selectionId)
         await this.queryService.assertStudioCase(actor, blueprint.kind, caseId)
@@ -90,10 +100,14 @@ export class BomDocumentStudioViewProvider implements IXpertViewExtensionProvide
       if (query.parameters?.['table'] === 'component_candidates') return this.queryService.componentCandidates(actor, blueprint.kind,
         z.string().uuid().parse(query.parameters['searchId']), z.number().int().min(1).max(100000).parse(query.page ?? 1))
       if (query.parameters?.['table'] === 'customer_options') {
+        if (actor.readOnly) return { item: { customerProjectCodes: [] }, meta: { tableKey: 'customer_options', readOnly: true } }
         if (!this.lifecycleQuery) return { item: { customerProjectCodes: [] }, meta: { tableKey: 'customer_options', errorCode: 'customer_options_unavailable' } }
         return { item: { customerProjectCodes: await this.lifecycleQuery.listCustomerProjectOptions(actor.scope) }, meta: { tableKey: 'customer_options' } }
       }
-      if (!query.selectionId) return { meta: { mode: 'live' }, catalog: await this.queryService.catalog(actor, blueprint.kind) }
+      if (!query.selectionId) {
+        const availableCaseIds = actor.readOnly ? (this.caseProjects ? await this.caseProjects.availableCaseIdsForContext(context) : []) : undefined
+        return { meta: { mode: 'live', ...(actor.readOnly ? { readOnly: true } : {}) }, catalog: await this.queryService.catalog(actor, blueprint.kind, undefined, availableCaseIds) }
+      }
       if (query.parameters?.['table'] === 'pbom_reference_options') {
         return { items: await this.queryService.pbomReferences(actor, blueprint.kind, z.string().uuid().parse(query.selectionId), {
           search: query.search?.slice(0, 80), itemNumber: z.string().max(160).optional().parse(query.parameters['itemNumber']),
@@ -118,6 +132,7 @@ export class BomDocumentStudioViewProvider implements IXpertViewExtensionProvide
       }
       if (query.parameters?.['table'] === 'studio_status') {
         const status = await this.queryService.studioStatus(actor, blueprint.kind, query.selectionId, z.string().uuid().optional().parse(query.parameters['productLineId']))
+        if (actor.readOnly) return { ...status, executions: [], meta: { tableKey: 'studio_status', readOnly: true } }
         const sources = await this.sources!.processingStatus(actor, query.selectionId)
         return { ...status, sources, executions: await this.executions!.refresh(actor, query.selectionId), meta: { tableKey: 'studio_status' } }
       }
@@ -127,11 +142,12 @@ export class BomDocumentStudioViewProvider implements IXpertViewExtensionProvide
         throw new BadRequestException('studio_query_invalid')
       }
       await this.queryService.assertStudioCase(actor, blueprint.kind, query.selectionId)
-      await this.sources!.refresh(actor, query.selectionId)
+      if (!actor.readOnly) await this.sources!.refresh(actor, query.selectionId)
       const state = await this.queryService.studioStep(actor, blueprint.kind, query.selectionId, {
         productLineId: location.data.productLineId, tab: blueprint.tasks.find(task => task.nodeKey === location.data.nodeKey)?.tab ?? location.data.tab,
         page: z.number().int().min(1).max(100000).parse(query.page ?? 1)
       })
+      if (actor.readOnly) return { ...state, executions: [], meta: { readOnly: true } }
       return { ...state, executions: await this.executions!.refresh(actor, query.selectionId) }
     }
     const previewKind = blueprint.kind !== 'technical_notice' && query.selectionId?.startsWith('preview-sales_order-') ? 'sales_order' : blueprint.kind
@@ -152,7 +168,7 @@ export class BomDocumentStudioViewProvider implements IXpertViewExtensionProvide
 
   async executeViewAction(context: XpertResolvedViewHostContext, viewKey: string, actionKey: string, request: XpertViewActionRequest): Promise<XpertViewActionResult> {
     try {
-      if (!context.capabilities?.features?.includes(DOCUMENT_BOM_STUDIO_FEATURE)) throw new DomainRuleViolation('view_feature_not_available', 'Document Studio feature is unavailable')
+      if (!hasViewFeatureOrProjectHost(context, DOCUMENT_BOM_STUDIO_FEATURE)) throw new DomainRuleViolation('view_feature_not_available', 'Document Studio feature is unavailable')
       const blueprint = DOCUMENT_BOM_BLUEPRINTS.find((item) => item.viewKey === viewKey)
       if (!blueprint) throw new DomainRuleViolation('not_implemented', '当前为结构预览，业务动作尚未接入。')
       if (actionKey === 'load_source_preview_engines') {
@@ -161,6 +177,7 @@ export class BomDocumentStudioViewProvider implements IXpertViewExtensionProvide
         if (!cached) this.previewEngines.set(blueprint.entry, engines)
         return { success: true, data: engines }
       }
+      if (isReadOnlyViewContext(context)) throw new DomainRuleViolation('document_view_readonly', '当前为只读模式，不可执行修改操作。')
       if (!this.runtime || !this.queryService) throw new DomainRuleViolation('not_implemented', '当前为结构预览，业务动作尚未接入。')
       const actor = documentViewActor(context)
       this.queryService.assertRead(actor)
@@ -221,6 +238,7 @@ export class BomDocumentStudioViewProvider implements IXpertViewExtensionProvide
 
   async executeViewFileAction(context: XpertResolvedViewHostContext, viewKey: string, actionKey: string, request: XpertViewActionRequest, file: XpertViewFileActionFile): Promise<XpertViewActionResult> {
     try {
+      if (isReadOnlyViewContext(context)) throw new DomainRuleViolation('document_view_readonly', '当前为只读模式，不可上传文件。')
       const blueprint = DOCUMENT_BOM_BLUEPRINTS.find((item) => item.viewKey === viewKey)
       if (!blueprint || actionKey !== 'upload_source' || !this.sources || !this.queryService) throw new Error('Source upload unavailable')
       const actor = documentViewActor(context)
@@ -237,7 +255,7 @@ export class BomDocumentStudioViewProvider implements IXpertViewExtensionProvide
 
   async getRemoteComponentEntry(context: XpertResolvedViewHostContext, viewKey: string, component: XpertRemoteComponentViewSchema['component']) {
     const blueprint = DOCUMENT_BOM_BLUEPRINTS.find((item) => item.viewKey === viewKey && item.entry === component.entry)
-    if (!blueprint || !context.capabilities?.features?.includes(DOCUMENT_BOM_STUDIO_FEATURE)) throw new Error('view_feature_not_available')
+    if (!blueprint || !hasViewFeatureOrProjectHost(context, DOCUMENT_BOM_STUDIO_FEATURE)) throw new Error('view_feature_not_available')
     return loadRemoteComponent(blueprint.entry, blueprint.title.en_US)
   }
 
@@ -261,6 +279,15 @@ export class BomDocumentStudioViewProvider implements IXpertViewExtensionProvide
 }
 
 export function documentViewActor(context: XpertResolvedViewHostContext): DocumentActor {
+  if (isReadOnlyViewContext(context)) {
+    return {
+      scope: scopeFromContext(context),
+      agentKey: 'Agent_LifecycleOrchestrator',
+      features: [...new Set([...(context.capabilities?.features ?? []), 'bom_lifecycle.workbench', DOCUMENT_BOM_STUDIO_FEATURE])],
+      surface: 'view',
+      readOnly: true
+    }
+  }
   const agent = z.object({ key: z.string(), connections: z.array(z.object({ type: z.string(), id: z.string().optional() }).passthrough()).default([]) }).passthrough().parse(context.hostState?.['agent'])
   return { scope: scopeFromContext(context), agentKey: agent.key, features: context.capabilities?.features ?? [], surface: 'view',
     componentKnowledge: { workspaceId: context.workspaceId ?? undefined, knowledgebaseIds: [...new Set(agent.connections.flatMap(c => c.type === 'knowledgebase' && c.id ? [c.id] : []))] } }

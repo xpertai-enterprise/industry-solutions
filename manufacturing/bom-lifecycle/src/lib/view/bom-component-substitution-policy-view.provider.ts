@@ -2,7 +2,7 @@ import { assertMasterDataManage, canManageMasterData } from '../application/core
 import { COMPONENT_SUBSTITUTION_ICON as ICON } from '../ui/module-icons'
 import { Injectable } from '@nestjs/common'
 import type { IconDefinition, XpertExtensionViewManifest, XpertRemoteComponentEntry, XpertRemoteComponentViewSchema, XpertResolvedViewHostContext, XpertViewActionRequest, XpertViewActionResult, XpertViewDataResult, XpertViewQuery } from '@xpert-ai/contracts'
-import { ViewExtensionProvider, type IXpertViewExtensionProvider } from '@xpert-ai/plugin-sdk'
+import { ViewExtensionProvider, type IXpertViewExtensionProvider, type XpertViewProviderRuntime } from '@xpert-ai/plugin-sdk'
 import { z } from 'zod/v3'
 import {
   AGENT_WORKBENCH_FIXED_SLOT,
@@ -77,7 +77,7 @@ export class BomComponentSubstitutionPolicyViewProvider implements IXpertViewExt
     }]
   }
 
-  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery): Promise<XpertViewDataResult> {
+  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery, _runtime?: XpertViewProviderRuntime): Promise<XpertViewDataResult> {
     assertMasterDataManage()
 
     if (viewKey !== BOM_COMPONENT_SUBSTITUTION_POLICY_VIEW_KEY) return {}

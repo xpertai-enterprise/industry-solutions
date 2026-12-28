@@ -22,6 +22,10 @@ export class FeatureEvolutionDraftMiddleware implements IAgentMiddlewareStrategy
   readonly meta: TAgentMiddlewareMeta = { name: FEATURE_DRAFT_MIDDLEWARE, icon: FEATURE_EVOLUTION_ICON,
     label: { en_US: 'Feature model draft preparation', zh_Hans: '特征模型草稿准备' },
     description: { en_US: 'Prepare and test evidence-backed resource candidates. Human publication is separate.', zh_Hans: '准备有来源依据的特征草稿并自动测试，发布由人工完成。' }, features: [BOM_SUPER_BOM_FEATURE] }
+  getToolNames(_options?: unknown): readonly string[] {
+    return FEATURE_DRAFT_TOOLS
+  }
+
   createMiddleware(_options: unknown, context: IAgentMiddlewareContext) {
     const actor = (config: unknown): DocumentActor => {
       const runtime = readBomLifecycleRuntimeContext(config)

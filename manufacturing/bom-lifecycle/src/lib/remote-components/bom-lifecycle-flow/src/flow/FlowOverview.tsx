@@ -20,7 +20,7 @@ import { emojiFromUnified, iconFor, STATUS_TONE } from './constants'
 import { CaseSelector, type FlowTemplateOption } from '../../../shared/CaseSelector'
 import { FlowConnections } from './FlowConnections'
 
-export function FlowOverview({ cases, flowTemplates, selectedCaseId, overview, flow, laneExecutions, selectedLaneKey, onlyBlockers, zoom, refreshing, canCreateCase, canManageMasterData, extraActions, i18n, onCaseChange, onCreateCase, onOpenMasterData, onRefresh, onOnlyBlockers, onZoom, onSelectLane, onOpenLane, onOpenNode, onOpenExecution, onOpenNext }: {
+export function FlowOverview({ cases, flowTemplates, selectedCaseId, overview, flow, laneExecutions, selectedLaneKey, onlyBlockers, zoom, refreshing, canCreateCase, canManageMasterData, readOnly = false, extraActions, i18n, onCaseChange, onCreateCase, onOpenMasterData, onRefresh, onOnlyBlockers, onZoom, onSelectLane, onOpenLane, onOpenNode, onOpenExecution, onOpenNext }: {
   cases: JsonObject[]
   flowTemplates: FlowTemplateOption[]
   selectedCaseId: string
@@ -33,6 +33,7 @@ export function FlowOverview({ cases, flowTemplates, selectedCaseId, overview, f
   refreshing: boolean
   canCreateCase: boolean
   canManageMasterData: boolean
+  readOnly?: boolean
   extraActions?: React.ReactNode
   i18n: I18n
   onCaseChange: (caseId: string) => void
@@ -113,8 +114,10 @@ export function FlowOverview({ cases, flowTemplates, selectedCaseId, overview, f
           onChange={onCaseChange}
         />
         {extraActions}
-        <Button variant="outline" disabled={!canCreateCase} title={!canCreateCase ? i18n.t('actions.notAvailable') : undefined} onClick={onCreateCase} data-testid="create-bom-scenario"><Icon icon={Add01Icon} className="size-4" />{i18n.t('actions.createScenario')}</Button>
-        <Button variant="outline" disabled={!canManageMasterData} title={!canManageMasterData ? i18n.t('actions.notAvailable') : undefined} onClick={onOpenMasterData} className={cn(masterDataContext && 'border-emerald-500/30 bg-emerald-500/5')} data-testid="open-master-data-context"><Icon icon={DatabaseIcon} className="size-4" />{masterDataContext ? `${stringValue(masterDataSuperBom?.['familyCode'])} / ${stringValue(masterDataSuperBom?.['version'])}` : i18n.t('masterData.bind')}</Button>
+        {readOnly ? <Badge variant="outline" data-testid="flow-readonly-badge">{i18n.locale.startsWith('zh') ? '只读模式' : 'Read-only'}</Badge> : <>
+          <Button variant="outline" disabled={!canCreateCase} title={!canCreateCase ? i18n.t('actions.notAvailable') : undefined} onClick={onCreateCase} data-testid="create-bom-scenario"><Icon icon={Add01Icon} className="size-4" />{i18n.t('actions.createScenario')}</Button>
+          <Button variant="outline" disabled={!canManageMasterData} title={!canManageMasterData ? i18n.t('actions.notAvailable') : undefined} onClick={onOpenMasterData} className={cn(masterDataContext && 'border-emerald-500/30 bg-emerald-500/5')} data-testid="open-master-data-context"><Icon icon={DatabaseIcon} className="size-4" />{masterDataContext ? `${stringValue(masterDataSuperBom?.['familyCode'])} / ${stringValue(masterDataSuperBom?.['version'])}` : i18n.t('masterData.bind')}</Button>
+        </>}
         <div className="flex flex-wrap gap-1.5">{(['done', 'active', 'blocked', 'pending'] as const).map((status) => <Badge key={status} variant="outline" className={cn('gap-1.5 rounded-md', summaryTone(status))}><span className="font-semibold tabular-nums">{summary[status]}</span>{i18n.t(`summary.${status}`)}</Badge>)}</div>
       </div>
       <div className="ml-auto flex flex-wrap items-center gap-2"><Button type="button" size="icon" variant="outline" onClick={onRefresh} disabled={refreshing} aria-label={i18n.t('actions.refresh')} title={i18n.t('actions.refresh')} data-testid="refresh-flow"><Icon icon={RefreshCwIcon} className={cn('size-4', refreshing && 'animate-spin')} /></Button><label className="flex h-9 items-center gap-2 rounded-md border px-3 text-sm"><input type="checkbox" className="size-4 accent-[var(--primary)]" checked={onlyBlockers} onChange={(event) => onOnlyBlockers(event.target.checked)} data-testid="only-blockers" />{i18n.t('actions.onlyBlockers')}</label><div className="flex rounded-md border bg-background"><Button size="icon" variant="ghost" aria-label={i18n.t('actions.zoomOut')} data-testid="zoom-out" onClick={() => onZoom(Math.max(.8, +(zoom - .1).toFixed(1)))}><Icon icon={MinusSignIcon} className="size-4" /></Button><span className="grid min-w-12 place-items-center border-x text-xs tabular-nums">{Math.round(zoom * 100)}%</span><Button size="icon" variant="ghost" aria-label={i18n.t('actions.zoomIn')} data-testid="zoom-in" onClick={() => onZoom(Math.min(1.2, +(zoom + .1).toFixed(1)))}><Icon icon={Add01Icon} className="size-4" /></Button></div><Button onClick={onOpenNext} disabled={!flow.executableNodeKeys.length && !flow.nodes.some((node) => node.kind === 'task' && node.status === 'blocked')} data-testid="run-next"><Icon icon={SparklesIcon} className="size-4" />{i18n.t('actions.runNext')}</Button></div>

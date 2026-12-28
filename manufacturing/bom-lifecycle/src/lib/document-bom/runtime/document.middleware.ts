@@ -283,7 +283,7 @@ export class DocumentMiddlewareTools {
       const current = await scopeFor(caseId)
       return JSON.stringify({ caseId, items, ...current.scope.summary })
     }), lifecycleToolFields('document_save_product_rows', 'Save or hand off up to 20 source rows. Copy batchRef and rowIds from document_context; Case, source facts, evidence and revisions are server-managed. Put ambiguous rows in reviewRows with a concrete reason; an empty rowIds is allowed when all selected rows need human review. Handed-off rows are removed from this automatic queue and only humans can correct them. Optional columns only resolve ambiguous column indexes in one table. Inspect item results; never retry a handed-off row. Saving runs coverage automatically. While nextAction=read_next_batch, read document_context again and submit the next rows. Never infer units or merge equal line numbers across tables.', productRowsWriteSchema)))
-    const middleware = createLifecycleMiddlewareRuntime({ providerName: owner === 'intake' ? DOCUMENT_INTAKE_MIDDLEWARE : DOCUMENT_ENGINEERING_MIDDLEWARE, tools, documentToolErrors: true, authoritativeDocumentExecution: policy ?? undefined, fallbackAgentToolNames: policy ? undefined : await legacyNodeMiddlewareToolNames(this.store.dataSource, context), requireNodeForWrites: true, onDocumentExecutionEnd: policy && owner === 'engineering' ? failure => recordExtractionExecutionResult(this.store, { ...actor, execution: policy }, failure) : undefined, progressToolNames: new Set(actions.map(documentToolName)) }, context)
+    const middleware = createLifecycleMiddlewareRuntime({ providerName: owner === 'intake' ? DOCUMENT_INTAKE_MIDDLEWARE : DOCUMENT_ENGINEERING_MIDDLEWARE, tools, documentToolErrors: true, authoritativeDocumentExecution: policy ?? undefined, fallbackAgentToolNames: policy ? undefined : await legacyNodeMiddlewareToolNames(this.store.dataSource, context), requireNodeForWrites: true, onDocumentExecutionEnd: policy && owner === 'engineering' ? failure => recordExtractionExecutionResult(this.store, { ...actor, execution: policy }, failure) : undefined, progressToolNames: new Set(actions.map(documentToolName)), allowedRoleKeys: owner === 'intake' ? ['inquiry_engineer'] : ['bom_engineer'] }, context)
     if (policy && ['document-products', 'product-features'].includes(policy.nodeKey)) {
       const { documentCase } = await this.store.requireCase(this.store.dataSource.manager, policy.caseId, actor.scope)
       // The run may target a user-selected extraction strategy or the independent scan workflow; resolve it by the
@@ -306,20 +306,63 @@ export class DocumentMiddlewareTools {
   }
 }
 
+const DOCUMENT_INTAKE_OWNED_TOOL_NAMES = [
+  'bom_lifecycle_document_context',
+  'bom_lifecycle_document_read_source',
+  'bom_lifecycle_document_reference_tree',
+  'bom_lifecycle_document_check_products',
+  'bom_lifecycle_upsert_case_product',
+  'bom_lifecycle_upsert_case_products',
+  'bom_lifecycle_document_save_product_rows'
+] as const
+
+const DOCUMENT_ENGINEERING_ACTION_KEYS = [
+  'submit_conflict_analysis', 'apply_conflict_experience', 'put_requirement_gap', 'put_features', 'put_feature',
+  'put_feature_conflict', 'put_change_intent', 'review_source_chunk', 'finish_extraction', 'match_pbom',
+  'search_component_materials', 'put_component_change', 'compile_plan', 'resolve_material', 'validate_bom'
+] as const
+
+const DOCUMENT_ENGINEERING_OWNED_TOOL_NAMES = [
+  'bom_lifecycle_document_context',
+  'bom_lifecycle_document_read_source',
+  'bom_lifecycle_document_reference_tree',
+  'bom_lifecycle_document_query_conflict_experiences',
+  'bom_lifecycle_document_requirement_scan',
+  'bom_lifecycle_document_plan_evidence',
+  'bom_lifecycle_document_apply_evidence',
+  'bom_lifecycle_document_put_component_changes',
+  ...DOCUMENT_ENGINEERING_ACTION_KEYS.map(documentToolName)
+] as const
+
+function filterDocumentToolNames(base: readonly string[], options?: { nodeKey?: string }): readonly string[] {
+  const nodeKey = typeof options?.nodeKey === 'string' ? options.nodeKey : undefined
+  if (!nodeKey) return base
+  const configured = documentStageToolNames(nodeKey)
+  if (!configured.length) return base
+  const allowed = new Set(configured)
+  return base.filter((name) => allowed.has(name))
+}
+
 @Injectable()
 @AgentMiddlewareStrategy(DOCUMENT_INTAKE_MIDDLEWARE)
-export class DocumentIntakeMiddleware implements IAgentMiddlewareStrategy {
+export class DocumentIntakeMiddleware implements IAgentMiddlewareStrategy<{ nodeKey?: string }> {
   constructor(private readonly tools: DocumentMiddlewareTools) {}
   readonly meta: TAgentMiddlewareMeta = { name: DOCUMENT_INTAKE_MIDDLEWARE, icon: DOCUMENT_INTAKE_ICON, label: { en_US: 'Document product intake', zh_Hans: '文档产品识别' }, description: { en_US: 'Identify evidence-backed product lines in document BOM Cases.', zh_Hans: '识别文档 BOM Case 中有来源证据的产品行。' }, features: [DOCUMENT_BOM_INTAKE_FEATURE] }
   readonly configSchema = nodeConfigSchema
+  getToolNames(options?: { nodeKey?: string }): readonly string[] {
+    return filterDocumentToolNames(DOCUMENT_INTAKE_OWNED_TOOL_NAMES, options)
+  }
   createMiddleware(_options: unknown, context: IAgentMiddlewareContext) { return this.tools.build(context, 'intake', _options) }
 }
 @Injectable()
 @AgentMiddlewareStrategy(DOCUMENT_ENGINEERING_MIDDLEWARE)
-export class DocumentEngineeringMiddleware implements IAgentMiddlewareStrategy {
+export class DocumentEngineeringMiddleware implements IAgentMiddlewareStrategy<{ nodeKey?: string }> {
   constructor(private readonly tools: DocumentMiddlewareTools) {}
   readonly meta: TAgentMiddlewareMeta = { name: DOCUMENT_ENGINEERING_MIDDLEWARE, icon: ENGINEERING_LIFECYCLE_ICON, label: { en_US: 'Document BOM engineering', zh_Hans: '文档 BOM 产品工程' }, description: { en_US: 'Product-scoped feature extraction, deterministic matching, change planning and validation.', zh_Hans: '逐产品特征提取、确定性匹配、变更计划和校验。' }, features: [DOCUMENT_BOM_ENGINEERING_FEATURE] }
   readonly configSchema = nodeConfigSchema
+  getToolNames(options?: { nodeKey?: string }): readonly string[] {
+    return filterDocumentToolNames(DOCUMENT_ENGINEERING_OWNED_TOOL_NAMES, options)
+  }
   createMiddleware(_options: unknown, context: IAgentMiddlewareContext) { return this.tools.build(context, 'engineering', _options) }
 }
 export const DOCUMENT_MIDDLEWARE_PROVIDERS = [DocumentMiddlewareTools, DocumentIntakeMiddleware, DocumentEngineeringMiddleware, DocumentEvidenceService, DocumentEvidenceMiddleware, ConflictInvestigationService, ConflictInvestigationMiddleware, FeatureInvestigationService]

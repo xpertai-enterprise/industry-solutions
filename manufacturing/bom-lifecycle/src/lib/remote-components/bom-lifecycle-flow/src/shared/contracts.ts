@@ -9,6 +9,7 @@ export interface StepWorkspaceProps {
   flow: FlowProjection
   i18n: I18n
   developmentMode: boolean
+  readOnly?: boolean
   onBack: () => void
   onNavigate: (nodeId: string) => void
   onNavigateNode: (nodeKey: string) => void

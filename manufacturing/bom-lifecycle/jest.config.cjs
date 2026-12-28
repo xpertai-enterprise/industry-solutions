@@ -16,6 +16,9 @@ module.exports = {
   // The host SDK depends on ESM packages; transform their real paths in both
   // flat node_modules and pnpm's virtual store when running CommonJS tests.
   transformIgnorePatterns: ['/node_modules/(?!((\\.pnpm/)?(?:lodash-es(?:@|/)|@xpert-ai(?:/|\\+)chatkit-types(?:@|/))))'],
+  moduleNameMapper: {
+    '^axios$': '<rootDir>/src/testing/axios-jest-stub.cjs'
+  },
   moduleFileExtensions: ['ts', 'js'],
   testEnvironment: 'node',
   coverageDirectory: '../../coverage/manufacturing/bom-lifecycle'

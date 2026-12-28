@@ -261,4 +261,107 @@ describe('Document BOM preview provider', () => {
     await expect(readSourcePreviewEngines('bom-contract-bom-studio', directory)).resolves.toEqual({ script, css: '.preview{}' })
     await rm(directory, { recursive: true })
   })
+
+  it('publishes publicVisitor read-only manifests on non-sales_order blueprints and allows only preview engine reads', async () => {
+    const projectContext: XpertResolvedViewHostContext = {
+      hostType: 'project',
+      hostId: 'project-1',
+      tenantId: 'tenant-1',
+      organizationId: 'org-1',
+      userId: 'visitor-1',
+      slots: ['project.content']
+    }
+    const projectManifests = provider.getViewManifests(projectContext, 'project.content')
+    expect(projectManifests.map((item) => item.key)).toEqual(
+      DOCUMENT_BOM_BLUEPRINTS.filter((item) => item.kind !== 'sales_order').map((item) => item.viewKey)
+    )
+    for (const manifest of projectManifests) {
+      expect(manifest.access).toEqual({ publicVisitor: 'allow' })
+      expect(manifest.activation).toBeUndefined()
+      expect(manifest.workbench).toBeUndefined()
+      expect(manifest.fileAccess).toBeUndefined()
+      expect(manifest.hostEvents).toBeUndefined()
+      const previewAction = manifest.actions?.find((action) => action.key === 'load_source_preview_engines')
+      expect(previewAction).toMatchObject({ requiredHostAccess: 'read', access: { publicVisitor: 'allow' } })
+      const mutatingAction = manifest.actions?.find((action) => action.key === 'lock_bom')
+      expect(mutatingAction?.access).toBeUndefined()
+    }
+
+    const legacyAgentManifest = provider.getViewManifests(context, 'agent.workbench.main')
+      .find((item) => item.key === DOCUMENT_BOM_BLUEPRINTS[1].viewKey)
+    expect(legacyAgentManifest?.access).toBeUndefined()
+  })
+
+  it('skips DB refresh, checks Case scope, and blocks mutations in read-only visitor mode', async () => {
+    const caseId = '0173aeb3-2b1a-4dff-b50e-cd5fa8813efb'
+    const executions = { refresh: jest.fn() }
+    const sources = { refresh: jest.fn(), processingStatus: jest.fn() }
+    const queryService = {
+      assertRead: jest.fn(),
+      assertStudioCase: jest.fn(async () => undefined),
+      studioStep: jest.fn(async () => ({ item: { case: { id: caseId } }, runtime: { permissions: [], products: [] } })),
+      studioStatus: jest.fn(async () => ({ products: [], sources: [], productIntake: null }))
+    }
+    const caseProjects = {
+      availableCaseIdsForContext: jest.fn(async () => [caseId]),
+      assertCaseReadableInContext: jest.fn(async (_ctx: unknown, id: string) => {
+        if (id !== caseId) throw new Error('case_project_mismatch')
+      })
+    }
+    const liveProvider = new BomDocumentStudioViewProvider(
+      executions as never,
+      undefined,
+      queryService as unknown as DocumentQueryService,
+      sources as never,
+      undefined,
+      undefined,
+      caseProjects as never
+    )
+    const visitorContext: XpertResolvedViewHostContext = {
+      hostType: 'project',
+      hostId: 'project-1',
+      tenantId: 'tenant-1',
+      organizationId: 'org-1',
+      userId: 'visitor-1',
+      slots: ['project.content']
+    }
+
+    const step = await liveProvider.getViewData(visitorContext, DOCUMENT_BOM_BLUEPRINTS[0].viewKey, {
+      selectionId: caseId,
+      parameters: { tab: 'sources' }
+    })
+    expect(step).toMatchObject({ item: { case: { id: caseId } }, runtime: { permissions: [] } })
+    expect(sources.refresh).not.toHaveBeenCalled()
+    expect(executions.refresh).not.toHaveBeenCalled()
+    expect(caseProjects.assertCaseReadableInContext).toHaveBeenCalledWith(visitorContext, caseId)
+
+    const status = await liveProvider.getViewData(visitorContext, DOCUMENT_BOM_BLUEPRINTS[0].viewKey, {
+      selectionId: caseId,
+      parameters: { table: 'studio_status' }
+    })
+    expect(status).toMatchObject({ meta: { tableKey: 'studio_status' } })
+    expect(sources.processingStatus).not.toHaveBeenCalled()
+    expect(executions.refresh).not.toHaveBeenCalled()
+
+    await expect(liveProvider.getViewData(visitorContext, DOCUMENT_BOM_BLUEPRINTS[0].viewKey, {
+      selectionId: '99999999-9999-4999-8999-999999999999',
+      parameters: { tab: 'sources' }
+    })).rejects.toThrow('case_project_mismatch')
+
+    const customers = await liveProvider.getViewData(visitorContext, DOCUMENT_BOM_BLUEPRINTS[0].viewKey, {
+      parameters: { table: 'customer_options' }
+    })
+    expect(customers).toMatchObject({ item: { customerProjectCodes: [] }, meta: { tableKey: 'customer_options' } })
+
+    const deniedAction = await liveProvider.executeViewAction(visitorContext, DOCUMENT_BOM_BLUEPRINTS[0].viewKey, 'lock_bom', { input: {} })
+    expect(deniedAction).toMatchObject({ success: false, data: { errorCode: 'document_view_readonly' } })
+    const deniedUpload = await liveProvider.executeViewFileAction(
+      visitorContext,
+      DOCUMENT_BOM_BLUEPRINTS[0].viewKey,
+      'upload_source',
+      { input: {} },
+      { buffer: Buffer.from('pdf'), originalname: 'a.pdf', mimetype: 'application/pdf' }
+    )
+    expect(deniedUpload).toMatchObject({ success: false, data: { errorCode: 'document_view_readonly' } })
+  })
 })

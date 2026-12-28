@@ -3,7 +3,7 @@ import { type TAgentMiddlewareMeta } from '@xpert-ai/contracts'
 import { AgentMiddlewareStrategy, type AgentMiddleware, type IAgentMiddlewareContext, type IAgentMiddlewareStrategy, type PromiseOrValue } from '@xpert-ai/plugin-sdk'
 import { z } from 'zod/v3'
 import { MaterialPriceService } from '../../../application/nodes/quotation/material-price.service'
-import { BOM_MATERIAL_PRICE_FEATURE, BOM_MATERIAL_PRICE_MIDDLEWARE_NAME } from '../../../constants'
+import { BOM_MATERIAL_PRICE_FEATURE, BOM_MATERIAL_PRICE_MIDDLEWARE_NAME, BOM_MATERIAL_PRICE_TOOL_NAMES } from '../../../constants'
 import { defineAgentTool } from '../../core/define-agent-tool'
 import { changeSummarySchema, confirmedSchema, masterDataToolFields, scopeFromMiddlewareContext, withMasterDataProgress } from '../../core/master-data-middleware.helpers'
 import { MATERIAL_PRICE_ICON } from '../../core/middleware-icons'
@@ -44,6 +44,10 @@ export class MaterialPriceMiddleware implements IAgentMiddlewareStrategy {
     features: [BOM_MATERIAL_PRICE_FEATURE]
   }
 
+  getToolNames(_options?: unknown): readonly string[] {
+    return BOM_MATERIAL_PRICE_TOOL_NAMES
+  }
+
   createMiddleware(_options: unknown, context: IAgentMiddlewareContext): PromiseOrValue<AgentMiddleware> {
     const scope = scopeFromMiddlewareContext(context)
     const tools: NonNullable<AgentMiddleware['tools']> = [
@@ -65,6 +69,6 @@ export class MaterialPriceMiddleware implements IAgentMiddlewareStrategy {
     ]
     return withMasterDataProgress(BOM_MATERIAL_PRICE_MIDDLEWARE_NAME, new Set([
       'material_price_create_simulated_table', 'material_price_set_table_status'
-    ]), tools, context)
+    ]), tools, context, ['base_data_administrator'])
   }
 }

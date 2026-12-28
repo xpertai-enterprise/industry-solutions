@@ -32,6 +32,7 @@ import {
   type WorkspacePortableFileReference,
   type XpertViewFileActionFile,
   type XpertViewFileResource,
+  type XpertViewProviderRuntime,
   XPERT_RUNTIME_CAPABILITIES_TOKEN
 } from '@xpert-ai/plugin-sdk'
 import { PbomLibraryService } from '../application/capabilities/master-data/pbom-library.service'
@@ -128,8 +129,9 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
     }]
   }
 
-  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery): Promise<XpertViewDataResult> {
+  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery, runtime?: XpertViewProviderRuntime): Promise<XpertViewDataResult> {
     assertMasterDataManage()
+    const capabilities = runtime?.capabilities ?? this.runtimeCapabilities
 
     if (viewKey !== BOM_PBOM_LIBRARY_VIEW_KEY) return {}
     const scope = scopeFromContext(context)
@@ -156,14 +158,14 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
       const rootId = parameter(query, 'rootId')
       if (!rootId) return { items: [], total: 0 }
       const history = await this.library.extractionHistory(scope, rootId, query.page)
-      const items = await Promise.all(history.items.map(run => extractionStatus(this.library, this.runtimeCapabilities, context, run.id)))
+      const items = await Promise.all(history.items.map(run => extractionStatus(this.library, capabilities, context, run.id)))
       const latest = history.page === 1 ? items[0] : (await this.library.extractionHistory(scope, rootId, 1)).items[0]
-      return { items, item: latest ? await extractionStatus(this.library, this.runtimeCapabilities, context, latest.id) : null, total: history.total, meta: { page: history.page, pageSize: history.pageSize } }
+      return { items, item: latest ? await extractionStatus(this.library, capabilities, context, latest.id) : null, total: history.total, meta: { page: history.page, pageSize: history.pageSize } }
     }
     if (table === 'extraction') {
       const rootId = parameter(query, 'rootId')
       const latest = rootId ? await this.library.latestExtraction(scope, rootId) : null
-      return { item: latest ? await extractionStatus(this.library, this.runtimeCapabilities, context, latest.id) : null, meta: { table } }
+      return { item: latest ? await extractionStatus(this.library, capabilities, context, latest.id) : null, meta: { table } }
     }
     if (table === 'overview') {
       const overview = await this.library.overview(scope, {

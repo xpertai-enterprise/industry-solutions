@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -6,9 +5,9 @@ const componentRoot = dirname(fileURLToPath(import.meta.url))
 const workspaceRoot = resolve(componentRoot, '../../../../../../../xpert')
 const familyId = '10000000-0000-4000-8000-000000000101'
 const draftId = '20000000-0000-4000-8000-000000000220'
-const previewDrawingPath = resolve(componentRoot, '../../../../docs/小型电机文档/bom/标准bom/LWEX40000702-1.PNG')
-const previewDrawingBuffer = readFileSync(previewDrawingPath)
-const previewDrawingUrl = `data:image/png;base64,${previewDrawingBuffer.toString('base64')}`
+const previewDrawingBase64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
+const previewDrawingBuffer = Buffer.from(previewDrawingBase64, 'base64')
+const previewDrawingUrl = `data:image/png;base64,${previewDrawingBase64}`
 
 const model = {
   sourceEvidence: [],

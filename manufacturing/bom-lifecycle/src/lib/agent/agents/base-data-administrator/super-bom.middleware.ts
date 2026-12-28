@@ -144,6 +144,10 @@ export class SuperBomMiddleware implements IAgentMiddlewareStrategy {
     features: [BOM_SUPER_BOM_FEATURE]
   }
 
+  getToolNames(_options?: unknown): readonly string[] {
+    return BOM_SUPER_BOM_TOOL_NAMES
+  }
+
   createMiddleware(_options: unknown, context: IAgentMiddlewareContext): PromiseOrValue<AgentMiddleware> {
     const scope = scopeFromMiddlewareContext(context)
     const fields = (name: typeof BOM_SUPER_BOM_TOOL_NAMES[number], description: string, schema: z.ZodTypeAny) => masterDataToolFields(name, description, schema)
@@ -244,7 +248,7 @@ export class SuperBomMiddleware implements IAgentMiddlewareStrategy {
       'super_bom_list_source_documents', 'super_bom_search_source_evidence', 'super_bom_prepare_visual_review',
       'super_bom_report_source_failure', 'super_bom_list_library', 'super_bom_get_version_summary',
       'super_bom_list_items', 'super_bom_validate_draft'
-    ].includes(name))), tools, context)
+    ].includes(name))), tools, context, ['base_data_administrator'])
   }
 
   private async requireManagedKnowledgebase(context: IAgentMiddlewareContext, layer: 'source' | 'domain') {

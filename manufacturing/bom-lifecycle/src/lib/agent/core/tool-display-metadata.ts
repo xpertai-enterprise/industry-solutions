@@ -1,3 +1,4 @@
+import type { JSONValue, PublicToolPresentation, ToolDisplayDeclaration } from '@xpert-ai/contracts'
 import { BOM_AGENT_TOOL_NAMES } from '../../constants'
 
 export type LocalizedToolName = Readonly<{
@@ -6,6 +7,106 @@ export type LocalizedToolName = Readonly<{
 }>
 
 type BomAgentToolName = typeof BOM_AGENT_TOOL_NAMES[number]
+
+const PUBLIC_INPUT_KEYS = [
+  'caseId',
+  'productLineId',
+  'baselineId',
+  'runId',
+  'requirementId',
+  'requirementKey',
+  'sourceId',
+  'sourceDocumentId',
+  'knowledgebaseId',
+  'knowledgeDocumentId',
+  'documentId',
+  'familyId',
+  'versionId',
+  'targetVersionId',
+  'rootId',
+  'baseRootId',
+  'priceListId',
+  'technicalBomId',
+  'materialRequestId',
+  'costingRevisionId',
+  'quotationId',
+  'contractId',
+  'productionReleaseId',
+  'agreementId',
+  'candidateId',
+  'matchRunId',
+  'projectionId',
+  'differenceId',
+  'groupId',
+  'gapId',
+  'trialId',
+  'importId',
+  'requestKey',
+  'id',
+  'lineKey',
+  'nodeKey',
+  'status',
+  'mode',
+  'layer',
+  'itemType',
+  'targetScope',
+  'sourceType',
+  'rangePreset',
+  'metricKey',
+  'dimensionValue',
+  'expectedRevision',
+  'baseRevision',
+  'page',
+  'pageSize',
+  'offset',
+  'limit',
+  'topK',
+  'topN',
+  'search',
+  'query',
+  'confirmed',
+  'changeSummary',
+] as const
+
+const PUBLIC_OUTPUT_KEYS = [
+  'status',
+  'code',
+  'errorCode',
+  'disposition',
+  'recorded',
+  'reviewRequired',
+  'canConfirm',
+  'nextAction',
+  'message',
+  'summary',
+  'caseId',
+  'productLineId',
+  'baselineId',
+  'runId',
+  'rootId',
+  'resultRootId',
+  'versionId',
+  'familyId',
+  'researchId',
+  'investigationId',
+  'candidateId',
+  'trialId',
+  'importId',
+  'total',
+  'page',
+  'pageSize',
+  'hitCount',
+  'assetCount',
+  'diagnosticCount',
+  'extractedCount',
+  'indexedRootCount',
+  'revision',
+  'warning',
+  'indexWarning',
+] as const
+
+const MAX_PUBLIC_STRING = 240
+const MAX_PUBLIC_ERROR = 300
 
 const TOOL_NAMES = {
   material_catalog_read: ['Read material catalog', '查询正式物料目录'],
@@ -193,12 +294,131 @@ const TOOL_NAMES = {
   material_price_set_table_status: ['Set material price table status', '设置物料价格表状态']
 } as const satisfies Record<BomAgentToolName, readonly [en_US: string, zh_Hans: string]>
 
-export function toolDisplayMetadata(name: string): { toolName: LocalizedToolName } {
-  const title = TOOL_NAMES[name as BomAgentToolName]
-  if (!title) throw new Error(`Missing localized tool title for ${name}`)
-  return { toolName: { en_US: title[0], zh_Hans: title[1] } }
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>
+  if (typeof value !== 'string') return undefined
+  try {
+    const parsed: unknown = JSON.parse(value)
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? parsed as Record<string, unknown>
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function toPublicScalar(value: unknown, maxLength = MAX_PUBLIC_STRING): JSONValue | undefined {
+  if (value === null || typeof value === 'boolean') return value
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    return trimmed ? trimmed.slice(0, maxLength) : undefined
+  }
+  return undefined
+}
+
+function pickPublicFields(value: unknown, keys: readonly string[]): JSONValue | undefined {
+  const record = asRecord(value)
+  if (!record) return undefined
+  const out: Record<string, JSONValue> = {}
+  for (const key of keys) {
+    if (!(key in record)) continue
+    const scalar = toPublicScalar(record[key])
+    if (scalar !== undefined) out[key] = scalar
+  }
+  return Object.keys(out).length ? out : undefined
+}
+
+function sanitizePublicError(error: unknown): string | undefined {
+  const raw = error instanceof Error ? error.message : typeof error === 'string' ? error : undefined
+  if (!raw) return undefined
+  const firstLine = raw.split(/\r?\n/, 1)[0]?.trim()
+  return firstLine ? firstLine.slice(0, MAX_PUBLIC_ERROR) : undefined
+}
+
+export function createPublicToolPresentation(tool: string): PublicToolPresentation {
+  return {
+    tool,
+    input: (args) => pickPublicFields(args, PUBLIC_INPUT_KEYS),
+    output: (content) => pickPublicFields(content, PUBLIC_OUTPUT_KEYS),
+    error: sanitizePublicError,
+  }
+}
+
+export function createToolDisplayDeclaration(name: string, title: LocalizedToolName): ToolDisplayDeclaration {
+  return {
+    tool: name,
+    title: (publicInput) => {
+      if (publicInput && typeof publicInput === 'object' && !Array.isArray(publicInput)) {
+        const changeSummary = publicInput['changeSummary']
+        if (typeof changeSummary === 'string' && changeSummary.trim()) {
+          const text = changeSummary.trim().slice(0, MAX_PUBLIC_STRING)
+          return { en_US: text, zh_Hans: text }
+        }
+      }
+      return { en_US: title.en_US, zh_Hans: title.zh_Hans }
+    },
+    outputMode: 'summary',
+    outputSummary: { en_US: title.en_US, zh_Hans: title.zh_Hans },
+  }
+}
+
+/** Localized titles for registered middleware tools not yet listed in BOM_AGENT_TOOL_NAMES. */
+const EXTRA_TOOL_NAMES: Readonly<Record<string, readonly [en_US: string, zh_Hans: string]>> = {
+  bom_lifecycle_operations_list_cases: ['List Case operations', '查询 Case 运营列表'],
+  bom_lifecycle_operations_get_case_detail: ['Read Case operations detail', '读取 Case 运营详情'],
+  bom_lifecycle_operations_list_alerts: ['List operations alerts', '查询运营告警'],
+  bom_lifecycle_operations_update_case: ['Update Case operations', '更新 Case 运营信息'],
+  bom_lifecycle_operations_pause_case: ['Pause Case operations', '暂停 Case 运营'],
+  bom_lifecycle_operations_resume_case: ['Resume Case operations', '恢复 Case 运营'],
+  bom_lifecycle_operations_cancel_case: ['Cancel Case operations', '取消 Case 运营'],
+  bom_lifecycle_operations_archive_case: ['Archive Case operations', '归档 Case 运营'],
+  bom_lifecycle_operations_take_over_lane: ['Take over Case lane', '接管 Case 泳道'],
+  bom_lifecycle_operations_return_lane: ['Return Case lane', '归还 Case 泳道'],
+  bom_lifecycle_operations_record_external_completion: ['Record external completion', '登记外部完成回执'],
+  bom_lifecycle_operations_retry_agent_execution: ['Retry failed Agent execution', '重试失败 Agent 执行'],
+  bom_lifecycle_operations_refresh_projection: ['Refresh operations projection', '刷新运营投影'],
+}
+
+export function toolDisplayMetadata(name: string): {
+  toolName: LocalizedToolName
+  toolDisplay: ToolDisplayDeclaration
+  publicToolPresentation: PublicToolPresentation
+} {
+  const entry = TOOL_NAMES[name as BomAgentToolName] ?? EXTRA_TOOL_NAMES[name]
+  if (!entry) throw new Error(`Missing localized tool title for ${name}`)
+  const toolName: LocalizedToolName = { en_US: entry[0], zh_Hans: entry[1] }
+  return {
+    toolName,
+    toolDisplay: createToolDisplayDeclaration(name, toolName),
+    publicToolPresentation: createPublicToolPresentation(name),
+  }
 }
 
 export function configuredToolDisplayNames() {
   return TOOL_NAMES
 }
+
+export interface BomPublicToolPresentationSummary {
+  readonly toolName: string
+  readonly title: LocalizedToolName
+  readonly allowedInputKeys: readonly string[]
+  readonly allowedOutputKeys: readonly string[]
+  readonly hidesRawPayloads: true
+  readonly stripsErrorStackTraces: true
+}
+
+/** Read-only catalog of participant-visible tool presentation rules for Application Management. */
+export const BOM_PUBLIC_TOOL_PRESENTATION_CATALOG: readonly BomPublicToolPresentationSummary[] = Object.freeze(
+  BOM_AGENT_TOOL_NAMES.map((toolName) => {
+    const entry = TOOL_NAMES[toolName]
+    return Object.freeze({
+      toolName,
+      title: Object.freeze({ en_US: entry[0], zh_Hans: entry[1] }),
+      allowedInputKeys: PUBLIC_INPUT_KEYS,
+      allowedOutputKeys: PUBLIC_OUTPUT_KEYS,
+      hidesRawPayloads: true as const,
+      stripsErrorStackTraces: true as const,
+    })
+  }),
+)

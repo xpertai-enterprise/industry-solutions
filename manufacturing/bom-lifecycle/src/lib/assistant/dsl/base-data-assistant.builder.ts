@@ -9,7 +9,16 @@ import {
 } from '../../constants'
 import { BOM_LIFECYCLE_AGENT_KEYS, BOM_LIFECYCLE_ASSISTANT_TEMPLATE_KEYS } from '../assistant-role.constants'
 import { resolveBomLifecycleApplicationScenario } from '../application-scenario'
-import { indent, middlewareNode, workflowConnection, yamlScalar, type MiddlewareNodeSpec } from './dsl.helpers'
+import {
+  AGENT_OUTBOX_MIDDLEWARE_SPEC,
+  AGENT_OUTBOX_NOTIFICATION_GUIDELINE,
+  indent,
+  middlewareNode,
+  suggestedAppRolesYaml,
+  workflowConnection,
+  yamlScalar,
+  type MiddlewareNodeSpec
+} from './dsl.helpers'
 
 export const BASE_DATA_ADMINISTRATOR_AVATAR = {
   emoji: { id: 'card_file_box', colons: ':card_file_box:', unified: '1F5C3-FE0F' },
@@ -49,7 +58,8 @@ const specs: MiddlewareNodeSpec[] = [
   { key: 'Middleware_SuperBom', title: '超级 BOM', provider: BOM_SUPER_BOM_MIDDLEWARE_NAME },
   { key: 'Middleware_PbomLibrary', title: 'PBOM 库', provider: BOM_PBOM_LIBRARY_MIDDLEWARE_NAME },
   { key: 'Middleware_MaterialPrice', title: '物料价格', provider: BOM_MATERIAL_PRICE_MIDDLEWARE_NAME },
-  { key: 'Middleware_ComponentSubstitutionPolicy', title: '组件替代规则', provider: BOM_COMPONENT_SUBSTITUTION_POLICY_MIDDLEWARE_NAME }
+  { key: 'Middleware_ComponentSubstitutionPolicy', title: '组件替代规则', provider: BOM_COMPONENT_SUBSTITUTION_POLICY_MIDDLEWARE_NAME },
+  AGENT_OUTBOX_MIDDLEWARE_SPEC
 ]
 
 export function buildBaseDataAssistantDsl(
@@ -67,6 +77,7 @@ export function buildBaseDataAssistantDsl(
   avatar: ${yamlScalar(BASE_DATA_ADMINISTRATOR_AVATAR)}
   options:
     templateKey: ${templateKey}
+${suggestedAppRolesYaml(BOM_LIFECYCLE_PLUGIN_NAME, 'base_data_administrator')}
     dataXpert:
       managedBy: data-xpert
       templateKey: ${templateKey}
@@ -91,13 +102,9 @@ ${specs.map((spec, index) => `      ${spec.key}: { position: { x: ${40 + index *
       enabled: true
       message: ''
       questions: ${yamlScalar(startPrompts)}
-  version: '15'
+  version: '16'
   agent: { key: ${agentKey} }
-  copilotModel:
-    referencedId: null
-    modelType: llm
-    model: qwen3.6-plus
-    options: { context_size: 256000, temperature: 0.2, maxRetries: 4, max_tokens: 8192 }
+  copilotModel: null
   knowledgebases: []
   toolsets: []
   tags: []
@@ -112,7 +119,7 @@ nodes:
       description: ${BASE_DATA_ADMINISTRATOR_DESCRIPTION}
       avatar: ${yamlScalar(BASE_DATA_ADMINISTRATOR_AVATAR)}
       prompt: |
-${indent(buildBaseDataAdministratorPrompt(applicationScenario), 8)}
+${indent(`${buildBaseDataAdministratorPrompt(applicationScenario)}\n${AGENT_OUTBOX_NOTIFICATION_GUIDELINE}`, 8)}
       promptTemplates: null
       parameters: null
       outputVariables: null

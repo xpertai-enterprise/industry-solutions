@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import type { XpertResolvedViewHostContext, XpertViewQuery, XpertViewActionRequest,
   XpertRemoteComponentViewSchema, XpertExtensionViewManifest } from '@xpert-ai/contracts'
-import { ViewExtensionProvider, renderRemoteReactIframeHtml, type IXpertViewExtensionProvider, type XpertViewFileActionFile } from '@xpert-ai/plugin-sdk'
+import { ViewExtensionProvider, renderRemoteReactIframeHtml, type IXpertViewExtensionProvider, type XpertViewFileActionFile, type XpertViewProviderRuntime } from '@xpert-ai/plugin-sdk'
 import { BomLifecycleFlowViewProvider } from './bom-lifecycle-flow-view.provider'
 import { BOM_LIFECYCLE_FLOW_VIEW_KEY, BOM_LIFECYCLE_PLUGIN_NAME } from '../constants'
 import { BOM_NODE_WORKBENCH_KEY, BOM_NODE_WORKBENCH_PROVIDER, BOM_NODE_WORKBENCH_ENTRY } from './bom-node-workbench.constants'
@@ -15,7 +15,7 @@ import { BOM_NODE_WORKBENCH_KEY, BOM_NODE_WORKBENCH_PROVIDER, BOM_NODE_WORKBENCH
 export class BomNodeWorkbenchViewProvider implements IXpertViewExtensionProvider {
   constructor(@Inject(BomLifecycleFlowViewProvider) private readonly flow: Pick<BomLifecycleFlowViewProvider,
     'supports' | 'getViewManifests' | 'getViewData' | 'executeViewAction' | 'executeViewFileAction'>) {}
-  supports(context: XpertResolvedViewHostContext) { return this.flow.supports(context) }
+  supports(context: XpertResolvedViewHostContext) { return context.hostType === 'agent' }
   getViewManifests(context: XpertResolvedViewHostContext, slot: string): XpertExtensionViewManifest[] {
     return this.flow.getViewManifests(context, slot).map(manifest => ({ ...manifest,
       key: BOM_NODE_WORKBENCH_KEY, title: { en_US: 'BOM workspaces', zh_Hans: 'BOM 业务工作台' },
@@ -26,9 +26,11 @@ export class BomNodeWorkbenchViewProvider implements IXpertViewExtensionProvider
         component: { isolation: 'iframe' as const, entry: BOM_NODE_WORKBENCH_ENTRY }, dataSource: { mode: 'platform' as const } }
     }))
   }
-  getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery) {
+  getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery, runtime?: XpertViewProviderRuntime) {
     this.assertView(viewKey)
-    return this.flow.getViewData(context, BOM_LIFECYCLE_FLOW_VIEW_KEY, query)
+    return runtime !== undefined
+      ? this.flow.getViewData(context, BOM_LIFECYCLE_FLOW_VIEW_KEY, query, runtime)
+      : this.flow.getViewData(context, BOM_LIFECYCLE_FLOW_VIEW_KEY, query)
   }
   executeViewAction(context: XpertResolvedViewHostContext, viewKey: string, actionKey: string, request: XpertViewActionRequest) {
     this.assertView(viewKey)

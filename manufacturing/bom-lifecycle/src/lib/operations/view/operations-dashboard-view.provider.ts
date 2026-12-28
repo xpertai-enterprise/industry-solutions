@@ -1,7 +1,7 @@
 import { OPERATIONS_ANALYTICS_ICON as ICON } from '../../ui/module-icons'
 import { Inject, Injectable, Optional } from '@nestjs/common'
 import type { IconDefinition, XpertExtensionViewManifest, XpertRemoteComponentEntry, XpertRemoteComponentViewSchema, XpertResolvedViewHostContext, XpertViewActionRequest, XpertViewActionResult, XpertViewDataResult, XpertViewFileAccessRequest, XpertViewQuery } from '@xpert-ai/contracts'
-import { AgentMiddlewareRuntimeCapabilityRegistry, ViewExtensionProvider, WorkspaceFilesRuntimeCapability, XPERT_RUNTIME_CAPABILITIES_TOKEN, type IXpertViewExtensionProvider, type WorkspacePortableFileReference, type XpertViewFileResource } from '@xpert-ai/plugin-sdk'
+import { AgentMiddlewareRuntimeCapabilityRegistry, ViewExtensionProvider, WorkspaceFilesRuntimeCapability, XPERT_RUNTIME_CAPABILITIES_TOKEN, type IXpertViewExtensionProvider, type WorkspacePortableFileReference, type XpertViewFileResource, type XpertViewProviderRuntime } from '@xpert-ai/plugin-sdk'
 import { z } from 'zod/v3'
 import { BOM_LIFECYCLE_AGENT_KEYS } from '../../assistant/assistant-role.constants'
 import { AGENT_WORKBENCH_FIXED_SLOT, BOM_LIFECYCLE_PLUGIN_NAME, BOM_OPERATIONS_ANALYTICS_FEATURE, BOM_OPERATIONS_DASHBOARD_REMOTE_ENTRY_KEY, BOM_OPERATIONS_DASHBOARD_VIEW_KEY, BOM_OPERATIONS_DASHBOARD_VIEW_PROVIDER_KEY } from '../../constants'
@@ -47,7 +47,9 @@ export class OperationsDashboardViewProvider implements IXpertViewExtensionProvi
       ]
     }]
   }
-  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery): Promise<XpertViewDataResult> {
+  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery, runtime?: XpertViewProviderRuntime): Promise<XpertViewDataResult> {
+    const _capabilities = runtime?.capabilities ?? this.runtimeCapabilities
+    void _capabilities
     this.assertAccess(context, viewKey)
     const scope = operationsScope(context)
     const table = parameterString(query.parameters?.['table']) ?? 'dashboard'

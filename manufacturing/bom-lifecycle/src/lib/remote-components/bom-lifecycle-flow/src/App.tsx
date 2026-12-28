@@ -7,7 +7,7 @@ import { CaseProjectNotice } from '../../shared/CaseProjectNotice'
 import type { CaseProjectSelection } from '../../../domain/case-project'
 import * as React from 'react'
 import { Add01Icon, AlertCircleIcon, Loading02Icon, RefreshCwIcon, WorkflowIcon } from '@hugeicons/core-free-icons'
-import { Icon, type IconSvgElement, Button, cn } from '@xpert-ai/plugin-shadcn-ui'
+import { Icon, type IconSvgElement, Badge, Button, cn } from '@xpert-ai/plugin-shadcn-ui'
 import '../../shared/workbench.css'
 import { ASSISTANT_CONTEXT_SET_COMMAND } from '@xpert-ai/contracts'
 import { configureDebug, debugLogger } from './debug'
@@ -39,6 +39,7 @@ export function BomFlowApp({ workspaceOnly = false }: { workspaceOnly?: boolean 
   const [flowTemplateData, setFlowTemplateData] = React.useState<JsonObject[]>([])
   const [availableActionKeys, setAvailableActionKeys] = React.useState<Set<string>>(new Set())
   const [availableFeatureKeys, setAvailableFeatureKeys] = React.useState<Set<string>>(new Set())
+  const [readOnly, setReadOnly] = React.useState(false)
   const caseNavigation = React.useRef(createLatestNavigation())
   React.useEffect(() => () => caseNavigation.current.cancel(), [])
   const [projectSelection, setProjectSelection] = React.useState<CaseProjectSelection>()
@@ -75,17 +76,20 @@ export function BomFlowApp({ workspaceOnly = false }: { workspaceOnly?: boolean 
   const loadCases = React.useCallback(async () => {
     const response = await remoteBridge.requestData({ page: 1, pageSize: 50, parameters: { table: 'cases' } })
     const meta = objectValue(response['meta'])
+    const isMetaReadOnly = meta?.['readOnly'] === true
     setAvailableActionKeys(new Set(stringArray(meta?.['availableActionKeys'])))
     setAvailableFeatureKeys(new Set(stringArray(meta?.['availableFeatureKeys'])))
     setFlowTemplateData(objectArray(meta?.['flowTemplates']))
     const selection = await loadCaseProjectSelection()
     setProjectSelection(selection)
+    const isReadOnly = isMetaReadOnly || selection.readOnly === true
+    setReadOnly(isReadOnly)
     const items = objectArray(response['items'])
     if (selection.case && !items.some(item => item['id'] === selection.case?.id)) items.unshift(selection.case)
     setCases(items)
-    const requested = selection.projectId ? selection.case?.id ?? '' : initialCaseRef.current
+    const requested = selection.projectId ? selection.case?.id ?? '' : (isReadOnly ? stringValue(items[0]?.['id']) : initialCaseRef.current)
     initialCaseRef.current = ''
-    if (!selection.projectId && requested) {
+    if (!isReadOnly && !selection.projectId && requested) {
       await openCaseProject(requested, 'bom_lifecycle_flow')
       return ''
     }
@@ -100,6 +104,7 @@ export function BomFlowApp({ workspaceOnly = false }: { workspaceOnly?: boolean 
     const response = await remoteBridge.requestData({ parameters: { table: 'flow_case', caseId } })
     if (request !== caseReadSequence.current) return
     const meta = objectValue(response['meta'])
+    if (meta?.['readOnly'] === true) setReadOnly(true)
     setAvailableActionKeys(new Set(stringArray(meta?.['availableActionKeys'])))
     setAvailableFeatureKeys(new Set(stringArray(meta?.['availableFeatureKeys'])))
     setFlowData(objectValue(response['item']))
@@ -147,7 +152,7 @@ export function BomFlowApp({ workspaceOnly = false }: { workspaceOnly?: boolean 
   }, [])
   React.useEffect(() => { if (ready) void refreshRef.current() }, [ready])
   React.useEffect(() => {
-    if (!ready) return
+    if (!ready || readOnly) return
     if (!selectedCaseId) {
       void remoteBridge.invokeClientCommand(ASSISTANT_CONTEXT_SET_COMMAND, clearBomLifecycleAssistantContext()).catch((cause) => {
         debugLogger.warn('assistant_case_context_clear_failed', { message: cause instanceof Error ? cause.message : 'unknown' })
@@ -163,10 +168,12 @@ export function BomFlowApp({ workspaceOnly = false }: { workspaceOnly?: boolean 
     void remoteBridge.invokeClientCommand(ASSISTANT_CONTEXT_SET_COMMAND, payload).catch((cause) => {
       debugLogger.warn('assistant_case_context_publish_failed', { message: cause instanceof Error ? cause.message : 'unknown' })
     })
-  }, [activeWorkspaceId, cases, overview, ready, selectedCaseId, selectedNodeId])
+  }, [activeWorkspaceId, cases, overview, readOnly, ready, selectedCaseId, selectedNodeId])
   React.useEffect(() => () => {
-    void remoteBridge.invokeClientCommand(ASSISTANT_CONTEXT_SET_COMMAND, clearBomLifecycleAssistantContext()).catch(() => undefined)
-  }, [])
+    if (!readOnly) {
+      void remoteBridge.invokeClientCommand(ASSISTANT_CONTEXT_SET_COMMAND, clearBomLifecycleAssistantContext()).catch(() => undefined)
+    }
+  }, [readOnly])
   React.useEffect(() => {
     if (!ready || !selectedCaseId) return
     setLoading(true)
@@ -414,6 +421,10 @@ export function BomFlowApp({ workspaceOnly = false }: { workspaceOnly?: boolean 
   }
 
   const selectCase = async (caseId: string) => {
+    if (readOnly) {
+      if (cases.some((item) => stringValue(item['id']) === caseId)) setSelectedCaseId(caseId)
+      return
+    }
     if (caseId === selectedCaseId && projectSelection?.status === 'ready') return
     setLoading(true)
     try { await caseNavigation.current.run(isCurrent => openCaseProject(caseId, 'bom_lifecycle_flow', {}, isCurrent)) }
@@ -426,20 +437,22 @@ export function BomFlowApp({ workspaceOnly = false }: { workspaceOnly?: boolean 
 
   if (!ready || (loading && !flowData)) return <State icon={Loading02Icon} spin text={i18n.t('state.loading')} />
   if (error) return <State icon={AlertCircleIcon} text={i18n.t('state.error')}><Button variant="outline" onClick={() => void refresh()}><Icon icon={RefreshCwIcon} className="size-4" />{i18n.t('actions.refresh')}</Button></State>
-  const canCreateCase = availableActionKeys.has('create_case')
+  const canCreateCase = !readOnly && availableActionKeys.has('create_case')
   const masterDataNode = nodes.find((node) => node.id === 'master-data-context')
-  const canManageMasterData = Boolean(masterDataNode?.accessLevel === 'manage')
+  const canManageMasterData = !readOnly && Boolean(masterDataNode?.accessLevel === 'manage')
     && availableActionKeys.has(overview?.['masterDataContext'] ? 'reassign_master_data_context' : 'bind_master_data_context')
-  const canRunNodeAgent = availableActionKeys.has('run_flow_node_agent')
+  const canRunNodeAgent = !readOnly && availableActionKeys.has('run_flow_node_agent')
 
-  if (!workspaceOnly && !cases.length) return <><State icon={WorkflowIcon} text={i18n.t('state.empty')}><CaseProjectNotice selection={projectSelection} />{previewTemplates}<Button disabled={!canCreateCase} title={!canCreateCase ? i18n.t('actions.notAvailable') : undefined} onClick={() => setCreateCaseOpen(true)}><Icon icon={Add01Icon} className="size-4" />{i18n.t('actions.createScenario')}</Button></State>{createDialog}</>
-  if (activeWorkspaceId && overview) return <WorkspaceRouter nodeId={activeWorkspaceId} nodeKey={activeWorkspaceNodeKey} caseId={selectedCaseId} overview={overview} flow={flow} i18n={i18n} developmentMode={developmentMode} onBack={() => { if (workspaceOnly) { void returnToProjectPipeline(selectedCaseId).catch(() => remoteBridge.notify('error', i18n.t('state.error'))); return }; setActiveWorkspaceId(undefined); setActiveWorkspaceNodeKey('') }} onNavigate={navigateWorkspace} onNavigateNode={navigateFlowNode} onRefreshOverview={() => loadCase(selectedCaseId)} />
+  if (!workspaceOnly && !cases.length) return <><State icon={WorkflowIcon} text={i18n.t('state.empty')}><CaseProjectNotice selection={projectSelection} />{readOnly && <Badge variant="outline" data-testid="flow-readonly-badge">{locale.startsWith('zh') ? '只读模式' : 'Read-only'}</Badge>}{previewTemplates}{!readOnly && <Button disabled={!canCreateCase} title={!canCreateCase ? i18n.t('actions.notAvailable') : undefined} onClick={() => setCreateCaseOpen(true)}><Icon icon={Add01Icon} className="size-4" />{i18n.t('actions.createScenario')}</Button>}</State>{createDialog}</>
+  if (activeWorkspaceId && overview) return <WorkspaceRouter nodeId={activeWorkspaceId} nodeKey={activeWorkspaceNodeKey} caseId={selectedCaseId} overview={overview} flow={flow} i18n={i18n} developmentMode={developmentMode} readOnly={readOnly} onBack={() => { if (workspaceOnly) { void returnToProjectPipeline(selectedCaseId).catch(() => remoteBridge.notify('error', i18n.t('state.error'))); return }; setActiveWorkspaceId(undefined); setActiveWorkspaceNodeKey('') }} onNavigate={navigateWorkspace} onNavigateNode={navigateFlowNode} onRefreshOverview={() => loadCase(selectedCaseId)} />
 
   if (workspaceOnly) return <main className="min-h-screen space-y-5 bg-background p-4 text-foreground" data-testid="bom-node-workbench">
     <header className="flex flex-wrap items-center gap-3"><PipelineReturnButton caseId={selectedCaseId} locale={locale} />
       <h1 className="flex-1 text-lg font-semibold">{locale.startsWith('zh') ? 'BOM 业务工作台' : 'BOM workspaces'}</h1>
-      <Button variant="outline" disabled={!canCreateCase} onClick={() => setCreateCaseOpen(true)}>{i18n.t('actions.createScenario')}</Button>
-      <Button variant="outline" disabled={!overview} onClick={() => setMasterDataOpen(true)}>{i18n.t('masterData.title')}</Button>
+      {readOnly ? <Badge variant="outline" data-testid="flow-readonly-badge">{locale.startsWith('zh') ? '只读模式' : 'Read-only'}</Badge> : <>
+        <Button variant="outline" disabled={!canCreateCase} onClick={() => setCreateCaseOpen(true)}>{i18n.t('actions.createScenario')}</Button>
+        <Button variant="outline" disabled={!overview} onClick={() => setMasterDataOpen(true)}>{i18n.t('masterData.title')}</Button>
+      </>}
     </header>
     <CaseProjectNotice selection={projectSelection} />
     <p className="text-sm text-muted-foreground">{stringValue(overview?.['caseNo'])} · {stringValue(overview?.['title'])}</p>
@@ -447,13 +460,13 @@ export function BomFlowApp({ workspaceOnly = false }: { workspaceOnly?: boolean 
       <Button key={node.id} variant="outline" className="h-auto justify-start whitespace-normal p-4 text-left" disabled={!node.canOpenWorkspace}
         onClick={() => { if (['quotation', 'contract', 'production-release'].includes(node.workspaceKey)) void navigateExternal(node.workspaceKey); else navigateFlowNode(node.id) }}>{node.title}</Button>)}</div>
     {createDialog}{masterDataDialog}
-    <NodeDetailDialog node={selectedNode} i18n={i18n} runningAgent={runningNodeKey === selectedNode?.id} canRunNodeAgent={canRunNodeAgent} availableFeatureKeys={availableFeatureKeys} onClose={() => setSelectedNodeId('')} onOpenWorkspace={navigateWorkspace} onOpenExternal={(nodeId) => void navigateExternal(nodeId)} onRunAgent={(node) => void runNodeAgent(node)} />
+    <NodeDetailDialog node={selectedNode} i18n={i18n} runningAgent={runningNodeKey === selectedNode?.id} canRunNodeAgent={canRunNodeAgent} readOnly={readOnly} availableFeatureKeys={availableFeatureKeys} onClose={() => setSelectedNodeId('')} onOpenWorkspace={navigateWorkspace} onOpenExternal={(nodeId) => void navigateExternal(nodeId)} onRunAgent={(node) => void runNodeAgent(node)} />
   </main>
 
   return <main className="min-h-screen bg-background text-foreground" data-testid="bom-lifecycle-flow">
     <CaseProjectNotice selection={projectSelection} />
-    <FlowOverview extraActions={previewTemplates} cases={cases} flowTemplates={flowNavigationTemplates} selectedCaseId={selectedCaseId} overview={overview} flow={flow} laneExecutions={laneExecutions} selectedLaneKey={selectedLaneKey} onlyBlockers={onlyBlockers} zoom={zoom} refreshing={loading} canCreateCase={canCreateCase} canManageMasterData={canManageMasterData} i18n={i18n} onCaseChange={(caseId) => void selectCase(caseId)} onCreateCase={() => setCreateCaseOpen(true)} onOpenMasterData={() => setMasterDataOpen(true)} onRefresh={() => void refresh()} onOnlyBlockers={setOnlyBlockers} onZoom={setZoom} onSelectLane={setSelectedLaneKey} onOpenLane={(laneKey) => { setSelectedLaneKey(laneKey); setLaneDialogKey(laneKey) }} onOpenNode={(nodeId) => { const node = nodes.find((candidate) => candidate.id === nodeId); if (node?.canOpenDetails && !openDocumentNode(nodeId)) setSelectedNodeId(nodeId) }} onOpenExecution={(execution) => void openAgentExecution(execution)} onOpenNext={openNext} />
-    <NodeDetailDialog node={selectedNode} i18n={i18n} runningAgent={runningNodeKey === selectedNode?.id} canRunNodeAgent={canRunNodeAgent} availableFeatureKeys={availableFeatureKeys} onClose={() => setSelectedNodeId('')} onOpenWorkspace={navigateWorkspace} onOpenExternal={(nodeId) => void navigateExternal(nodeId)} onRunAgent={(node) => void runNodeAgent(node)} />
+    <FlowOverview extraActions={previewTemplates} cases={cases} flowTemplates={flowNavigationTemplates} selectedCaseId={selectedCaseId} overview={overview} flow={flow} laneExecutions={laneExecutions} selectedLaneKey={selectedLaneKey} onlyBlockers={onlyBlockers} zoom={zoom} refreshing={loading} canCreateCase={canCreateCase} canManageMasterData={canManageMasterData} readOnly={readOnly} i18n={i18n} onCaseChange={(caseId) => void selectCase(caseId)} onCreateCase={() => setCreateCaseOpen(true)} onOpenMasterData={() => setMasterDataOpen(true)} onRefresh={() => void refresh()} onOnlyBlockers={setOnlyBlockers} onZoom={setZoom} onSelectLane={setSelectedLaneKey} onOpenLane={(laneKey) => { setSelectedLaneKey(laneKey); setLaneDialogKey(laneKey) }} onOpenNode={(nodeId) => { const node = nodes.find((candidate) => candidate.id === nodeId); if (node?.canOpenDetails && !openDocumentNode(nodeId)) setSelectedNodeId(nodeId) }} onOpenExecution={(execution) => void openAgentExecution(execution)} onOpenNext={openNext} />
+    <NodeDetailDialog node={selectedNode} i18n={i18n} runningAgent={runningNodeKey === selectedNode?.id} canRunNodeAgent={canRunNodeAgent} readOnly={readOnly} availableFeatureKeys={availableFeatureKeys} onClose={() => setSelectedNodeId('')} onOpenWorkspace={navigateWorkspace} onOpenExternal={(nodeId) => void navigateExternal(nodeId)} onRunAgent={(node) => void runNodeAgent(node)} />
     <LaneDetailDialog lane={dialogLane} flow={flow} execution={dialogLane ? latestExecution(laneExecutions[dialogLane.key]) : undefined} i18n={i18n} onClose={() => setLaneDialogKey('')} />
     {createDialog}
     {masterDataDialog}

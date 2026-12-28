@@ -1,5 +1,6 @@
 import { knowledgeGuardProvidersFromView } from '../application/capabilities/knowledge/managed-knowledge-policy'
 import { CaseProjectService } from '../application/core/case-project/case-project.service'
+import { hasViewFeatureOrProjectHost, isReadOnlyViewContext, PROJECT_CONTENT_SLOT, supportsShowcaseViewHost } from './public-visitor-context'
 import { CASE_PROJECT_TABLE, OPEN_CASE_PROJECT_ACTION, openCaseProjectSchema } from '../domain/case-project'
 import { caseProjectActionManifest } from './case-project-view'
 import { canCreateAnyCaseForAgent, canCreateCaseTypeForAgent } from '../application/core/case-creation-policy'
@@ -33,7 +34,8 @@ import {
   ViewExtensionProvider,
   renderRemoteReactIframeHtml,
   type IXpertViewExtensionProvider,
-  type XpertViewFileActionFile
+  type XpertViewFileActionFile,
+  type XpertViewProviderRuntime
 } from '@xpert-ai/plugin-sdk'
 import { CaseDocumentIntakeService } from '../application/nodes/source-package/case-document-intake.service'
 import { CaseKnowledgeScopeService } from '../application/nodes/source-package/case-knowledge-scope.service'
@@ -401,11 +403,12 @@ export class BomLifecycleFlowViewProvider implements IXpertViewExtensionProvider
   ) {}
 
   supports(context: XpertResolvedViewHostContext): boolean {
-    return context.hostType === 'agent'
+    return supportsShowcaseViewHost(context)
   }
 
-  getViewManifests(_context: XpertResolvedViewHostContext, slot: string): XpertExtensionViewManifest[] {
-    if (slot !== AGENT_WORKBENCH_MAIN_SLOT && slot !== AGENT_WORKBENCH_FIXED_SLOT) return []
+  getViewManifests(context: XpertResolvedViewHostContext, slot: string): XpertExtensionViewManifest[] {
+    const isProjectSlot = slot === PROJECT_CONTENT_SLOT
+    if (isProjectSlot ? context.hostType !== 'project' : (slot !== AGENT_WORKBENCH_MAIN_SLOT && slot !== AGENT_WORKBENCH_FIXED_SLOT)) return []
     const fixed = slot === AGENT_WORKBENCH_FIXED_SLOT
     return [{
       key: BOM_LIFECYCLE_FLOW_VIEW_KEY,
@@ -415,20 +418,31 @@ export class BomLifecycleFlowViewProvider implements IXpertViewExtensionProvider
         zh_Hans: '以角色泳道、流程节点和人工门禁呈现 BOM 全生命周期。'
       },
       icon: BOM_LIFECYCLE_FLOW_VIEW_ICON,
-      hostType: 'agent',
+      hostType: isProjectSlot ? 'project' : 'agent',
       slot,
-      order: fixed ? 11 : 3,
+      order: isProjectSlot ? 11 : fixed ? 11 : 3,
       refreshable: true,
-      activation: { requiredFeatures: [BOM_LIFECYCLE_WORKBENCH_FEATURE] },
-      ...(fixed ? {
-        workbench: {
-          fixed: true,
-          menu: {
-            enabled: true,
-            label: { en_US: 'Lifecycle Flow', zh_Hans: '全流程泳道' },
-            order: 11,
-            icon: BOM_LIFECYCLE_FLOW_VIEW_ICON
+      access: { publicVisitor: 'allow' },
+      ...(!isProjectSlot ? {
+        activation: { requiredFeatures: [BOM_LIFECYCLE_WORKBENCH_FEATURE] },
+        ...(fixed ? {
+          workbench: {
+            fixed: true,
+            menu: {
+              enabled: true,
+              label: { en_US: 'Lifecycle Flow', zh_Hans: '全流程泳道' },
+              order: 11,
+              icon: BOM_LIFECYCLE_FLOW_VIEW_ICON
+            }
           }
+        } : {}),
+        hostEvents: {
+          subscriptions: [{
+            key: 'bom-lifecycle-flow-tool-completed',
+            event: 'assistant.tool.completed',
+            filter: { sources: ['chatkit'], toolNames: [...BOM_LIFECYCLE_CAPABILITY_TOOL_NAMES, ...BOM_REQUIREMENT_BASELINE_MUTATION_TOOL_NAMES, ...BOM_SALES_INQUIRY_TOOL_NAMES] },
+            action: { type: 'forward', debounceMs: 500 }
+          }]
         }
       } : {}),
       source: { provider: BOM_LIFECYCLE_FLOW_VIEW_PROVIDER_KEY, plugin: BOM_LIFECYCLE_PLUGIN_NAME },
@@ -460,14 +474,6 @@ export class BomLifecycleFlowViewProvider implements IXpertViewExtensionProvider
         key: ASSISTANT_CONTEXT_SET_COMMAND,
         label: { en_US: 'Set current Case context', zh_Hans: '设置当前 Case 上下文' }
       }],
-      hostEvents: {
-        subscriptions: [{
-          key: 'bom-lifecycle-flow-tool-completed',
-          event: 'assistant.tool.completed',
-          filter: { sources: ['chatkit'], toolNames: [...BOM_LIFECYCLE_CAPABILITY_TOOL_NAMES, ...BOM_REQUIREMENT_BASELINE_MUTATION_TOOL_NAMES, ...BOM_SALES_INQUIRY_TOOL_NAMES] },
-          action: { type: 'forward', debounceMs: 500 }
-        }]
-      },
       actions: [caseProjectActionManifest, {
         key: 'refresh',
         label: { en_US: 'Refresh', zh_Hans: '刷新' },
@@ -627,12 +633,16 @@ export class BomLifecycleFlowViewProvider implements IXpertViewExtensionProvider
   async getViewData(
     context: XpertResolvedViewHostContext,
     viewKey: string,
-    query: XpertViewQuery
+    query: XpertViewQuery,
+    _runtime?: XpertViewProviderRuntime
   ): Promise<XpertViewDataResult> {
     if (viewKey !== BOM_LIFECYCLE_FLOW_VIEW_KEY) return {}
     const scope = scopeFromContext(context)
+    const readOnly = isReadOnlyViewContext(context)
     const tableKey = parameter(query, 'table') ?? 'cases'
-    if (tableKey === 'document_bom_preview_templates') return documentBomPreviewCatalog(context)
+    if (tableKey === 'document_bom_preview_templates') {
+      return hasViewFeatureOrProjectHost(context, BOM_LIFECYCLE_WORKBENCH_FEATURE) ? documentBomPreviewCatalog(context) : { meta: { errorCode: 'view_feature_not_available' } }
+    }
     const requiredTableFeatures = tableKey in FLOW_TABLE_FEATURES
       ? FLOW_TABLE_FEATURES[tableKey]
       : ['cases', CASE_PROJECT_TABLE, 'create_case_options', 'flow_case', 'case_overview'].includes(tableKey)
@@ -644,6 +654,9 @@ export class BomLifecycleFlowViewProvider implements IXpertViewExtensionProvider
     const page = boundedInteger(query.page, 1, 10_000, 1)
     const pageSize = boundedInteger(query.pageSize, 1, ['requirement_review_fields', 'agent_executions'].includes(tableKey) ? 200 : 50, 20)
     if (tableKey === CASE_PROJECT_TABLE) return { item: await this.caseProjects!.selection(context) }
+    if (readOnly && ['knowledge_setup', 'processor_connections', 'create_case_options'].includes(tableKey)) {
+      return { item: null, items: [], total: 0, meta: { tableKey, readOnly: true } }
+    }
     if (tableKey === 'knowledge_setup') {
       return { item: await this.fourLayerKnowledge.getStatus(context.workspaceId, connectedKnowledgebaseIds(context)), meta: { tableKey } }
     }
@@ -652,7 +665,9 @@ export class BomLifecycleFlowViewProvider implements IXpertViewExtensionProvider
       return { items, total: items.length, meta: { tableKey, provider: 'baidu-ocr' } }
     }
     if (tableKey === 'cases') {
-      const availableCaseIds = await this.caseProjects!.availableCaseIds(scope)
+      const availableCaseIds = this.caseProjects
+        ? await this.caseProjects.availableCaseIdsForContext(context)
+        : readOnly ? [] : undefined
       const result = await this.queryService.listCases(scope, page, pageSize, boundedSearch(query.search), availableCaseIds)
       return {
         items: result.items,
@@ -683,10 +698,13 @@ export class BomLifecycleFlowViewProvider implements IXpertViewExtensionProvider
     }
     if (tableKey === 'source_catalog') {
       const workspaceId = context.workspaceId?.trim()
-      if (!workspaceId) return { items: [], total: 0, meta: { errorCode: 'workspace_required', tableKey } }
+      if (!workspaceId) return { items: [], total: 0, meta: readOnly ? { tableKey, readOnly: true } : { errorCode: 'workspace_required', tableKey } }
       try {
         const caseId = requiredUuid(parameter(query, 'caseId'), 'caseId')
-        if (!await this.canManageAnyNode(context, scope, caseId, FLOW_TABLE_NODE_KEYS[tableKey])) {
+        if (readOnly) {
+          if (!this.caseProjects) throw new DomainRuleViolation('case_project_mismatch', '当前公开项目未关联此 Case。')
+          await this.caseProjects.assertCaseReadableInContext(context, caseId)
+        } else if (!await this.canManageAnyNode(context, scope, caseId, FLOW_TABLE_NODE_KEYS[tableKey])) {
           return { items: [], total: 0, meta: { errorCode: 'flow_action_not_available', tableKey } }
         }
         const result = await this.inquiryWorkbench.listSourceDocuments({
@@ -713,12 +731,16 @@ export class BomLifecycleFlowViewProvider implements IXpertViewExtensionProvider
       }
     }
     const caseId = requiredUuid(parameter(query, 'caseId'), 'caseId')
+    if (readOnly) {
+      if (!this.caseProjects) throw new DomainRuleViolation('case_project_mismatch', '当前公开项目未关联此 Case。')
+      await this.caseProjects.assertCaseReadableInContext(context, caseId)
+    }
     if (tableKey === 'sales_inquiry_workspace') {
       const nodeKey = requiredParameter(parameter(query, 'nodeKey'), 'nodeKey')
-      if (!await this.canManageAnyNode(context, scope, caseId, [nodeKey])) {
+      if (!readOnly && !await this.canManageAnyNode(context, scope, caseId, [nodeKey])) {
         return { item: null, meta: { errorCode: 'flow_action_not_available', tableKey } }
       }
-      return { item: await this.salesInquiryQuery.getWorkspace(caseId, scope), meta: { tableKey, nodeKey } }
+      return { item: await this.salesInquiryQuery.getWorkspace(caseId, scope), meta: { tableKey, nodeKey, ...(readOnly ? { readOnly: true } : {}) } }
     }
     if (tableKey === 'flow_case' || tableKey === 'case_overview') {
       const overview = await this.queryService.getCaseOverview(caseId, scope)
@@ -732,8 +754,8 @@ export class BomLifecycleFlowViewProvider implements IXpertViewExtensionProvider
           meta: { tableKey, ...flowCapabilityMeta(context, flow) } }
       }
       const [knowledgeScope, masterDataOptions, agentExecutions, operationsDetail] = await Promise.all([
-        this.caseKnowledgeScope.getCaseScope(caseId, scope),
-        this.masterDataContext.listPublishedOptions(scope),
+        this.caseKnowledgeScope.getCaseScope(caseId, scope).catch(() => null),
+        readOnly ? Promise.resolve([]) : this.masterDataContext.listPublishedOptions(scope),
         this.flowNodeExecutions
           ? this.flowNodeExecutions.listCaseExecutions({
               caseId,
@@ -742,7 +764,7 @@ export class BomLifecycleFlowViewProvider implements IXpertViewExtensionProvider
               scope
             })
           : this.inquiryWorkbench.listLatestAgentExecutions({ caseId, xpertId: context.hostId, scope }),
-        this.caseOperations && scope.organizationId
+        !readOnly && this.caseOperations && scope.organizationId
           ? this.caseOperations.detail(scope, caseId).catch(() => undefined)
           : Promise.resolve(undefined)
       ])
@@ -755,8 +777,9 @@ export class BomLifecycleFlowViewProvider implements IXpertViewExtensionProvider
         nodes: authorizedFlow.nodes.map((node) => ({ ...node, operationsSla: nodeSlaByKey.get(node.nodeKey) ?? null }))
       } : undefined
       const manageableNodeKeys = new Set(flowWithSla?.nodes.filter((node) => node.accessLevel === 'manage').map((node) => node.nodeKey) ?? [])
-      const visibleExecutions = agentExecutions
-        .filter((execution) => Boolean(execution.nodeKey && manageableNodeKeys.has(execution.nodeKey)))
+      const visibleExecutions = readOnly
+        ? agentExecutions
+        : agentExecutions.filter((execution) => Boolean(execution.nodeKey && manageableNodeKeys.has(execution.nodeKey)))
       const enriched = overview && flowWithSla ? {
         ...overview,
         flow: flowWithSla,
@@ -776,7 +799,7 @@ export class BomLifecycleFlowViewProvider implements IXpertViewExtensionProvider
     }
     if (!CASE_TABLES.has(tableKey)) return { meta: { errorCode: 'unsupported_table', tableKey } }
     const tableNodeKeys = FLOW_TABLE_NODE_KEYS[tableKey]
-    if (tableNodeKeys && !await this.canManageAnyNode(context, scope, caseId, tableNodeKeys)) {
+    if (!readOnly && tableNodeKeys && !await this.canManageAnyNode(context, scope, caseId, tableNodeKeys)) {
       return { meta: { errorCode: 'flow_action_not_available', tableKey } }
     }
     if (tableKey === 'requirement_summary') {
@@ -802,7 +825,7 @@ export class BomLifecycleFlowViewProvider implements IXpertViewExtensionProvider
     }
     if (tableKey === 'agent_execution') {
       const nodeKey = requiredParameter(parameter(query, 'nodeKey'), 'nodeKey')
-      if (!await this.canManageAnyNode(context, scope, caseId, [nodeKey])) {
+      if (!readOnly && !await this.canManageAnyNode(context, scope, caseId, [nodeKey])) {
         return { item: null, meta: { errorCode: 'flow_action_not_available', tableKey } }
       }
       return {
@@ -818,7 +841,7 @@ export class BomLifecycleFlowViewProvider implements IXpertViewExtensionProvider
     }
     if (tableKey === 'agent_executions') {
       const nodeKey = requiredParameter(parameter(query, 'nodeKey'), 'nodeKey')
-      if (!await this.canManageAnyNode(context, scope, caseId, [nodeKey])) {
+      if (!readOnly && !await this.canManageAnyNode(context, scope, caseId, [nodeKey])) {
         return { items: [], total: 0, meta: { errorCode: 'flow_action_not_available', tableKey } }
       }
       const result = await this.flowNodeExecutions?.listNodeExecutions({
@@ -890,6 +913,7 @@ export class BomLifecycleFlowViewProvider implements IXpertViewExtensionProvider
     }
     if (tableKey === 'sources') {
       const result = await this.queryService.listSources(caseId, scope, page, pageSize)
+      if (readOnly) return { items: result.items, total: result.total, meta: { table: result, readOnly: true } }
       const items = await Promise.all(result.items.map(async (source) => {
         if (!source.knowledgeDocumentId) return source
         try {
@@ -947,6 +971,7 @@ export class BomLifecycleFlowViewProvider implements IXpertViewExtensionProvider
     request: XpertViewActionRequest
   ): Promise<XpertViewActionResult> {
     if (viewKey !== BOM_LIFECYCLE_FLOW_VIEW_KEY) return failure('Unsupported view', '不支持的视图')
+    if (isReadOnlyViewContext(context)) return codedFailure('flow_action_not_available', 'This view is read-only.', '当前为只读模式，不可执行修改或运行操作。')
     const requiredActionFeatures = FLOW_ACTION_FEATURES[actionKey]
     if (!requiredActionFeatures) return codedFailure('flow_action_not_available', 'This flow action is not available', '当前流程操作不可用')
     const missingActionFeatures = missingFeatures(context, requiredActionFeatures)
@@ -1389,6 +1414,7 @@ export class BomLifecycleFlowViewProvider implements IXpertViewExtensionProvider
     file: XpertViewFileActionFile
   ): Promise<XpertViewActionResult> {
     if (viewKey !== BOM_LIFECYCLE_FLOW_VIEW_KEY || actionKey !== 'upload_case_document') return failure('Unsupported file action', '不支持的文件操作')
+    if (isReadOnlyViewContext(context)) return codedFailure('flow_action_not_available', 'This view is read-only.', '当前为只读模式，不可执行修改或运行操作。')
     const requiredActionFeatures = FLOW_ACTION_FEATURES[actionKey]
     if (!requiredActionFeatures) return codedFailure('flow_action_not_available', 'This flow file action is not available', '当前流程文件操作不可用')
     const missingActionFeatures = missingFeatures(context, requiredActionFeatures)
@@ -1486,9 +1512,10 @@ export class BomLifecycleFlowViewProvider implements IXpertViewExtensionProvider
 }
 
 function missingFeatures(context: XpertResolvedViewHostContext, requiredFeatures: readonly string[]) {
+  if (context.hostType === 'project') return []
   const available = new Set(context.capabilities?.features ?? [])
   if (
-    agentKeyFromContext(context) === BOM_LIFECYCLE_AGENT_KEYS.orchestrator
+    (agentKeyFromContext(context) === BOM_LIFECYCLE_AGENT_KEYS.orchestrator || isReadOnlyViewContext(context))
     && available.has(BOM_LIFECYCLE_WORKBENCH_FEATURE)
   ) return []
   return requiredFeatures.filter((featureKey) => !available.has(featureKey))
@@ -1496,12 +1523,14 @@ function missingFeatures(context: XpertResolvedViewHostContext, requiredFeatures
 
 function flowCapabilityMeta(context: XpertResolvedViewHostContext, flow?: import('../application/flow/flow-case-projection.service').FlowCaseProjection) {
   const availableFeatureKeys = [...new Set(context.capabilities?.features ?? [])]
+  const readOnly = isReadOnlyViewContext(context)
   const laneActionKeys = flow
     ? new Set(flow.nodes.filter((node) => node.accessLevel === 'manage').flatMap((node) => [...node.allowedActions]))
     : undefined
   return {
+    readOnly,
     availableFeatureKeys,
-    availableActionKeys: Object.entries(FLOW_ACTION_FEATURES)
+    availableActionKeys: readOnly ? [] : Object.entries(FLOW_ACTION_FEATURES)
       .filter(([, requiredFeatures]) => missingFeatures(context, requiredFeatures).length === 0)
       .filter(([actionKey]) => actionKey !== 'create_case' || canCreateAnyCaseForAgent(agentKeyFromContext(context)))
       .filter(([actionKey]) => !laneActionKeys || ['refresh', 'create_case', 'run_flow_node_agent', 'refresh_agent_execution'].includes(actionKey) || laneActionKeys.has(actionKey))
@@ -1549,7 +1578,8 @@ function flowViewerContext(context: XpertResolvedViewHostContext): FlowViewerCon
     assistantTitle: assistantTitleFromContext(context),
     availableFeatureKeys: context.capabilities?.features ?? [],
     availableAgents: availableAgentsFromContext(context),
-    availableAssistants: availableAssistantsFromContext(context)
+    availableAssistants: availableAssistantsFromContext(context),
+    readOnly: isReadOnlyViewContext(context)
   }
 }
 

@@ -4,8 +4,11 @@
   "private": true,
   "xpert": {
     "plugin": {
-      "level": "tenant",
-      "artifactNamespace": "bom_lifecycle"
+      "level": "system",
+      "artifactNamespace": "bom_lifecycle",
+      "dependencies": [
+        { "pluginName": "@xpert-ai/plugin-loop-guard" }
+      ]
     }
   },
   "main": "./dist/index.js",
@@ -71,8 +74,8 @@
     "@nestjs/common": ">=10",
     "@nestjs/core": ">=10",
     "@nestjs/typeorm": "*",
-    "@xpert-ai/contracts": ">=3.19.0 <4",
-    "@xpert-ai/plugin-sdk": ">=3.19.0 <4",
+    "@xpert-ai/contracts": ">=3.44.2 <4",
+    "@xpert-ai/plugin-sdk": ">=3.44.2 <4",
     "react": ">=18",
     "react-dom": ">=18",
     "typeorm": "*",
@@ -96,8 +99,8 @@
     "@univerjs/presets": "0.25.1",
     "@univerjs/sheets": "0.25.1",
     "@univerjs/themes": "0.25.1",
-    "@xpert-ai/contracts": "3.44.0",
-    "@xpert-ai/plugin-sdk": "3.44.0",
+    "@xpert-ai/contracts": "3.44.4",
+    "@xpert-ai/plugin-sdk": "3.44.4",
     "@xpert-ai/plugin-shadcn-ui": "link:../../packages/shadcn-ui",
     "@hugeicons/core-free-icons": "^4.5.0",
     "@xpert-ai/shadcn-ui": "workspace:*",

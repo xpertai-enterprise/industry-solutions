@@ -16,6 +16,7 @@ import { LifecycleCaseEntity } from '../../../infrastructure/entities'
 import { scopedWhere } from '../scope'
 import { BOM_LIFECYCLE_AGENT_KEYS } from '../../../assistant/assistant-role.constants'
 import { caseProjectAssistants } from './case-project-assistants'
+import { isReadOnlyViewContext, isRestrictedVisitorContext, resolveBoundProjectId } from '../../../view/public-visitor-context'
 
 @Injectable()
 export class CaseProjectService {
@@ -48,17 +49,56 @@ export class CaseProjectService {
   }
 
   async selection(context: XpertResolvedViewHostContext): Promise<CaseProjectSelection> {
+    if (isRestrictedVisitorContext(context) || context.hostType === 'project') {
+      if (!context.tenantId || !context.organizationId) {
+        throw new DomainRuleViolation('case_project_scope_required', '公开项目视图需要已解析的组织上下文。')
+      }
+      const projectId = resolveBoundProjectId(context)
+      if (!projectId) return { projectId: null, projectName: null, case: null, status: 'personal', readOnly: true }
+      const entity = await this.cases().findOneBy(scopedWhere<LifecycleCaseEntity>({ tenantId: context.tenantId, organizationId: context.organizationId }, { workspaceProjectId: projectId }))
+      if (!entity || entity.projectProvisioningStatus !== 'ready') {
+        return { projectId, projectName: context.runtimeScope?.project?.name ?? null, case: null, status: 'unlinked', readOnly: true }
+      }
+      return { projectId, projectName: context.runtimeScope?.project?.name ?? entity.title, case: this.caseSummary(entity), status: 'ready', readOnly: true }
+    }
     const scope = this.scope(context)
     const projectId = context.runtimeScope?.projectId ?? null
-    if (!projectId) return { projectId: null, projectName: null, case: null, status: 'personal' }
+    const readOnly = isReadOnlyViewContext(context) ? { readOnly: true as const } : {}
+    if (!projectId) return { projectId: null, projectName: null, case: null, status: 'personal', ...readOnly }
     await this.readAccess(scope, projectId)
     const entity = await this.cases().findOneBy(scopedWhere<LifecycleCaseEntity>(scope, { workspaceProjectId: projectId }))
     return { projectId, projectName: context.runtimeScope?.project?.name ?? null,
-      case: entity ? this.caseSummary(entity) : null, status: entity ? entity.projectProvisioningStatus ?? 'pending' : 'unlinked' }
+      case: entity ? this.caseSummary(entity) : null, status: entity ? entity.projectProvisioningStatus ?? 'pending' : 'unlinked', ...readOnly }
+  }
+
+  /** Restrict visitor and project-host reads strictly to the single Case bound to the authorized project. */
+  async availableCaseIdsForContext(context: XpertResolvedViewHostContext): Promise<string[]> {
+    if (isRestrictedVisitorContext(context) || context.hostType === 'project') {
+      const projectId = resolveBoundProjectId(context)
+      if (!projectId || !context.tenantId || !context.organizationId) return []
+      const cases = await this.cases().find({
+        where: scopedWhere<LifecycleCaseEntity>({ tenantId: context.tenantId, organizationId: context.organizationId }, { workspaceProjectId: projectId, projectProvisioningStatus: 'ready' }),
+        select: { id: true }
+      })
+      return cases.map(entity => entity.id)
+    }
+    return this.availableCaseIds(this.scope(context))
+  }
+
+  /** Ensure visitor/project reads cannot inspect Cases outside the authorized public project. */
+  async assertCaseReadableInContext(context: XpertResolvedViewHostContext, caseId: string): Promise<void> {
+    if (!isRestrictedVisitorContext(context) && context.hostType !== 'project') return
+    const allowed = await this.availableCaseIdsForContext(context)
+    if (!allowed.includes(caseId)) {
+      throw new DomainRuleViolation('case_project_mismatch', '当前公开项目未关联此 Case。')
+    }
   }
 
   /** Existing Cases reuse their saved mapping; legacy Cases may bind on first open. */
   async open(context: XpertResolvedViewHostContext, caseId: string) {
+    if (isReadOnlyViewContext(context)) {
+      throw new DomainRuleViolation('case_project_readonly', '只读模式下不能创建或关联项目。')
+    }
     const scope = this.scope(context)
     const entity = await this.dataSource.transaction(async manager => {
       // Serialize concurrent first-time provisioning for the same Case.

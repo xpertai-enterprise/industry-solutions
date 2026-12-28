@@ -57,4 +57,62 @@ describe('BomQuotationViewProvider', () => {
     expect(commercial.createCostingRevision).not.toHaveBeenCalled()
     expect(query.listCases).not.toHaveBeenCalled()
   })
+
+  it('exposes publicVisitor read-only showcase on project.content and blocks price lists, cross-project Cases, and mutations', async () => {
+    const commercial = {
+      getWorkbench: jest.fn(async () => ({
+        case: { id: 'case-1' },
+        gates: { canCreateCosting: true, canSubmit: true, canApprove: true }
+      })),
+      createCostingRevision: jest.fn()
+    }
+    const query = { listCases: jest.fn(async () => ({ items: [{ id: 'case-1' }], total: 1 })) }
+    const prices = { listPriceLists: jest.fn(async () => ({ items: [{ id: 'price-1' }], total: 1 })) }
+    const caseProjects = {
+      availableCaseIdsForContext: jest.fn(async () => ['case-1']),
+      assertCaseReadableInContext: jest.fn(async (_ctx: unknown, id: string) => {
+        if (id !== 'case-1') throw new Error('case_project_mismatch')
+      })
+    }
+    const provider = new BomQuotationViewProvider(commercial as never, query as never, prices as never, {} as never, undefined, caseProjects as never)
+    const visitorContext = {
+      hostType: 'project',
+      hostId: 'project-1',
+      tenantId: 'tenant-1',
+      organizationId: 'org-1',
+      userId: 'visitor-1',
+      slots: ['project.content']
+    } as never
+
+    const [manifest] = provider.getViewManifests(visitorContext, 'project.content')
+    expect(manifest.key).toBe(BOM_QUOTATION_VIEW_KEY)
+    expect(manifest.access).toEqual({ publicVisitor: 'allow' })
+    expect(manifest.activation).toBeUndefined()
+    expect(manifest.workbench).toBeUndefined()
+    expect(manifest.hostEvents).toBeUndefined()
+
+    const cases = await provider.getViewData(visitorContext, BOM_QUOTATION_VIEW_KEY, { parameters: { table: 'cases' } })
+    expect(cases).toMatchObject({ meta: { readOnly: true } })
+    expect(caseProjects.availableCaseIdsForContext).toHaveBeenCalledWith(visitorContext)
+
+    const workbench = await provider.getViewData(visitorContext, BOM_QUOTATION_VIEW_KEY, {
+      selectionId: 'case-1',
+      parameters: { table: 'workbench' }
+    }) as { item?: { gates?: Record<string, boolean> }; meta?: { readOnly?: boolean } }
+    expect(workbench.meta?.readOnly).toBe(true)
+    expect(Object.values(workbench.item?.gates ?? {}).every((value) => value === false)).toBe(true)
+
+    const priceLists = await provider.getViewData(visitorContext, BOM_QUOTATION_VIEW_KEY, { parameters: { table: 'price_lists' } })
+    expect(priceLists).toMatchObject({ meta: { readOnly: true } })
+    expect(prices.listPriceLists).not.toHaveBeenCalled()
+
+    await expect(provider.getViewData(visitorContext, BOM_QUOTATION_VIEW_KEY, {
+      selectionId: 'other-case',
+      parameters: { table: 'workbench' }
+    })).rejects.toThrow('case_project_mismatch')
+
+    const action = await provider.executeViewAction(visitorContext, BOM_QUOTATION_VIEW_KEY, 'create_costing_revision', { input: {} })
+    expect(action).toMatchObject({ success: false, message: { zh_Hans: expect.stringContaining('只读') } })
+    expect(commercial.createCostingRevision).not.toHaveBeenCalled()
+  })
 })

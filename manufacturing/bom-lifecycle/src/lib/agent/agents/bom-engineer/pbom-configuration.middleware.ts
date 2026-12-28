@@ -19,6 +19,7 @@ import { PbomSelectionService } from '../../../application/nodes/pbom-selection/
 import {
   BOM_PBOM_CONFIGURATION_FEATURE,
   BOM_PBOM_CONFIGURATION_MIDDLEWARE_NAME,
+  BOM_PBOM_CONFIGURATION_TOOL_NAMES,
   lifecycleArtifactName
 } from '../../../constants'
 import { defineAgentTool, defineContextualCaseAgentTool } from '../../core/define-agent-tool'
@@ -97,6 +98,10 @@ export class PbomConfigurationMiddleware implements IAgentMiddlewareStrategy {
     features: [BOM_PBOM_CONFIGURATION_FEATURE]
   }
 
+  getToolNames(_options?: unknown): readonly string[] {
+    return BOM_PBOM_CONFIGURATION_TOOL_NAMES
+  }
+
   async createMiddleware(_options: unknown, context: IAgentMiddlewareContext): Promise<AgentMiddleware> {
     if (await documentMiddlewarePolicy(this.policyDataSource, context)) return { name: this.meta.name, tools: [] }
     const scope = scopeFromContext(context)
@@ -155,7 +160,8 @@ export class PbomConfigurationMiddleware implements IAgentMiddlewareStrategy {
       providerName: BOM_PBOM_CONFIGURATION_MIDDLEWARE_NAME,
       tools,
       progressToolNames: PBOM_CONFIGURATION_PROGRESS_TOOL_NAMES,
-      singleAttemptToolNames: new Set([lifecycleArtifactName('run_pbom_match')])
+      singleAttemptToolNames: new Set([lifecycleArtifactName('run_pbom_match')]),
+      allowedRoleKeys: ['bom_engineer']
     }, context)
   }
 

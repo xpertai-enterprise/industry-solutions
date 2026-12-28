@@ -135,6 +135,7 @@ export const BOM_CASE_COORDINATION_SHARED_TOOL_NAMES = BOM_CASE_COORDINATION_TOO
 const BOM_CASE_COORDINATION_ORCHESTRATOR_EXCLUDED_TOOL_NAMES = new Set<string>([
   lifecycleArtifactName('complete_drawing_rule_trial'),
   lifecycleArtifactName('ensure_case_knowledge_scope'),
+  lifecycleArtifactName('validate_case_knowledge_scope'),
   lifecycleArtifactName('create_case'),
   lifecycleArtifactName('bind_case_master_data_context'),
   lifecycleArtifactName('reassign_case_master_data_context')

@@ -17,6 +17,8 @@ For an existing task, open its Issue and comment `/claim`.
   context.
 - **Baseline** means the first implementation exists. The task is open for
   hardening, independent verification, UI acceptance, or documentation.
+- **Accepted** means the official prerequisite gate passed. Follow-up
+  hardening or independent verification can still use a new focused Issue.
 - **Planned** means the boundary is described and needs an implementation owner.
 - **Current** marks the community workflow being implemented in this slice.
 
@@ -38,15 +40,15 @@ The detailed P0 briefs remain in [`docs/agentic-erp/p0/issues.md`](../agentic-er
 
 | ID | Status | Task | Labels | First deliverable | Depends on |
 | --- | --- | --- | --- | --- | --- |
-| P0-001 | Ready | Review the plugin inventory and freeze ownership | `phase:P0`, `type:docs`, `needs:domain-review` | Corrected owner and data-boundary table | — |
-| P0-002 | Baseline | Harden scope and stable ID contracts | `phase:P0`, `app:erp-core`, `type:contract` | Additional boundary tests and examples | P0-001 |
-| P0-003 | Baseline | Extend document lifecycle and relation fixtures | `phase:P0`, `app:erp-core`, `type:contract` | State matrix and fixture coverage | P0-002 |
-| P0-004 | Baseline | Review approval, human confirmation, and Agent action rules | `phase:P0`, `app:erp-core`, `type:rfc`, `needs:domain-review` | RFC review plus rejected-action cases | P0-002, P0-003 |
-| P0-005 | Baseline | Add evidence and event envelope abuse cases | `phase:P0`, `app:erp-core`, `type:test` | Permission and integrity fixture tests | P0-002, P0-004 |
-| P0-006 | Baseline | Improve package exports, examples, and pack verification | `phase:P0`, `app:erp-core`, `type:contract` | Minimal consumer example and clean pack report | P0-002–P0-005 |
+| P0-001 | Accepted | Review the plugin inventory and freeze ownership | `phase:P0`, `type:docs`, `needs:domain-review` | Corrected owner and data-boundary table | — |
+| P0-002 | Accepted | Harden scope and stable ID contracts | `phase:P0`, `app:erp-core`, `type:contract` | Additional boundary tests and examples | P0-001 |
+| P0-003 | Accepted | Extend document lifecycle and relation fixtures | `phase:P0`, `app:erp-core`, `type:contract` | State matrix and fixture coverage | P0-002 |
+| P0-004 | Accepted | Review approval, human confirmation, and Agent action rules | `phase:P0`, `app:erp-core`, `type:rfc`, `needs:domain-review` | RFC review plus rejected-action cases | P0-002, P0-003 |
+| P0-005 | Accepted | Add evidence and event envelope abuse cases | `phase:P0`, `app:erp-core`, `type:test` | Permission and integrity fixture tests | P0-002, P0-004 |
+| P0-006 | Accepted | Improve package exports, examples, and pack verification | `phase:P0`, `app:erp-core`, `type:contract` | Minimal consumer example and clean pack report | P0-002–P0-005 |
 | P0-007 | Baseline | Independently verify the Finance read-only adapter | `phase:P0`, `app:finance`, `type:test`, `needs:domain-review` | Finance adapter report with failure matrix | P0-006 |
 | P0-008 | Baseline | Independently verify the Procurement read-only adapter | `phase:P0`, `app:purchase`, `type:test`, `needs:domain-review` | Procurement adapter report with revision cases | P0-006 |
-| P0-009 | Baseline | Expand the cross-App fixture and contract verification | `phase:P0`, `type:test`, `needs:runtime-review` | `verify:erp-contracts` report and fixture additions | P0-007, P0-008 |
+| P0-009 | Accepted | Expand the cross-App fixture and contract verification | `phase:P0`, `type:test`, `needs:runtime-review` | `verify:erp-contracts` report and fixture additions | P0-007, P0-008 |
 | P0-010 | Ready | Document the fictional procurement-to-ledger acceptance chain | `phase:P0`, `type:scenario`, `type:docs` | Reproducible scenario and expected evidence | P0-009 |
 | P0-011 | Ready | Define App metadata, licensing, and release checks | `phase:P0`, `type:docs`, `type:test` | Metadata checklist or validation script | P0-001 |
 | COMMUNITY-001 | Current | Establish Issue forms, labels, claim flow, PR template, and review artifacts | `type:docs`, `help wanted` | This contribution workflow and task catalog | P0-001, P0-006 |
@@ -57,7 +59,7 @@ The P1 implementation context is in [`docs/agentic-erp/p1/README.md`](../agentic
 
 | ID | Status | Task | Labels | First deliverable | Depends on |
 | --- | --- | --- | --- | --- | --- |
-| P1-A-001 | Baseline | Independently verify Adapter Registry and receipt idempotency | `phase:P1`, `type:runtime`, `type:test` | Registry and receipt behavior matrix | P0-009 |
+| P1-A-001 | Accepted | Independently verify Adapter Registry and receipt idempotency | `phase:P1`, `type:runtime`, `type:test` | Registry and receipt behavior matrix | P0-009 |
 | P1-A-002 | Baseline | Capture Procurement Workbench runtime evidence | `phase:P1`, `app:purchase`, `type:workbench`, `needs:ui-acceptance` | Screenshots and Project Pipeline receipt | P1-A-001 |
 | P1-B-001 | Planned | Add a permission-aware ERP evidence index | `phase:P1`, `app:erp-core`, `type:runtime` | Evidence lookup contract and App-owned implementation | P1-A-001 |
 | P1-B-002 | Planned | Add the ERP event Outbox and correlation chain | `phase:P1`, `app:erp-core`, `type:runtime`, `needs:runtime-review` | Outbox state contract and retry fixture | P1-B-001 |

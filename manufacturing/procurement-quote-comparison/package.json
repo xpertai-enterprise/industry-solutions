@@ -39,7 +39,7 @@
     "build": "corepack pnpm run build:ui && tsc -p tsconfig.lib.json && node scripts/copy-assets.mjs",
     "lint": "echo \"(todo) add lint\"",
     "test": "tsc -p tsconfig.spec.json --noEmit",
-    "test:erp-contracts": "vitest run src/lib/erp-adapter.contract.spec.ts src/lib/procurement-quote-comparison-view.contract.spec.ts"
+    "test:erp-contracts": "vitest run src/lib/erp-adapter.contract.spec.ts src/lib/procurement-quote-comparison-view.contract.spec.ts src/lib/procurement-erp-runtime.service.spec.ts"
   },
   "xpert": {
     "plugin": {

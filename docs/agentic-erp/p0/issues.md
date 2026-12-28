@@ -2,7 +2,7 @@
 
 下面是 P0 的详细任务草稿。社区贡献者请优先查看 [`docs/community/tasks.md`](../../community/tasks.md)，使用仓库的 GitHub Issue Form 创建或认领任务，再回到本文件阅读完整背景和验收细节。
 
-实现状态：`P0-002` 至 `P0-009` 的第一版共享契约、只读适配器和跨插件 fixture 已落地在 [`packages/erp-core`](../../../packages/erp-core)、Finance General Ledger 和 Procurement Quote Comparison，后续 Issue 仍保持为可认领的验收和社区工作草稿。
+实现状态：`P0-001` 至 `P0-009` 的第一版所有权矩阵、共享契约、只读适配器和跨插件 fixture 已落地在 [`packages/erp-core`](../../../packages/erp-core)、Finance General Ledger 和 Procurement Quote Comparison。P1-A-001 的 Registry、Xpert runtime bridge 和 receipt 幂等性也已完成第一轮验收，后续 Issue 仍保持为可认领的验收和社区工作草稿。
 
 ## 认领规则
 
@@ -236,7 +236,7 @@ P0-012 社区贡献模板和 RFC 评审流程
 
 - `packages/erp-core/test/fixtures/`
 - 采购和财务适配器的契约测试
-- 一个可从根目录运行的 `verify:erp-core-contracts` 脚本
+- 一个可从根目录运行的 `verify:erp-contracts` 脚本
 - 明确测试退出码和失败输出
 
 ### 验收

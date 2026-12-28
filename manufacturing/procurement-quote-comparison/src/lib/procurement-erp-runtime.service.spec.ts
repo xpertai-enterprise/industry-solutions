@@ -1,0 +1,119 @@
+import { describe, expect, it, vi } from 'vitest'
+import {
+  createErpEntityRef,
+  createErpPipelineExecutionReceipt,
+  erpDigest,
+  erpScopeSchema,
+  ErpCoreError,
+} from '@xpert-ai/erp-core'
+import { ProcurementErpRuntimeService } from './procurement-erp-runtime.service.js'
+
+const scope = erpScopeSchema.parse({
+  tenantId: 'tenant-1',
+  organizationId: 'organization-1',
+  projectId: 'project-1',
+})
+
+function receipt() {
+  return createErpPipelineExecutionReceipt({
+    schemaVersion: 'erp.pipeline-receipt.v1',
+    receiptId: 'receipt-1',
+    idempotencyKey: 'operation-1',
+    plugin: 'procurement',
+    adapterRef: 'procurement.review_comparison@1',
+    operationRef: 'procurement.review_comparison@1',
+    scope,
+    subject: createErpEntityRef({
+      plugin: 'procurement',
+      kind: 'comparison-case',
+      id: 'case-1',
+      revision: 1,
+      scope,
+    }),
+    execution: {
+      instanceId: 'instance-1',
+      runId: 'run-1',
+      roundId: 'round-1',
+      nodeInstanceId: 'node-1',
+      operationId: 'operation-1',
+      generation: 1,
+      attempt: 1,
+    },
+    status: 'succeeded',
+    outcome: 'succeeded',
+    outputs: {
+      result: {
+        resolverRef: 'procurement.comparison_evidence@1',
+        objectKey: 'case-1~1~ledger-1~1',
+        version: 'operation-1',
+        digest: 'a'.repeat(64),
+        schemaRef: 'procurement.comparison_projection@1',
+        producerOperationId: 'operation-1',
+      },
+    },
+    evidence: [],
+    observedAt: '2026-12-28T05:00:00.000Z',
+    completedAt: '2026-12-28T05:00:01.000Z',
+  })
+}
+
+function fixture() {
+  const repository = {
+    findOne: vi.fn(),
+    create: vi.fn((value) => value),
+    save: vi.fn(async (value) => ({ ...value, createdAt: new Date('2026-12-28T05:00:01.000Z') })),
+  }
+  const registry = { registerDescriptors: vi.fn() }
+  const service = new ProcurementErpRuntimeService(repository as never, registry as never)
+  return { service, repository, registry }
+}
+
+describe('ProcurementErpRuntimeService receipt persistence', () => {
+  it('persists a receipt once and returns the existing row for the same idempotency key', async () => {
+    const { service, repository, registry } = fixture()
+    const value = receipt()
+    repository.findOne.mockResolvedValueOnce(undefined)
+
+    const first = await service.saveReceipt(scope, value, 'case-1')
+    expect(first.persisted).toBe(true)
+    expect(repository.save).toHaveBeenCalledTimes(1)
+    expect(registry.registerDescriptors).toHaveBeenCalledTimes(1)
+
+    repository.findOne.mockResolvedValueOnce({ receipt: value, digest: first.digest })
+    const repeated = await service.saveReceipt(scope, value, 'case-1')
+    expect(repeated).toEqual({ receipt: value, digest: first.digest, persisted: false })
+    expect(repository.save).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects a different receipt under an existing idempotency key', async () => {
+    const { service, repository } = fixture()
+    const value = receipt()
+    repository.findOne.mockResolvedValue({ receipt: value, digest: 'different-digest' })
+
+    await expect(service.saveReceipt(scope, value, 'case-1')).rejects.toMatchObject<Partial<ErpCoreError>>({
+      code: 'receipt_conflict',
+    })
+    expect(repository.save).not.toHaveBeenCalled()
+  })
+
+  it('reads a receipt only when its stored digest matches the evidence reference', async () => {
+    const { service, repository } = fixture()
+    const value = receipt()
+    const storedDigest = erpDigest(value)
+    repository.findOne.mockResolvedValue({ receipt: value, digest: storedDigest })
+
+    await expect(service.readReceipt(scope, value.idempotencyKey, storedDigest)).resolves.toEqual(value)
+    await expect(service.readReceipt(scope, value.idempotencyKey, 'wrong-digest')).rejects.toMatchObject<Partial<ErpCoreError>>({
+      code: 'receipt_conflict',
+    })
+  })
+
+  it('returns stable not-found errors for unknown receipt evidence', async () => {
+    const { service, repository } = fixture()
+    repository.findOne.mockResolvedValue(undefined)
+
+    await expect(service.readReceipt(scope, 'missing-operation')).rejects.toMatchObject<Partial<ErpCoreError>>({
+      code: 'receipt_not_found',
+    })
+  })
+})

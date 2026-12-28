@@ -87,7 +87,9 @@ case.
 
 ### P1-A Adapter Registry and execution receipts
 
-This slice is the current implementation target.
+This slice is implemented and accepted at the contract, Plugin, and runtime
+bridge layers. The local Xpert UI walkthrough remains a separate operational
+acceptance path.
 
 - Core descriptor and receipt schemas
 - Plugin-owned registry declarations

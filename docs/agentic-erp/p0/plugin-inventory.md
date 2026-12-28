@@ -32,6 +32,34 @@
 | `sales/crm` `@xpert-ai/plugin-crm` | tenant / `crm` | 元数据驱动的客户、联系人、活动、关系、View 和 Agent 工具 | 对象 / 字段 / 关系 / 记录实体、seed、View Provider、Remote View、Assistant 模板，AGPL-3.0 | 作为 Party / Contact / Activity 的候选适配器，先保留 CRM 的可配置 schema |
 | `sales/sales-ontology` `@xpert-ai/plugin-sales-ontology` | system / `sales_ontology` | 销售感知、建议、决策运行、行动提案、执行日志和提醒 | 多类决策实体、Ontology 客户端、Remote View、演示 seed；AGPL-3.0 | 作为 Agent Action / Decision / ExecutionLog 的分析型参考，暂不作为销售订单事实源 |
 
+## Ownership freeze
+
+P0-001 uses maintainer roles instead of personal usernames so ownership remains
+stable when contributors change. The owner role is accountable for business
+facts and boundary decisions. The backup role reviews changes when the owner is
+unavailable. Neither role grants permission to read another plugin's tables.
+
+| Plugin namespace | Owner role | Backup role | Frozen boundary |
+| --- | --- | --- | --- |
+| `finance` | Finance domain maintainer | ERP platform maintainer | Ledger, cash, banking, subledger, close, and Finance posting facts |
+| `margin_improvement` | Finance analytics maintainer | Finance domain maintainer | Margin observations, causes, recommendations, and corrective-action facts |
+| `sales_reconciliation` | Finance integration maintainer | Finance domain maintainer | External sales and tax reconciliation facts and exports |
+| `bom` | Manufacturing engineering maintainer | Master data maintainer | BOM document intake, item analysis, and quote facts |
+| `bom_lifecycle` | Manufacturing engineering maintainer | Purchase & Procurement maintainer | BOM revisions, engineering changes, and impact facts |
+| `ev_motor` | Manufacturing lifecycle maintainer | Quality maintainer | Motor order, serial trace, delivery, and field-quality facts |
+| `factory_ops` | Manufacturing operations maintainer | Quality and safety maintainer | Incident investigation, recovery plans, and production evidence |
+| `material_identity` | Master data maintainer | Manufacturing engineering maintainer | Material identity, duplicate detection, and governed changes |
+| `order_evidence` | Cross-App evidence maintainer | Manufacturing operations maintainer | Order-level source documents, approvals, and delivery evidence |
+| `procurement` | Purchase & Procurement maintainer | Finance integration maintainer | Purchase comparison, supplier quotes, recommendations, and procurement decisions |
+| `smart_maintenance` | Service and maintenance maintainer | Manufacturing operations maintainer | Repair intake, work orders, service records, and maintenance evidence |
+| `valve_business_workbench` | Manufacturing domain maintainer | Ontology and Workbench maintainer | Valve engineering objects, proposals, and governed context actions |
+| `crm` | Sales and CRM maintainer | Master data maintainer | Parties, contacts, activities, relationships, and CRM configuration |
+| `sales_ontology` | Sales decision maintainer | Agent platform maintainer | Sales observations, decisions, proposals, execution logs, and reminders |
+
+This matrix freezes the P0 implementation boundary. Personal maintainers can be
+assigned in GitHub without changing the owner role or moving business facts
+into `erp-core`.
+
 ## 按 ERP Core 契约的接入矩阵
 
 | 契约 | 第一批来源 | 目前状态 | P0 处理 |

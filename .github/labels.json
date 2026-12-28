@@ -10,6 +10,7 @@
   { "name": "app:manufacturing", "color": "F9D0C4", "description": "Manufacturing and quality" },
   { "name": "type:rfc", "color": "C5DEF5", "description": "Cross-App or shared design proposal" },
   { "name": "type:contract", "color": "C2E0C6", "description": "Shared contract or schema" },
+  { "name": "type:domain", "color": "F9D0C4", "description": "App-owned business domain model or lifecycle" },
   { "name": "type:runtime", "color": "BFDADC", "description": "Plugin runtime or Project Pipeline" },
   { "name": "type:workbench", "color": "D4C5F9", "description": "Workbench or Remote View" },
   { "name": "type:test", "color": "D1BCF9", "description": "Tests, fixtures, and verification" },

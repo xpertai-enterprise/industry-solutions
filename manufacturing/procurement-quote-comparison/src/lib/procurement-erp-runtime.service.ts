@@ -28,6 +28,20 @@ function digest(value: unknown): string {
   return erpDigest(value)
 }
 
+function isUniqueConstraintError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const value = error as {
+    code?: unknown
+    message?: unknown
+    driverError?: { code?: unknown; message?: unknown }
+  }
+  const codes = [value.code, value.driverError?.code].filter((item): item is string => typeof item === 'string')
+  if (codes.some((code) => ['23505', 'ER_DUP_ENTRY', 'SQLITE_CONSTRAINT', 'SQLITE_CONSTRAINT_UNIQUE'].includes(code))) return true
+  return [value.message, value.driverError?.message]
+    .filter((item): item is string => typeof item === 'string')
+    .some((message) => /duplicate key|unique constraint|unique violation/i.test(message))
+}
+
 @Injectable()
 export class ProcurementErpRuntimeService {
   readonly registry: ErpXpertRuntimeRegistry
@@ -63,18 +77,40 @@ export class ProcurementErpRuntimeService {
       }
       return { receipt: existing.receipt, digest: existing.digest, persisted: false }
     }
-    const saved = await this.receiptRepository.save(
-      this.receiptRepository.create({
-        ...scopeWhere(scope),
-        caseId,
-        idempotencyKey: parsed.idempotencyKey,
-        operationRef: parsed.operationRef,
-        status: parsed.status,
-        digest: receiptDigest,
-        receipt: parsed,
-      })
-    )
-    return { receipt: saved.receipt, digest: saved.digest, persisted: true }
+    try {
+      const saved = await this.receiptRepository.save(
+        this.receiptRepository.create({
+          ...scopeWhere(scope),
+          caseId,
+          idempotencyKey: parsed.idempotencyKey,
+          operationRef: parsed.operationRef,
+          status: parsed.status,
+          digest: receiptDigest,
+          receipt: parsed,
+        })
+      )
+      return { receipt: saved.receipt, digest: saved.digest, persisted: true }
+    } catch (error) {
+      // A unique constraint can win a concurrent first-write race after the
+      // initial read. Re-read the scoped row and apply the same idempotency
+      // decision instead of leaking a driver-specific duplicate-key error.
+      if (!isUniqueConstraintError(error)) throw error
+      let raced: ProcurementErpPipelineReceipt | null = null
+      try {
+        raced = await this.receiptRepository.findOne({
+          where: scopeWhere(scope, { idempotencyKey: parsed.idempotencyKey }),
+        })
+      } catch {
+        throw error
+      }
+      if (!raced) throw error
+      if (raced.digest !== receiptDigest) {
+        throw new ErpCoreError('receipt_conflict', 'The idempotency key already has a different ERP receipt', {
+          idempotencyKey: parsed.idempotencyKey,
+        })
+      }
+      return { receipt: raced.receipt, digest: raced.digest, persisted: false }
+    }
   }
 
   async readReceipt(scope: ProcurementScope, objectKey: string, expectedDigest?: string) {

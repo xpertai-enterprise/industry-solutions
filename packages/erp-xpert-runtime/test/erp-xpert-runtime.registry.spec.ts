@@ -115,4 +115,20 @@ describe('ErpXpertRuntimeRegistry', () => {
     expect(f.pipeline.resolve('operation', operationDescriptor.adapterRef, actor('org-a'))).toBe(first)
     await f.module.close()
   })
+
+  it('makes repeated runtime registration idempotent within a scope and isolates another scope', async () => {
+    const f = await fixture()
+    const organizationAdapter = operation()
+    const otherOrganizationAdapter = operation()
+
+    f.registry.registerRuntimeAdapter(operationDescriptor, organizationAdapter, source('org-a'))
+    expect(() => f.registry.registerRuntimeAdapter(operationDescriptor, organizationAdapter, source('org-a'))).not.toThrow()
+    expect(() => f.registry.registerRuntimeAdapter(operationDescriptor, operation(), source('org-a'))).toThrowError(ErpCoreError)
+
+    f.registry.registerRuntimeAdapter(operationDescriptor, otherOrganizationAdapter, source('org-b'))
+
+    expect(f.registry.resolve(operationDescriptor.adapterRef, actor('org-a'))).toBe(organizationAdapter)
+    expect(f.registry.resolve(operationDescriptor.adapterRef, actor('org-b'))).toBe(otherOrganizationAdapter)
+    await f.module.close()
+  })
 })

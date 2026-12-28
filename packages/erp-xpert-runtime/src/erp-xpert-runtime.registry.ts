@@ -46,6 +46,10 @@ type DescriptorRegistration = {
   source: StrategySource
 }
 
+type RuntimeRegistration = DescriptorRegistration & {
+  adapter: ErpXpertRuntimeAdapter
+}
+
 function defaultSource(descriptor: ErpAdapterDescriptor): StrategySource {
   return {
     kind: 'plugin',
@@ -56,6 +60,10 @@ function defaultSource(descriptor: ErpAdapterDescriptor): StrategySource {
 
 function runtimeKey(kind: RuntimeKind, ref: string) {
   return `${kind}:${ref}`
+}
+
+function runtimeRegistrationKey(kind: RuntimeKind, ref: string, source: StrategySource) {
+  return `${source.scopeKey}:${runtimeKey(kind, ref)}`
 }
 
 function assertRuntimeBinding(descriptor: ErpAdapterDescriptor, adapter: ErpXpertRuntimeAdapter) {
@@ -73,6 +81,7 @@ function assertRuntimeBinding(descriptor: ErpAdapterDescriptor, adapter: ErpXper
 @Injectable()
 export class ErpXpertRuntimeRegistry {
   private readonly descriptors = new Map<string, DescriptorRegistration>()
+  private readonly runtimeAdapters = new Map<string, RuntimeRegistration>()
 
   constructor(
     @Inject(ERP_XPERT_PIPELINE_REGISTRY_TOKEN)
@@ -109,10 +118,34 @@ export class ErpXpertRuntimeRegistry {
     const parsed = erpAdapterDescriptorSchema.parse(descriptor)
     assertRuntimeBinding(parsed, adapter)
     const registrationSource = source ?? defaultSource(parsed)
+    const bindingKey = runtimeRegistrationKey(runtimeKindByErpKind[parsed.kind], parsed.adapterRef, registrationSource)
+    const existingRuntime = this.runtimeAdapters.get(bindingKey)
+    if (existingRuntime) {
+      if (existingRuntime.adapter !== adapter) {
+        const crossPluginOwnerConflict =
+          existingRuntime.source.kind === 'plugin' &&
+          registrationSource.kind === 'plugin' &&
+          existingRuntime.source.pluginName !== registrationSource.pluginName
+        if (!crossPluginOwnerConflict) {
+          throw new ErpCoreError('adapter_conflict', 'ERP runtime adapter is already registered for this scope', {
+            adapterRef: parsed.adapterRef,
+            scopeKey: registrationSource.scopeKey,
+            ownerPlugin: parsed.ownerPlugin
+          })
+        }
+        // Preserve the Plugin SDK's owner-conflict semantics for a takeover
+        // attempt. The host registry remains the source of truth for this
+        // cross-plugin boundary.
+      } else {
+        this.registerDescriptor(parsed, registrationSource)
+        return existingRuntime.descriptor
+      }
+    }
     const hadDescriptor = this.descriptors.has(parsed.adapterRef)
     const registered = this.registerDescriptor(parsed, registrationSource)
     try {
       this.pipelineRegistry.register(runtimeKey(runtimeKindByErpKind[parsed.kind], parsed.adapterRef), adapter, registrationSource)
+      this.runtimeAdapters.set(bindingKey, { descriptor: registered, source: registrationSource, adapter })
     } catch (error) {
       if (!hadDescriptor) this.descriptors.delete(parsed.adapterRef)
       throw error

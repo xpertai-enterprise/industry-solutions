@@ -14,6 +14,8 @@
 
 `P0-002` 到 `P0-009` 已有第一版本地实现，位于 [`packages/erp-core`](../../../packages/erp-core)、Finance General Ledger 和 Procurement Quote Comparison。它覆盖共享契约、只读适配器、SOP handoff、契约测试和跨插件 fixture。P0-010 之后的发布验收和社区流程仍待认领。
 
+P0-009 的失败矩阵与本地回执见 [`p0-009-local-acceptance.md`](./p0-009-local-acceptance.md)。
+
 ## P0 的交付顺序
 
 ```text

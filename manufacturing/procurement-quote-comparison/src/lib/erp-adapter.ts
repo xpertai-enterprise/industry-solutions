@@ -1,4 +1,5 @@
 import {
+  assertErpEvidencePresent,
   assertErpScopeWithin,
   createErpEntityRef,
   erpApprovalDecisionSchema,
@@ -179,9 +180,7 @@ function assertEvidenceForScope(
   scope: ErpScope,
   message: string
 ) {
-  if (!evidence.length) {
-    throw new ErpCoreError('missing_evidence', message)
-  }
+  assertErpEvidencePresent(evidence, message)
 
   for (const item of evidence) {
     assertErpScopeWithin(scope, item.source.scope)

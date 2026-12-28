@@ -47,6 +47,10 @@ database connections, credentials, or platform scheduling logic.
 reference, delegates actor-scoped provider resolution to the Plugin SDK, and
 keeps descriptor snapshots available for Workbench inspection. It does not
 create a second runtime execution registry.
+Repeated registration of the same runtime instance in one scope is idempotent.
+Different organization scopes may bind different providers for the same
+contract reference, while cross-Plugin takeover remains governed by the SDK
+owner rules.
 
 ### Procurement runtime
 
@@ -62,6 +66,9 @@ successful operation returns two output ports:
 The receipt evidence resolver checks the scoped idempotency key and stored
 digest before returning the receipt. Repeating the same key is idempotent. A
 different receipt for an existing key is rejected.
+If a database unique-key race occurs after the initial lookup, Procurement
+re-reads the scoped row and applies the same digest decision instead of exposing
+a driver-specific duplicate-key error.
 
 This is a fresh-system schema. `ProcurementErpPipelineReceipt` is the current
 TypeORM entity and is created by ordinary Xpert entity synchronization. This
@@ -162,11 +169,15 @@ corepack pnpm --filter @xpert-ai/erp-core verify
 corepack pnpm --filter @xpert-ai/plugin-procurement-quote-comparison test
 corepack pnpm --filter @xpert-ai/plugin-procurement-quote-comparison exec vitest run src/lib/erp-tools-and-pipeline.spec.ts
 corepack pnpm --filter @xpert-ai/plugin-procurement-quote-comparison build
+corepack pnpm verify:erp-p0-p1
 ```
 
 The commands validate the source and packaged artifact. They do not by
 themselves prove that a local Xpert instance has loaded the new Plugin or that
 the browser rendered the ERP Runtime panel.
+
+The P1-A-001 local evidence is recorded in
+[`p1-a-001-local-acceptance.md`](./p1-a-001-local-acceptance.md).
 
 ## Non-goals in P1-A
 

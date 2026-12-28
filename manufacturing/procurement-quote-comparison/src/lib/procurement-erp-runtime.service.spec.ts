@@ -96,6 +96,32 @@ describe('ProcurementErpRuntimeService receipt persistence', () => {
     expect(repository.save).not.toHaveBeenCalled()
   })
 
+  it('reconciles a concurrent duplicate-key write to the already committed receipt', async () => {
+    const { service, repository } = fixture()
+    const value = receipt()
+    repository.findOne
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce({ receipt: value, digest: erpDigest(value) })
+    repository.save.mockRejectedValueOnce(new Error('duplicate key value violates unique constraint'))
+
+    await expect(service.saveReceipt(scope, value, 'case-1')).resolves.toEqual({
+      receipt: value,
+      digest: erpDigest(value),
+      persisted: false,
+    })
+    expect(repository.save).toHaveBeenCalledTimes(1)
+    expect(repository.findOne).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not turn an unrelated persistence failure into an idempotent replay', async () => {
+    const { service, repository } = fixture()
+    repository.findOne.mockResolvedValueOnce(undefined)
+    repository.save.mockRejectedValueOnce(new Error('database unavailable'))
+
+    await expect(service.saveReceipt(scope, receipt(), 'case-1')).rejects.toThrow('database unavailable')
+    expect(repository.findOne).toHaveBeenCalledTimes(1)
+  })
+
   it('reads a receipt only when its stored digest matches the evidence reference', async () => {
     const { service, repository } = fixture()
     const value = receipt()

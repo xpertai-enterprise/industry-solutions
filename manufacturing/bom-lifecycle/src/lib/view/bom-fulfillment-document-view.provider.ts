@@ -2,7 +2,7 @@ import { CONTRACT_PACKAGE_ICON as CONTRACT_ICON } from '../ui/module-icons'
 import { PRODUCTION_RELEASE_ICON as PRODUCTION_ICON } from '../ui/module-icons'
 import { Inject, Injectable, Optional } from '@nestjs/common'
 import type { IconDefinition, XpertExtensionViewManifest, XpertRemoteComponentEntry, XpertRemoteComponentViewSchema, XpertResolvedViewHostContext, XpertViewActionRequest, XpertViewActionResult, XpertViewDataResult, XpertViewFileAccessRequest, XpertViewQuery } from '@xpert-ai/contracts'
-import { AgentMiddlewareRuntimeCapabilityRegistry, ViewExtensionProvider, WorkspaceFilesRuntimeCapability, type IXpertViewExtensionProvider, type WorkspacePortableFileReference, type XpertViewFileResource, type XpertViewProviderRuntime, XPERT_RUNTIME_CAPABILITIES_TOKEN } from '@xpert-ai/plugin-sdk'
+import { AgentMiddlewareRuntimeCapabilityRegistry, ViewExtensionProvider, WorkspaceFilesRuntimeCapability, type IXpertViewExtensionProvider, type XpertViewFileResource, type XpertViewProviderRuntime, XPERT_RUNTIME_CAPABILITIES_TOKEN } from '@xpert-ai/plugin-sdk'
 import { FulfillmentDocumentService, type FulfillmentDocumentKind } from '../application/nodes/contract-production-technical-notice/fulfillment-document.service'
 import { FulfillmentLifecycleService } from '../application/nodes/contract-production-technical-notice/fulfillment-lifecycle.service'
 import { LifecycleQueryService } from '../application/core/lifecycle-query.service'
@@ -11,7 +11,7 @@ import {
   BOM_FULFILLMENT_FEATURE, BOM_LIFECYCLE_PLUGIN_NAME, BOM_PRODUCTION_REMOTE_ENTRY_KEY, BOM_PRODUCTION_VIEW_KEY
 } from '../constants'
 import type { JsonObject } from '../domain/types'
-import { failure, inputNumber, inputObject, inputString, loadRemoteComponent, parameter, scopeFromContext, success } from './master-data-view.helpers'
+import { failure, inputNumber, inputObject, inputString, loadRemoteComponent, parameter, scopeFromContext, success, viewWorkspaceFileReference, viewWorkspaceFileScope } from './master-data-view.helpers'
 import { CaseProjectService } from '../application/core/case-project/case-project.service'
 import { hasViewFeatureOrProjectHost, isReadOnlyViewContext, PROJECT_CONTENT_SLOT, supportsShowcaseViewHost } from './public-visitor-context'
 
@@ -111,9 +111,9 @@ export class BomFulfillmentDocumentViewProvider implements IXpertViewExtensionPr
     const filePath = request.fileKey.trim()
     if (!filePath.startsWith(`${EXPORT_FOLDER}/`) || filePath.includes('..')) throw new Error('受控文档文件路径无效')
     const fileName = filePath.slice(filePath.lastIndexOf('/') + 1)
-    const reference = workspaceReference(context, filePath, fileName)
     const workspaceFiles = this.runtimeCapabilities?.get(WorkspaceFilesRuntimeCapability)
     if (!workspaceFiles) throw new Error('Workspace Files 运行时能力不可用')
+    const reference = viewWorkspaceFileReference(context, { filePath, fileName, mimeType: DOCX_MIME_TYPE }, workspaceFiles)
     const resolved = await workspaceFiles.resolveFile(reference)
     return { reference: { ...reference, size: resolved.size ?? reference.size ?? null }, fileName, mimeType: DOCX_MIME_TYPE, ...(typeof resolved.size === 'number' ? { size: resolved.size } : {}) }
   }
@@ -129,7 +129,7 @@ export class BomFulfillmentDocumentViewProvider implements IXpertViewExtensionPr
     if (!workspaceFiles) throw new Error('Workspace Files 运行时能力不可用')
     const data = await this.fulfillment.getWorkbench(caseId, scopeFromContext(context))
     const created = await this.documents.export(kind, data)
-    const uploaded = await workspaceFiles.uploadBuffer({ tenantId: context.tenantId, userId: context.userId, catalog: 'xperts', xpertId: context.hostId, isolateByUser: false, buffer: created.buffer, originalName: created.fileName, mimeType: created.mimeType, size: created.buffer.length, folder: EXPORT_FOLDER })
+    const uploaded = await workspaceFiles.uploadBuffer({ ...viewWorkspaceFileScope(context, workspaceFiles), buffer: created.buffer, originalName: created.fileName, mimeType: created.mimeType, size: created.buffer.length, folder: EXPORT_FOLDER })
     return { ...success('受控 DOCX 文档已生成'), refresh: false, data: { file: { id: uploaded.filePath, fileKey: uploaded.filePath, name: created.fileName, mimeType: uploaded.mimeType, size: uploaded.size ?? created.buffer.length } } }
   }
 }
@@ -147,4 +147,3 @@ function description(kind: FulfillmentDocumentKind) { if (kind === 'contract') r
 function configFor(viewKey: string) { return VIEW_CONFIG[viewKey as keyof typeof VIEW_CONFIG] }
 function mutation(input: Record<string, unknown> | undefined, scope: ReturnType<typeof scopeFromContext>) { const expectedRevision = inputNumber(input, 'expectedRevision'); if (!Number.isInteger(expectedRevision) || (expectedRevision ?? 0) < 1) throw new Error('expectedRevision 必须是正整数'); return { caseId: inputString(input, 'caseId', true)!, expectedRevision: expectedRevision!, changeSummary: inputString(input, 'changeSummary', true)!, idempotencyKey: inputString(input, 'idempotencyKey', true)!, scope } }
 function upsert(input: Record<string, unknown> | undefined, scope: ReturnType<typeof scopeFromContext>) { return { caseId: inputString(input, 'caseId', true)!, changeSummary: inputString(input, 'changeSummary', true)!, idempotencyKey: inputString(input, 'idempotencyKey', true)!, scope } }
-function workspaceReference(context: XpertResolvedViewHostContext, filePath: string, fileName: string): WorkspacePortableFileReference { return { source: 'platform.workspace.files', filePath, workspacePath: filePath, tenantId: context.tenantId, userId: context.userId, catalog: 'xperts', scopeId: context.hostId, xpertId: context.hostId, isolateByUser: false, originalName: fileName, name: fileName, mimeType: DOCX_MIME_TYPE } }

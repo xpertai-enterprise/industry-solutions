@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common'
 import {
   KnowledgebaseDocumentsRuntimeCapability,
-  WorkspaceFilesRuntimeCapability,
+  type WorkspacePortableFileReference,
   type XpertViewFileResource,
   XPERT_RUNTIME_CAPABILITIES_TOKEN,
   type KnowledgebaseDocumentsApi,
@@ -31,14 +31,29 @@ export class CaseDocumentOperationsService {
     const document = result.documents.find((item) => item.id === reference.knowledgeDocumentId)
     if (!document?.filePath) throw new DomainRuleViolation('original_file_unavailable', 'Original file is unavailable')
     if ((document.version ?? 0) !== key.version) throw new DomainRuleViolation('source_revision_changed', 'The document version changed. Refresh before previewing it.')
-    const fileReference = {
-      source: 'platform.workspace.files' as const, ...scope, catalog: 'knowledges' as const,
-      knowledgeId: reference.knowledgebaseId, scopeId: reference.knowledgebaseId,
-      filePath: document.filePath, workspacePath: document.filePath,
-      originalName: document.name ?? document.id, mimeType: document.mimeType ?? 'application/octet-stream'
+    const fileName = document.name ?? document.id
+    const mimeType = document.mimeType ?? 'application/octet-stream'
+    const fileReference: WorkspacePortableFileReference = {
+      source: 'platform.workspace.files',
+      ...(scope.tenantId ? { tenantId: scope.tenantId } : {}),
+      ...(scope.organizationId ? { organizationId: scope.organizationId } : {}),
+      ...(scope.userId ? { userId: scope.userId } : {}),
+      catalog: 'knowledges',
+      knowledgeId: reference.knowledgebaseId,
+      scopeId: reference.knowledgebaseId,
+      filePath: document.filePath,
+      workspacePath: document.filePath,
+      originalName: fileName,
+      name: fileName,
+      mimeType,
+      ...(typeof document.size === 'number' ? { size: document.size } : {})
     }
-    const file = await this.capabilities.require(WorkspaceFilesRuntimeCapability).resolveFile(fileReference)
-    return { reference: fileReference, fileName: fileReference.originalName, mimeType: fileReference.mimeType, size: file.size }
+    return {
+      reference: fileReference,
+      fileName,
+      mimeType,
+      ...(typeof document.size === 'number' ? { size: document.size } : {})
+    }
   }
 
   async retryProcessing(input: {

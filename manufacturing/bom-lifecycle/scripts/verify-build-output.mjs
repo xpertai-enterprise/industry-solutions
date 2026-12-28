@@ -44,6 +44,28 @@ for (const asset of remoteAssets) {
   }
 }
 
+const REQUIRED_CSS_MARKERS = {
+  'bom-contract-bom-studio': ['--fulfillment-editor-width', '.fulfillment-split-handle', '.studio-mobile-switch'],
+  'bom-sales-order-bom-studio': ['--fulfillment-editor-width', '.fulfillment-split-handle', '.studio-mobile-switch'],
+  'bom-contract-workbench': ['--fulfillment-editor-width', '.fulfillment-split-handle', '.studio-mobile-switch'],
+  'bom-production-workbench': ['--fulfillment-editor-width', '.fulfillment-split-handle', '.studio-mobile-switch'],
+  'bom-lifecycle-document-center': ['.document-scroll', '.panel-toolbar', '.folder-tree-item.is-active', '.collapsed-panel-rail'],
+  'bom-lifecycle-knowledge-governance': ['.governance-bottom-grid'],
+  'bom-super-bom': ['.super-bom-app', '.bom-cascader', '.bom-version-option'],
+  'bom-lifecycle-flow': ['.agent-execution-dot', '.node-card-body']
+}
+
+for (const [entryKey, markers] of Object.entries(REQUIRED_CSS_MARKERS)) {
+  const cssPath = join(distRemoteRoot, entryKey, 'app.css')
+  const css = await readFile(cssPath, 'utf8')
+  const missing = markers.filter((marker) => !css.includes(marker))
+  if (missing.length) {
+    throw new Error(
+      `Remote Component CSS is missing required layout markers (${missing.join(', ')}): ${relative(packageRoot, cssPath)}`
+    )
+  }
+}
+
 for (const { key, sourceDirectory, sourcePreview } of remoteComponentEntries) {
   const sourceAssets = [
     ...(sourceDirectory && sourceDirectory !== key ? ['app.js', 'app.css'].map(filename => ({ directory: sourceDirectory, filename })) : []),

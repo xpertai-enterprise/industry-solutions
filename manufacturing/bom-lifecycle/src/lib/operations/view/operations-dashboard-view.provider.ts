@@ -1,11 +1,11 @@
 import { OPERATIONS_ANALYTICS_ICON as ICON } from '../../ui/module-icons'
 import { Inject, Injectable, Optional } from '@nestjs/common'
 import type { IconDefinition, XpertExtensionViewManifest, XpertRemoteComponentEntry, XpertRemoteComponentViewSchema, XpertResolvedViewHostContext, XpertViewActionRequest, XpertViewActionResult, XpertViewDataResult, XpertViewFileAccessRequest, XpertViewQuery } from '@xpert-ai/contracts'
-import { AgentMiddlewareRuntimeCapabilityRegistry, ViewExtensionProvider, WorkspaceFilesRuntimeCapability, XPERT_RUNTIME_CAPABILITIES_TOKEN, type IXpertViewExtensionProvider, type WorkspacePortableFileReference, type XpertViewFileResource, type XpertViewProviderRuntime } from '@xpert-ai/plugin-sdk'
+import { AgentMiddlewareRuntimeCapabilityRegistry, ViewExtensionProvider, WorkspaceFilesRuntimeCapability, XPERT_RUNTIME_CAPABILITIES_TOKEN, type IXpertViewExtensionProvider, type XpertViewFileResource, type XpertViewProviderRuntime } from '@xpert-ai/plugin-sdk'
 import { z } from 'zod/v3'
 import { BOM_LIFECYCLE_AGENT_KEYS } from '../../assistant/assistant-role.constants'
 import { AGENT_WORKBENCH_FIXED_SLOT, BOM_LIFECYCLE_PLUGIN_NAME, BOM_OPERATIONS_ANALYTICS_FEATURE, BOM_OPERATIONS_DASHBOARD_REMOTE_ENTRY_KEY, BOM_OPERATIONS_DASHBOARD_VIEW_KEY, BOM_OPERATIONS_DASHBOARD_VIEW_PROVIDER_KEY } from '../../constants'
-import { loadRemoteComponent } from '../../view/master-data-view.helpers'
+import { loadRemoteComponent, viewWorkspaceFileReference, viewWorkspaceFileScope } from '../../view/master-data-view.helpers'
 import { CaseOperationsService } from '../application/case-operations.service'
 import { OperationsProjectionService } from '../application/operations-projection.service'
 import { operationFailure, operationSuccess, operationsScope, parameterString, supportsOperationsHost } from './operations-view.helpers'
@@ -84,9 +84,9 @@ export class OperationsDashboardViewProvider implements IXpertViewExtensionProvi
     this.assertAccess(context, viewKey)
     if (request.purpose !== 'download' || !request.fileKey.startsWith(`${EXPORT_FOLDER}/`) || request.fileKey.includes('..')) throw new Error('operations_action_not_available')
     const fileName = request.fileKey.slice(request.fileKey.lastIndexOf('/') + 1)
-    const reference = workspaceReference(context, request.fileKey, fileName)
     const files = this.runtimeCapabilities?.get(WorkspaceFilesRuntimeCapability)
     if (!files) throw new Error('operations_action_not_available')
+    const reference = viewWorkspaceFileReference(context, { filePath: request.fileKey, fileName, mimeType: CSV_MIME }, files)
     const resolved = await files.resolveFile(reference)
     return { reference: { ...reference, size: resolved.size ?? null }, fileName, mimeType: CSV_MIME, ...(typeof resolved.size === 'number' ? { size: resolved.size } : {}) }
   }
@@ -102,9 +102,7 @@ export class OperationsDashboardViewProvider implements IXpertViewExtensionProvi
     const result = await this.operations.list(operationsScope(context), { ...input, page: 1, pageSize: 10_000 })
     const buffer = Buffer.from(`\uFEFF${this.operations.toCsv(result.items)}`, 'utf8')
     const fileName = `operations-dashboard-${new Date().toISOString().slice(0, 10)}.csv`
-    const uploaded = await files.uploadBuffer({ tenantId: context.tenantId, userId: context.userId, catalog: 'xperts', xpertId: context.hostId, isolateByUser: false, buffer, originalName: fileName, mimeType: CSV_MIME, size: buffer.length, folder: EXPORT_FOLDER })
+    const uploaded = await files.uploadBuffer({ ...viewWorkspaceFileScope(context, files), buffer, originalName: fileName, mimeType: CSV_MIME, size: buffer.length, folder: EXPORT_FOLDER })
     return { ...operationSuccess('CSV 已生成'), refresh: false, data: { file: { id: uploaded.filePath, fileKey: uploaded.filePath, name: fileName, mimeType: uploaded.mimeType, size: uploaded.size ?? buffer.length } } }
   }
 }
-
-function workspaceReference(context: XpertResolvedViewHostContext, filePath: string, fileName: string): WorkspacePortableFileReference { return { source: 'platform.workspace.files', filePath, workspacePath: filePath, tenantId: context.tenantId, userId: context.userId, catalog: 'xperts', scopeId: context.hostId, xpertId: context.hostId, isolateByUser: false, originalName: fileName, name: fileName, mimeType: CSV_MIME } }

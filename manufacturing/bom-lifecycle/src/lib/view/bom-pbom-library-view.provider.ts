@@ -29,7 +29,6 @@ import {
   ViewExtensionProvider,
   WorkspaceFilesRuntimeCapability,
   type IXpertViewExtensionProvider,
-  type WorkspacePortableFileReference,
   type XpertViewFileActionFile,
   type XpertViewFileResource,
   type XpertViewProviderRuntime,
@@ -51,7 +50,7 @@ import {
   BOM_PBOM_LIBRARY_VIEW_KEY,
   BOM_PBOM_LIBRARY_VIEW_PROVIDER_KEY
 } from '../constants'
-import { failure, inputNumber, inputString, loadRemoteComponent, parameter, scopeFromContext, success } from './master-data-view.helpers'
+import { failure, inputNumber, inputString, loadRemoteComponent, parameter, scopeFromContext, success, viewWorkspaceFileReference, viewWorkspaceFileScope } from './master-data-view.helpers'
 import { toolCompletedHostEvents } from './tool-completed-host-events'
 
 const EXPORT_FOLDER = 'exports/pbom-library'
@@ -309,9 +308,9 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
     const filePath = request.fileKey.trim()
     if (!filePath.startsWith(`${EXPORT_FOLDER}/`) || filePath.includes('..')) throw new Error('标准 PBOM 模板文件路径无效')
     const fileName = filePath.slice(filePath.lastIndexOf('/') + 1)
-    const reference = workspaceReference(context, filePath, fileName)
     const workspaceFiles = this.runtimeCapabilities?.get(WorkspaceFilesRuntimeCapability)
     if (!workspaceFiles) throw new Error('Workspace Files 运行时能力不可用')
+    const reference = viewWorkspaceFileReference(context, { filePath, fileName, mimeType: XLSX_MIME_TYPE }, workspaceFiles)
     const resolved = await workspaceFiles.resolveFile(reference)
     return { reference: { ...reference, size: resolved.size ?? reference.size ?? null }, fileName, mimeType: XLSX_MIME_TYPE, ...(typeof resolved.size === 'number' ? { size: resolved.size } : {}) }
   }
@@ -328,8 +327,8 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
     if (!workspaceFiles) throw new Error('Workspace Files 运行时能力不可用')
     const created = this.workbooks.createTemplate(context.locale)
     const uploaded = await workspaceFiles.uploadBuffer({
-      tenantId: context.tenantId, userId: context.userId, catalog: 'xperts', xpertId: context.hostId,
-      isolateByUser: false, buffer: created.buffer, originalName: created.fileName,
+      ...viewWorkspaceFileScope(context, workspaceFiles),
+      buffer: created.buffer, originalName: created.fileName,
       mimeType: XLSX_MIME_TYPE, size: created.buffer.length, folder: EXPORT_FOLDER
     })
     return { ...success('标准 PBOM 导入模板已生成'), refresh: false, data: { file: { id: uploaded.filePath, fileKey: uploaded.filePath, name: created.fileName, mimeType: uploaded.mimeType, size: uploaded.size ?? created.buffer.length } } }
@@ -397,10 +396,6 @@ function agentKeyFromContext(context: XpertResolvedViewHostContext) {
   return agent && typeof agent === 'object' && !Array.isArray(agent) && 'key' in agent && typeof agent.key === 'string' && agent.key.trim()
     ? agent.key.trim()
     : undefined
-}
-
-function workspaceReference(context: XpertResolvedViewHostContext, filePath: string, fileName: string): WorkspacePortableFileReference {
-  return { source: 'platform.workspace.files', filePath, workspacePath: filePath, tenantId: context.tenantId, userId: context.userId, catalog: 'xperts', scopeId: context.hostId, xpertId: context.hostId, isolateByUser: false, originalName: fileName, name: fileName, mimeType: XLSX_MIME_TYPE }
 }
 
 function nodeLevel(key: string, nodes: { nodeKey: string; parentNodeKey?: string }[]) {

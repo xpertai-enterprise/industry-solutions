@@ -15,8 +15,8 @@ function fixture() {
   const findSnapshot = jest.fn().mockResolvedValue(null)
   const requireCase = jest.fn().mockResolvedValue({})
   const requireSourceDocumentReference = jest.fn().mockResolvedValue(source)
-  const getDocumentStatus = jest.fn().mockResolvedValue({ documents: [{ id: 'doc', filePath: 'uploads/auto-motor.pdf', name: source.name, mimeType: 'application/pdf' }] })
-  const resolveFile = jest.fn().mockResolvedValue({ size: 1200 })
+  const getDocumentStatus = jest.fn().mockResolvedValue({ documents: [{ id: 'doc', filePath: 'uploads/auto-motor.pdf', name: source.name, mimeType: 'application/pdf', size: 1200 }] })
+  const resolveFile = jest.fn().mockRejectedValue(new Error('Workspace 文件 catalog 不属于当前执行范围。'))
   const store = { requireCase, dataSource: { manager: {}, getRepository: (entity: unknown) => ({ findOne: entity === DocumentBomSourceSnapshotEntity ? findSnapshot : findOne }) } } as unknown as DocumentBomStore
   const knowledge = { requireSourceDocumentReference } as unknown as CaseKnowledgeScopeService
   const capabilities = { require: (token: { id: string }) => token.id === 'documents' ? { getDocumentStatus } : { resolveFile } } as unknown as RuntimeCapabilityRegistry
@@ -27,8 +27,9 @@ describe('governed source file preview', () => {
     const f = fixture(); const result = await f.service.originalFile(actor, caseId, f.key)
     expect(f.findOne).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ caseId, id: sourceId, tenantId: 'tenant', organizationId: 'organization' }) }))
     expect(f.requireSourceDocumentReference).toHaveBeenCalled()
-    expect(result.reference).toMatchObject({ catalog: 'knowledges', knowledgeId: 'kb', filePath: 'uploads/auto-motor.pdf' })
+    expect(result.reference).toMatchObject({ catalog: 'knowledges', knowledgeId: 'kb', scopeId: 'kb', filePath: 'uploads/auto-motor.pdf' })
     expect(result).toMatchObject({ fileName: 'AUTO-MOTOR.pdf', mimeType: 'application/pdf', size: 1200 })
+    expect(f.resolveFile).not.toHaveBeenCalled()
   })
   it('rejects a source from another Case before granting file access', async () => {
     const f = fixture(); f.findOne.mockResolvedValue(null)

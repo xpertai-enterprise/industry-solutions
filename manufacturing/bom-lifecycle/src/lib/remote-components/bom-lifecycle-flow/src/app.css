@@ -9,7 +9,11 @@
 .flow-connection-label rect { fill: var(--card); }
 .flow-connection-label text { fill: var(--foreground); font-size: 11px; text-anchor: middle; }
 .stage-cell, .stage-corner, .lane-label, .lane-cell { padding: 12px; border: 1px solid var(--border); border-width: 0 1px 1px 0; }
-.stage-cell, .stage-corner, .lane-label-main, .lane-title-row, .node-card-body, .lane-agent-executions { display: flex; align-items: center; gap: 8px; }
+.stage-cell, .stage-corner, .lane-label-main, .lane-title-row, .lane-agent-executions { display: flex; align-items: center; gap: 8px; }
+.stage-index { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+.lane-avatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; background: var(--muted); flex-shrink: 0; }
+.lane-label-content { min-width: 0; flex: 1; display: grid; gap: 2px; }
+.lane-assistant-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: 12px; color: var(--muted-foreground); cursor: pointer; }
 .stage-cell, .stage-corner { background: var(--muted); position: sticky; top: 0; z-index: 3; font-weight: 600; }
 .lane-label, .stage-corner { position: sticky; left: 0; background: var(--card); z-index: 4; }
 .stage-corner { z-index: 5; }
@@ -23,4 +27,16 @@
 .node-active, .node-done { border-color: var(--primary); }
 .node-blocked { border-color: var(--destructive); }
 .node-locked { color: var(--muted-foreground); }
+.node-card-body { display: grid; gap: 6px; width: 100%; text-align: left; cursor: pointer; }
+.node-card-body:disabled { cursor: not-allowed; }
+.router-node, .terminal-node { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.node-agent-executions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px; }
+.node-agent-execution { margin-top: 8px; }
+.agent-execution-indicator { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 9999px; cursor: pointer; }
+.agent-execution-unavailable { cursor: default; opacity: 0.7; }
+.agent-execution-dot { display: inline-block; width: 8px; height: 8px; border-radius: 9999px; background: var(--muted-foreground); }
+.agent-execution-dot-completed, .agent-execution-dot-succeeded { background: #10b981; }
+.agent-execution-dot-running, .agent-execution-dot-queued { background: var(--primary); }
+.agent-execution-dot-failed, .agent-execution-dot-blocked, .agent-execution-dot-interrupted { background: var(--destructive); }
+.agent-execution-dot-unknown { background: transparent; border: 1.5px solid var(--muted-foreground); }
 .router-anchor, .terminal-anchor { margin: auto; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); }

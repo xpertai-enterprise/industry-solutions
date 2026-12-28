@@ -7,7 +7,12 @@ import type {
   XpertViewActionResult,
   XpertViewQuery
 } from '@xpert-ai/contracts'
-import { renderRemoteReactIframeHtml } from '@xpert-ai/plugin-sdk'
+import {
+  renderRemoteReactIframeHtml,
+  type WorkspaceFileScope,
+  type WorkspaceFilesApi,
+  type WorkspacePortableFileReference
+} from '@xpert-ai/plugin-sdk'
 import type { LifecycleScope } from '../domain/types'
 
 const requireFromHere = createRequire(__filename)
@@ -30,6 +35,86 @@ export function scopeFromContext(context: XpertResolvedViewHostContext): Lifecyc
     agentKey,
     conversationId: stringContextValue(context, 'conversationId')
   }
+}
+
+export function viewWorkspaceFileScope(
+  context: XpertResolvedViewHostContext,
+  workspaceFiles?: Pick<WorkspaceFilesApi, 'scope'>
+): WorkspaceFileScope {
+  const bound = workspaceFiles?.scope
+  const boundCatalog = trimOptionalId(bound?.catalog)
+  const boundScopeId = trimOptionalId(bound?.scopeId)
+  if (boundCatalog && boundScopeId) {
+    return {
+      tenantId: trimOptionalId(bound?.tenantId) ?? trimOptionalId(context.tenantId),
+      organizationId: trimOptionalId(bound?.organizationId) ?? trimOptionalId(context.organizationId),
+      userId: trimOptionalId(bound?.userId) ?? trimOptionalId(context.userId),
+      catalog: boundCatalog as WorkspaceFileScope['catalog'],
+      scopeId: boundScopeId,
+      ...(trimOptionalId(bound?.projectId) ? { projectId: trimOptionalId(bound?.projectId) } : {}),
+      ...(trimOptionalId(bound?.xpertId) ? { xpertId: trimOptionalId(bound?.xpertId) } : {}),
+      ...(typeof bound?.isolateByUser === 'boolean' ? { isolateByUser: bound.isolateByUser } : {})
+    }
+  }
+
+  const tenantId = trimOptionalId(context.tenantId)
+  const organizationId = trimOptionalId(context.organizationId)
+  const userId = trimOptionalId(context.userId)
+  const projectId = context.hostType === 'project'
+    ? trimOptionalId(context.hostId)
+    : trimOptionalId(context.runtimeScope?.projectId)
+  const xpertId = context.hostType === 'agent' ? trimOptionalId(context.hostId) : undefined
+  const runtimeCatalog = trimOptionalId(context.runtimeScope?.workspaceFiles?.catalog)
+
+  if (runtimeCatalog === 'users' && userId) {
+    return { tenantId, organizationId, userId, catalog: 'users', scopeId: userId, isolateByUser: false }
+  }
+  if (projectId) {
+    return {
+      tenantId,
+      organizationId,
+      userId,
+      catalog: 'projects',
+      scopeId: projectId,
+      projectId,
+      ...(xpertId ? { xpertId } : {}),
+      isolateByUser: false
+    }
+  }
+  if (xpertId) {
+    const catalog = runtimeCatalog === 'user-xperts' ? 'user-xperts' : 'xperts'
+    return {
+      tenantId,
+      organizationId,
+      userId,
+      catalog,
+      scopeId: xpertId,
+      xpertId,
+      isolateByUser: catalog === 'user-xperts'
+    }
+  }
+  return { tenantId, organizationId, userId }
+}
+
+export function viewWorkspaceFileReference(
+  context: XpertResolvedViewHostContext,
+  options: { filePath: string; fileName: string; mimeType?: string | null; size?: number | null },
+  workspaceFiles?: Pick<WorkspaceFilesApi, 'scope'>
+): WorkspacePortableFileReference {
+  return {
+    source: 'platform.workspace.files',
+    ...viewWorkspaceFileScope(context, workspaceFiles),
+    filePath: options.filePath,
+    workspacePath: options.filePath,
+    originalName: options.fileName,
+    name: options.fileName,
+    mimeType: options.mimeType ?? null,
+    ...(options.size !== undefined ? { size: options.size } : {})
+  }
+}
+
+function trimOptionalId(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined
 }
 
 export function parameter(query: XpertViewQuery, key: string) {

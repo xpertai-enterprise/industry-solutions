@@ -4,7 +4,7 @@ import { budgetPage, MAX_READ_CHARS, readQuerySchema, slimRowView } from './sour
 import { sourceParserConfig } from './source-processing'
 import { productsReferenceSource, sourceDeletionBlocker } from './source-deletion-policy'
 import { Inject, Injectable } from '@nestjs/common'
-import { XPERT_RUNTIME_CAPABILITIES_TOKEN, KnowledgebaseDocumentsRuntimeCapability, WorkspaceFilesRuntimeCapability, type KnowledgebaseDocumentFile, type XpertViewFileResource, type RuntimeCapabilityRegistry } from '@xpert-ai/plugin-sdk'
+import { XPERT_RUNTIME_CAPABILITIES_TOKEN, KnowledgebaseDocumentsRuntimeCapability, type KnowledgebaseDocumentFile, type WorkspacePortableFileReference, type XpertViewFileResource, type RuntimeCapabilityRegistry } from '@xpert-ai/plugin-sdk'
 import { z } from 'zod/v3'
 import { In, IsNull, Like, type EntityManager } from 'typeorm'
 import { CaseKnowledgeScopeService } from '../../application/nodes/source-package/case-knowledge-scope.service'
@@ -44,9 +44,29 @@ export class DocumentSourceService {
       if (evidence?.kind !== 'parsed_document' || !evidence.sourceHash || evidence.sourceHash !== document?.sourceHash) throw new DomainRuleViolation('source_revision_changed', '来源已重新处理，请刷新工作台后定位证据')
     }
     if (!document?.filePath) throw new DomainRuleViolation('original_file_unavailable', '该来源未保留可预览的原始文件')
-    const fileReference = { source: 'platform.workspace.files' as const, ...actor.scope, catalog: 'knowledges' as const, knowledgeId: reference.knowledgebaseId, scopeId: reference.knowledgebaseId, filePath: document.filePath, workspacePath: document.filePath, originalName: document.name ?? source.name, mimeType: document.mimeType ?? 'application/octet-stream' }
-    const file = await this.capabilities.require(WorkspaceFilesRuntimeCapability).resolveFile(fileReference)
-    return { reference: fileReference, fileName: fileReference.originalName, mimeType: fileReference.mimeType, ...(typeof file.size === 'number' ? { size: file.size } : {}) }
+    const fileName = document.name ?? source.name
+    const mimeType = document.mimeType ?? 'application/octet-stream'
+    const fileReference: WorkspacePortableFileReference = {
+      source: 'platform.workspace.files',
+      ...(actor.scope.tenantId ? { tenantId: actor.scope.tenantId } : {}),
+      ...(actor.scope.organizationId ? { organizationId: actor.scope.organizationId } : {}),
+      ...(actor.scope.userId ? { userId: actor.scope.userId } : {}),
+      catalog: 'knowledges',
+      knowledgeId: reference.knowledgebaseId,
+      scopeId: reference.knowledgebaseId,
+      filePath: document.filePath,
+      workspacePath: document.filePath,
+      originalName: fileName,
+      name: fileName,
+      mimeType,
+      ...(typeof document.size === 'number' ? { size: document.size } : {})
+    }
+    return {
+      reference: fileReference,
+      fileName,
+      mimeType,
+      ...(typeof document.size === 'number' ? { size: document.size } : {})
+    }
   }
 
   async processingOptions(actor: DocumentActor, input: { caseId: string; fileName: string; processor?: string; transformerIntegration?: string }) {

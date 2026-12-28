@@ -45,18 +45,20 @@ describe('Document Center original file grants', () => {
   const fileKey = JSON.stringify({ knowledgebaseId, documentId: 'doc-1', version: 4 })
   function fixture() {
     const authorize = jest.fn().mockResolvedValue({ knowledgebaseId, knowledgeDocumentId: 'doc-1' })
-    const getDocumentStatus = jest.fn().mockResolvedValue({ documents: [{ id: 'doc-1', version: 4, name: 'AUTO-MOTOR-001.pdf', filePath: 'documents/motor.pdf', mimeType: 'application/pdf' }] })
-    const resolveFile = jest.fn().mockResolvedValue({ size: 128 })
+    const getDocumentStatus = jest.fn().mockResolvedValue({ documents: [{ id: 'doc-1', version: 4, name: 'AUTO-MOTOR-001.pdf', filePath: 'documents/motor.pdf', mimeType: 'application/pdf', size: 128 }] })
+    const resolveFile = jest.fn().mockRejectedValue(new Error('Workspace 文件 catalog 不属于当前执行范围。'))
     const api = { getDocumentStatus, resolveFile }
     const service = new CaseDocumentOperationsService({ requireSourceDocumentReference: authorize } as never, { require: jest.fn(() => api) } as never)
     return { service, authorize, getDocumentStatus, resolveFile }
   }
   it('resolves the original only after Case/customer scope authorization, preserving platform ownership', async () => {
     const f = fixture()
-    const result = await f.service.originalFile('case-1', fileKey, scope)
-    expect(f.authorize).toHaveBeenCalledWith({ caseId: 'case-1', knowledgebaseId, knowledgeDocumentId: 'doc-1', scope })
-    expect(f.authorize.mock.invocationCallOrder[0]).toBeLessThan(f.resolveFile.mock.invocationCallOrder[0])
-    expect(result).toMatchObject({ fileName: 'AUTO-MOTOR-001.pdf', mimeType: 'application/pdf', size: 128, reference: { source: 'platform.workspace.files', catalog: 'knowledges', knowledgeId: knowledgebaseId, ...scope } })
+    const result = await f.service.originalFile('case-1', fileKey, { ...scope, xpertId: 'agent-1', agentKey: 'Agent_BomEngineer', conversationId: 'conv-1' })
+    expect(f.authorize).toHaveBeenCalledWith({ caseId: 'case-1', knowledgebaseId, knowledgeDocumentId: 'doc-1', scope: { ...scope, xpertId: 'agent-1', agentKey: 'Agent_BomEngineer', conversationId: 'conv-1' } })
+    expect(f.authorize.mock.invocationCallOrder[0]).toBeLessThan(f.getDocumentStatus.mock.invocationCallOrder[0])
+    expect(f.resolveFile).not.toHaveBeenCalled()
+    expect(result).toMatchObject({ fileName: 'AUTO-MOTOR-001.pdf', mimeType: 'application/pdf', size: 128, reference: { source: 'platform.workspace.files', catalog: 'knowledges', knowledgeId: knowledgebaseId, scopeId: knowledgebaseId, ...scope } })
+    expect(result.reference.xpertId).toBeUndefined()
   })
   it('refuses another customer or Case before reading any file', async () => {
     const f = fixture(); f.authorize.mockRejectedValue(new Error('case_document_out_of_scope'))

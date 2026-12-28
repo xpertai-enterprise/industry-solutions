@@ -8,7 +8,7 @@ import { MATERIAL_PRICE_ICON } from '../ui/module-icons'
 import { MaterialCatalogService } from '../application/capabilities/master-data/material-catalog.service'
 import { materialCatalogTemplate } from '../application/capabilities/master-data/material-catalog-workbook'
 import { catalogDeclarationSchema } from '../domain/material-catalog'
-import { failure, success, parameter, scopeFromContext, loadRemoteComponent } from './master-data-view.helpers'
+import { failure, success, parameter, scopeFromContext, loadRemoteComponent, viewWorkspaceFileReference, viewWorkspaceFileScope } from './master-data-view.helpers'
 
 const folder = 'exports/material-catalog'
 const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -56,7 +56,7 @@ export class BomMaterialCatalogViewProvider implements IXpertViewExtensionProvid
         const files = this.capabilities?.get(WorkspaceFilesRuntimeCapability)
         if (!files) throw new Error('workspace_files_unavailable')
         const buffer = materialCatalogTemplate()
-        const uploaded = await files.uploadBuffer({ tenantId: context.tenantId, userId: context.userId, catalog: 'xperts', xpertId: context.hostId, isolateByUser: false, buffer, originalName: 'material-catalog.xlsx', mimeType: mime, size: buffer.length, folder })
+        const uploaded = await files.uploadBuffer({ ...viewWorkspaceFileScope(context, files), buffer, originalName: 'material-catalog.xlsx', mimeType: mime, size: buffer.length, folder })
         return success('模板已生成 / Template ready', { fileKey: uploaded.filePath })
       }
       return failure('catalog_action_unknown')
@@ -76,7 +76,7 @@ export class BomMaterialCatalogViewProvider implements IXpertViewExtensionProvid
     if (request.purpose !== 'download' || !request.fileKey.startsWith(`${folder}/`) || request.fileKey.includes('..')) throw new Error('catalog_file_denied')
     const files = this.capabilities?.get(WorkspaceFilesRuntimeCapability)
     if (!files) throw new Error('workspace_files_unavailable')
-    const reference = { source: 'platform.workspace.files' as const, filePath: request.fileKey, workspacePath: request.fileKey, tenantId: context.tenantId, userId: context.userId, catalog: 'xperts' as const, scopeId: context.hostId, xpertId: context.hostId, isolateByUser: false, originalName: 'material-catalog.xlsx', name: 'material-catalog.xlsx', mimeType: mime }
+    const reference = viewWorkspaceFileReference(context, { filePath: request.fileKey, fileName: 'material-catalog.xlsx', mimeType: mime }, files)
     const resolved = await files.resolveFile(reference)
     return { reference, fileName: 'material-catalog.xlsx', mimeType: mime, ...(typeof resolved.size === 'number' ? { size: resolved.size } : {}) }
   }

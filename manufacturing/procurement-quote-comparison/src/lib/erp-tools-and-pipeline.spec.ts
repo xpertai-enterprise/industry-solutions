@@ -166,7 +166,13 @@ describe('Procurement ERP native tools and Project Pipeline', () => {
             status: 'completed'
           },
           supplierQuotes: [],
-          recommendation: null,
+          recommendation: {
+            id: 'recommendation-001',
+            tenantId: 'tenant-001',
+            organizationId: 'organization-001',
+            workspaceId: null,
+            projectId: 'project-001'
+          },
           documents: []
         }
       })

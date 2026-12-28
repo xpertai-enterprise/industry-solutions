@@ -109,6 +109,12 @@ export class ProcurementErpTools {
     if (input.decision.target.id !== projection.case.id || input.decision.expectedRevision !== projection.case.expectedRevision) {
       throw new ErpCoreError('revision_conflict', 'Approval decision does not match the current Procurement case revision')
     }
+    if (input.decision.decision !== 'approve') {
+      throw new ErpCoreError('invalid_transition', 'Finance handoff requires an approved supplier decision')
+    }
+    if (!projection.recommendation) {
+      throw new ErpCoreError('invalid_reference', 'Finance handoff requires a Procurement recommendation')
+    }
     if (input.ledger.plugin !== 'finance' || input.ledger.kind !== 'ledger') {
       throw new ErpCoreError('invalid_reference', 'Finance handoff requires a Finance ledger target')
     }

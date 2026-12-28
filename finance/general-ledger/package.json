@@ -45,6 +45,7 @@
     "build": "pnpm run build:ui && tsc -p tsconfig.lib.json && node scripts/build-remote-components.mjs",
     "typecheck": "pnpm run build:ui && tsc -p tsconfig.lib.json --noEmit && tsc -p tsconfig.remote.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
     "test": "vitest run",
+    "test:erp-adapter": "vitest run src/lib/erp-adapter.spec.ts src/lib/erp-adapter.failure-matrix.spec.ts src/lib/erp-tools.spec.ts",
     "test:ledger": "vitest run src/application src/domain src/infrastructure",
     "verify:ui": "node scripts/verify-host.mjs && node scripts/verify-roles.mjs && node scripts/verify-preview.mjs && node scripts/verify-cashbook.mjs && node scripts/verify-banking.mjs && node scripts/verify-documents.mjs && node scripts/verify-subledger.mjs && node scripts/verify-analysis.mjs && node scripts/verify-operations.mjs && node scripts/verify-payroll.mjs && node scripts/verify-migration.mjs && node scripts/verify-controls.mjs && node scripts/verify-followups.mjs && node scripts/verify-brief-recovery.mjs",
     "verify:ledger": "node scripts/verify-ledger.mjs",

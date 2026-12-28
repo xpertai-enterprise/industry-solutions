@@ -1,5 +1,6 @@
 import { z } from 'zod/v3'
 import {
+  ErpCoreError,
   erpDocumentRefSchema,
   erpEntityRefSchema,
   erpRevisionSchema,
@@ -35,7 +36,9 @@ export async function readProcurementErpProjection(
 ): Promise<ProcurementErpProjection> {
   const currentRevision = erpRevisionSchema.parse(revision)
   const data = await service.getWorkbenchData(scope, { caseId })
-  if (!('item' in data) || !data.item) throw new Error('PROCUREMENT_CASE_NOT_FOUND')
+  if (!('item' in data) || !data.item) {
+    throw new ErpCoreError('invalid_reference', 'Procurement comparison case was not found')
+  }
   const item = data.item
   const comparisonCase = item.case
   const quotes = item.supplierQuotes.map((quote) =>

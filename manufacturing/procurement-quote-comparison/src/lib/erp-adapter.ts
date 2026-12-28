@@ -1,4 +1,5 @@
 import {
+  assertErpScopeWithin,
   createErpEntityRef,
   erpApprovalDecisionSchema,
   erpDocumentRefSchema,
@@ -173,6 +174,23 @@ function evidenceKind(role: ProcurementDocumentRole): ErpEvidenceRef['kind'] {
   return role === 'other' ? 'document' : 'attachment'
 }
 
+function assertEvidenceForScope(
+  evidence: readonly ErpEvidenceRef[],
+  scope: ErpScope,
+  message: string
+) {
+  if (!evidence.length) {
+    throw new ErpCoreError('missing_evidence', message)
+  }
+
+  for (const item of evidence) {
+    assertErpScopeWithin(scope, item.source.scope)
+    if (item.contentHash === undefined && item.sourceRevision === undefined) {
+      throw new ErpCoreError('missing_evidence', `${message}: every evidence reference needs a digest or source revision`)
+    }
+  }
+}
+
 export function toErpEvidenceRef(
   document: SourceDocumentProjection,
   scope: ErpScope,
@@ -194,6 +212,7 @@ export function toErpEvidenceRef(
 
 export function toErpQuoteDecision(input: ProcurementQuoteDecisionInput): ErpApprovalDecision {
   const document = toErpComparisonCaseRef(input.case, input.scope, input.revision)
+  assertEvidenceForScope(input.evidence, input.scope, 'Supplier selection requires evidence')
   const target = createErpEntityRef({
     plugin: document.plugin,
     kind: document.kind,
@@ -221,6 +240,7 @@ export function toErpQuoteDecision(input: ProcurementQuoteDecisionInput): ErpApp
  * Project Pipeline remains the scheduler and execution-history owner.
  */
 export function toErpFinancePostingHandoff(input: ProcurementFinanceHandoffInput): ErpSopHandoff {
+  assertEvidenceForScope(input.evidence, input.scope, 'Finance handoff requires evidence')
   return erpSopHandoffSchema.parse({
     schemaVersion: 'erp.collaboration.v1',
     handoffId: input.handoffId,

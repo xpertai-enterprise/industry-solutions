@@ -99,6 +99,7 @@ function projectionEvidence(c: ProjectPipelineOperationContext) {
 }
 
 function financeHandoffEnvelope(c: ProjectPipelineOperationContext, value: ProcurementErpProjection): ErpSopHandoffEnvelope {
+  if (!value.recommendation) throw new ConflictException('PROCUREMENT_RECOMMENDATION_REQUIRED')
   const subject = parseSubjectKey(c.subjects[0]?.objectKey ?? '')
   if (subject.ledgerRevision === undefined) throw new ConflictException('PROCUREMENT_LEDGER_REVISION_REQUIRED')
   const { periodId } = financeHandoffParametersSchema.parse(c.parameters)

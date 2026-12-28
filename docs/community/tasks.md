@@ -49,8 +49,8 @@ The detailed P0 briefs remain in [`docs/agentic-erp/p0/issues.md`](../agentic-er
 | P0-007 | Baseline | Independently verify the Finance read-only adapter | `phase:P0`, `app:finance`, `type:test`, `needs:domain-review` | Finance adapter report with failure matrix | P0-006 |
 | P0-008 | Baseline | Independently verify the Procurement read-only adapter | `phase:P0`, `app:purchase`, `type:test`, `needs:domain-review` | Procurement adapter report with revision cases | P0-006 |
 | P0-009 | Accepted | Expand the cross-App fixture and contract verification | `phase:P0`, `type:test`, `needs:runtime-review` | `verify:erp-contracts` report and fixture additions | P0-007, P0-008 |
-| P0-010 | Ready | Document the fictional procurement-to-ledger acceptance chain | `phase:P0`, `type:scenario`, `type:docs` | Reproducible scenario and expected evidence | P0-009 |
-| P0-011 | Ready | Define App metadata, licensing, and release checks | `phase:P0`, `type:docs`, `type:test` | Metadata checklist or validation script | P0-001 |
+| P0-010 | Accepted | Document the fictional procurement-to-ledger acceptance chain | `phase:P0`, `type:scenario`, `type:docs` | Reproducible scenario and expected evidence | P0-009 |
+| P0-011 | Accepted | Define App metadata, licensing, and release checks | `phase:P0`, `type:docs`, `type:test` | Metadata checklist or validation script | P0-001 |
 | COMMUNITY-001 | Current | Establish Issue forms, labels, claim flow, PR template, and review artifacts | `type:docs`, `help wanted` | This contribution workflow and task catalog | P0-001, P0-006 |
 
 ## P1 runtime and operating-loop tasks
@@ -61,8 +61,8 @@ The P1 implementation context is in [`docs/agentic-erp/p1/README.md`](../agentic
 | --- | --- | --- | --- | --- | --- |
 | P1-A-001 | Accepted | Independently verify Adapter Registry and receipt idempotency | `phase:P1`, `type:runtime`, `type:test` | Registry and receipt behavior matrix | P0-009 |
 | P1-A-002 | Accepted | Capture Procurement Workbench runtime evidence | `phase:P1`, `app:purchase`, `type:workbench`, `needs:ui-acceptance` | Screenshots and Project Pipeline receipt | P1-A-001 |
-| P1-B-001 | Planned | Add a permission-aware ERP evidence index | `phase:P1`, `app:erp-core`, `type:runtime` | Evidence lookup contract and App-owned implementation | P1-A-001 |
-| P1-B-002 | Planned | Add the ERP event Outbox and correlation chain | `phase:P1`, `app:erp-core`, `type:runtime`, `needs:runtime-review` | Outbox state contract and retry fixture | P1-B-001 |
+| P1-B-001 | Baseline | Add a permission-aware ERP evidence index | `phase:P1`, `app:erp-core`, `type:runtime` | Evidence lookup contract and App-owned implementation | P1-A-001 |
+| P1-B-002 | Baseline | Add the ERP event Outbox and correlation chain | `phase:P1`, `app:erp-core`, `type:runtime`, `needs:runtime-review` | Outbox state contract and retry fixture | P1-B-001 |
 | P1-B-003 | Planned | Show evidence and event links beside the receipt | `phase:P1`, `type:workbench`, `needs:ui-acceptance` | Workbench evidence panel and UI walkthrough | P1-B-001, P1-B-002 |
 | P1-C-001 | Planned | Bridge exact human approval evidence into controlled commands | `phase:P1`, `type:runtime`, `needs:domain-review` | Confirmation bridge contract and rejection tests | P1-B-001 |
 | P1-C-002 | Planned | Add the Finance controlled `post` command | `phase:P1`, `app:finance`, `type:runtime`, `needs:domain-review` | Role and confirmation guarded command | P1-C-001 |
@@ -77,8 +77,8 @@ small slices.
 
 | ID | Status | Task | Labels | First deliverable | Depends on |
 | --- | --- | --- | --- | --- | --- |
-| P1-PUR-001 | Ready | Define the Purchase Request contract and state machine | `phase:P1`, `app:purchase`, `type:contract` | Envelope, states, fixture, and contract tests | P0-006 |
-| P1-PUR-002 | Ready | Define RFQ roles, Assistant, and SOP stages | `phase:P1`, `app:purchase`, `type:scenario`, `type:docs` | Role matrix and approval/evidence checklist | P1-PUR-001 |
+| P1-PUR-001 | Baseline | Define the Purchase Request contract and state machine | `phase:P1`, `app:purchase`, `type:contract` | Envelope, states, fixture, and contract tests | P0-006 |
+| P1-PUR-002 | Baseline | Define RFQ roles, Assistant, and SOP stages | `phase:P1`, `app:purchase`, `type:scenario`, `type:docs` | Role matrix and approval/evidence checklist | P1-PUR-001 |
 | P1-PUR-003 | Baseline | Verify Quote Comparison as the sourcing capability | `phase:P1`, `app:purchase`, `type:test`, `needs:domain-review` | Comparison behavior matrix and review pack | P1-A-001 |
 | P1-PUR-004 | Planned | Define supplier award as a controlled recommendation | `phase:P1`, `app:purchase`, `type:contract`, `needs:domain-review` | Award contract with revision and approval evidence | P1-PUR-003 |
 | P1-PUR-005 | Planned | Define the Purchase Order current schema and lifecycle | `phase:P1`, `app:purchase`, `type:domain` | Entity, state rules, and domain tests | P1-PUR-004 |

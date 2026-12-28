@@ -106,10 +106,37 @@ are recorded in [`p1-a-002-local-acceptance.md`](./p1-a-002-local-acceptance.md)
 
 ### P1-B evidence index and event Outbox
 
-- Add a domain-owned evidence index with permission-aware lookup.
-- Add an Outbox entity for ERP events with correlation and causation IDs.
-- Add retry state and dead-letter inspection without changing business facts.
-- Show evidence and event-chain links beside the Project Pipeline receipt.
+The contract and local reference implementation are now available. The runtime
+reference is process-local and exists for contract tests and local development.
+It does not replace an App-owned repository.
+
+- `packages/erp-core/src/evidence/evidence-index.ts`
+- `packages/erp-core/src/events/outbox.ts`
+- `packages/erp-xpert-runtime/src/evidence-index.ts`
+- `packages/erp-xpert-runtime/src/outbox.ts`
+- `manufacturing/procurement-quote-comparison/src/lib/procurement-evidence-index.ts`
+- Permission filtering, retry, and dead-letter contract tests
+- Workbench evidence and event-chain links remain the next UI slice
+
+The P1-B acceptance boundary is recorded in the package and runtime test
+reports. No business fact is changed by indexing or Outbox inspection.
+
+### Purchase Request and RFQ foundation
+
+The first Purchase & Procurement contracts are now available in the Procurement
+plugin:
+
+- `purchase-request.ts` defines the scoped request envelope, line items,
+  revision, evidence, and lifecycle transitions.
+- `purchase-rfq.ts` defines requester, buyer, approver, and reviewer roles,
+  Assistant mappings, human approval stages, and the handoff into Quote
+  Comparison.
+- [`purchase-request-rfq.md`](./purchase-request-rfq.md) records the contract
+  and SOP boundary.
+
+These contracts do not create purchase orders, send RFQs, or approve a request
+automatically. The approval stage requires decision evidence, and the handoff
+only declares the next SOP.
 
 ### P1-C human confirmation bridge and controlled Finance command
 

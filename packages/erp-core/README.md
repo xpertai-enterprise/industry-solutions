@@ -50,7 +50,7 @@ The design RFC is available at [`docs/agentic-erp/p0/erp-core-rfc.md`](../../doc
 | Business references | `refs/` | A common representation for cross-Plugin entity, party, item, and location references |
 | Document semantics | `document/` | Document lifecycle, document relationships, and versioned document references |
 | Human-Agent collaboration | `approval/`, `actions/` | Approval decisions, human confirmations, Agent action intents, and action results |
-| Audit evidence | `evidence/`, `events/` | Evidence references, integrity metadata, and event envelopes |
+| Audit evidence | `evidence/`, `events/` | Evidence references, permission-aware index contracts, integrity metadata, event envelopes, and Outbox state |
 | Module collaboration | `collaboration/` | SOP handoffs between roles |
 | Domain adapters | `adapters/` | Minimal contracts for read-only projections and Finance posting previews |
 | Failure semantics | `errors/` | Stable error codes that the platform and Agents can handle |
@@ -117,6 +117,14 @@ The event envelope consistently carries an event ID, event type, event version, 
 - `erp.approval.decided`
 - `erp.action.requested`
 - `erp.action.completed`
+
+P1 adds two contracts without moving persistence into Core. `ErpEvidenceIndex`
+describes how an App exposes searchable evidence pointers and applies its own
+actor-aware access policy. `ErpOutboxRecord` describes event publication state,
+attempts, retryable failures, and dead-letter inspection. The Xpert runtime
+package contains process-local reference implementations for tests and local
+development. Production Apps must provide their own repository and business
+authorization.
 
 ### SOP handoffs
 
@@ -231,8 +239,8 @@ packages/erp-core/
 │   ├── document/              # Lifecycle, document relationships, and references
 │   ├── approval/              # Approval decisions and human confirmations
 │   ├── actions/               # Agent action intents and results
-│   ├── evidence/              # Evidence references and integrity
-│   ├── events/                # Event envelopes and event types
+│   ├── evidence/              # Evidence references, index contract, integrity
+│   ├── events/                # Event envelopes, event types, and Outbox contract
 │   ├── collaboration/         # SOP handoffs
 │   ├── adapters/              # Adapters and posting previews
 │   └── errors/                # Stable error codes
@@ -285,13 +293,17 @@ The first P1 slice is now implemented:
 
 The remaining P1 work includes:
 
-1. An evidence index and permission-aware evidence resolution
-2. An event Outbox, retries, and correlation-chain queries
+1. Workbench evidence and event-chain links beside the receipt
+2. An event Outbox persistence adapter and correlation-chain queries
 3. A unified runtime bridge between human confirmation and domain commands
 4. A controlled Finance `post` command
 5. Standard recovery flows for failures, returns, and revision conflicts
 
 P1 still requires domain Plugins to own business facts, while the platform owns scheduling and execution boundaries.
+
+The P1 foundation slice also includes the executable Procurement-to-Finance
+acceptance fixture, the Purchase Request contract and lifecycle, and the
+Purchase RFQ role, Assistant, and SOP configuration.
 
 ### P2 ERP-scale collaboration
 

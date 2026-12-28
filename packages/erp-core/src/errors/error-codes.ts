@@ -15,6 +15,7 @@ export const erpCoreErrorCodeSchema = z.enum([
   'missing_evidence',
   'confirmation_required',
   'unsupported_operation',
+  'outbox_not_found',
 ])
 
 export type ErpCoreErrorCode = z.infer<typeof erpCoreErrorCodeSchema>

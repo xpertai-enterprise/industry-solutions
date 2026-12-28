@@ -29,9 +29,11 @@
     }
   },
   "files": [
+    "LICENSE",
     "dist",
     "migrations/*.sql",
     "remote/locales/*.json",
+    "THIRD_PARTY_NOTICES.md",
     "!**/*.tsbuildinfo"
   ],
   "scripts": {

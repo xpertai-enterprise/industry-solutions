@@ -94,9 +94,9 @@ case.
 
 ### P1-A Adapter Registry and execution receipts
 
-This slice is implemented and accepted at the contract, Plugin, and runtime
-bridge layers. The local Xpert UI walkthrough remains a separate operational
-acceptance path.
+This slice is implemented and accepted at the contract, Plugin, runtime bridge,
+and local Xpert UI layers. The browser walkthrough and its runtime identifiers
+are recorded in [`p1-a-002-local-acceptance.md`](./p1-a-002-local-acceptance.md).
 
 - Core descriptor and receipt schemas
 - Plugin-owned registry declarations
@@ -178,6 +178,9 @@ the browser rendered the ERP Runtime panel.
 
 The P1-A-001 local evidence is recorded in
 [`p1-a-001-local-acceptance.md`](./p1-a-001-local-acceptance.md).
+
+The P1-A-002 Procurement Workbench and Project Pipeline evidence is recorded in
+[`p1-a-002-local-acceptance.md`](./p1-a-002-local-acceptance.md).
 
 ## Non-goals in P1-A
 

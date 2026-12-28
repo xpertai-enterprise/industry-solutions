@@ -60,7 +60,7 @@ The P1 implementation context is in [`docs/agentic-erp/p1/README.md`](../agentic
 | ID | Status | Task | Labels | First deliverable | Depends on |
 | --- | --- | --- | --- | --- | --- |
 | P1-A-001 | Accepted | Independently verify Adapter Registry and receipt idempotency | `phase:P1`, `type:runtime`, `type:test` | Registry and receipt behavior matrix | P0-009 |
-| P1-A-002 | Baseline | Capture Procurement Workbench runtime evidence | `phase:P1`, `app:purchase`, `type:workbench`, `needs:ui-acceptance` | Screenshots and Project Pipeline receipt | P1-A-001 |
+| P1-A-002 | Accepted | Capture Procurement Workbench runtime evidence | `phase:P1`, `app:purchase`, `type:workbench`, `needs:ui-acceptance` | Screenshots and Project Pipeline receipt | P1-A-001 |
 | P1-B-001 | Planned | Add a permission-aware ERP evidence index | `phase:P1`, `app:erp-core`, `type:runtime` | Evidence lookup contract and App-owned implementation | P1-A-001 |
 | P1-B-002 | Planned | Add the ERP event Outbox and correlation chain | `phase:P1`, `app:erp-core`, `type:runtime`, `needs:runtime-review` | Outbox state contract and retry fixture | P1-B-001 |
 | P1-B-003 | Planned | Show evidence and event links beside the receipt | `phase:P1`, `type:workbench`, `needs:ui-acceptance` | Workbench evidence panel and UI walkthrough | P1-B-001, P1-B-002 |
@@ -94,7 +94,7 @@ The following tasks are suitable for a first PR:
 - P0-010 fictional acceptance scenario
 - P0-011 metadata and licensing checklist
 - P1-PUR-002 RFQ role and SOP matrix
-- P1-A-002 runtime screenshots and walkthrough
+- P1-A-002 runtime screenshots and walkthrough, documented in [`p1-a-002-local-acceptance.md`](../agentic-erp/p1/p1-a-002-local-acceptance.md)
 - a translation or terminology improvement linked to an existing App
 - a focused fixture that turns a documented failure branch into a test
 

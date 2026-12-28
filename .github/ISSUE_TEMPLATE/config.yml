@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Claim a ready community task
+    url: https://github.com/xpertai-enterprise/industry-solutions/blob/main/docs/community/tasks.md
+    about: Choose a bounded task, then comment /claim on the issue or open a contributor slice.
+  - name: Read the contribution workflow
+    url: https://github.com/xpertai-enterprise/industry-solutions/blob/main/CONTRIBUTING.md
+    about: Learn the App boundaries, claim process, review evidence, and PR expectations.
+  - name: Ask a design question
+    url: https://github.com/xpertai-enterprise/industry-solutions/discussions
+    about: Use Discussions for questions that do not yet have a bounded implementation task.

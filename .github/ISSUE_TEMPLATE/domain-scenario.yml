@@ -1,0 +1,62 @@
+name: Domain scenario or acceptance case
+description: Contribute a fictional business scenario, SOP, role matrix, or acceptance case without writing runtime code.
+title: "[Scenario][App] "
+labels:
+  - "type:scenario"
+  - "help wanted"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Business experts can contribute without changing TypeScript. Use fictional
+        or authorized redacted data only.
+
+  - type: input
+    id: app
+    attributes:
+      label: App or business domain
+      placeholder: Finance / Purchase & Procurement / Manufacturing
+    validations:
+      required: true
+
+  - type: textarea
+    id: scenario
+    attributes:
+      label: Scenario
+      description: Describe the starting facts, roles, steps, and expected outcome.
+    validations:
+      required: true
+
+  - type: textarea
+    id: sop
+    attributes:
+      label: SOP and handoffs
+      description: Include stages, role assignment, approvals, evidence, exceptions, and cross-App handoffs.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected results
+      description: Give concrete states, references, amounts, dates, and failure outcomes.
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Reproduction or acceptance steps
+      description: Write steps another contributor can turn into a fixture or UI acceptance run.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: data
+    attributes:
+      label: Data boundary
+      options:
+        - label: I used fictional data or have authorization to share the redacted material.
+          required: true
+        - label: I did not include credentials, personal sensitive data, or private customer documents.
+          required: true

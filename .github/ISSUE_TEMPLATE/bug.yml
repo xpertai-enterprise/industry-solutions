@@ -1,0 +1,59 @@
+name: Bug report
+description: Report a reproducible defect in a bounded App, contract, runtime, or Workbench surface.
+title: "[Bug][App] "
+labels:
+  - "type:bug"
+  - "status:triage"
+body:
+  - type: input
+    id: app
+    attributes:
+      label: App or package
+      placeholder: finance/general-ledger
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Commit, package version, or local deployment version
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction steps
+      description: Include a fictional fixture, command, Project Pipeline run, or UI path.
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Add logs, test output, screenshots, a review artifact, or a redacted receipt.
+    validations:
+      required: true
+
+  - type: textarea
+    id: suspected-boundary
+    attributes:
+      label: Suspected boundary
+      description: Contract, App domain, runtime, Workbench, packaging, or environment.
+    validations:
+      required: false

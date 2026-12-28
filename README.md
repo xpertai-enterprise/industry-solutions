@@ -6,7 +6,7 @@
 
 Which supplier left shipping out of a quote? Which journal entry is holding up the month-end close? Which parts went into a motor that came back for repair? Pick one of **14 apps** and try a scenario with fictional data.
 
-[Explore the apps](#available-apps) · [Product roadmap](#product-roadmap) · [Agentic ERP plan](#open-source-agentic-erp-plan) · [Community ideas](#community-ideas) · [Contribute a solution](#contribute-a-solution) · [Follow development](https://github.com/xpertai-enterprise/industry-solutions/commits/main/)
+[Explore the apps](#available-apps) · [Product roadmap](#product-roadmap) · [Agentic ERP plan](#open-source-agentic-erp-plan) · [Community ideas](#community-ideas) · [Contribute](CONTRIBUTING.md) · [Claim a task](docs/community/tasks.md) · [Follow development](https://github.com/xpertai-enterprise/industry-solutions/commits/main/)
 
 ## Start with a prompt in [Coding Project](https://github.com/xpert-ai/loop-factory)
 
@@ -296,7 +296,7 @@ The first end-to-end acceptance chain should be **party / item master data → q
 | Connectors and localization | Bank, tax, e-commerce, MES, import / export, Chinese / English, and regional rules |
 | Documentation and community | Product guides, design RFCs, example ledgers, contribution templates, issue triage, and demos |
 
-To claim work, open an [Issue](https://github.com/xpertai-enterprise/industry-solutions/issues/new) with `[Claim] module · business scenario · role`, expected results, dependencies, and a rough effort. Wait for maintainers to confirm the boundary, then use a branch such as `feat/erp-<module>-<slice>`. A PR should include scope and exclusions, rules and states, permissions and confirmation points, fictional data, run steps, tests and exit codes, UI or Remote View evidence, migration / compatibility notes, license, and third-party notices.
+To claim work, start with the [community task catalog](docs/community/tasks.md), choose a bounded Issue, and comment `/claim` with your profile, plan, effort, and review evidence. Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing a shared contract. A PR should include scope and exclusions, rules and states, permissions and confirmation points, fictional data, run steps, tests and exit codes, a human-readable change map, the generated PR review pack, UI or Remote View evidence, the current schema decision, license, and third-party notices.
 
 ### Definition of done
 
@@ -305,7 +305,7 @@ To claim work, open an [Issue](https://github.com/xpertai-enterprise/industry-so
 - Human confirmation and audit cover posting, payment, payroll, inventory adjustment, close, reversal, and permission changes.
 - UI, Assistant, events, and APIs use the same business IDs and can return to the source document.
 - Fictional fixtures, domain tests, contract tests, necessary UI / runtime checks, and explicit exit codes are included.
-- A clean environment can build, package, install, upgrade, and migrate the slice with documentation that matches the shipped version.
+- A clean environment can build, package, install, and synchronize the current schema for the slice with documentation that matches the shipped version.
 - Secrets, real customer data, sensitive personal information, and unlicensed third-party material stay out of the repository.
 
 ## Community ideas

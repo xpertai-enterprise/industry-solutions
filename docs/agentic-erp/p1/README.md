@@ -5,6 +5,9 @@ keeps Project Pipeline scheduling and execution history in Xpert, while giving
 ERP Plugins a stable way to declare their adapters and persist the business
 receipt for accepted work.
 
+Community contributors should use the [P1 task catalog](../../community/tasks.md)
+to claim a bounded slice instead of opening a broad P1 implementation request.
+
 ## P1 objectives
 
 1. Register adapter capabilities by stable reference, owner Plugin, contract

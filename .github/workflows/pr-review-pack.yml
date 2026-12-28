@@ -1,0 +1,62 @@
+name: Pull request review pack
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review-pack:
+    name: Generate human review evidence
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the full pull request history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate the review pack
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          REVIEW_PACK_PATH: ${{ runner.temp }}/pr-review-pack/review-pack.md
+        run: node tools/pr-review-pack.mjs
+
+      - name: Add the review pack to the job summary
+        run: cat "$RUNNER_TEMP/pr-review-pack/review-pack.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the review pack as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-review-pack-${{ github.event.pull_request.number }}
+          path: ${{ runner.temp }}/pr-review-pack/review-pack.md
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish the review pack to the pull request Artifacts tab
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        uses: actions/github-script@v8
+        env:
+          REVIEW_PACK_PATH: ${{ runner.temp }}/pr-review-pack/review-pack.md
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const fs = require('fs')
+            const body = fs.readFileSync(process.env.REVIEW_PACK_PATH, 'utf8')
+            await github.request('PUT /repos/{owner}/{repo}/pulls/{pull_number}/artifacts/{identifier}', {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number,
+              identifier: 'review-pack',
+              body,
+              commit_oid: context.payload.pull_request.head.sha,
+              headers: {
+                accept: 'application/vnd.github+json',
+                'X-GitHub-Api-Version': '2026-03-10'
+              }
+            })

@@ -1,0 +1,153 @@
+name: Contributor slice
+description: Claim or propose a bounded implementation, test, UI, runtime, or documentation slice.
+title: "[P1][App][area] "
+labels:
+  - "status:ready"
+  - "help wanted"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Keep this task small enough for one contributor and one reviewable PR.
+        Use the task catalog when a matching task already exists. Comment `/claim`
+        only after the scope and dependencies are clear.
+
+  - type: input
+    id: task-id
+    attributes:
+      label: Task ID
+      description: Use an existing ID such as P0-010, P1-PUR-003, or COMMUNITY-002.
+      placeholder: P1-PUR-003
+    validations:
+      required: true
+
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Phase
+      options:
+        - P0
+        - P1
+        - P2
+        - P3
+        - P4
+        - Community
+    validations:
+      required: true
+
+  - type: input
+    id: app
+    attributes:
+      label: App or package
+      description: Name the owning App, package, or cross-App slice.
+      placeholder: Purchase & Procurement / packages/erp-core
+    validations:
+      required: true
+
+  - type: dropdown
+    id: workstream
+    attributes:
+      label: Workstream
+      options:
+        - RFC or product design
+        - Contract or fixture
+        - Domain service or tool
+        - SOP or Assistant
+        - Runtime or Project Pipeline
+        - Workbench or Remote View
+        - Test or release
+        - Documentation or localization
+    validations:
+      required: true
+
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: State the user-visible or maintainer-visible outcome in one paragraph.
+      placeholder: A buyer can create a scoped purchase request and hand it to the RFQ SOP.
+    validations:
+      required: true
+
+  - type: textarea
+    id: scenario
+    attributes:
+      label: Business scenario and role
+      description: Identify the role, Assistant, SOP stage, and fictional example.
+      placeholder: The buyer reviews a fictional request for 20 motor housings and submits it for sourcing.
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: List the files, contracts, states, views, tests, and evidence that belong in this slice.
+      placeholder: |
+        - Add the Purchase Request envelope and schema
+        - Add contract fixtures and state transition tests
+        - Document the buyer role and human confirmation point
+    validations:
+      required: true
+
+  - type: textarea
+    id: exclusions
+    attributes:
+      label: Out of scope
+      description: State the boundaries that keep this slice reviewable.
+      placeholder: No supplier award, posting, payment, historical import, or cross-plugin table reads.
+    validations:
+      required: true
+
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: Link prerequisite Issues and identify parallel work.
+      placeholder: Depends on #123. Can run in parallel with the Workbench slice.
+    validations:
+      required: false
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Write observable checks with commands, expected output, and UI evidence when relevant.
+      placeholder: |
+        - [ ] Contract test rejects a scope mismatch
+        - [ ] `corepack pnpm ... test` exits 0
+        - [ ] Workbench shows the state and evidence reference
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Review evidence
+      description: Say what a human reviewer should inspect in the PR review pack.
+      placeholder: Diff map, behavior matrix, test report, screenshots, or a Project Pipeline run receipt.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: fresh-schema
+    attributes:
+      label: Fresh-system schema boundary
+      options:
+        - label: This slice uses the current Entity/schema and does not add legacy migration, backfill, or compatibility code.
+          required: true
+
+  - type: textarea
+    id: claim
+    attributes:
+      label: Claim comment
+      description: Contributors can paste this into the Issue when claiming it.
+      value: |
+        I would like to claim this task.
+
+        Profile:
+        Plan:
+        Estimated effort:
+        Review evidence I will provide:
+    validations:
+      required: false

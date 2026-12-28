@@ -6,7 +6,7 @@
 
 采购想知道哪家供应商漏报了运费，财务想查清月结卡在哪张凭证，售后想从一台报修设备追到当初的装配记录。这里有 **14 个应用项目**，选一个最贴近你们日常工作的场景，从一笔虚构业务开始试用。
 
-[选一个应用](#已有应用) · [产品路线图](#产品路线图) · [Agentic ERP 开源规划](#agentic-erp-开源规划调研后草案) · [行业共建清单](#行业共建清单) · [贡献解决方案](#贡献解决方案) · [关注仓库进展](https://github.com/xpertai-enterprise/industry-solutions/commits/main/)
+[选一个应用](#已有应用) · [产品路线图](#产品路线图) · [Agentic ERP 开源规划](#agentic-erp-开源规划调研后草案) · [行业共建清单](#行业共建清单) · [贡献指南](CONTRIBUTING.md) · [领取任务](docs/community/tasks.md) · [贡献解决方案](#贡献解决方案) · [关注仓库进展](https://github.com/xpertai-enterprise/industry-solutions/commits/main/)
 
 ## 在 [Coding Project](https://github.com/xpert-ai/loop-factory) 里提交需求
 
@@ -322,9 +322,9 @@ Agent 的动作分为三档：**查询事实、提出草稿、执行已授权动
 | 连接器与本地化 | 银行、税务、电商、MES、导入导出、中文 / 英文和地区规则 | 映射文档、模拟端点、失败重试 / 幂等测试和翻译 |
 | 文档与社区 | 产品说明、设计 RFC、示例账套、贡献指南、Issue triage | 可复制的试用教程、社区 Issue 和 PR 模板 |
 
-认领一个切片时，请在 [Issue](https://github.com/xpertai-enterprise/industry-solutions/issues/new) 中写明：`[认领] 模块 · 业务场景 · 角色`，并说明预期结果、依赖和大致投入。维护者确认边界后再开始实现，避免多人同时修改同一领域模型。建议分支名使用 `feat/erp-<module>-<slice>`。
+认领一个切片时，请先查看[社区任务目录](docs/community/tasks.md)，再在对应 [Issue](https://github.com/xpertai-enterprise/industry-solutions/issues/new) 评论 `/claim`，写明个人背景、计划、预计投入和准备提供的审阅证据。维护者确认边界后再开始实现，避免多人同时修改同一领域模型。详细流程见 [CONTRIBUTING.md](CONTRIBUTING.md)，建议分支名使用 `feat/erp-<module>-<slice>`。
 
-每个 PR 至少包含：范围和未做事项、领域规则和状态图、权限与人工确认点、虚构数据、运行步骤、测试与退出码、截图或 Remote View 证据、迁移 / 兼容说明、许可证与第三方声明。涉及真实企业资料时，只提交已获授权的虚构或充分脱敏材料。
+每个 PR 至少包含：范围和未做事项、领域规则和状态图、权限与人工确认点、虚构数据、运行步骤、测试与退出码、面向人的变更地图、PR review pack、截图或 Remote View 证据、当前 schema 说明、许可证与第三方声明。涉及真实企业资料时，只提交已获授权的虚构或充分脱敏材料。
 
 ### 6. 统一完成标准
 
@@ -333,7 +333,7 @@ Agent 的动作分为三档：**查询事实、提出草稿、执行已授权动
 - 过账、付款、工资、库存调整、结账、红冲和权限变化都能追溯到真人确认；
 - UI、Assistant、事件和 API 使用同一业务 ID，跨模块可回到原始单据；
 - 有虚构 fixtures、领域测试、契约测试、必要的 UI / 运行验收和明确退出码；
-- 能从干净环境构建、打包、安装、升级和迁移，文档与实际版本保持一致；
+- 能从干净环境构建、打包、安装并同步当前 schema，文档与实际版本保持一致；
 - 不把密钥、真实客户数据、个人敏感信息或未获授权的第三方材料放进仓库。
 
 ### 7. 调研来源

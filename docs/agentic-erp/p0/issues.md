@@ -1,16 +1,17 @@
 # Agentic ERP · P0 第一批可认领 Issue
 
-下面是可以复制到 GitHub Issue 的任务草稿。当前只写入仓库，尚未替用户创建远程 Issue。
+下面是 P0 的详细任务草稿。社区贡献者请优先查看 [`docs/community/tasks.md`](../../community/tasks.md)，使用仓库的 GitHub Issue Form 创建或认领任务，再回到本文件阅读完整背景和验收细节。
 
 实现状态：`P0-002` 至 `P0-009` 的第一版共享契约、只读适配器和跨插件 fixture 已落地在 [`packages/erp-core`](../../../packages/erp-core)、Finance General Ledger 和 Procurement Quote Comparison，后续 Issue 仍保持为可认领的验收和社区工作草稿。
 
 ## 认领规则
 
 - 标题前缀统一使用 `[Agentic ERP][P0]`。
-- 认领评论格式建议使用 `[认领] 模块 · 角色 · 预计投入`。
+- 认领评论统一使用 `/claim`，并写明个人背景、计划、预计投入和审阅证据。
 - 先认领设计和契约，再认领实现和适配器，避免同时修改同一领域实体。
-- 每个 PR 都要包含范围、未做事项、测试命令和实际退出码。
+- 每个 PR 都要包含人类可读的变更地图、范围、未做事项、测试命令和实际退出码。AI 辅助开发还要提供 PR review pack、风险关注点和人工已验证行为。
 - 业务数据只能使用虚构或已经获授权的脱敏资料。
+- 新系统直接使用当前 Entity 和 schema，不添加历史 migration、回填或兼容适配器。
 
 ## 依赖关系
 

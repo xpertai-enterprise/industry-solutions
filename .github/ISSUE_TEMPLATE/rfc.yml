@@ -1,0 +1,76 @@
+name: RFC or cross-App design
+description: Propose a shared contract, cross-App handoff, platform boundary, or workflow that needs design review.
+title: "[RFC][area] "
+labels:
+  - "type:rfc"
+  - "status:ready"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use an RFC when the change affects more than one App, changes `erp-core`,
+        changes a Project Pipeline boundary, or introduces a new security or evidence rule.
+
+  - type: input
+    id: rfc-id
+    attributes:
+      label: RFC ID
+      placeholder: RFC-ERP-003
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and users
+      description: What problem is observable today and who needs the change?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: Describe the contract, states, ownership, and user-visible result.
+    validations:
+      required: true
+
+  - type: textarea
+    id: boundaries
+    attributes:
+      label: Ownership and boundaries
+      description: Name the owning App, Core contracts, host responsibilities, and forbidden direct dependencies.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Explain the meaningful alternatives and why the proposal is easier to verify.
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance plan
+      description: Include contract tests, fixtures, runtime evidence, UI evidence, and review artifacts.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: fresh-schema
+    attributes:
+      label: Fresh-system schema boundary
+      options:
+        - label: The proposal targets the current schema and does not require a legacy migration or historical data conversion.
+          required: true
+
+  - type: textarea
+    id: open-questions
+    attributes:
+      label: Open questions
+      description: List decisions for maintainers and domain reviewers.
+    validations:
+      required: false

@@ -32,7 +32,11 @@ export {
   bomSopSubjectInputSchema,
   bomSopWorkOutputSchema,
   sopDigest,
-  type BomSopWorkOutput
+  type BomSopWorkOutput,
+  type SubmitAssistantWorkInput,
+  type SubmitAssistantWorkResult
 } from './service'
-export { BOM_SOP_ADAPTERS, BOM_SOP_PROVIDERS } from './adapters'
+export { BomSopReceiptEntity } from './sop-receipt.entity'
+export { BomSopPipelineModule } from './sop-pipeline.module'
+export { BOM_SOP_ADAPTERS, BOM_SOP_PROVIDERS, BOM_SOP_RUNTIME_PROVIDERS } from './adapters'
 export { BOM_LIFECYCLE_PROJECT_PIPELINES } from './directory'

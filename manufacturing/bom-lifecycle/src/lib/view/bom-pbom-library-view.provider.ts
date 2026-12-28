@@ -220,13 +220,8 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
       if (actionKey === 'refresh') return success('标准 PBOM 库已刷新')
       if (actionKey === 'import_pbom_object_package') {
         const result = await this.library.importObjectPackage(scope, importPbomObjectDataSchema.parse(input))
-        const rootIds = 'roots' in result ? result.roots.map((root) => root.id) : [result.root.id]
-        const projectionIndex = await this.indexDomainKnowledge(context, scope, rootIds).catch((cause) => ({
-          indexedRootCount: 0,
-          unchangedCount: 0,
-          warnings: [cause instanceof Error && cause.message ? cause.message : '数据包已导入，知识索引待重建']
-        }))
-        return success(projectionMessage('完整对象特征数据包已导入', projectionIndex), { ...result, projectionIndex })
+        const importedRootIds = 'roots' in result ? result.roots.map((root) => root.id) : [result.root.id]
+        return success('完整对象特征数据包已导入', { ...result, importedRootIds })
       }
       if (actionKey === 'preview_pbom_object_match') return { ...success('匹配预览已完成', await this.library.previewObjectMatch(scope, pbomObjectMatchSchema.parse(input))), refresh: false }
       if (actionKey === 'save_pbom_object_features') return success('对象特征已保存为新修订', await this.library.saveFeatures(scope, savePbomFeatureWorkspaceSchema.parse(input)))
@@ -244,7 +239,14 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
         return success(projectionMessage('标准 PBOM 同步已完成', projectionIndex), { ...result, projectionIndex })
       }
       if (actionKey === 'index_pbom_domain_knowledge') {
-        const projectionIndex = await this.indexDomainKnowledge(context, scope, inputString(input, 'rootId') ? [inputString(input, 'rootId')!] : undefined, true)
+        const indexInput = z.object({
+          rootId: z.string().uuid().optional(),
+          rootIds: z.array(z.string().uuid()).min(1).max(100).optional(),
+          force: z.boolean().optional()
+        }).strict().parse(input ?? {})
+        const targetRootIds = indexInput.rootIds ?? (indexInput.rootId ? [indexInput.rootId] : undefined)
+        const force = indexInput.force ?? (indexInput.rootIds ? false : true)
+        const projectionIndex = await this.indexDomainKnowledge(context, scope, targetRootIds, force)
         return success(projectionMessage('PBOM 领域知识索引已重建', projectionIndex), { projectionIndex })
       }
       if (actionKey === 'preview_pbom_super_bom_rebind') {

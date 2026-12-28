@@ -139,7 +139,7 @@ import {
 import { SalesInquiryModule } from './sales-inquiry/sales-inquiry.module'
 import { OPERATIONS_PROVIDERS } from './operations/operations.providers'
 import { TechnicalNoticeModule } from './technical-notice/technical-notice.module'
-import { BOM_SOP_PROVIDERS } from './sop-pipeline'
+import { BomSopPipelineModule, BOM_SOP_RUNTIME_PROVIDERS } from './sop-pipeline'
 
 const BOM_LIFECYCLE_PROVIDERS = [
   CaseProjectTypeProvider,
@@ -224,7 +224,7 @@ const BOM_LIFECYCLE_PROVIDERS = [
   BomPipelineAssignmentsService,
   BomPipelineRefreshService,
   BomExecutionObserverService,
-  ...BOM_SOP_PROVIDERS,
+  ...BOM_SOP_RUNTIME_PROVIDERS,
   RetryFlowNodeService,
   ...OPERATIONS_PROVIDERS,
   CaseCoordinationMiddleware,
@@ -257,7 +257,7 @@ const BOM_LIFECYCLE_PROVIDERS = [
 
 /** The only NestJS/Xpert composition root for the new bounded contexts. */
 @XpertServerPlugin({
-  imports: [BomLifecyclePersistenceModule, CaseProjectModule, SalesInquiryModule, TechnicalNoticeModule],
+  imports: [BomLifecyclePersistenceModule, CaseProjectModule, BomSopPipelineModule, SalesInquiryModule, TechnicalNoticeModule],
   entities: BOM_LIFECYCLE_REGISTERED_ENTITIES,
   providers: BOM_LIFECYCLE_PROVIDERS,
   exports: BOM_LIFECYCLE_PROVIDERS

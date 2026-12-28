@@ -866,6 +866,7 @@ export type BomSopWorkNodeMeta = {
   resultSchemaRef: string
   kind: 'assistant' | 'service'
   foldIntoApproval?: string
+  downstreamRouterOutcomes?: readonly string[]
   inputs: Record<string, InputBinding>
 }
 
@@ -881,14 +882,19 @@ export type BomSopPolicyMeta = {
   proposalNodeKey?: string
 }
 
-export const BOM_SOP_WORK_NODES: readonly BomSopWorkNodeMeta[] = BOM_SOP_SPECS.flatMap((spec) =>
-  spec.definition.nodes.flatMap((node) => {
+export const BOM_SOP_WORK_NODES: readonly BomSopWorkNodeMeta[] = BOM_SOP_SPECS.flatMap((spec) => {
+  const nodesByKey = new Map(spec.definition.nodes.map((item) => [item.key, item]))
+  return spec.definition.nodes.flatMap((node) => {
     if (node.kind !== 'work') return []
     const label = !node.label
       ? t(node.key, node.key)
       : typeof node.label === 'string'
         ? t(node.label, node.label)
         : { en_US: node.label.en_US, zh_Hans: node.label.zh_Hans ?? node.label.en_US }
+    const downstreamRouter = spec.definition.edges
+      .filter((edge) => edge.from === node.key)
+      .map((edge) => nodesByKey.get(edge.to))
+      .find((target): target is Extract<PlatformNode, { kind: 'router' }> => target?.kind === 'router')
     return [{
       sopKey: spec.sopKey,
       definitionKey: spec.definitionKey,
@@ -901,10 +907,11 @@ export const BOM_SOP_WORK_NODES: readonly BomSopWorkNodeMeta[] = BOM_SOP_SPECS.f
       resultSchemaRef: bomSopResultRef(spec.definitionKey, node.key),
       kind: node.executorSlot === BOM_SOP_SERVICE_SLOT ? 'service' as const : 'assistant' as const,
       ...(node.presentation?.foldIntoApproval ? { foldIntoApproval: node.presentation.foldIntoApproval } : {}),
+      ...(downstreamRouter ? { downstreamRouterOutcomes: [...downstreamRouter.outcomes] } : {}),
       inputs: (node.inputBindings ?? {}) as Record<string, InputBinding>
     }]
   })
-)
+})
 
 export const BOM_SOP_POLICIES: readonly BomSopPolicyMeta[] = BOM_SOP_SPECS.flatMap((spec) =>
   spec.definition.nodes.flatMap((node) => {

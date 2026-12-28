@@ -10,6 +10,7 @@ import { DocumentExecutionService } from '../document-bom/runtime/document-execu
 import { FeatureExtractionBatchService, featureExtractionBatchStartSchema } from '../document-bom/runtime/feature-extraction-batch.service'
 import { z } from 'zod/v3'
 import { DocumentRuntimeService } from '../document-bom/runtime/document-runtime.service'
+import { assertDocumentAuthority } from '../document-bom/runtime/document-bom.store'
 import { DocumentQueryService } from '../document-bom/runtime/document-query.service'
 import { DocumentSourceService } from '../document-bom/runtime/document-source.service'
 import { CaseKnowledgeScopeService } from '../application/nodes/source-package/case-knowledge-scope.service'
@@ -106,7 +107,20 @@ export class BomDocumentStudioViewProvider implements IXpertViewExtensionProvide
       }
       if (!query.selectionId) {
         const availableCaseIds = actor.readOnly ? (this.caseProjects ? await this.caseProjects.availableCaseIdsForContext(context) : []) : undefined
-        return { meta: { mode: 'live', ...(actor.readOnly ? { readOnly: true } : {}) }, catalog: await this.queryService.catalog(actor, blueprint.kind, undefined, availableCaseIds) }
+        const permissions = actor.readOnly
+          ? []
+          : Object.keys(DOCUMENT_ACTION_SCHEMAS).filter((key) => {
+              try {
+                assertDocumentAuthority(actor, key)
+                return true
+              } catch {
+                return false
+              }
+            })
+        return {
+          meta: { mode: 'live', permissions, ...(actor.readOnly ? { readOnly: true } : {}) },
+          catalog: await this.queryService.catalog(actor, blueprint.kind, undefined, availableCaseIds)
+        }
       }
       if (query.parameters?.['table'] === 'pbom_reference_options') {
         return { items: await this.queryService.pbomReferences(actor, blueprint.kind, z.string().uuid().parse(query.selectionId), {

@@ -1,6 +1,10 @@
-import { pickDefaultSuperBomVersionId, readActionMessage } from './action-message'
+import { PBOM_DOMAIN_INDEX_TIMEOUT_MS, pickDefaultSuperBomVersionId, readActionMessage } from './action-message'
 
 describe('action-message helpers', () => {
+  it('exposes the extended timeout for PBOM domain knowledge indexing', () => {
+    expect(PBOM_DOMAIN_INDEX_TIMEOUT_MS).toBe(180_000)
+  })
+
   it('reads plain strings, localized objects, and ignores missing values', () => {
     expect(readActionMessage('导入失败')).toBe('导入失败')
     expect(readActionMessage({ zh_Hans: '中文报错', en_US: 'English error' }, 'zh-Hans')).toBe('中文报错')

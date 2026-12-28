@@ -16,7 +16,7 @@ function packageItems(value: JsonObject): JsonObject[] {
 }
 const count = (pkg: JsonObject, key: string) => Array.isArray(pkg[key]) ? pkg[key].length : 0
 
-export function PbomPackageImport({ open, locale = 'zh-Hans', onClose, onSaved }: { open: boolean; locale?: 'zh-Hans' | 'en-US'; onClose: () => void; onSaved: (id: string) => Promise<void> }) {
+export function PbomPackageImport({ open, locale = 'zh-Hans', onClose, onSaved }: { open: boolean; locale?: 'zh-Hans' | 'en-US'; onClose: () => void; onSaved: (id: string, importedRootIds?: string[]) => Promise<void> }) {
   const [pkg, setPkg] = React.useState<JsonObject>(), [name, setName] = React.useState('')
   const [options, setOptions] = React.useState<JsonObject[]>([])
   const [optionsLoading, setOptionsLoading] = React.useState(false)
@@ -98,8 +98,13 @@ export function PbomPackageImport({ open, locale = 'zh-Hans', onClose, onSaved }
       const first = Array.isArray(roots) ? roots[0] : data?.['root']
       const id = stringValue(objectValue(first)?.['id'])
       if (!id) throw new Error('导入响应缺少修订')
+      const importedRootIds = Array.isArray(data?.['importedRootIds'])
+        ? data['importedRootIds'].map((item) => stringValue(item)).filter(Boolean)
+        : Array.isArray(roots)
+          ? roots.map((item) => stringValue(objectValue(item)?.['id'])).filter(Boolean)
+          : [id]
       remoteBridge.notify('success', readActionMessage(r['message'], locale) || '完整对象特征数据包已导入')
-      onClose(); await onSaved(id)
+      onClose(); await onSaved(id, importedRootIds)
     } catch (e) { setError(e instanceof Error ? e.message : '导入失败') } finally { setBusy(false) }
   }
   const items = pkg ? packageItems(pkg) : []

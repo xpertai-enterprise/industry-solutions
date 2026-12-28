@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common'
 import { CaseProjectModule } from '../application/core/case-project/case-project.module'
+import { BomSopPipelineModule } from '../sop-pipeline/sop-pipeline.module'
 import { TypeOrmModule } from '@nestjs/typeorm'
 import {
   LifecycleCaseEntity,
@@ -22,7 +23,7 @@ const SALES_INQUIRY_DEPENDENCY_ENTITIES = [
 ] as const
 
 @Module({
-  imports: [TypeOrmModule.forFeature([...SALES_INQUIRY_ENTITIES, ...SALES_INQUIRY_DEPENDENCY_ENTITIES]), CaseProjectModule],
+  imports: [TypeOrmModule.forFeature([...SALES_INQUIRY_ENTITIES, ...SALES_INQUIRY_DEPENDENCY_ENTITIES]), CaseProjectModule, BomSopPipelineModule],
   providers: [SalesInquiryService, SalesInquiryQueryService, SalesInquiryMiddleware],
   exports: [SalesInquiryService, SalesInquiryQueryService, SalesInquiryMiddleware]
 })

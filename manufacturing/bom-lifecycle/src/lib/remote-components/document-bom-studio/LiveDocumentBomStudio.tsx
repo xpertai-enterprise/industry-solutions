@@ -74,7 +74,11 @@ const stageLabels: Record<DocumentBomTab, string> = { sources: '来源资料', p
 export function LiveDocumentBomStudio({ data, kind, query, reload, onViewQuery, onExecutions, onData, i18n, projectSelection }: { projectSelection?: CaseProjectSelection; data: LiveStudioData; kind: DocumentBomKind; query: JsonObject; reload: (query: JsonObject) => Promise<void>; onViewQuery: (query: JsonObject) => void; onExecutions: (executions: StudioExecution[]) => void; onData?: (data: LiveStudioData) => void; i18n: StudioI18n }) {
   const [creationAttempt] = React.useState(createCaseAttempt)
   const snapshot = data.snapshot; const runtime = data.response.runtime
-  const responseMeta = (data.response as { meta?: { readOnly?: boolean } }).meta
+  const responseMeta = (data.response as { meta?: { readOnly?: boolean; permissions?: unknown } }).meta
+  const metaPermissions = Array.isArray(responseMeta?.permissions)
+    ? responseMeta.permissions.filter((item): item is string => typeof item === 'string')
+    : []
+  const effectivePermissions = runtime?.permissions ?? metaPermissions
   const isReadOnly = projectSelection?.readOnly === true || runtime?.permissions.length === 0 || responseMeta?.readOnly === true
   const parameters = z.object({ productLineId: z.string().optional(), tab: z.string().optional(), nodeKey: z.string().optional(), matchingCandidateId: z.string().optional() }).passthrough().parse(query['parameters'] ?? {})
   const blueprint = snapshot?.blueprint ?? documentBomBlueprint(kind)
@@ -284,7 +288,7 @@ export function LiveDocumentBomStudio({ data, kind, query, reload, onViewQuery, 
       i18n={i18n} disabled={busy} className="h-8 flex-1 text-xs" onChange={id => void navigate(id)}
     />
     {isReadOnly && <Badge variant="outline" data-testid="studio-readonly-badge">{i18n.localize({ zh_Hans: '只读模式', en_US: 'Read-only' })}</Badge>}
-    {Boolean(runtime?.permissions.includes('create_case')) && <Button size="icon" variant="ghost" className="size-8 shrink-0" disabled={busy} title={i18n.t('newCase')} aria-label={i18n.t('newCase')} onClick={openCaseDialog}><Icon icon={FileAddIcon} className="size-4" /></Button>}
+    {!isReadOnly && effectivePermissions.includes('create_case') && <Button size="icon" variant="ghost" className="size-8 shrink-0" disabled={busy} title={i18n.t('newCase')} aria-label={i18n.t('newCase')} onClick={openCaseDialog}><Icon icon={FileAddIcon} className="size-4" /></Button>}
   </div>
   const projectNotice = <CaseProjectNotice selection={projectSelection} />
   const dialogView = <Dialog open={Boolean(dialog)} onOpenChange={(open) => { if (!open) setDialog(null) }}>

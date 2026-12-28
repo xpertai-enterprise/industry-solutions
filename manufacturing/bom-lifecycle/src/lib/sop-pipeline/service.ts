@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto'
 import { ConflictException, ForbiddenException, Inject, Injectable, Optional } from '@nestjs/common'
+import { InjectDataSource } from '@nestjs/typeorm'
+import type { DataSource, Repository } from 'typeorm'
 import { z } from 'zod/v3'
 import type {
   ApprovalRule,
@@ -20,6 +22,8 @@ import {
   type ProjectPipelineOperationContext,
   type RuntimeCapabilityRegistry
 } from '@xpert-ai/plugin-sdk'
+import { lifecycleScopeKey } from '../application/core/scope'
+import type { LifecycleScope } from '../domain/types'
 import {
   BOM_SOP_EVIDENCE_REF,
   BOM_SOP_POLICIES,
@@ -28,8 +32,10 @@ import {
   type BomSopPolicyMeta,
   type BomSopWorkNodeMeta
 } from './definition'
+import { BomSopReceiptEntity } from './sop-receipt.entity'
 
 const HASH_RE = /^[a-f0-9]{64}$/
+const SUBMIT_SOP_WORK_TOOL_NAME = 'bom_lifecycle_submit_sop_work'
 
 export const bomSopSubjectInputSchema = z.object({
   subjectKey: z.string().trim().min(1).max(160),
@@ -55,10 +61,10 @@ export const bomSopDecisionSchema = z.object({
 export const bomSopWorkOutputSchema = z.object({
   sopKey: z.string().min(1).max(120),
   nodeKey: z.string().min(1).max(120),
-  projectId: z.string().min(1).max(120),
-  roundId: z.string().min(1).max(120),
+  projectId: z.string().min(1).max(160),
+  roundId: z.string().min(1).max(160),
   generation: z.number().int().positive(),
-  operationId: z.string().min(1).max(120),
+  operationId: z.string().min(1).max(160),
   inputDigest: z.string().regex(HASH_RE),
   outcome: z.string().min(1).max(80).optional(),
   summary: z.string().min(1).max(1000)
@@ -66,17 +72,44 @@ export const bomSopWorkOutputSchema = z.object({
 
 export type BomSopWorkOutput = z.infer<typeof bomSopWorkOutputSchema>
 
-interface StoredSopReceipt {
-  projectId: string
-  tenantId: string
-  organizationId: string | null
+export interface SubmitAssistantWorkInput {
+  scope: LifecycleScope
   operationId: string
-  inputDigest: string
-  roundId: string
-  generation: number
-  nodeKey: string
+  summary: string
+  outcome?: string
+  projectId?: string
+}
+
+export interface SubmitAssistantWorkResult {
   ref: ProjectPipelineEvidenceRef
   output: BomSopWorkOutput
+  replayed: boolean
+}
+
+interface StoredSopReceipt {
+  id?: string
+  tenantId: string
+  organizationId: string | null
+  scopeKey: string
+  projectId: string
+  operationId: string
+  sopKey: string
+  operationRef: string
+  nodeKey: string
+  kind: 'assistant' | 'service'
+  status: 'pending' | 'accepted'
+  roundId: string
+  generation: number
+  inputDigest: string
+  subjectObjectKey: string | null
+  executorXpertId: string | null
+  executorExecutionId: string | null
+  allowedOutcomes: string[] | null
+  evidenceRef: ProjectPipelineEvidenceRef | null
+  output: BomSopWorkOutput | null
+  createdById?: string
+  xpertId?: string
+  conversationId?: string
 }
 
 export function sopDigest(value: unknown): string {
@@ -97,8 +130,83 @@ function assertActorScope(context: ProjectPipelineContext) {
   }
 }
 
-function receiptStorageKey(context: ProjectPipelineContext, operationId: string) {
-  return `${context.actor.tenantId}:${context.actor.organizationId ?? 'global'}:${context.projectId}:${operationId}`
+function contextScopeKey(context: ProjectPipelineContext): string {
+  return lifecycleScopeKey({
+    tenantId: context.actor.tenantId,
+    organizationId: context.actor.organizationId ?? undefined
+  })
+}
+
+function mapKey(scopeKey: string, projectId: string, operationId: string): string {
+  return `${scopeKey}:${projectId}:${operationId}`
+}
+
+function entityToRecord(entity: BomSopReceiptEntity): StoredSopReceipt {
+  return {
+    id: entity.id,
+    tenantId: entity.tenantId ?? '',
+    organizationId: entity.organizationId ?? null,
+    scopeKey: entity.scopeKey,
+    projectId: entity.projectId,
+    operationId: entity.operationId,
+    sopKey: entity.sopKey,
+    operationRef: entity.operationRef,
+    nodeKey: entity.nodeKey,
+    kind: entity.kind,
+    status: entity.status,
+    roundId: entity.roundId,
+    generation: entity.generation,
+    inputDigest: entity.inputDigest,
+    subjectObjectKey: entity.subjectObjectKey ?? null,
+    executorXpertId: entity.executorXpertId ?? null,
+    executorExecutionId: entity.executorExecutionId ?? null,
+    allowedOutcomes: entity.allowedOutcomes ?? null,
+    evidenceRef: entity.evidenceRef ?? null,
+    output: entity.output ?? null,
+    createdById: entity.createdById,
+    xpertId: entity.xpertId,
+    conversationId: entity.conversationId
+  }
+}
+
+function buildReceiptPayload(
+  record: {
+    sopKey: string
+    nodeKey: string
+    projectId: string
+    roundId: string
+    generation: number
+    operationId: string
+    inputDigest: string
+    subjectObjectKey: string | null
+    resultSchemaRef: string
+  },
+  payload: { summary: string; outcome?: string }
+): { ref: ProjectPipelineEvidenceRef; output: BomSopWorkOutput } {
+  const normalizedInputDigest = HASH_RE.test(record.inputDigest)
+    ? record.inputDigest
+    : sopDigest(record.inputDigest)
+  const output = bomSopWorkOutputSchema.parse({
+    sopKey: record.sopKey,
+    nodeKey: record.nodeKey,
+    projectId: record.projectId,
+    roundId: record.roundId,
+    generation: record.generation,
+    operationId: record.operationId,
+    inputDigest: normalizedInputDigest,
+    ...(payload.outcome ? { outcome: payload.outcome } : {}),
+    summary: payload.summary
+  })
+  const digest = sopDigest(output)
+  const ref: ProjectPipelineEvidenceRef = {
+    objectKey: record.subjectObjectKey ?? `${record.projectId}/${record.nodeKey}`,
+    version: record.operationId,
+    schemaRef: record.resultSchemaRef,
+    resolverRef: BOM_SOP_EVIDENCE_REF,
+    digest,
+    producerOperationId: record.operationId
+  }
+  return { ref, output }
 }
 
 const workByOperationRef = new Map<string, BomSopWorkNodeMeta>(
@@ -111,14 +219,83 @@ const policyByRef = new Map<string, BomSopPolicyMeta>(
 
 @Injectable()
 export class BomSopPipelineService {
-  // Deterministic in-process receipt ledger keyed by tenant/org/project/operationId.
-  // Intentionally avoids fabricated ERP/MES side effects or credential storage.
-  private readonly receipts = new Map<string, StoredSopReceipt>()
+  // In-memory fallback used only in isolated unit tests without a TypeORM DataSource.
+  private readonly fallbackReceipts = new Map<string, StoredSopReceipt>()
 
   constructor(
     @Optional() @Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN)
-    private readonly capabilities?: RuntimeCapabilityRegistry
+    private readonly capabilities?: RuntimeCapabilityRegistry,
+    @Optional() @InjectDataSource()
+    private readonly dataSource?: DataSource
   ) {}
+
+  private receiptRepo(): Repository<BomSopReceiptEntity> | undefined {
+    return this.dataSource?.getRepository(BomSopReceiptEntity)
+  }
+
+  private async findReceiptByProjectAndOp(
+    scopeKey: string,
+    projectId: string,
+    operationId: string
+  ): Promise<StoredSopReceipt | null> {
+    const repo = this.receiptRepo()
+    if (repo) {
+      const entity = await repo.findOne({ where: { scopeKey, projectId, operationId } })
+      return entity ? entityToRecord(entity) : null
+    }
+    return this.fallbackReceipts.get(mapKey(scopeKey, projectId, operationId)) ?? null
+  }
+
+  private async findReceiptByScopeAndOp(
+    scopeKey: string,
+    operationId: string
+  ): Promise<StoredSopReceipt | null> {
+    const repo = this.receiptRepo()
+    if (repo) {
+      const entity = await repo.findOne({ where: { scopeKey, operationId } })
+      return entity ? entityToRecord(entity) : null
+    }
+    for (const record of this.fallbackReceipts.values()) {
+      if (record.scopeKey === scopeKey && record.operationId === operationId) return record
+    }
+    return null
+  }
+
+  private async saveReceipt(record: StoredSopReceipt): Promise<StoredSopReceipt> {
+    const repo = this.receiptRepo()
+    if (repo) {
+      const entity = repo.create({
+        ...(record.id ? { id: record.id } : {}),
+        tenantId: record.tenantId,
+        organizationId: record.organizationId ?? undefined,
+        scopeKey: record.scopeKey,
+        createdById: record.createdById,
+        xpertId: record.xpertId,
+        conversationId: record.conversationId,
+        projectId: record.projectId,
+        operationId: record.operationId,
+        sopKey: record.sopKey,
+        operationRef: record.operationRef,
+        nodeKey: record.nodeKey,
+        kind: record.kind,
+        status: record.status,
+        roundId: record.roundId,
+        generation: record.generation,
+        inputDigest: record.inputDigest,
+        subjectObjectKey: record.subjectObjectKey,
+        executorXpertId: record.executorXpertId,
+        executorExecutionId: record.executorExecutionId,
+        allowedOutcomes: record.allowedOutcomes,
+        evidenceRef: record.evidenceRef,
+        output: record.output
+      })
+      const saved = await repo.save(entity)
+      return entityToRecord(saved)
+    }
+    const stored: StoredSopReceipt = { ...record }
+    this.fallbackReceipts.set(mapKey(record.scopeKey, record.projectId, record.operationId), stored)
+    return stored
+  }
 
   private async assertReadableProject(context: ProjectPipelineContext): Promise<void> {
     assertActorScope(context)
@@ -180,13 +357,20 @@ export class BomSopPipelineService {
     if (ref.resolverRef !== BOM_SOP_EVIDENCE_REF || !ref.producerOperationId) {
       throw new ForbiddenException('BOM_SOP_EVIDENCE_INVALID')
     }
-    const stored = this.receipts.get(receiptStorageKey(context, ref.producerOperationId))
+    const stored = await this.findReceiptByProjectAndOp(
+      contextScopeKey(context),
+      context.projectId,
+      ref.producerOperationId
+    )
     if (
       !stored ||
-      stored.ref.objectKey !== ref.objectKey ||
-      stored.ref.version !== ref.version ||
-      stored.ref.schemaRef !== ref.schemaRef ||
-      stored.ref.digest !== ref.digest
+      stored.status !== 'accepted' ||
+      !stored.evidenceRef ||
+      !stored.output ||
+      stored.evidenceRef.objectKey !== ref.objectKey ||
+      stored.evidenceRef.version !== ref.version ||
+      stored.evidenceRef.schemaRef !== ref.schemaRef ||
+      stored.evidenceRef.digest !== ref.digest
     ) {
       throw new ForbiddenException('BOM_SOP_EVIDENCE_NOT_FOUND')
     }
@@ -205,15 +389,128 @@ export class BomSopPipelineService {
     if (!context.executor?.xpertId || !context.executor.executionId) {
       throw new ForbiddenException('BOM_SOP_EXECUTOR_REQUIRED')
     }
+
+    const scopeKey = contextScopeKey(context)
+    const allowedOutcomes = meta.downstreamRouterOutcomes ? [...meta.downstreamRouterOutcomes] : undefined
+    const existing = await this.findReceiptByProjectAndOp(scopeKey, context.projectId, context.work.operationId)
+    if (existing) {
+      this.assertReceiptMatchesWork(existing, context, meta, true)
+      if (existing.status !== 'accepted') {
+        await this.saveReceipt({
+          ...existing,
+          subjectObjectKey: context.subjects[0]?.objectKey ?? existing.subjectObjectKey,
+          executorXpertId: context.executor.xpertId,
+          executorExecutionId: context.executor.executionId,
+          allowedOutcomes: allowedOutcomes ?? null
+        })
+      }
+    } else {
+      await this.saveReceipt({
+        tenantId: context.actor.tenantId,
+        organizationId: context.actor.organizationId ?? null,
+        scopeKey,
+        projectId: context.projectId,
+        operationId: context.work.operationId,
+        sopKey: meta.sopKey,
+        operationRef: meta.operationRef,
+        nodeKey: meta.nodeKey,
+        kind: 'assistant',
+        status: 'pending',
+        roundId: context.work.roundId,
+        generation: context.work.generation,
+        inputDigest: context.work.inputDigest,
+        subjectObjectKey: context.subjects[0]?.objectKey ?? null,
+        executorXpertId: context.executor.xpertId,
+        executorExecutionId: context.executor.executionId,
+        allowedOutcomes: allowedOutcomes ?? null,
+        evidenceRef: null,
+        output: null,
+        createdById: context.actor.userId,
+        xpertId: context.executor.xpertId,
+        conversationId: context.executor.conversationId
+      })
+    }
+
+    const outcomeInstruction = allowedOutcomes
+      ? `，并从 [${allowedOutcomes.join(' | ')}] 中选择一个 outcome`
+      : ''
     return {
-      prompt: `${meta.sopKey} · ${meta.label.zh_Hans}。请仅依据当前项目受控资料与上游节点输出完成核验，并提交紧凑结构化回执；禁止绕过人工审批门禁或虚构外部系统写入。`,
+      prompt: `${meta.sopKey} · ${meta.label.zh_Hans}。请仅依据当前项目受控资料与上游节点输出完成核验，并调用 ${SUBMIT_SOP_WORK_TOOL_NAME} 提交紧凑结构化回执（operationId="${context.work.operationId}"，附简洁 summary${outcomeInstruction}）；禁止绕过人工审批门禁或虚构外部系统写入。`,
       context: {
         sopKey: meta.sopKey,
         nodeKey: meta.nodeKey,
         stageKey: meta.stageKey,
-        operationId: context.work.operationId
+        operationId: context.work.operationId,
+        requiredTool: SUBMIT_SOP_WORK_TOOL_NAME,
+        ...(allowedOutcomes ? { allowedOutcomes } : {})
       }
     }
+  }
+
+  async submitAssistantWork(input: SubmitAssistantWorkInput): Promise<SubmitAssistantWorkResult> {
+    if (!input.scope?.tenantId) {
+      throw new ForbiddenException('BOM_SOP_ACTOR_SCOPE_REQUIRED')
+    }
+    const scopeKey = lifecycleScopeKey(input.scope)
+    const operationId = input.operationId.trim()
+    const summary = input.summary.trim()
+    const outcome = input.outcome?.trim() || undefined
+    if (!operationId || !summary) {
+      throw new ConflictException('BOM_SOP_RECEIPT_FIELDS_REQUIRED')
+    }
+
+    const existing = input.projectId
+      ? await this.findReceiptByProjectAndOp(scopeKey, input.projectId, operationId)
+      : await this.findReceiptByScopeAndOp(scopeKey, operationId)
+    if (!existing) {
+      throw new ConflictException('BOM_SOP_OPERATION_NOT_PREPARED')
+    }
+    if (existing.kind !== 'assistant') {
+      throw new ConflictException('BOM_SOP_OPERATION_NOT_ASSISTANT')
+    }
+    if (existing.executorXpertId && input.scope.xpertId && existing.executorXpertId !== input.scope.xpertId) {
+      throw new ForbiddenException('BOM_SOP_EXECUTOR_MISMATCH')
+    }
+    if (existing.allowedOutcomes?.length) {
+      if (!outcome || !existing.allowedOutcomes.includes(outcome)) {
+        throw new ConflictException(`BOM_SOP_ROUTING_OUTCOME_REQUIRED:${existing.allowedOutcomes.join('|')}`)
+      }
+    }
+    if (existing.status === 'accepted' && existing.output && existing.evidenceRef) {
+      if (existing.output.summary === summary && (existing.output.outcome ?? undefined) === outcome) {
+        return { ref: existing.evidenceRef, output: existing.output, replayed: true }
+      }
+      throw new ConflictException('BOM_SOP_RECEIPT_ALREADY_ACCEPTED')
+    }
+
+    const meta = workByOperationRef.get(existing.operationRef)
+    if (!meta || meta.kind !== 'assistant') {
+      throw new ConflictException(`BOM_SOP_UNKNOWN_ASSISTANT_OPERATION:${existing.operationRef}`)
+    }
+    const { ref, output } = buildReceiptPayload(
+      {
+        sopKey: existing.sopKey,
+        nodeKey: existing.nodeKey,
+        projectId: existing.projectId,
+        roundId: existing.roundId,
+        generation: existing.generation,
+        operationId: existing.operationId,
+        inputDigest: existing.inputDigest,
+        subjectObjectKey: existing.subjectObjectKey,
+        resultSchemaRef: meta.resultSchemaRef
+      },
+      { summary, outcome }
+    )
+    await this.saveReceipt({
+      ...existing,
+      status: 'accepted',
+      evidenceRef: ref,
+      output,
+      createdById: input.scope.userId ?? existing.createdById,
+      xpertId: input.scope.xpertId ?? existing.xpertId,
+      conversationId: input.scope.conversationId ?? existing.conversationId
+    })
+    return { ref, output, replayed: false }
   }
 
   async collectAssistantWork(
@@ -225,10 +522,14 @@ export class BomSopPipelineService {
     if (!meta || meta.kind !== 'assistant') {
       throw new ConflictException(`BOM_SOP_UNKNOWN_ASSISTANT_OPERATION:${operationRef}`)
     }
-    const existing = this.receipts.get(receiptStorageKey(context, context.work.operationId))
-    if (!existing) return null
-    this.assertReceiptMatchesWork(existing, context, meta)
-    return { result: existing.ref }
+    const existing = await this.findReceiptByProjectAndOp(
+      contextScopeKey(context),
+      context.projectId,
+      context.work.operationId
+    )
+    if (!existing || existing.status !== 'accepted' || !existing.evidenceRef) return null
+    this.assertReceiptMatchesWork(existing, context, meta, true)
+    return { result: existing.evidenceRef }
   }
 
   async executeServiceOperation(
@@ -240,14 +541,17 @@ export class BomSopPipelineService {
     if (!meta || meta.kind !== 'service') {
       throw new ConflictException(`BOM_SOP_UNKNOWN_SERVICE_OPERATION:${operationRef}`)
     }
-    const key = receiptStorageKey(context, context.work.operationId)
-    const existing = this.receipts.get(key)
-    if (existing) {
+    const existing = await this.findReceiptByProjectAndOp(
+      contextScopeKey(context),
+      context.projectId,
+      context.work.operationId
+    )
+    if (existing && existing.status === 'accepted' && existing.evidenceRef) {
       this.assertReceiptMatchesWork(existing, context, meta)
       return {
         status: 'succeeded',
         receiptKey: context.work.operationId,
-        outputs: { result: existing.ref }
+        outputs: { result: existing.evidenceRef }
       }
     }
 
@@ -286,14 +590,14 @@ export class BomSopPipelineService {
       }
     }
 
-    const stored = this.storeReceipt(context, meta, {
+    const stored = await this.storeAcceptedReceipt(context, meta, {
       outcome,
       summary: `${meta.label.zh_Hans}（受控回执，不触发外部 ERP/MES 写入）`
     })
     return {
       status: 'succeeded',
       receiptKey: context.work.operationId,
-      outputs: { result: stored.ref }
+      outputs: { result: stored.evidenceRef! }
     }
   }
 
@@ -308,15 +612,15 @@ export class BomSopPipelineService {
       throw new ConflictException(`BOM_SOP_UNKNOWN_SERVICE_OPERATION:${operationRef}`)
     }
     const lookupId = receiptKey ?? context.work.operationId
-    const existing = this.receipts.get(receiptStorageKey(context, lookupId))
-    if (!existing) {
+    const existing = await this.findReceiptByProjectAndOp(contextScopeKey(context), context.projectId, lookupId)
+    if (!existing || existing.status !== 'accepted' || !existing.evidenceRef) {
       return { status: 'unknown', receiptKey: lookupId }
     }
     this.assertReceiptMatchesWork(existing, context, meta)
     return {
       status: 'succeeded',
       receiptKey: lookupId,
-      outputs: { result: existing.ref }
+      outputs: { result: existing.evidenceRef }
     }
   }
 
@@ -332,8 +636,35 @@ export class BomSopPipelineService {
     if (meta.kind === 'human_gate') {
       return { status: 'blocked', code: 'HUMAN_DECISION_REQUIRED' }
     }
-    const routeHint = this.readRouteHint(context.context)
-    const outcome = routeHint && meta.outcomes.includes(routeHint) ? routeHint : undefined
+
+    let outcome: string | undefined
+    const scopeKey = contextScopeKey(context)
+    for (const input of Object.values(context.inputs)) {
+      if (input.kind !== 'evidence' || input.value.resolverRef !== BOM_SOP_EVIDENCE_REF || !input.value.producerOperationId) {
+        continue
+      }
+      const stored = await this.findReceiptByProjectAndOp(scopeKey, context.projectId, input.value.producerOperationId)
+      if (!stored || stored.status !== 'accepted' || !stored.evidenceRef || !stored.output) {
+        continue
+      }
+      if (
+        stored.evidenceRef.objectKey !== input.value.objectKey ||
+        stored.evidenceRef.version !== input.value.version ||
+        stored.evidenceRef.schemaRef !== input.value.schemaRef ||
+        stored.evidenceRef.digest !== input.value.digest
+      ) {
+        throw new ForbiddenException('BOM_SOP_EVIDENCE_INVALID')
+      }
+      if (stored.output.outcome && meta.outcomes.includes(stored.output.outcome)) {
+        outcome = stored.output.outcome
+        break
+      }
+    }
+
+    if (!outcome) {
+      const routeHint = this.readRouteHint(context.context)
+      outcome = routeHint && meta.outcomes.includes(routeHint) ? routeHint : undefined
+    }
     if (!outcome) {
       return { status: 'blocked', code: 'BOM_SOP_ROUTING_INPUT_REQUIRED' }
     }
@@ -388,67 +719,75 @@ export class BomSopPipelineService {
     return true
   }
 
-  recordAcceptedAssistantResult(
+  async recordAcceptedAssistantResult(
     context: ProjectPipelineAssistantContext,
     operationRef: string,
     summary: string,
     outcome?: string
-  ): ProjectPipelineEvidenceRef {
+  ): Promise<ProjectPipelineEvidenceRef> {
     const meta = workByOperationRef.get(operationRef)
     if (!meta || meta.kind !== 'assistant') {
       throw new ConflictException(`BOM_SOP_UNKNOWN_ASSISTANT_OPERATION:${operationRef}`)
     }
-    return this.storeReceipt(context, meta, { summary, outcome }).ref
+    const stored = await this.storeAcceptedReceipt(context, meta, { summary, outcome })
+    return stored.evidenceRef!
   }
 
-  private storeReceipt(
+  private async storeAcceptedReceipt(
     context: ProjectPipelineOperationContext,
     meta: BomSopWorkNodeMeta,
     payload: { summary: string; outcome?: string }
-  ): StoredSopReceipt {
-    const normalizedInputDigest = HASH_RE.test(context.work.inputDigest)
-      ? context.work.inputDigest
-      : sopDigest(context.work.inputDigest)
-    const output = bomSopWorkOutputSchema.parse({
-      sopKey: meta.sopKey,
-      nodeKey: meta.nodeKey,
-      projectId: context.projectId,
-      roundId: context.work.roundId,
-      generation: context.work.generation,
-      operationId: context.work.operationId,
-      inputDigest: normalizedInputDigest,
-      ...(payload.outcome ? { outcome: payload.outcome } : {}),
-      summary: payload.summary
-    })
-    const digest = sopDigest(output)
-    const ref: ProjectPipelineEvidenceRef = {
-      objectKey: context.subjects[0]?.objectKey ?? `${context.projectId}/${meta.nodeKey}`,
-      version: context.work.operationId,
-      schemaRef: meta.resultSchemaRef,
-      resolverRef: BOM_SOP_EVIDENCE_REF,
-      digest,
-      producerOperationId: context.work.operationId
-    }
-    const stored: StoredSopReceipt = {
-      projectId: context.projectId,
+  ): Promise<StoredSopReceipt> {
+    const scopeKey = contextScopeKey(context)
+    const existing = await this.findReceiptByProjectAndOp(scopeKey, context.projectId, context.work.operationId)
+    const subjectObjectKey = context.subjects[0]?.objectKey ?? existing?.subjectObjectKey ?? null
+    const { ref, output } = buildReceiptPayload(
+      {
+        sopKey: meta.sopKey,
+        nodeKey: meta.nodeKey,
+        projectId: context.projectId,
+        roundId: context.work.roundId,
+        generation: context.work.generation,
+        operationId: context.work.operationId,
+        inputDigest: context.work.inputDigest,
+        subjectObjectKey,
+        resultSchemaRef: meta.resultSchemaRef
+      },
+      payload
+    )
+    const executor = (context as Partial<ProjectPipelineAssistantContext>).executor
+    return this.saveReceipt({
+      ...(existing?.id ? { id: existing.id } : {}),
       tenantId: context.actor.tenantId,
       organizationId: context.actor.organizationId ?? null,
+      scopeKey,
+      projectId: context.projectId,
       operationId: context.work.operationId,
-      inputDigest: context.work.inputDigest,
+      sopKey: meta.sopKey,
+      operationRef: meta.operationRef,
+      nodeKey: meta.nodeKey,
+      kind: meta.kind,
+      status: 'accepted',
       roundId: context.work.roundId,
       generation: context.work.generation,
-      nodeKey: meta.nodeKey,
-      ref,
-      output
-    }
-    this.receipts.set(receiptStorageKey(context, context.work.operationId), stored)
-    return stored
+      inputDigest: context.work.inputDigest,
+      subjectObjectKey,
+      executorXpertId: executor?.xpertId ?? existing?.executorXpertId ?? null,
+      executorExecutionId: executor?.executionId ?? existing?.executorExecutionId ?? null,
+      allowedOutcomes: meta.downstreamRouterOutcomes ? [...meta.downstreamRouterOutcomes] : existing?.allowedOutcomes ?? null,
+      evidenceRef: ref,
+      output,
+      createdById: context.actor.userId,
+      xpertId: executor?.xpertId ?? existing?.xpertId,
+      conversationId: executor?.conversationId ?? existing?.conversationId
+    })
   }
 
   private assertReceiptMatchesWork(
     existing: StoredSopReceipt,
     context: ProjectPipelineOperationContext,
-    meta: BomSopWorkNodeMeta
+    meta: BomSopWorkNodeMeta,
+    checkExecutor = false
   ) {
     if (
       existing.nodeKey !== meta.nodeKey ||
@@ -460,6 +799,15 @@ export class BomSopPipelineService {
       existing.organizationId !== (context.actor.organizationId ?? null)
     ) {
       throw new ConflictException('BOM_SOP_RECEIPT_CONFLICT')
+    }
+    if (checkExecutor) {
+      const executor = (context as Partial<ProjectPipelineAssistantContext>).executor
+      if (
+        (existing.executorXpertId && executor?.xpertId && existing.executorXpertId !== executor.xpertId) ||
+        (existing.executorExecutionId && executor?.executionId && existing.executorExecutionId !== executor.executionId)
+      ) {
+        throw new ConflictException('BOM_SOP_RECEIPT_CONFLICT')
+      }
     }
   }
 

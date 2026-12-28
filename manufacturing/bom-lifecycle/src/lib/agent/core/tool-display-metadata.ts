@@ -45,6 +45,8 @@ const PUBLIC_INPUT_KEYS = [
   'id',
   'lineKey',
   'nodeKey',
+  'operationId',
+  'outcome',
   'status',
   'mode',
   'layer',
@@ -92,6 +94,12 @@ const PUBLIC_OUTPUT_KEYS = [
   'candidateId',
   'trialId',
   'importId',
+  'sopKey',
+  'nodeKey',
+  'projectId',
+  'roundId',
+  'operationId',
+  'outcome',
   'total',
   'page',
   'pageSize',
@@ -291,7 +299,8 @@ const TOOL_NAMES = {
   material_price_list_tables: ['List material price tables', '查询物料价格表'],
   material_price_search_entries: ['Search material price entries', '检索物料价格明细'],
   material_price_create_simulated_table: ['Create simulated price table', '创建模拟价格表'],
-  material_price_set_table_status: ['Set material price table status', '设置物料价格表状态']
+  material_price_set_table_status: ['Set material price table status', '设置物料价格表状态'],
+  bom_lifecycle_submit_sop_work: ['Submit SOP step receipt', '提交 SOP 节点执行回执']
 } as const satisfies Record<BomAgentToolName, readonly [en_US: string, zh_Hans: string]>
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {

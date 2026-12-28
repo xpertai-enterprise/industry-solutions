@@ -9,6 +9,7 @@ import {
   KnowledgeGraphRuntimeCapability,
   ProjectAccessRuntimeCapability,
   ProjectPipelineCommandsRuntimeCapability,
+  ProjectPipelineEvidenceRuntimeCapability,
   ProjectPipelineProviderActionsRuntimeCapability,
   ProjectPipelinesRuntimeCapability,
   ProjectProvisioningRuntimeCapability,
@@ -43,6 +44,11 @@ export const bomLifecyclePermissions: Permissions = [
     type: 'runtime',
     capability: ProjectPipelineCommandsRuntimeCapability?.id ?? 'platform.project.pipeline_commands',
     operations: ['configure', 'start', 'decide', 'nextRound', 'cancel', 'retry'],
+  },
+  {
+    type: 'runtime',
+    capability: ProjectPipelineEvidenceRuntimeCapability?.id ?? 'platform.project.pipeline_evidence',
+    operations: ['read'],
   },
   {
     type: 'runtime',

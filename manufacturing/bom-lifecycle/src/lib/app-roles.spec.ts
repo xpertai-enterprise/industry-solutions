@@ -217,23 +217,28 @@ describe('BOM_LIFECYCLE_APP_ROLES', () => {
     ).not.toThrow()
   })
 
-  it('keeps orchestrator strictly read-only with no write tools or write view actions', () => {
+  it('keeps orchestrator Agent tools strictly read-only while granting full human workbench view actions and read-only PBOM reference view', () => {
     const orchestrator = BOM_LIFECYCLE_APP_ROLES.find((r) => r.key === 'orchestrator')!
-    const quotationViewKey = `${BOM_QUOTATION_VIEW_PROVIDER_KEY}__${BOM_QUOTATION_VIEW_KEY}`
-    const quotationGrant = orchestrator.access.views.find((v) => v.viewKey === quotationViewKey)
-    expect(quotationGrant).toBeDefined()
-    expect(quotationGrant?.pages[0].actions.map((a) => a.actionKey)).toEqual(['refresh'])
     const writePattern = /(create|upsert|update|delete|publish|retire|lock|bind|reassign|ensure|validate_case_knowledge_scope|move|submit|resolve|cancel|prepare|approve|handoff|select|run_pbom|review_configuration|initialize|synchronize|rebuild|set_status)/i
     for (const tool of orchestrator.access.tools) {
       expect(tool.toolName).not.toMatch(writePattern)
     }
-    for (const view of orchestrator.access.views) {
-      for (const page of view.pages) {
-        for (const action of page.actions) {
-          expect(['refresh', 'load_source_preview_engines']).toContain(action.actionKey)
-        }
-      }
-    }
+
+    const actionsOf = (roleKey: string, suffix: string) =>
+      BOM_LIFECYCLE_APP_ROLES.find((r) => r.key === roleKey)!
+        .access.views.find((v) => v.viewKey.endsWith(`__${suffix}`))!
+        .pages[0].actions.map((a) => a.actionKey)
+
+    expect(actionsOf('orchestrator', 'bom_lifecycle_flow')).toEqual(expect.arrayContaining(['create_case', 'open_case_project', 'bind_master_data_context', 'run_pbom_match']))
+    expect(actionsOf('orchestrator', 'bom_lifecycle_document_center')).toEqual(expect.arrayContaining(['create_case', 'open_case_project', 'prepare_and_start_extraction']))
+    expect(actionsOf('orchestrator', 'bom_lifecycle_contract_bom_studio')).toEqual(expect.arrayContaining(['create_case', 'open_case_project', 'upload_source', 'bind_context', 'confirm_features', 'approve_change_plan', 'lock_bom']))
+    expect(actionsOf('orchestrator', 'bom_lifecycle_quotation_workbench')).toEqual(expect.arrayContaining(['refresh', 'create_costing_revision', 'lock_quotation_revision']))
+    expect(actionsOf('orchestrator', 'bom_lifecycle_pbom_library')).toEqual(['refresh'])
+
+    expect(actionsOf('inquiry_engineer', 'bom_lifecycle_contract_bom_studio')).toEqual(expect.arrayContaining(['create_case', 'upload_source', 'confirm_products']))
+    const bomStudioActions = actionsOf('bom_engineer', 'bom_lifecycle_contract_bom_studio')
+    expect(bomStudioActions).toEqual(expect.arrayContaining(['bind_context', 'confirm_features', 'approve_change_plan', 'lock_bom']))
+    expect(bomStudioActions).not.toContain('create_case')
   })
 
   it('matches all 9 assistant templates under host eligibleAppRoles rules', () => {

@@ -173,8 +173,12 @@ export const BOM_SOP_ADAPTERS: readonly Type<unknown>[] = [
   ...BOM_SOP_POLICIES.map((policy) => createPolicyAdapter(policy.policyRef, policy.candidateRoleKey))
 ]
 
-export const BOM_SOP_PROVIDERS: readonly Type<unknown>[] = [
-  BomSopPipelineService,
+export const BOM_SOP_RUNTIME_PROVIDERS: readonly Type<unknown>[] = [
   BomSopPipelineContribution,
   ...BOM_SOP_ADAPTERS
+]
+
+export const BOM_SOP_PROVIDERS: readonly Type<unknown>[] = [
+  BomSopPipelineService,
+  ...BOM_SOP_RUNTIME_PROVIDERS
 ]

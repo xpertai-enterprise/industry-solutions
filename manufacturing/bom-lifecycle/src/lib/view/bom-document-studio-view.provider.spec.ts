@@ -388,4 +388,66 @@ describe('Document BOM preview provider', () => {
     )
     expect(deniedUpload).toMatchObject({ success: false, data: { errorCode: 'document_view_readonly' } })
   })
+
+  it('returns empty-state meta.permissions matching role authority and empties them for public read-only visitors', async () => {
+    const queryService = { assertRead: jest.fn(), catalog: jest.fn(async () => []) }
+    const caseProjects = { availableCaseIdsForContext: jest.fn(async () => []) }
+    const liveProvider = new BomDocumentStudioViewProvider(
+      undefined,
+      undefined,
+      queryService as unknown as DocumentQueryService,
+      undefined,
+      undefined,
+      undefined,
+      caseProjects as never
+    )
+
+    const orchestrator = await liveProvider.getViewData(
+      {
+        ...context,
+        capabilities: { features: [DOCUMENT_BOM_STUDIO_FEATURE, 'bom_lifecycle.document_intake', 'bom_lifecycle.document_engineering'] },
+        hostState: { agent: { key: 'Agent_LifecycleOrchestrator' } }
+      },
+      DOCUMENT_BOM_BLUEPRINTS[0].viewKey,
+      {}
+    )
+    expect((orchestrator.meta as { permissions?: string[] })?.permissions).toEqual(expect.arrayContaining(['create_case', 'lock_bom']))
+
+    const inquiry = await liveProvider.getViewData(
+      {
+        ...context,
+        capabilities: { features: [DOCUMENT_BOM_STUDIO_FEATURE, 'bom_lifecycle.document_intake'] },
+        hostState: { agent: { key: 'Agent_InquiryEngineer' } }
+      },
+      DOCUMENT_BOM_BLUEPRINTS[0].viewKey,
+      {}
+    )
+    expect((inquiry.meta as { permissions?: string[] })?.permissions).toEqual(expect.arrayContaining(['create_case', 'upload_source']))
+
+    const bomEngineer = await liveProvider.getViewData(
+      {
+        ...context,
+        capabilities: { features: [DOCUMENT_BOM_STUDIO_FEATURE, 'bom_lifecycle.document_engineering'] },
+        hostState: { agent: { key: 'Agent_BomEngineer' } }
+      },
+      DOCUMENT_BOM_BLUEPRINTS[0].viewKey,
+      {}
+    )
+    expect((bomEngineer.meta as { permissions?: string[] })?.permissions).toEqual(expect.arrayContaining(['lock_bom']))
+    expect((bomEngineer.meta as { permissions?: string[] })?.permissions).not.toContain('create_case')
+
+    const visitor = await liveProvider.getViewData(
+      {
+        hostType: 'project',
+        hostId: 'project-1',
+        tenantId: 'tenant-1',
+        organizationId: 'org-1',
+        userId: 'visitor-1',
+        slots: ['project.content']
+      },
+      DOCUMENT_BOM_BLUEPRINTS[0].viewKey,
+      {}
+    )
+    expect(visitor.meta).toEqual({ mode: 'live', readOnly: true, permissions: [] })
+  })
 })

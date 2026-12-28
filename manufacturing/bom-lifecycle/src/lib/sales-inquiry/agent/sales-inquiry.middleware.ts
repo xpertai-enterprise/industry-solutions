@@ -2,7 +2,7 @@ import { SALES_INQUIRY_ICON } from '../../ui/module-icons'
 import { InjectDataSource } from '@nestjs/typeorm'
 import type { DataSource } from 'typeorm'
 import { documentMiddlewarePolicy } from '../../document-bom/runtime/middleware-policy'
-import { Injectable } from '@nestjs/common'
+import { Injectable, Optional } from '@nestjs/common'
 import type { TAgentMiddlewareMeta } from '@xpert-ai/contracts'
 import {
   AgentMiddlewareStrategy,
@@ -30,6 +30,8 @@ import {
 } from '../../agent/core/lifecycle-middleware.shared'
 import { SalesInquiryQueryService } from '../application/sales-inquiry-query.service'
 import { SalesInquiryService } from '../application/sales-inquiry.service'
+import { BomSopPipelineService } from '../../sop-pipeline/service'
+import { createSubmitSopWorkTool } from '../../sop-pipeline/submit-sop-work.tool'
 
 const jsonPrimitiveSchema = z.union([z.string(), z.number(), z.boolean(), z.null()])
 type RecursiveJson = string | number | boolean | null | RecursiveJson[] | { [key: string]: RecursiveJson }
@@ -121,10 +123,10 @@ export type SalesInquiryMiddlewareMode = 'sales' | 'technical' | 'bom' | 'full'
 export interface SalesInquiryMiddlewareOptions { mode?: SalesInquiryMiddlewareMode }
 
 const TOOLS_BY_MODE: Record<SalesInquiryMiddlewareMode, readonly string[]> = {
-  sales: ['create_sales_inquiry', 'get_sales_inquiry', 'update_sales_inquiry', 'upsert_inquiry_parameter', 'confirm_inquiry_parameters'],
+  sales: ['create_sales_inquiry', 'get_sales_inquiry', 'update_sales_inquiry', 'upsert_inquiry_parameter', 'confirm_inquiry_parameters', 'submit_sop_work'],
   technical: ['get_sales_inquiry', 'classify_sales_inquiry', 'review_inquiry_deviation', 'complete_inquiry_technical_review', 'generate_inquiry_agreement', 'approve_inquiry_agreement', 'handoff_inquiry_to_ipd'],
   bom: ['get_sales_inquiry', 'match_inquiry_pbom_candidates', 'select_inquiry_pbom_candidate', 'handoff_inquiry_to_bom'],
-  full: ['create_sales_inquiry', 'get_sales_inquiry', 'update_sales_inquiry', 'upsert_inquiry_parameter', 'confirm_inquiry_parameters', 'classify_sales_inquiry', 'review_inquiry_deviation', 'complete_inquiry_technical_review', 'match_inquiry_pbom_candidates', 'select_inquiry_pbom_candidate', 'generate_inquiry_agreement', 'approve_inquiry_agreement', 'handoff_inquiry_to_bom', 'handoff_inquiry_to_ipd']
+  full: ['create_sales_inquiry', 'get_sales_inquiry', 'update_sales_inquiry', 'upsert_inquiry_parameter', 'confirm_inquiry_parameters', 'classify_sales_inquiry', 'review_inquiry_deviation', 'complete_inquiry_technical_review', 'match_inquiry_pbom_candidates', 'select_inquiry_pbom_candidate', 'generate_inquiry_agreement', 'approve_inquiry_agreement', 'handoff_inquiry_to_bom', 'handoff_inquiry_to_ipd', 'submit_sop_work']
 }
 
 @Injectable()
@@ -133,7 +135,8 @@ export class SalesInquiryMiddleware implements IAgentMiddlewareStrategy<SalesInq
   @InjectDataSource() private readonly policyDataSource!: DataSource
   constructor(
     private readonly service: SalesInquiryService,
-    private readonly query: SalesInquiryQueryService
+    private readonly query: SalesInquiryQueryService,
+    @Optional() private readonly sopPipeline?: BomSopPipelineService
   ) {}
 
   readonly meta: TAgentMiddlewareMeta = {
@@ -174,7 +177,8 @@ export class SalesInquiryMiddleware implements IAgentMiddlewareStrategy<SalesInq
       defineContextualCaseAgentTool(async (input: z.infer<typeof mutationSchema> & { caseId: string }) => JSON.stringify(await this.service.generateAgreement({ ...input, scope })), lifecycleToolFields('generate_inquiry_agreement', 'Generate a deterministic technical agreement draft from confirmed inquiry facts.', mutationSchema)),
       defineContextualCaseAgentTool(async (input: z.infer<typeof approveAgreementSchema> & { caseId: string }) => JSON.stringify(await this.service.approveAgreement({ ...input, scope })), lifecycleToolFields('approve_inquiry_agreement', 'Approve the current technical agreement revision.', approveAgreementSchema)),
       defineContextualCaseAgentTool(async (input: z.infer<typeof bomHandoffSchema> & { caseId: string }) => JSON.stringify(await this.service.handoffToBom({ ...input, scope })), lifecycleToolFields('handoff_inquiry_to_bom', 'Freeze the inquiry snapshot and create exactly one downstream BOM Case.', bomHandoffSchema)),
-      defineContextualCaseAgentTool(async (input: z.infer<typeof ipdHandoffSchema> & { caseId: string }) => JSON.stringify(await this.service.handoffToIpd({ ...input, scope })), lifecycleToolFields('handoff_inquiry_to_ipd', 'Freeze a new-product inquiry snapshot for governed IPD intake.', ipdHandoffSchema))
+      defineContextualCaseAgentTool(async (input: z.infer<typeof ipdHandoffSchema> & { caseId: string }) => JSON.stringify(await this.service.handoffToIpd({ ...input, scope })), lifecycleToolFields('handoff_inquiry_to_ipd', 'Freeze a new-product inquiry snapshot for governed IPD intake.', ipdHandoffSchema)),
+      createSubmitSopWorkTool(this.sopPipeline, context)
     ]
     const allowed = new Set<string>(TOOLS_BY_MODE[options?.mode ?? 'sales'].map((name) => lifecycleArtifactName(name)))
     const scopedTools = tools.filter((tool) => allowed.has(tool.name))

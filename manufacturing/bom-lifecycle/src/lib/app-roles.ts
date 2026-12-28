@@ -91,6 +91,7 @@ import {
   documentToolName,
 } from './document-bom/runtime/capability-contracts'
 import { DOCUMENT_BOM_STUDIO_PROVIDER } from './document-bom/blueprints'
+import { DOCUMENT_ACTION_SCHEMAS } from './document-bom/runtime/actions'
 import { BOM_NODE_WORKBENCH_KEY, BOM_NODE_WORKBENCH_PROVIDER } from './view/bom-node-workbench.constants'
 
 const CONFLICT_INVESTIGATION_MIDDLEWARE_NAME = 'bom_lifecycle_conflict_investigation_middleware'
@@ -175,6 +176,7 @@ const SALES_INQUIRY_SALES_TOOLS = [
   'update_sales_inquiry',
   'upsert_inquiry_parameter',
   'confirm_inquiry_parameters',
+  'submit_sop_work',
 ].map(lifecycleArtifactName)
 
 const SALES_INQUIRY_TECHNICAL_TOOLS = [
@@ -256,12 +258,12 @@ const CASE_OPERATIONS_TOOLS = [
   'operations_refresh_projection',
 ].map(lifecycleArtifactName)
 
-const DOCUMENT_CENTER_READ_ACTIONS = ['refresh', 'load_source_preview_engines'] as const
+const DOCUMENT_CENTER_READ_ACTIONS = ['open_case_project', 'refresh', 'load_source_preview_engines'] as const
 const DOCUMENT_CENTER_WRITE_ACTIONS = [
-  'refresh',
-  'load_source_preview_engines',
+  ...DOCUMENT_CENTER_READ_ACTIONS,
   'create_customer',
   'create_case',
+  'prepare_and_start_extraction',
   'promote_extraction_run',
   'discard_extraction_run',
   'retry_document_processing',
@@ -322,29 +324,55 @@ const BOM_FLOW_ACTIONS = [
   'handoff_inquiry_to_bom',
 ] as const
 
-const STUDIO_READ_ACTIONS = ['load_source_preview_engines'] as const
-const STUDIO_INTAKE_ACTIONS = ['load_source_preview_engines', 'upload_source', 'ensure_case_scope', 'get_source_processing_options', 'upsert_product', 'confirm_products', 'cancel_product_intake', 'open_case_project'] as const
+const ORCHESTRATOR_FLOW_ACTIONS = [...new Set([...INQUIRY_FLOW_ACTIONS, ...BOM_FLOW_ACTIONS])]
+const QUOTATION_WRITE_ACTIONS = [
+  'refresh',
+  'create_costing_revision',
+  'validate_costing_revision',
+  'lock_costing_revision',
+  'create_quotation_revision',
+  'lock_quotation_revision',
+  'export_quotation_excel',
+  'test_quotation_system',
+  'submit_quotation_system',
+] as const
+
+const STUDIO_INTAKE_SCHEMA_ACTIONS = [
+  'create_case',
+  'upload_source',
+  'retry_source',
+  'delete_source',
+  'upsert_product',
+  'correct_product_row',
+  'confirm_products',
+  'reset_products',
+  'review_product_scope',
+] as const
+const STUDIO_INTAKE_SCHEMA_SET = new Set<string>(STUDIO_INTAKE_SCHEMA_ACTIONS)
+const STUDIO_ENGINEERING_SCHEMA_ACTIONS = Object.keys(DOCUMENT_ACTION_SCHEMAS).filter(
+  (key) => !STUDIO_INTAKE_SCHEMA_SET.has(key),
+)
+const STUDIO_INTAKE_ACTIONS = [
+  'load_source_preview_engines',
+  'open_case_project',
+  'ensure_case_scope',
+  'get_source_processing_options',
+  'run_document_node',
+  'cancel_product_intake',
+  ...STUDIO_INTAKE_SCHEMA_ACTIONS,
+] as const
 const STUDIO_ENGINEERING_ACTIONS = [
   'load_source_preview_engines',
   'open_case_project',
+  'ensure_case_scope',
   'run_document_node',
   'adopt_feature_model_and_analyze',
   'extract_all_features',
   'cancel_feature_batch',
   'export_result',
-  'put_feature',
-  'put_features',
-  'put_feature_conflict',
-  'put_requirement_gap',
-  'put_change_intent',
-  'finish_extraction',
-  'match_pbom',
-  'search_component_materials',
-  'put_component_change',
-  'compile_plan',
-  'resolve_material',
-  'validate_bom',
+  ...STUDIO_ENGINEERING_SCHEMA_ACTIONS,
 ] as const
+const STUDIO_FULL_ACTIONS = [...new Set([...STUDIO_INTAKE_ACTIONS, ...STUDIO_ENGINEERING_ACTIONS])]
 
 /**
  * Nine governed app roles for `bom-lifecycle`.
@@ -371,12 +399,12 @@ export const BOM_LIFECYCLE_APP_ROLES: readonly XpertAppRoleDefinition[] = [
         ...toolGrants('orchestrator', BOM_CASE_KNOWLEDGE_RETRIEVAL_MIDDLEWARE_NAME, BOM_CASE_KNOWLEDGE_RETRIEVAL_TOOL_NAMES),
       ],
       views: [
-        viewGrant('orchestrator', FLOW_VIEW, ['refresh']),
-        viewGrant('orchestrator', NODE_WORKBENCH_VIEW, ['refresh']),
-        viewGrant('orchestrator', DOCUMENT_CENTER_VIEW, DOCUMENT_CENTER_READ_ACTIONS, ['preview', 'download']),
-        viewGrant('orchestrator', CONTRACT_STUDIO_VIEW, STUDIO_READ_ACTIONS, ['preview', 'download']),
-        viewGrant('orchestrator', SALES_ORDER_STUDIO_VIEW, STUDIO_READ_ACTIONS, ['preview', 'download']),
-        viewGrant('orchestrator', QUOTATION_VIEW, ['refresh'], ['download']),
+        viewGrant('orchestrator', FLOW_VIEW, ORCHESTRATOR_FLOW_ACTIONS),
+        viewGrant('orchestrator', NODE_WORKBENCH_VIEW, ORCHESTRATOR_FLOW_ACTIONS),
+        viewGrant('orchestrator', DOCUMENT_CENTER_VIEW, DOCUMENT_CENTER_WRITE_ACTIONS, ['preview', 'download']),
+        viewGrant('orchestrator', CONTRACT_STUDIO_VIEW, STUDIO_FULL_ACTIONS, ['preview', 'download']),
+        viewGrant('orchestrator', SALES_ORDER_STUDIO_VIEW, STUDIO_FULL_ACTIONS, ['preview', 'download']),
+        viewGrant('orchestrator', QUOTATION_VIEW, QUOTATION_WRITE_ACTIONS, ['download']),
         viewGrant('orchestrator', PBOM_LIBRARY_VIEW, ['refresh']),
       ],
       landing: { viewKey: FLOW_VIEW, pageKey: canonicalBomViewPageKey(FLOW_VIEW) },
@@ -470,22 +498,7 @@ export const BOM_LIFECYCLE_APP_ROLES: readonly XpertAppRoleDefinition[] = [
         ...toolGrants('commercial_engineer', BOM_COMMERCIAL_MIDDLEWARE_NAME, BOM_COMMERCIAL_TOOL_NAMES),
       ],
       views: [
-        viewGrant(
-          'commercial_engineer',
-          QUOTATION_VIEW,
-          [
-            'refresh',
-            'create_costing_revision',
-            'validate_costing_revision',
-            'lock_costing_revision',
-            'create_quotation_revision',
-            'lock_quotation_revision',
-            'export_quotation_excel',
-            'test_quotation_system',
-            'submit_quotation_system',
-          ],
-          ['download'],
-        ),
+        viewGrant('commercial_engineer', QUOTATION_VIEW, QUOTATION_WRITE_ACTIONS, ['download']),
         viewGrant('commercial_engineer', FLOW_VIEW, FLOW_READ_ACTIONS),
         viewGrant('commercial_engineer', DOCUMENT_CENTER_VIEW, DOCUMENT_CENTER_READ_ACTIONS, ['preview', 'download']),
       ],

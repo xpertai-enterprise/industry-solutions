@@ -1,5 +1,7 @@
 import type { JsonObject } from '../../bom-lifecycle-flow/src/bridge'
 
+export const PBOM_DOMAIN_INDEX_TIMEOUT_MS = 180_000
+
 function isPlainObject(value: unknown): value is JsonObject {
   return !!value && typeof value === 'object' && !Array.isArray(value)
 }

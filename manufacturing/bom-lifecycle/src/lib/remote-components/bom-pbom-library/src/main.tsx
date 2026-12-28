@@ -2,7 +2,7 @@ import { ProjectionStatus } from './projection-status'
 import { pbomReturnNavigation } from '../../bom-lifecycle-flow/src/navigation'
 import { ReferencePbomLibrary } from './ReferencePbomLibrary'
 import { PbomPackageImport } from './PbomPackageImport'
-import { readActionMessage } from './action-message'
+import { PBOM_DOMAIN_INDEX_TIMEOUT_MS, readActionMessage } from './action-message'
 import { PbomMatchPreview } from './PbomMatchPreview'
 import { ObjectFeatureWorkspace, type WorkspaceControl } from './ObjectFeatureWorkspace'
 import { PbomLibraryHeader, PbomContentBar } from './PbomLibraryToolbar'
@@ -231,15 +231,28 @@ function App() {
   }
   React.useEffect(() => () => clearTimeout(highlightTimer.current), [])
 
-  const act = async (key: string, input: JsonObject = {}) => {
+  const act = async (key: string, input: JsonObject = {}, timeoutMs?: number) => {
     setBusy(key); setError('')
     try {
-      const response = await remoteBridge.executeAction(key, input)
+      const response = await remoteBridge.executeAction(key, input, {}, timeoutMs)
       if (response['success'] !== true) throw new Error(readActionMessage(response['message'], locale) || '操作失败')
       remoteBridge.notify('success', readActionMessage(response['message'], locale) || '操作成功')
       await load(true)
       return response
     } catch (cause) { const text = message(cause); setError(text); remoteBridge.notify('error', text); return undefined } finally { setBusy('') }
+  }
+
+  const triggerBackgroundDomainIndex = (rootIds: string[]) => {
+    void remoteBridge.executeAction('index_pbom_domain_knowledge', { rootIds, force: false }, {}, PBOM_DOMAIN_INDEX_TIMEOUT_MS).then(response => {
+      if (response['success'] !== true) {
+        throw new Error(readActionMessage(response['message'], locale) || '知识索引同步未完成')
+      }
+      remoteBridge.notify('info', readActionMessage(response['message'], locale) || 'PBOM 领域知识索引已同步')
+      if (!workspaceControl.current?.dirty) void load(true)
+    }).catch(cause => {
+      const text = message(cause, '知识索引同步未完成')
+      remoteBridge.notify('warning', `${text}（PBOM 数据已导入，可稍后点击“重建知识索引”重试）`)
+    })
   }
 
   const exportPackage = async () => {
@@ -347,7 +360,7 @@ function App() {
       onUpload={() => guarded(() => { setSuperBomVersionId(''); setInspection(undefined); setFile(undefined); setUploadOptions([]); setUploadOptionsLoading(true); setUploadError(''); setUploadOpen(true) })}
       onTemplate={() => void downloadTemplate()}
       onSync={() => guarded(() => setSyncOpen(true))}
-      onIndex={() => guarded(() => void act('index_pbom_domain_knowledge'))}
+      onIndex={() => guarded(() => void act('index_pbom_domain_knowledge', {}, PBOM_DOMAIN_INDEX_TIMEOUT_MS))}
       documentImports={<PbomDocumentImports compact label={i18n.t('toolbar.documentImports')} onOpen={id => navigateLocal({ selectionId: id, section: 'library', tab: 'features' })}/>}
     />
     {section === 'overview' ? <PbomOverviewPanel i18n={i18n} refreshRevision={overviewRevision} initialState={overviewState.current} onStateChange={rememberOverview} onLibrary={() => navigateLocal({ section: 'library' })} onOpen={id => navigateLocal({ section: 'library', selectionId: id, tab: 'features' })}/> : <>
@@ -369,7 +382,7 @@ function App() {
     </section>
     </>}
     <AlertDialog open={!!pendingNavigation} onOpenChange={open => { if (!open) setPendingNavigation(null) }}><AlertDialogContent className="p-0"><AlertDialogHeader className="p-4"><AlertDialogTitle>有尚未保存的修改</AlertDialogTitle><AlertDialogDescription>继续切换会丢弃当前草稿。可以返回编辑并保存为新修订。</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="m-0 shrink-0 border-t p-4"><AlertDialogCancel>返回编辑</AlertDialogCancel><AlertDialogAction onClick={() => { const action = pendingNavigation; workspaceControl.current?.reset(); workspaceControl.current = undefined; setEditing({ dirty: false, count: 0, saving: false }); setPendingNavigation(null); action?.() }}>丢弃草稿并继续</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
-    <PbomPackageImport open={packageOpen} locale={locale} onClose={() => setPackageOpen(false)} onSaved={async id => { await load(false, id); navigateLocal({ section: 'library', selectionId: id, tab: 'features' }) }}/>
+    <PbomPackageImport open={packageOpen} locale={locale} onClose={() => setPackageOpen(false)} onSaved={async (id, importedRootIds) => { await load(false, id); navigateLocal({ section: 'library', selectionId: id, tab: 'features' }); if (importedRootIds?.length) triggerBackgroundDomainIndex(importedRootIds) }}/>
     <Dialog open={uploadOpen} onOpenChange={(open) => {
       if (busy === 'import') return
       setUploadOpen(open)

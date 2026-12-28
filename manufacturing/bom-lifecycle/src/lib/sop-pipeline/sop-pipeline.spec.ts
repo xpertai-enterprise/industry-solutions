@@ -311,4 +311,196 @@ describe('BOM SOP native project pipelines', () => {
     )
     expect(authorized).toBe(true)
   })
+
+  it('persists assistant reservations, enforces routing outcomes, replays idempotently, and routes from upstream evidence', async () => {
+    const service = new BomSopPipelineService()
+    const baseCtx = {
+      actor: { tenantId: 'tenant-1', organizationId: 'org-1', userId: 'user-1' },
+      projectId: 'project-1'
+    }
+    const subject = await service.resolveSubject(baseCtx, { subjectKey: 'CASE-002', version: '1' })
+    const matchCtx = {
+      ...baseCtx,
+      work: {
+        instanceId: 'inst-2',
+        runId: 'run-2',
+        roundId: 'round-2',
+        nodeInstanceId: 'node-match',
+        generation: 1,
+        operationId: 'op-match-1',
+        inputDigest: subject.digest
+      },
+      executor: { xpertId: 'xpert-bom', executionId: 'exec-bom-1', conversationId: 'conv-1' },
+      inputs: { subject: { kind: 'evidence' as const, value: { objectKey: subject.objectKey, version: '1', schemaRef: 'bom_sop.subject_identity@1', resolverRef: 'bom_sop.subject@1', digest: subject.digest } } },
+      context: {},
+      parameters: {},
+      subjects: [subject]
+    }
+
+    const prepared = await service.prepareAssistantWork(matchCtx, 'bom_sop.contract_to_bom.extract_and_match@1')
+    expect(prepared.prompt).toContain('bom_lifecycle_submit_sop_work')
+    expect(prepared.prompt).toContain('op-match-1')
+    expect(prepared.context).toMatchObject({
+      operationId: 'op-match-1',
+      requiredTool: 'bom_lifecycle_submit_sop_work',
+      allowedOutcomes: ['reuse_approved', 'change_approved']
+    })
+    expect(await service.collectAssistantWork(matchCtx, 'bom_sop.contract_to_bom.extract_and_match@1')).toBeNull()
+
+    await expect(
+      service.submitAssistantWork({
+        scope: { tenantId: 'tenant-1', organizationId: 'org-1', xpertId: 'xpert-other' },
+        operationId: 'op-match-1',
+        summary: 'Matched existing PBOM',
+        outcome: 'reuse_approved'
+      })
+    ).rejects.toThrow('BOM_SOP_EXECUTOR_MISMATCH')
+
+    await expect(
+      service.submitAssistantWork({
+        scope: { tenantId: 'tenant-1', organizationId: 'org-1', xpertId: 'xpert-bom' },
+        operationId: 'op-match-1',
+        summary: 'Matched existing PBOM'
+      })
+    ).rejects.toThrow('BOM_SOP_ROUTING_OUTCOME_REQUIRED:reuse_approved|change_approved')
+
+    await expect(
+      service.submitAssistantWork({
+        scope: { tenantId: 'tenant-1', organizationId: 'org-1', xpertId: 'xpert-bom' },
+        operationId: 'op-match-1',
+        summary: 'Matched existing PBOM',
+        outcome: 'invalid_route'
+      })
+    ).rejects.toThrow('BOM_SOP_ROUTING_OUTCOME_REQUIRED:reuse_approved|change_approved')
+
+    const submitted = await service.submitAssistantWork({
+      scope: { tenantId: 'tenant-1', organizationId: 'org-1', xpertId: 'xpert-bom', userId: 'user-1' },
+      operationId: 'op-match-1',
+      summary: 'Matched existing PBOM',
+      outcome: 'reuse_approved'
+    })
+    expect(submitted.replayed).toBe(false)
+
+    const replayed = await service.submitAssistantWork({
+      scope: { tenantId: 'tenant-1', organizationId: 'org-1', xpertId: 'xpert-bom', userId: 'user-1' },
+      operationId: 'op-match-1',
+      summary: 'Matched existing PBOM',
+      outcome: 'reuse_approved'
+    })
+    expect(replayed).toEqual({ ...submitted, replayed: true })
+
+    await expect(
+      service.submitAssistantWork({
+        scope: { tenantId: 'tenant-1', organizationId: 'org-1', xpertId: 'xpert-bom', userId: 'user-1' },
+        operationId: 'op-match-1',
+        summary: 'Different summary',
+        outcome: 'reuse_approved'
+      })
+    ).rejects.toThrow('BOM_SOP_RECEIPT_ALREADY_ACCEPTED')
+
+    const collected = await service.collectAssistantWork(matchCtx, 'bom_sop.contract_to_bom.extract_and_match@1')
+    expect(collected).toEqual({ result: submitted.ref })
+    expect(await service.readEvidence(baseCtx, submitted.ref)).toEqual(submitted.output)
+
+    const routerResult = await service.evaluatePolicy(
+      {
+        ...baseCtx,
+        work: { ...matchCtx.work, nodeInstanceId: 'node-router', operationId: 'op-router-2' },
+        idempotencyKey: 'idem-router-2',
+        inputs: { match: { kind: 'evidence', value: submitted.ref } },
+        context: {},
+        parameters: {},
+        subjects: [subject]
+      },
+      'bom_sop.contract_to_bom.change_or_reuse_router@1'
+    )
+    expect(routerResult).toEqual({ status: 'decided', outcome: 'reuse_approved', evidence: [submitted.ref] })
+  })
+
+  it('persists and reloads SOP receipts across service instances via TypeORM repository', async () => {
+    const rows = new Map<string, Record<string, unknown>>()
+    let seq = 0
+    const repo = {
+      findOne: jest.fn(async ({ where }: { where: Record<string, unknown> }) => {
+        for (const row of rows.values()) {
+          if (Object.entries(where).every(([k, v]) => row[k] === v)) return { ...row }
+        }
+        return null
+      }),
+      create: jest.fn((data: Record<string, unknown>) => ({ ...data })),
+      save: jest.fn(async (entity: Record<string, unknown>) => {
+        const id = typeof entity['id'] === 'string' ? entity['id'] : `receipt-${++seq}`
+        const saved = { ...entity, id }
+        rows.set(id, saved)
+        return { ...saved }
+      })
+    }
+    const dataSource = { getRepository: jest.fn(() => repo) }
+
+    const replicaA = new BomSopPipelineService(undefined, dataSource as never)
+    const replicaB = new BomSopPipelineService(undefined, dataSource as never)
+
+    const baseCtx = {
+      actor: { tenantId: 'tenant-1', organizationId: 'org-1', userId: 'user-1' },
+      projectId: 'project-pg-1'
+    }
+    const subject = await replicaA.resolveSubject(baseCtx, { subjectKey: 'CASE-PG', version: '1' })
+    const workCtx = {
+      ...baseCtx,
+      work: {
+        instanceId: 'inst-pg',
+        runId: 'run-pg',
+        roundId: 'round-pg',
+        nodeInstanceId: 'node-intake',
+        generation: 1,
+        operationId: 'op-pg-1',
+        inputDigest: subject.digest
+      },
+      executor: { xpertId: 'xpert-inq', executionId: 'exec-inq-1' },
+      inputs: {},
+      context: {},
+      parameters: {},
+      subjects: [subject]
+    }
+
+    await replicaA.prepareAssistantWork(workCtx, 'bom_sop.contract_to_bom.intake_sources@1')
+    expect(rows.size).toBe(1)
+
+    const accepted = await replicaB.submitAssistantWork({
+      scope: { tenantId: 'tenant-1', organizationId: 'org-1', xpertId: 'xpert-inq', userId: 'user-1' },
+      operationId: 'op-pg-1',
+      summary: 'Registered contract package'
+    })
+    expect(rows.size).toBe(1)
+
+    const collected = await replicaA.collectAssistantWork(workCtx, 'bom_sop.contract_to_bom.intake_sources@1')
+    expect(collected).toEqual({ result: accepted.ref })
+    expect(await replicaB.readEvidence(baseCtx, accepted.ref)).toEqual(accepted.output)
+
+    const serviceOpCtx = {
+      ...baseCtx,
+      work: { ...workCtx.work, nodeInstanceId: 'node-svc', operationId: 'op-svc-1' },
+      idempotencyKey: 'idem-svc-1',
+      inputs: {
+        decision: {
+          kind: 'evidence' as const,
+          value: {
+            objectKey: '11111111-1111-4111-8111-111111111111',
+            version: '1',
+            schemaRef: 'platform.human-decision@1',
+            resolverRef: 'platform.pipeline-decision@1',
+            digest: subject.digest,
+            producerOperationId: 'op-gate-1'
+          }
+        },
+        proposal: { kind: 'evidence' as const, value: accepted.ref }
+      },
+      context: {},
+      parameters: {},
+      subjects: [subject]
+    }
+    const executed = await replicaA.executeServiceOperation(serviceOpCtx, 'bom_sop.contract_to_bom.record_bom_change_approved@1')
+    expect(executed.status).toBe('succeeded')
+    expect(await replicaB.inspectServiceOperation(serviceOpCtx, 'bom_sop.contract_to_bom.record_bom_change_approved@1')).toEqual(executed)
+  })
 })

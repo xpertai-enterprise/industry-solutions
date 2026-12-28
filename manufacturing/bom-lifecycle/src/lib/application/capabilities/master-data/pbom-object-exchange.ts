@@ -21,7 +21,11 @@ export const pbomObjectPackageSchema = z.object({
   features: z.array(z.object({ nodeKey: text.min(1).max(180).optional(), featureKey: text.min(1).max(160), featureName: text.min(1).max(240), value: addPbomFeatureSchema.shape.value.nullable(), unit: optional, valueSource: text.min(1).max(40), evidence }).strict()).max(100000),
   candidates: z.array(z.object({ nodeKey: text.max(180), featureKey: text.min(1).max(160), value: addPbomFeatureSchema.shape.value, unit: optional, evidence: z.record(z.unknown()), runId: z.string().uuid(), status: z.enum(['pending', 'accepted', 'rejected']) }).strict()).max(100000)
 }).strict()
-export const importPbomObjectPackageSchema = z.object({ requestId: z.string().uuid(), package: pbomObjectPackageSchema }).strict()
+export const importPbomObjectPackageSchema = z.object({
+  requestId: z.string().uuid(),
+  targetSuperBomVersionId: z.string().uuid().optional(),
+  package: pbomObjectPackageSchema
+}).strict()
 export async function exportPbomObjectPackage(manager: EntityManager, scope: LifecycleScope, rootId: string) {
   const root = await manager.getRepository(PbomRootEntity).findOneByOrFail(scopedWhere<PbomRootEntity>(scope, { id: rootId }))
   const b = await pbomFeatureBaseline(manager, scope, root)
@@ -35,8 +39,15 @@ export async function exportPbomObjectPackage(manager: EntityManager, scope: Lif
 }
 export async function importPbomObjectPackage(manager: EntityManager, scope: LifecycleScope, raw: z.infer<typeof importPbomObjectPackageSchema>) {
   const input = importPbomObjectPackageSchema.parse(raw), pkg = input.package
-  const version = await manager.getRepository(SuperBomVersionEntity).findOneBy(scopedWhere<SuperBomVersionEntity>(scope, { id: pkg.binding.versionId }))
-  if (!version || !['published', 'superseded'].includes(version.status) || version.contentHash !== pkg.binding.contentHash) throw new Error('导入包绑定的超级 BOM 版本或哈希不一致')
+  const targetVersionId = input.targetSuperBomVersionId ?? pkg.binding.versionId
+  const version = await manager.getRepository(SuperBomVersionEntity).findOneBy(scopedWhere<SuperBomVersionEntity>(scope, { id: targetVersionId }))
+  if (!version || !version.contentHash || !['published', 'superseded'].includes(version.status)) {
+    throw new Error(
+      input.targetSuperBomVersionId
+        ? '所选超级 BOM 版本不存在或未发布'
+        : '当前组织未找到导入包原绑定的超级 BOM 版本，请选择要绑定的已发布超级 BOM 版本'
+    )
+  }
   const model = parseSuperBomModel(version.model), definitions = getSuperBomFeatures(model)
   const nodes = new Map(pkg.nodes.map(n => [n.nodeKey, n]))
   if (nodes.size !== pkg.nodes.length || pkg.nodes.filter(n => !n.parentNodeKey).length !== 1) throw new Error('PBOM 节点必须唯一且仅有一个根节点')
@@ -58,7 +69,7 @@ export async function importPbomObjectPackage(manager: EntityManager, scope: Lif
   const validate = (f: { nodeKey?: string; featureKey: string; value: unknown; unit?: string }) => {
     const d = definitions.find(d => d.key === f.featureKey), n = f.nodeKey ? nodes.get(f.nodeKey) : undefined
     if (!d || f.nodeKey && !n || !ownsPbomFeature(d, n ? pbomNodeOwner(n) : undefined, model)) throw new Error(`特征归属不匹配：${f.nodeKey || '整机'} / ${f.featureKey}`)
-    if ((d.unit ?? '') !== (f.unit ?? '')) throw new Error('特征单位与模型不一致')
+    if ((d.unit ?? '') !== (f.unit ?? '')) throw new Error(`特征单位与模型不一致：${f.featureKey}`)
     if (f.value !== null) validateManualPbomValue(d, addPbomFeatureSchema.shape.value.parse(f.value))
   }
   for (const f of pkg.features) { const key = pbomFactKey(f.nodeKey, f.featureKey); if (seen.has(key)) throw new Error('导入包中存在重复对象特征'); seen.add(key); validate(f) }
@@ -66,7 +77,9 @@ export async function importPbomObjectPackage(manager: EntityManager, scope: Lif
   const roots = manager.getRepository(PbomRootEntity)
   // Serializes imports for one scoped external identity, including its first revision.
   await manager.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`${scopedColumns(scope).scopeKey}:${pkg.root.rootExternalKey}`])
-  const hash = createHash('sha256').update(JSON.stringify(pkg)).digest('hex')
+  const hash = createHash('sha256')
+    .update(JSON.stringify(input.targetSuperBomVersionId ? { targetSuperBomVersionId: input.targetSuperBomVersionId, package: pkg } : pkg))
+    .digest('hex')
   const replay = await roots.findOneBy(scopedWhere<PbomRootEntity>(scope, { id: input.requestId }))
   if (replay) { if (replay.contentHash !== hash) throw new Error('导入请求标识已被使用'); return { root: replay, replayed: true } }
   const history = await roots.find({ where: scopedWhere<PbomRootEntity>(scope, { rootExternalKey: pkg.root.rootExternalKey }), lock: { mode: 'pessimistic_write' } })

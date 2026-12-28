@@ -2,6 +2,7 @@ import { ProjectionStatus } from './projection-status'
 import { pbomReturnNavigation } from '../../bom-lifecycle-flow/src/navigation'
 import { ReferencePbomLibrary } from './ReferencePbomLibrary'
 import { PbomPackageImport } from './PbomPackageImport'
+import { readActionMessage } from './action-message'
 import { PbomMatchPreview } from './PbomMatchPreview'
 import { ObjectFeatureWorkspace, type WorkspaceControl } from './ObjectFeatureWorkspace'
 import { PbomLibraryHeader, PbomContentBar } from './PbomLibraryToolbar'
@@ -108,7 +109,7 @@ function App() {
     void remoteBridge.requestData({ page: 1, pageSize: 1, parameters: { table: 'library', status: 'active' } }).then(response => {
       if (cancelled) return
       const options = objectValue(response['meta'])?.['superBomOptions']
-      if (response['success'] === false || !Array.isArray(options)) throw new Error(stringValue(response['message']) || '已发布超级 BOM 列表加载失败')
+      if (response['success'] === false || !Array.isArray(options)) throw new Error(readActionMessage(response['message'], locale) || '已发布超级 BOM 列表加载失败')
       setUploadOptions(objectArray(options))
     }).catch(cause => { if (!cancelled) setUploadError(message(cause)) }).finally(() => { if (!cancelled) setUploadOptionsLoading(false) })
     return () => { cancelled = true }
@@ -194,7 +195,7 @@ function App() {
   const openNavigation = async (payload: JsonObject) => {
     try {
       const result = await remoteBridge.invokeClientCommand('workbench.navigation.open', payload)
-      if (result['success'] === false) throw new Error(stringValue(result['message']) || '目标页面暂不可用')
+      if (result['success'] === false) throw new Error(readActionMessage(result['message'], locale) || '目标页面暂不可用')
     } catch (cause) {
       remoteBridge.notify('error', message(cause))
     }
@@ -234,8 +235,8 @@ function App() {
     setBusy(key); setError('')
     try {
       const response = await remoteBridge.executeAction(key, input)
-      if (response['success'] !== true) throw new Error(stringValue(response['message']) || '操作失败')
-      remoteBridge.notify('success', stringValue(response['message']) || '操作成功')
+      if (response['success'] !== true) throw new Error(readActionMessage(response['message'], locale) || '操作失败')
+      remoteBridge.notify('success', readActionMessage(response['message'], locale) || '操作成功')
       await load(true)
       return response
     } catch (cause) { const text = message(cause); setError(text); remoteBridge.notify('error', text); return undefined } finally { setBusy('') }
@@ -261,7 +262,7 @@ function App() {
     try {
       const response = await remoteBridge.executeFileAction('preview_pbom_workbook', next, { superBomVersionId: targetVersionId })
       if (sequence !== previewSequence.current) return
-      if (response['success'] !== true) throw new Error(stringValue(response['message']) || '预览失败')
+      if (response['success'] !== true) throw new Error(readActionMessage(response['message'], locale) || '预览失败')
       setInspection(objectValue(response['data']))
     } catch (cause) { if (sequence === previewSequence.current) { const text = message(cause); setUploadError(text); remoteBridge.notify('error', text) } } finally { if (sequence === previewSequence.current) setBusy(''); remoteBridge.resize() }
   }
@@ -272,8 +273,8 @@ function App() {
     setUploadError('')
     try {
       const response = await remoteBridge.executeFileAction('import_pbom_workbook', file, { superBomVersionId })
-      if (response['success'] !== true) throw new Error(stringValue(response['message']) || '导入失败')
-      remoteBridge.notify('success', stringValue(response['message']) || '标准 PBOM 已导入')
+      if (response['success'] !== true) throw new Error(readActionMessage(response['message'], locale) || '导入失败')
+      remoteBridge.notify('success', readActionMessage(response['message'], locale) || '标准 PBOM 已导入')
       setUploadOpen(false); setFile(undefined); setInspection(undefined)
       await load(false)
     } catch (cause) { const text = message(cause); setUploadError(text); remoteBridge.notify('error', text) } finally { setBusy('') }
@@ -283,7 +284,7 @@ function App() {
     setBusy('download')
     try {
       const response = await remoteBridge.executeAction('download_pbom_template', {})
-      if (response['success'] !== true) throw new Error(stringValue(response['message']) || '模板生成失败')
+      if (response['success'] !== true) throw new Error(readActionMessage(response['message'], locale) || '模板生成失败')
       const descriptor = objectValue(objectValue(response['data'])?.['file'])
       const fileKey = stringValue(descriptor?.['fileKey']) || stringValue(descriptor?.['id'])
       const grant = await remoteBridge.requestFileAccess(fileKey, 'pbom-template', 'download')
@@ -303,7 +304,7 @@ function App() {
         rootId: stringValue(selectedRoot['id']),
         targetSuperBomVersionId
       })
-      if (response['success'] !== true) throw new Error(stringValue(response['message']) || i18n.t('rebind.previewFailed'))
+      if (response['success'] !== true) throw new Error(readActionMessage(response['message'], locale) || i18n.t('rebind.previewFailed'))
       setRebindPreview(objectValue(response['data']))
     } catch (cause) {
       const text = message(cause, i18n.t('rebind.previewFailed'))
@@ -320,9 +321,9 @@ function App() {
         targetSuperBomVersionId: rebindTargetId,
         expectedRevision: numberValue(selectedRoot['revision'])
       })
-      if (response['success'] !== true) throw new Error(stringValue(response['message']) || i18n.t('rebind.failed'))
+      if (response['success'] !== true) throw new Error(readActionMessage(response['message'], locale) || i18n.t('rebind.failed'))
       const nextRoot = objectValue(objectValue(response['data'])?.['root'])
-      remoteBridge.notify('success', stringValue(response['message']) || i18n.t('rebind.succeeded'))
+      remoteBridge.notify('success', readActionMessage(response['message'], locale) || i18n.t('rebind.succeeded'))
       setRebindOpen(false); setRebindTargetId(''); setRebindPreview(undefined)
       await load(false, stringValue(nextRoot?.['id']))
     } catch (cause) {
@@ -368,7 +369,7 @@ function App() {
     </section>
     </>}
     <AlertDialog open={!!pendingNavigation} onOpenChange={open => { if (!open) setPendingNavigation(null) }}><AlertDialogContent className="p-0"><AlertDialogHeader className="p-4"><AlertDialogTitle>有尚未保存的修改</AlertDialogTitle><AlertDialogDescription>继续切换会丢弃当前草稿。可以返回编辑并保存为新修订。</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="m-0 shrink-0 border-t p-4"><AlertDialogCancel>返回编辑</AlertDialogCancel><AlertDialogAction onClick={() => { const action = pendingNavigation; workspaceControl.current?.reset(); workspaceControl.current = undefined; setEditing({ dirty: false, count: 0, saving: false }); setPendingNavigation(null); action?.() }}>丢弃草稿并继续</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
-    <PbomPackageImport open={packageOpen} onClose={() => setPackageOpen(false)} onSaved={async id => { await load(false, id); navigateLocal({ section: 'library', selectionId: id, tab: 'features' }) }}/>
+    <PbomPackageImport open={packageOpen} locale={locale} onClose={() => setPackageOpen(false)} onSaved={async id => { await load(false, id); navigateLocal({ section: 'library', selectionId: id, tab: 'features' }) }}/>
     <Dialog open={uploadOpen} onOpenChange={(open) => {
       if (busy === 'import') return
       setUploadOpen(open)

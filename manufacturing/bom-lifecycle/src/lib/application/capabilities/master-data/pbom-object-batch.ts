@@ -26,6 +26,7 @@ export const pbomObjectBatchSchema = z.object({
 
 export const importPbomObjectDataSchema = z.object({
   requestId: z.string().uuid(),
+  targetSuperBomVersionId: z.string().uuid().optional(),
   package: z.union([pbomObjectPackageSchema, pbomObjectBatchSchema])
 }).strict()
 
@@ -33,10 +34,16 @@ export const importPbomObjectDataSchema = z.object({
 export async function importPbomObjectData(manager: EntityManager, scope: LifecycleScope, raw: z.infer<typeof importPbomObjectDataSchema>) {
   const input = importPbomObjectDataSchema.parse(raw)
   if (input.package.format === 'pbom-object-features') {
-    return importPbomObjectPackage(manager, scope, { requestId: input.requestId, package: input.package })
+    return importPbomObjectPackage(manager, scope, {
+      requestId: input.requestId,
+      targetSuperBomVersionId: input.targetSuperBomVersionId,
+      package: input.package
+    })
   }
   const packages = input.package.packages
-  const hash = createHash('sha256').update(JSON.stringify(input.package)).digest('hex')
+  const hash = createHash('sha256')
+    .update(JSON.stringify(input.targetSuperBomVersionId ? { targetSuperBomVersionId: input.targetSuperBomVersionId, package: input.package } : input.package))
+    .digest('hex')
   const scoped = scopedColumns(scope)
   const runs = manager.getRepository(PbomImportRunEntity)
   const roots = manager.getRepository(PbomRootEntity)
@@ -58,7 +65,11 @@ export async function importPbomObjectData(manager: EntityManager, scope: Lifecy
   for (const [index, pkg] of packages.entries()) {
     try {
       const childRequestId = randomUUID()
-      const result = await importPbomObjectPackage(manager, scope, { requestId: childRequestId, package: pkg })
+      const result = await importPbomObjectPackage(manager, scope, {
+        requestId: childRequestId,
+        targetSuperBomVersionId: input.targetSuperBomVersionId,
+        package: pkg
+      })
       result.root.importBatchId = input.requestId
       saved.push(await roots.save(result.root))
       const run = await runs.findOneByOrFail(scopedWhere<PbomImportRunEntity>(scope, { id: childRequestId }))

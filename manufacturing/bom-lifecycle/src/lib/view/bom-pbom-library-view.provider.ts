@@ -218,7 +218,16 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
         return { ...success('已安排继续失败批次', { run: await this.extractionTasks.retry(scopeFromContext(context), input.runId) }), refresh: false }
       }
       if (actionKey === 'refresh') return success('标准 PBOM 库已刷新')
-      if (actionKey === 'import_pbom_object_package') return success('完整对象特征数据包已导入', await this.library.importObjectPackage(scope, importPbomObjectDataSchema.parse(input)))
+      if (actionKey === 'import_pbom_object_package') {
+        const result = await this.library.importObjectPackage(scope, importPbomObjectDataSchema.parse(input))
+        const rootIds = 'roots' in result ? result.roots.map((root) => root.id) : [result.root.id]
+        const projectionIndex = await this.indexDomainKnowledge(context, scope, rootIds).catch((cause) => ({
+          indexedRootCount: 0,
+          unchangedCount: 0,
+          warnings: [cause instanceof Error && cause.message ? cause.message : '数据包已导入，知识索引待重建']
+        }))
+        return success(projectionMessage('完整对象特征数据包已导入', projectionIndex), { ...result, projectionIndex })
+      }
       if (actionKey === 'preview_pbom_object_match') return { ...success('匹配预览已完成', await this.library.previewObjectMatch(scope, pbomObjectMatchSchema.parse(input))), refresh: false }
       if (actionKey === 'save_pbom_object_features') return success('对象特征已保存为新修订', await this.library.saveFeatures(scope, savePbomFeatureWorkspaceSchema.parse(input)))
       if (actionKey === 'add_pbom_feature') {

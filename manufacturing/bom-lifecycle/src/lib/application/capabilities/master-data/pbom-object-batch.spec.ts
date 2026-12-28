@@ -20,8 +20,10 @@ function pack(index: number): z.infer<typeof pbomObjectPackageSchema> {
 const batch = () => ({ format: 'pbom-object-features-batch' as const, schemaVersion: 1 as const, packages: [1, 2, 3, 4].map(pack) })
 
 describe('PBOM package batch contract', () => {
-  it('accepts the existing single-product contract and the four-product wrapper', () => {
+  it('accepts the existing single-product contract, targetSuperBomVersionId, and the four-product wrapper', () => {
+    const targetSuperBomVersionId = randomUUID()
     expect(importPbomObjectDataSchema.parse({ requestId: randomUUID(), package: pack(1) }).package.format).toBe('pbom-object-features')
+    expect(importPbomObjectDataSchema.parse({ requestId: randomUUID(), targetSuperBomVersionId, package: batch() }).targetSuperBomVersionId).toBe(targetSuperBomVersionId)
     expect(pbomObjectBatchSchema.parse(batch()).packages).toHaveLength(4)
   })
   it('rejects empty, duplicate-identity and unsupported packages', () => {
@@ -35,6 +37,124 @@ describe('PBOM package batch contract', () => {
     a.nodes = Array.from({ length: 20000 }, (_, i) => ({ ...a.nodes[0], nodeKey: `a${i}` }))
     b.nodes = Array.from({ length: 20001 }, (_, i) => ({ ...b.nodes[0], nodeKey: `b${i}` }))
     expect(() => pbomObjectBatchSchema.parse({ ...batch(), packages: [a, b] })).toThrow('nodes 总数不能超过 40000')
+  })
+})
+
+describe('PBOM package target Super BOM rebinding (unit)', () => {
+  const scope = { tenantId: randomUUID(), organizationId: randomUUID(), userId: randomUUID(), xpertId: randomUUID() }
+
+  function createTargetVersion(status: 'published' | 'draft' = 'published') {
+    const model = emptySuperBomModel()
+    model.requirementCategories = [{ code: 'motor', name: '汽车电机', position: 0, evidenceIds: [] }]
+    model.featureDefinitions = [
+      { key: 'power', revision: 1, name: '额定功率', categoryKey: 'motor', requirementCategoryCode: 'motor', valueType: 'number', unit: 'kW', purposes: ['selection_constraint'], aliases: [], options: [], optionValidation: 'block', position: 0, evidenceIds: [] },
+      { key: 'extra_note', revision: 1, name: '补充说明', categoryKey: 'motor', requirementCategoryCode: 'motor', valueType: 'string', purposes: ['display'], aliases: [], options: [], optionValidation: 'warn', position: 1, evidenceIds: [] }
+    ]
+    model.featureAssignments = [
+      { key: 'power', definitionRef: 'power', definitionRevision: 1, ownerKind: 'root', ownerRef: 'root', required: false, evidenceIds: [], matchPolicy: { mode: 'exact', weight: 1, requiredForMatch: false, missingPolicy: 'ignore' } },
+      { key: 'extra_note', definitionRef: 'extra_note', definitionRevision: 1, ownerKind: 'root', ownerRef: 'root', required: false, evidenceIds: [], matchPolicy: { mode: 'exact', weight: 1, requiredForMatch: false, missingPolicy: 'ignore' } }
+    ]
+    return {
+      ...scopedColumns(scope),
+      id: randomUUID(),
+      familyId: randomUUID(),
+      version: '2.0',
+      status,
+      revision: 1,
+      model: parseSuperBomModel(model),
+      contentHash: 'evolved-super-bom-hash'
+    }
+  }
+
+  function createMockManager(versions: Array<ReturnType<typeof createTargetVersion>>) {
+    const savedRoots: Record<string, unknown>[] = []
+    const savedRuns: Record<string, unknown>[] = []
+    const repoMap = new Map<unknown, unknown>([
+      [SuperBomVersionEntity, {
+        findOneBy: jest.fn(async (where: Record<string, unknown>) =>
+          versions.find((v) => v.id === where['id'] && v.tenantId === where['tenantId'] && v.organizationId === where['organizationId']) ?? null)
+      }],
+      [PbomRootEntity, {
+        findOneBy: jest.fn(async () => null),
+        find: jest.fn(async () => []),
+        save: jest.fn(async (row: Record<string, unknown>) => {
+          savedRoots.push(row)
+          return row
+        })
+      }],
+      [PbomNodeEntity, { save: jest.fn(async (rows: unknown[]) => rows) }],
+      [PbomFeatureValueEntity, { save: jest.fn(async (rows: unknown[]) => rows) }],
+      [PbomNodeFeatureEntity, { save: jest.fn(async (rows: unknown[]) => rows) }],
+      [PbomFeatureCandidateEntity, { save: jest.fn(async (rows: unknown[]) => rows) }],
+      [PbomImportRunEntity, {
+        findOneBy: jest.fn(async () => null),
+        findOneByOrFail: jest.fn(async (where: Record<string, unknown>) =>
+          savedRuns.find((run) => run['id'] === where['id']) ?? { replacedCount: 0 }),
+        save: jest.fn(async (row: Record<string, unknown>) => {
+          savedRuns.push(row)
+          return row
+        })
+      }]
+    ])
+    const manager = {
+      query: jest.fn(async () => []),
+      getRepository: jest.fn((entity: unknown) => repoMap.get(entity))
+    }
+    return { manager, savedRoots, savedRuns }
+  }
+
+  it('rebinds a cross-environment batch onto a compatible evolved published Super BOM version', async () => {
+    const targetVersion = createTargetVersion('published')
+    const { manager, savedRoots } = createMockManager([targetVersion])
+    const input = { requestId: randomUUID(), targetSuperBomVersionId: targetVersion.id, package: batch() }
+
+    const result = await importPbomObjectData(manager as never, scope, input)
+    expect(result.replayed).toBe(false)
+    if (!('roots' in result)) throw new Error('Expected batch result')
+    expect(result.roots).toHaveLength(4)
+    for (const root of result.roots) {
+      expect(root).toMatchObject({
+        superBomFamilyId: targetVersion.familyId,
+        superBomVersionId: targetVersion.id,
+        superBomVersion: targetVersion.version,
+        superBomContentHash: targetVersion.contentHash
+      })
+    }
+    expect(savedRoots.length).toBeGreaterThanOrEqual(4)
+  })
+
+  it('rejects semantically incompatible units and reports product index and featureKey without saving', async () => {
+    const targetVersion = createTargetVersion('published')
+    const { manager, savedRoots } = createMockManager([targetVersion])
+    const incompatible = batch()
+    incompatible.packages[1].features[0].unit = 'W'
+
+    await expect(
+      importPbomObjectData(manager as never, scope, {
+        requestId: randomUUID(),
+        targetSuperBomVersionId: targetVersion.id,
+        package: incompatible
+      })
+    ).rejects.toThrow(/第 2 个产品.*特征单位与模型不一致：power/)
+    expect(savedRoots.filter((row) => row['rootExternalKey'] === incompatible.packages[1].root.rootExternalKey)).toHaveLength(0)
+  })
+
+  it('rejects missing foreign binding when no target is selected and rejects draft target versions', async () => {
+    const draftVersion = createTargetVersion('draft')
+    const { manager, savedRoots } = createMockManager([draftVersion])
+
+    await expect(
+      importPbomObjectData(manager as never, scope, { requestId: randomUUID(), package: pack(1) })
+    ).rejects.toThrow('当前组织未找到导入包原绑定的超级 BOM 版本')
+
+    await expect(
+      importPbomObjectData(manager as never, scope, {
+        requestId: randomUUID(),
+        targetSuperBomVersionId: draftVersion.id,
+        package: pack(1)
+      })
+    ).rejects.toThrow('所选超级 BOM 版本不存在或未发布')
+    expect(savedRoots).toHaveLength(0)
   })
 })
 
@@ -112,11 +232,19 @@ suite('PBOM package batch PostgreSQL transactions', () => {
     expect(await db.getRepository(PbomNodeEntity).count()).toBe(0)
     expect(await db.getRepository(PbomImportRunEntity).count()).toBe(0)
   })
-  it('rejects model hash drift and cross-organization bindings without saving', async () => {
-    const input = newBatch(); input.package.packages[3].binding = { ...binding, contentHash: 'changed' }
-    await expect(submit(input)).rejects.toThrow('第 4 个产品')
+  it('rejects missing/cross-organization bindings and incompatible features without saving', async () => {
+    const rebindBatch = newBatch(); rebindBatch.package.packages[3].binding = { ...binding, contentHash: 'changed' }
+    const rebound = await submit(rebindBatch)
+    if (!('roots' in rebound)) throw Error('Batch result required')
+    expect(rebound.roots[3]).toMatchObject({ superBomVersionId: binding.versionId, superBomContentHash: binding.contentHash })
+    await db.getRepository(PbomRootEntity).clear()
+    await db.getRepository(PbomNodeEntity).clear()
+    await db.getRepository(PbomFeatureValueEntity).clear()
+    await db.getRepository(PbomImportRunEntity).clear()
+    const bad = newBatch(); bad.package.packages[3].features[0].unit = 'W'
+    await expect(submit(bad)).rejects.toThrow('第 4 个产品')
     expect(await roots()).toHaveLength(0)
-    await expect(db.transaction(m => importPbomObjectData(m, { ...scope, organizationId: randomUUID() }, newBatch()))).rejects.toThrow('版本或哈希不一致')
+    await expect(db.transaction(m => importPbomObjectData(m, { ...scope, organizationId: randomUUID() }, newBatch()))).rejects.toThrow('当前组织未找到导入包原绑定的超级 BOM 版本')
     expect(await roots()).toHaveLength(0)
   })
   it('serializes overlapping batches in opposite orders and retains one current revision per product', async () => {

@@ -6,7 +6,7 @@
 
 Which supplier left shipping out of a quote? Which journal entry is holding up the month-end close? Which parts went into a motor that came back for repair? Pick one of **14 apps** and try a scenario with fictional data.
 
-[Explore the apps](#available-apps) · [Product roadmap](#product-roadmap) · [Agentic ERP plan](#open-source-agentic-erp-plan) · [Community ideas](#community-ideas) · [Contribute](CONTRIBUTING.md) · [Claim a task](docs/community/tasks.md) · [Follow development](https://github.com/xpertai-enterprise/industry-solutions/commits/main/)
+[Explore the apps](#available-apps) · [Product roadmap](#product-roadmap) · [Agentic ERP plan](#open-source-agentic-erp-plan) · [Community ideas](#community-ideas) · [Community Project board](https://github.com/orgs/xpertai-enterprise/projects/1) · [Contribute](CONTRIBUTING.md) · [Claim a task](docs/community/tasks.md) · [Follow development](https://github.com/xpertai-enterprise/industry-solutions/commits/main/)
 
 ## Start with a prompt in [Coding Project](https://github.com/xpert-ai/loop-factory)
 
@@ -233,6 +233,8 @@ The catalogue is a planning artifact. Each App still needs its own appConfig, ro
 ## Open-source Agentic ERP plan
 
 > This is a community-facing planning draft. We want to build a self-hostable, auditable ERP for mid-sized companies on XpertAI Apps and Plugins. Each module should be useful on its own and connect through shared master data, business documents, events, evidence, and financial posting.
+
+Use the [Agentic ERP Community Project](https://github.com/orgs/xpertai-enterprise/projects/1) to find the current P0 and P1 work, filter tasks by Priority, App, or acceptance level, and follow the issues that are ready for contribution.
 
 ### Research summary
 

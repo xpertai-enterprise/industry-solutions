@@ -8,6 +8,10 @@ The repository is built as a set of independent Apps. A contribution should
 have a small business outcome, an explicit owner, a reproducible acceptance
 check, and a review packet that lets a person understand the change quickly.
 
+## Open the community board
+
+Use the [Agentic ERP Community Project](https://github.com/orgs/xpertai-enterprise/projects/1) to browse the P0 and P1 backlog, filter tasks by Priority, App, or acceptance level, and find issues that are ready to claim.
+
 ## Start with a bounded task
 
 1. Open [`docs/community/tasks.md`](docs/community/tasks.md).

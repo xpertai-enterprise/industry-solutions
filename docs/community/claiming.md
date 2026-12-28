@@ -15,6 +15,10 @@ be claimed without requiring every contributor to understand the whole repo.
 | `Done` | Acceptance is complete and the PR is merged | Close the Issue with the release or commit |
 | `Blocked` | A dependency or product decision is required | Add `status:blocked` and describe the unblock |
 
+## Project board priority
+
+The [Agentic ERP Community Project](https://github.com/orgs/xpertai-enterprise/projects/1) uses `Priority` to show contribution order. `Now` maps to P0 foundation work, `Next` maps to P1 runtime and Purchase & Procurement work, and `Later` maps to Community follow-up. `Phase` remains the roadmap phase, so it should not be used as a substitute for the current priority.
+
 ## How to claim
 
 Comment on the Issue with:

@@ -20,6 +20,18 @@ For an existing task, open its Issue and comment `/claim`.
 - **Planned** means the boundary is described and needs an implementation owner.
 - **Current** marks the community workflow being implemented in this slice.
 
+## Project board fields
+
+Use the [Agentic ERP Community Project](https://github.com/orgs/xpertai-enterprise/projects/1) as the live task board. `Phase` records the roadmap boundary, while `Priority` records the current contribution order.
+
+| Priority | Current mapping | Meaning |
+| --- | --- | --- |
+| `Now` | `P0` | Foundation contracts, boundaries, and required verification |
+| `Next` | `P1` | Runtime operating loops and Purchase & Procurement slices |
+| `Later` | `Community` | Community workflow follow-up and future refinement |
+
+The board also provides `App`, `Workstream`, `Difficulty`, and `Acceptance level` fields so a contributor can narrow a task before claiming it.
+
 ## P0 contract and community tasks
 
 The detailed P0 briefs remain in [`docs/agentic-erp/p0/issues.md`](../agentic-erp/p0/issues.md).

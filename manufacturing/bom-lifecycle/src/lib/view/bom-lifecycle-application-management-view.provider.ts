@@ -174,11 +174,17 @@ export class BomLifecycleApplicationManagementViewProvider implements IXpertView
     const page = boundedInteger(query.page, 1, 10_000, 1)
     const pageSize = boundedInteger(query.pageSize, 1, 50, 20)
     if (table === 'rule_baselines') {
-      return { items: await this.ruleAdmin.ensureMissing(scope), meta: { table } }
+      return { items: await this.ruleAdmin.inspect(scope), meta: { table } }
     }
     if (table === 'knowledge_setup') {
-      return { item: await this.fourLayerKnowledge.initialize({ workspaceId: requiredWorkspaceId(context),
-        xpertId: context.hostId, agentKey: requiredAgentKey(context), connectedKnowledgebaseIds: connectedKnowledgebaseIds(context), middlewareProviders: knowledgeGuardProvidersFromView(context) }), meta: { table } }
+      return {
+        item: await this.fourLayerKnowledge.getStatus(
+          context.workspaceId,
+          connectedKnowledgebaseIds(context),
+          knowledgeGuardProvidersFromView(context)
+        ),
+        meta: { table }
+      }
     }
     if (table === 'processor_connections') {
       const items = await this.ocrIntegrations.listBaiduOcrConnections()

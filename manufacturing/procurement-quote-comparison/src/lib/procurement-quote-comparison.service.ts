@@ -138,7 +138,7 @@ export class ProcurementQuoteComparisonService {
     if (
       !scope.userId ||
       comparisonCase.createdById !== scope.userId ||
-      comparisonCase.workspaceId !== scope.workspaceId ||
+      (comparisonCase.workspaceId ?? null) !== (scope.workspaceId ?? null) ||
       (comparisonCase.projectId ?? null) !== (scope.projectId ?? null) ||
       (scope.assistantId && comparisonCase.xpertId !== scope.assistantId)
     )

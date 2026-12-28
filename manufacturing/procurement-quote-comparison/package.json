@@ -39,7 +39,7 @@
     "build": "corepack pnpm run build:ui && tsc -p tsconfig.lib.json && node scripts/copy-assets.mjs",
     "lint": "echo \"(todo) add lint\"",
     "test": "tsc -p tsconfig.spec.json --noEmit",
-    "test:erp-contracts": "vitest run src/lib/erp-adapter.contract.spec.ts"
+    "test:erp-contracts": "vitest run src/lib/erp-adapter.contract.spec.ts src/lib/procurement-quote-comparison-view.contract.spec.ts"
   },
   "xpert": {
     "plugin": {
@@ -49,6 +49,7 @@
   },
   "dependencies": {
     "@xpert-ai/erp-core": "workspace:*",
+    "@xpert-ai/erp-xpert-runtime": "workspace:*",
     "tslib": "^2.3.0",
     "xlsx": "^0.18.5"
   },

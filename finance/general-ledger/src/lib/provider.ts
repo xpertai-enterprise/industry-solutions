@@ -56,6 +56,7 @@ import { ledgerReference, ledgerTool, ledgerToolName } from './ledger-tools.js'
 import { ENTRY, FEATURE, ICON, PROVIDER, VIEW, workbenchManifests } from './workbench.js'
 import { isSoloBook } from '../domain/types.js'
 import { FinanceErpTools } from './erp-tools.js'
+import { FinanceErpRegistry } from './erp-registry.js'
 
 type Access = Pick<FinanceStore, 'list' | 'act' | 'inspect'>
 type Identity = Pick<XpertResolvedViewHostContext, 'tenantId' | 'organizationId' | 'userId'>
@@ -730,6 +731,7 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
     FollowUpWake,
     FollowUpWorker,
     ...monthCloseProviders,
+    FinanceErpRegistry,
     ...financeToolMiddlewares,
     FinanceErpTools,
     FinanceViewProvider

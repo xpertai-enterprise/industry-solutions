@@ -233,7 +233,8 @@
   <g><path d="M34 25h46l16 16v62H34z" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M80 25v17h16M49 59h33M49 72h29M49 85h18" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m49 42 8 8 15-16" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
 </svg>
 <circle cx="537" cy="821" r="4" fill="#94a3b8"/>
-<text x="494.0" y="884" text-anchor="middle" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="700" fill="#0f172a">Purchase Orders</text>
+<text x="494.0" y="878" text-anchor="middle" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="700" fill="#0f172a">Purchase &amp;</text>
+<text x="494.0" y="893" text-anchor="middle" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="9" font-weight="500" fill="#475569">Procurement</text>
 <text x="494.0" y="912" text-anchor="middle" font-family="Inter,ui-sans-serif,system-ui,sans-serif" font-size="8" font-weight="500" fill="#94a3b8">planned</text>
 <rect x="562" y="806" width="116" height="116" rx="16" fill="#f8fafc" stroke="#e2e8f0"/>
 <svg x="596" y="815" width="48" height="48" viewBox="0 0 128 128" aria-hidden="true">

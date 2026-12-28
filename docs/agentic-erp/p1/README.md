@@ -1,0 +1,172 @@
+# Agentic ERP · P1 controlled runtime collaboration
+
+This is the first P1 implementation slice after the P0 contract freeze. It
+keeps Project Pipeline scheduling and execution history in Xpert, while giving
+ERP Plugins a stable way to declare their adapters and persist the business
+receipt for accepted work.
+
+## P1 objectives
+
+1. Register adapter capabilities by stable reference, owner Plugin, contract
+   version, scope, and read-only or controlled-execution semantics.
+2. Bind every Plugin operation to the exact Project Pipeline instance, run,
+   round, node, generation, operation ID, and idempotency key.
+3. Persist a business-owned execution receipt after a Plugin accepts its
+   result, then expose it as versioned evidence.
+4. Make the registry snapshot and latest receipt visible in the Procurement
+   Workbench so a reviewer can verify the runtime boundary without inspecting
+   logs or internal tables.
+5. Keep later P1 capabilities separately scoped so they cannot be mistaken for
+   this first read-only review slice.
+
+## Implemented in this slice
+
+### ERP Core contracts
+
+`packages/erp-core` now provides:
+
+- `ErpAdapterDescriptor` and `ErpAdapterRegistrySnapshot`
+- `InMemoryErpAdapterRegistry` with idempotent registration and conflict checks
+- `ErpPipelineExecutionReceipt` with operation identity, generation, output
+  evidence, status, outcome, error, and timestamps
+- stable errors for adapter conflicts, missing registrations, receipt
+  conflicts, and missing receipts
+- contract tests for registration, read-only capability rules, successful
+  receipts, pending receipts, and failed receipts
+
+The registry is a descriptor registry. It does not contain executable classes,
+database connections, credentials, or platform scheduling logic.
+
+### Xpert runtime bridge
+
+`packages/erp-xpert-runtime` bridges ERP descriptors to Xpert's
+`ProjectPipelineRuntimeAdapterRegistry`. The bridge validates the ERP kind and
+reference, delegates actor-scoped provider resolution to the Plugin SDK, and
+keeps descriptor snapshots available for Workbench inspection. It does not
+create a second runtime execution registry.
+
+### Procurement runtime
+
+Procurement registers its Project Pipeline adapters in the Core registry and
+persists the receipt in `plugin_procurement_erp_pipeline_receipt`.
+
+The `procurement.review_comparison@1` operation now uses a keyed receipt. A
+successful operation returns two output ports:
+
+- `result` for the existing comparison projection
+- `receipt` for the business execution receipt
+
+The receipt evidence resolver checks the scoped idempotency key and stored
+digest before returning the receipt. Repeating the same key is idempotent. A
+different receipt for an existing key is rejected.
+
+This is a fresh-system schema. `ProcurementErpPipelineReceipt` is the current
+TypeORM entity and is created by ordinary Xpert entity synchronization. This
+slice does not add a legacy migration, column backfill, compatibility adapter,
+or historical data conversion.
+
+### Workbench surface
+
+The Procurement Workbench case detail now includes an `ERP Runtime` panel. It
+shows:
+
+- the registered adapter count and descriptors
+- each adapter owner, kind, and read-only or controlled-execution state
+- the latest business receipt status, outcome, operation, idempotency key, run,
+  and digest
+- a `查看项目流水线` action that opens the platform Project Pipeline view when
+  the case has a Project binding
+
+The panel is read-only. It does not approve, post, retry, or mutate a business
+case.
+
+## Phase plan after this slice
+
+### P1-A Adapter Registry and execution receipts
+
+This slice is the current implementation target.
+
+- Core descriptor and receipt schemas
+- Plugin-owned registry declarations
+- Keyed receipt persistence and evidence resolution
+- Workbench inspection surface
+- Duplicate-key and digest-conflict tests
+
+### P1-B evidence index and event Outbox
+
+- Add a domain-owned evidence index with permission-aware lookup.
+- Add an Outbox entity for ERP events with correlation and causation IDs.
+- Add retry state and dead-letter inspection without changing business facts.
+- Show evidence and event-chain links beside the Project Pipeline receipt.
+
+### P1-C human confirmation bridge and controlled Finance command
+
+- Consume the exact human approval evidence and current revision.
+- Add a controlled Finance `post` command behind role and confirmation checks.
+- Bind the command to the same receipt identity and an idempotency key.
+- Keep posting separate from the existing review-only `ErpPostingPreview`.
+
+### P1-D recovery and operational acceptance
+
+- Standardize inspection of unknown, cancelled, returned, and stale-revision
+  outcomes.
+- Add recovery actions that inspect before replay and preserve historical rounds.
+- Add platform acceptance checks for configure, start, approve, reject, retry,
+  cancel, and next-round behavior.
+- Add runtime dashboards only after the underlying receipts and evidence are
+  queryable.
+
+## Local UI acceptance
+
+The acceptance target is the running local Xpert instance, not only TypeScript
+or fixture tests.
+
+1. Build `@xpert-ai/erp-core` and the Procurement plugin.
+2. Deploy the Procurement plugin to the local Xpert instance and restart the
+   API when the descriptor reports `pending_restart`.
+3. Open the Procurement Quote Comparison Workbench.
+4. Open a case that is bound to a Project and refresh the case detail.
+5. Confirm the `ERP Runtime` panel shows the registered Procurement adapters.
+6. Start the `procurement.quote_to_ledger@1` Project Pipeline from the case or
+   Project view.
+7. Run the read-only comparison node, then return to the case detail.
+8. Confirm that the panel shows a succeeded receipt, the operation reference,
+   idempotency key, run ID, and digest.
+9. Select `查看项目流水线` and confirm that the platform Project Pipeline view
+   shows the same run and the `receipt` output on the completed node.
+10. Refresh the page and confirm that the same receipt remains visible. A
+    repeated operation with the same idempotency key must not create a second
+    conflicting receipt.
+
+The acceptance is complete only when all of these layers are reported
+separately:
+
+- source contract tests
+- Plugin typecheck and build
+- packaged remote component freshness
+- installed and loaded Plugin version
+- visible Workbench registry panel
+- real Project Pipeline receipt and navigation
+
+## Verification commands
+
+From the `industry-solutions` root:
+
+```sh
+corepack pnpm --filter @xpert-ai/erp-core verify
+corepack pnpm --filter @xpert-ai/plugin-procurement-quote-comparison test
+corepack pnpm --filter @xpert-ai/plugin-procurement-quote-comparison exec vitest run src/lib/erp-tools-and-pipeline.spec.ts
+corepack pnpm --filter @xpert-ai/plugin-procurement-quote-comparison build
+```
+
+The commands validate the source and packaged artifact. They do not by
+themselves prove that a local Xpert instance has loaded the new Plugin or that
+the browser rendered the ERP Runtime panel.
+
+## Non-goals in P1-A
+
+- No shared ERP database or cross-Plugin table reads
+- No global scheduler or replacement for Project Pipeline
+- No automatic supplier approval, posting, payment, or closing
+- No Finance mutation command
+- No claim that a platform runtime status is business acceptance

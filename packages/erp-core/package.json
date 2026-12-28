@@ -1,7 +1,7 @@
 {
   "name": "@xpert-ai/erp-core",
   "version": "0.1.0",
-  "description": "Shared, platform-neutral contracts for Xpert Agentic ERP apps and plugins",
+  "description": "Shared Xpert Agentic ERP contracts for ERP apps and plugins",
   "author": {
     "name": "XpertAI",
     "url": "https://xpertai.cn"

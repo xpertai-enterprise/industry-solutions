@@ -15,13 +15,16 @@ import {
   ProcurementRequirementItem,
   ProcurementRiskItem,
   ProcurementSourceDocument,
-  ProcurementSupplierQuote
+  ProcurementSupplierQuote,
+  ProcurementErpPipelineReceipt
 } from './entities/index.js'
 import { ProcurementQuoteComparisonMiddleware } from './procurement-quote-comparison.middleware.js'
 import { ProcurementQuoteComparisonService } from './procurement-quote-comparison.service.js'
 import { ProcurementQuoteComparisonViewProvider } from './procurement-quote-comparison-view.provider.js'
 import { ProcurementErpTools } from './erp-tools.js'
 import { procurementPipelineProviders } from './procurement-pipeline.js'
+import { ProcurementErpRuntimeService } from './procurement-erp-runtime.service.js'
+import { ErpXpertRuntimeRegistry } from '@xpert-ai/erp-xpert-runtime'
 
 export const PROCUREMENT_QUOTE_COMPARISON_ENTITIES = [
   QuoteEventRoute,
@@ -41,7 +44,8 @@ export const PROCUREMENT_QUOTE_COMPARISON_ENTITIES = [
   ProcurementQuoteItem,
   ProcurementItemMatch,
   ProcurementRiskItem,
-  ProcurementRecommendation
+  ProcurementRecommendation,
+  ProcurementErpPipelineReceipt
 ]
 
 @XpertServerPlugin({
@@ -53,6 +57,8 @@ export const PROCUREMENT_QUOTE_COMPARISON_ENTITIES = [
     ProcurementQuoteComparisonMiddleware,
     ProcurementQuoteComparisonViewProvider,
     ProcurementErpTools,
+    ErpXpertRuntimeRegistry,
+    ProcurementErpRuntimeService,
     ...procurementPipelineProviders
   ],
   exports: [ProcurementQuoteComparisonService]

@@ -10,6 +10,7 @@ import { financeTemplates, templateCapabilities } from './lib/template.js'
 import { DESCRIPTION, ICON, PLUGIN, PROVIDER, TITLE, VIEW } from './lib/workbench.js'
 
 export * from './lib/erp-adapter.js'
+export * from './lib/erp-registry.js'
 export * from './lib/erp-tools.js'
 
 const pkg = z

@@ -168,7 +168,7 @@ const plugin: XpertPlugin<z.infer<typeof ConfigSchema>> = {
     },
     displayName: 'Procurement Quote Comparison',
     description:
-      'Create procurement comparison cases, parse requirements and supplier quotes with an Xpert, and expose a project workbench view.',
+      'Create procurement comparison cases, parse requirements and supplier quotes with an Xpert, and expose an Assistant Workbench view.',
     keywords: ['procurement', 'quote-comparison', 'middleware', 'view-extension', 'remote-component', 'assistant-template'],
     author: 'XpertAI Team'
   },
@@ -200,4 +200,6 @@ export * from './lib/procurement-quote-comparison.templates.js'
 export * from './lib/erp-adapter.js'
 export * from './lib/erp-projection.js'
 export * from './lib/erp-tools.js'
+export * from './lib/erp-registry.js'
+export * from './lib/procurement-erp-runtime.service.js'
 export * from './lib/procurement-pipeline.js'

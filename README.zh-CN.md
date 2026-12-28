@@ -99,7 +99,7 @@ XpertAI 的 **[Coding Project](https://github.com/xpert-ai/loop-factory)** 已�
 | --- | --- | --- |
 | **Xpert Quality · 质量管理** | 订单追溯、物料治理、工厂异常演练 | 从来料缺陷开始，追查同一供应商的历史问题，跟进 8D 整改，并用后续批次验证是否有效。 |
 | **Xpert Accounting · 多企业代账** | 单家企业的总账与协作月结演练 | 让主管一次看到各家客户的缺件、复核进度和交付期限，按授权分户办理。 |
-| **Xpert Procurement · 智能采购** | 采购需求与多家报价比对 | 从选定供应商继续到订单、收货和发票核对，找出数量、单价和到货差异。 |
+| **Xpert Purchase & Procurement · 智能采购** | 采购需求与多家报价比对 | 从选定供应商继续到订单、收货和发票核对，找出数量、单价和到货差异。 |
 
 ## Agentic ERP 应用目录
 
@@ -150,8 +150,10 @@ XpertAI 的 **[Coding Project](https://github.com/xpert-ai/loop-factory)** 已�
 
 **目标阶段：** `P1` · **主色：** `#D97706`
 
-- <img src="docs/agentic-erp/assets/icons/procurement-quote-comparison.svg" alt="采购比价" width="28" height="28"> **采购比价** · `procurement-quote-comparison` · **已存在** · `P1` — 采购需求、供应商报价、比价与受控推荐 · [`manufacturing/procurement-quote-comparison`](manufacturing/procurement-quote-comparison/)
-- <img src="docs/agentic-erp/assets/icons/purchase-orders.svg" alt="采购订单" width="28" height="28"> **采购订单** · `purchase-orders` · **规划中** · `P1` — 采购申请、订单、收货与发票衔接
+**模块边界：** Purchase & Procurement 负责从采购申请、询价到供应商选择和采购订单的主流程。Procurement Quote Comparison 是其中已存在的询价比价能力。收货、应付和总账仍由对应 App 负责。
+
+- <img src="docs/agentic-erp/assets/icons/purchase-orders.svg" alt="Purchase & Procurement" width="28" height="28"> **Purchase & Procurement（采购管理与寻源）** · `purchase-orders` · **规划中** · `P1` — 采购主 App，覆盖采购申请、询价、供应商选择、采购订单、收货和发票衔接
+- <img src="docs/agentic-erp/assets/icons/procurement-quote-comparison.svg" alt="采购比价" width="28" height="28"> **Procurement Quote Comparison（采购比价）** · `procurement-quote-comparison` · **现有能力** · `P1` — Purchase & Procurement 内的询价与比价能力，负责需求、供应商报价、比价和受控推荐 · [`manufacturing/procurement-quote-comparison`](manufacturing/procurement-quote-comparison/)
 - <img src="docs/agentic-erp/assets/icons/supplier-management.svg" alt="供应商管理" width="28" height="28"> **供应商管理** · `supplier-management` · **规划中** · `P1` — 供应商准入、绩效、风险与商务条款
 - <img src="docs/agentic-erp/assets/icons/product-catalog.svg" alt="产品目录" width="28" height="28"> **产品目录** · `product-catalog` · **规划中** · `P1` — 产品、变体、单位、价格与寻源数据
 - <img src="docs/agentic-erp/assets/icons/inventory-warehouse.svg" alt="库存与仓储" width="28" height="28"> **库存与仓储** · `inventory-warehouse` · **规划中** · `P2` — 库存账、库位、预留、盘点与调拨
@@ -284,7 +286,7 @@ Agent 的动作分为三档：**查询事实、提出草稿、执行已授权动
 | 阶段 | App / Plugin | 主要边界 | 现有基础 |
 | --- | --- | --- | --- |
 | P0 基座 | `erp-core`、`erp-workbench` | Party、Item、UOM、Organization、Warehouse、Currency、Tax、Project、Document、Approval、Policy、Audit、Evidence、Event 和跨模块导航 | `packages/shadcn-ui`、现有各插件的 Remote View / Assistant 经验 |
-| P1 经营闭环 | CRM、报价 / 销售、采购、库存、应收应付、银行 | Quote-to-Cash、Procure-to-Pay、库存流水和财务过账 | `sales/crm`、`finance/general-ledger`、`manufacturing/procurement-quote-comparison` |
+| P1 经营闭环 | CRM、报价 / 销售、Purchase & Procurement、库存、应收应付、银行 | Quote-to-Cash、Procure-to-Pay、库存流水和财务过账 | `sales/crm`、`finance/general-ledger`、`manufacturing/procurement-quote-comparison` |
 | P2 制造闭环 | BOM / 工程变更、计划 / MRP、生产、质量、维保、批次 / 序列号 | Order-to-Production、成本归集、质量放行、设备维护和追溯 | `manufacturing/bom`、`bom-lifecycle`、`material-identity-governance`、`smart-maintenance`、`ev-motor-lifecycle`、`factory-operations` |
 | P3 人与项目 | HR、考勤、薪资、项目、工时、服务 / 工单 | Hire-to-Retire、Project-to-Cash、服务请求与人工确认 | ERPLite 功能地图、`finance/general-ledger` 的协作和权限经验 |
 | P4 经营分析与生态 | 预算 / 现金流、BI、税务 / 银行 / 电商 / MES 连接器、POS、多企业与本地化 | 统一指标、外部凭证、数据导入导出、连接器健康和升级 | `finance/sales-reconciliation`、`finance/margin-improvement`、现有行业应用 |
@@ -298,7 +300,7 @@ Agent 的动作分为三档：**查询事实、提出草稿、执行已授权动
 | 阶段 | 交付目标 | 必须完成的工作 | 阶段验收 |
 | --- | --- | --- | --- |
 | [P0 设计与契约](docs/agentic-erp/p0/) | 让多人可以并行开发而不争用模型 | 盘点现有插件；确定命名、ID、事件、权限和错误约定；定义 `erp-core` 归属；补充 RFC / ADR、样例数据和验收模板；明确许可证与第三方声明规则 | 一个跨插件的主数据 / 单据 / 证据样例，能通过构建、类型检查和契约测试 |
-| P1 进销存财务闭环 | 把已有总账接到真实经营单据 | 主数据、销售、采购、库存流水、AR / AP、银行和总账接口；实现提交、审核、过账、反审核 / 红冲、幂等和审计；建立跨模块工作台 | 一笔销售和一笔采购都能走完单据链，并在总账、库存和证据卡片中互相跳转 |
+| P1 进销存财务闭环 | 把已有总账接到真实经营单据 | 主数据、销售、Purchase & Procurement、库存流水、AR / AP、银行和总账接口；实现提交、审核、过账、反审核 / 红冲、幂等和审计；建立跨模块工作台 | 一笔销售和一笔采购都能走完单据链，并在总账、库存和证据卡片中互相跳转 |
 | P2 制造与交付 | 覆盖中型制造企业的订单到交付 | BOM、工程变更影响、缺料 / 计划、工单、领退料、报工、完工、质量放行、批次 / 序列号和维保 | 图纸换版后能列出受影响的库存、工单和采购单；完工数量、成本、质量和发货可追溯 |
 | P3 人员、项目与服务 | 让服务型和项目型企业也能采用 | 组织 / 员工、考勤、薪资沙盒、项目、工时、服务工单、知识和客户回访；细化敏感字段和审批 | 项目成本、人员投入、服务承诺和回款状态能在授权范围内联查，薪资和付款仍要求真人确认 |
 | P4 生态与规模化 | 让社区能够持续安装和扩展 | 预算 / 现金流、BI、银行 / 税务 / 电商 / MES 连接器、导入导出、迁移、备份、升级、可观测性、本地化和多企业 | 至少一个外部连接器有凭证映射、失败重试、幂等、健康检查和离线验收；升级后旧样例仍可复验 |
@@ -310,7 +312,7 @@ Agent 的动作分为三档：**查询事实、提出草稿、执行已授权动
 | 分工 | 可以认领的工作 | 首个可交付物 |
 | --- | --- | --- |
 | 财务与内控 | AR / AP、银行、资产、预算、结账、凭证映射、职责分离 | 一条虚构业务链、科目和过账规则、异常案例、验收结果 |
-| 采购与供应链 | 询价、比价、采购、收货、库存、批次、供应商绩效 | 单据状态图、角色矩阵、样例数据和跨模块引用 |
+| 采购与供应链 | Purchase & Procurement、询价、比价、收货、库存、批次、供应商绩效 | 单据状态图、角色矩阵、样例数据和跨模块引用 |
 | 制造与质量 | BOM、工程变更、MRP、工单、质量、追溯、维保 | 订单到交付场景、规则清单、成本 / 数量预期结果 |
 | HR、项目与服务 | 组织、员工、考勤、薪资、项目、工时、服务工单 | 脱敏业务流程、敏感字段边界、真人确认点 |
 | 领域工程 | 领域模型、服务、事件、迁移、幂等、权限和审计 | 一个边界清晰的 Plugin slice、契约测试和升级说明 |

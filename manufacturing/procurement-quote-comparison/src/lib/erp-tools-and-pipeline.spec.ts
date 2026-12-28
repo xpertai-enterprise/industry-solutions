@@ -7,10 +7,25 @@ import {
 } from '@xpert-ai/contracts'
 import { describeXpertToolProvider } from '@xpert-ai/plugin-sdk'
 import plugin from '../index.js'
-import { PROCUREMENT_PIPELINE_TEMPLATE_REF, ProcurementPipelineApprovalPolicy, ProcurementPipelineContribution, configuration, descriptors } from './procurement-pipeline.js'
+import { PROCUREMENT_PIPELINE_TEMPLATE_REF, ProcurementPipelineApprovalPolicy, ProcurementPipelineContribution, configuration, descriptors, procurementScope } from './procurement-pipeline.js'
 import { ProcurementErpTools } from './erp-tools.js'
 
 describe('Procurement ERP native tools and Project Pipeline', () => {
+  it('normalizes a Project Pipeline context to the domain null workspace', () => {
+    expect(
+      procurementScope({
+        projectId: 'project-001',
+        actor: { tenantId: 'tenant-001', organizationId: 'organization-001', userId: 'user-001' }
+      })
+    ).toEqual({
+      tenantId: 'tenant-001',
+      organizationId: 'organization-001',
+      workspaceId: null,
+      projectId: 'project-001',
+      userId: 'user-001'
+    })
+  })
+
   it('registers two safe read-only tools', () => {
     const descriptor = describeXpertToolProvider(new ProcurementErpTools(undefined as never))
 
@@ -59,8 +74,8 @@ describe('Procurement ERP native tools and Project Pipeline', () => {
     expect(configuration().binding.templateRef).toBe(PROCUREMENT_PIPELINE_TEMPLATE_REF)
     expect(descriptors.find((item) => item.kind === 'operation')).toMatchObject({
       effects: 'read_only',
-      idempotency: 'read_only',
-      retry: 'never'
+      idempotency: 'keyed_receipt',
+      retry: 'after_confirmed_failure'
     })
   })
 

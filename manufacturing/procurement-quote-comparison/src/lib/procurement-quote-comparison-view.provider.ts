@@ -22,17 +22,16 @@ import {
   XpertViewFileActionFile
 } from '@xpert-ai/plugin-sdk'
 import {
-  AGENT_WORKBENCH_FIXED_SLOT,
-  AGENT_WORKBENCH_MAIN_SLOT,
+  AGENT_WORKBENCH_SLOT,
   PROCUREMENT_ICON,
   PROCUREMENT_QUOTE_COMPARISON_FEATURE,
   PROCUREMENT_QUOTE_COMPARISON_PLUGIN_NAME,
   PROCUREMENT_QUOTE_COMPARISON_PROVIDER_KEY,
   PROCUREMENT_QUOTE_COMPARISON_REMOTE_ENTRY_KEY,
   PROCUREMENT_QUOTE_COMPARISON_VIEW_KEY,
-  PROJECT_DETAIL_SECTIONS_SLOT
 } from './constants.js'
 import { ProcurementQuoteComparisonService } from './procurement-quote-comparison.service.js'
+import { ProcurementErpRuntimeService } from './procurement-erp-runtime.service.js'
 import { humanDecisionInputSchema, WorkbenchDecisionCapability, XPERT_RUNTIME_CAPABILITIES_TOKEN, type RuntimeCapabilityRegistry } from '@xpert-ai/plugin-sdk'
 import { z } from 'zod/v3'
 import { followUpInput } from './quote-follow-up.js'
@@ -57,19 +56,18 @@ const TOOL_NAMES = [
 @ViewExtensionProvider(PROCUREMENT_QUOTE_COMPARISON_PROVIDER_KEY)
 export class ProcurementQuoteComparisonViewProvider implements IXpertViewExtensionProvider {
   constructor(private readonly service: ProcurementQuoteComparisonService,
-    @Optional() @Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN) private readonly capabilities?: RuntimeCapabilityRegistry
+    @Optional() @Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN) private readonly capabilities?: RuntimeCapabilityRegistry,
+    @Optional() private readonly erpRuntime?: ProcurementErpRuntimeService
   ) {}
 
   supports(context: XpertResolvedViewHostContext) {
-    return context.hostType === 'project' || context.hostType === 'agent'
+    return context.hostType === 'agent'
   }
 
   getViewManifests(context: XpertResolvedViewHostContext, slot: string): XpertExtensionViewManifest[] {
     if (!isSupportedSlot(context, slot)) {
       return []
     }
-
-    const isAgentFixedWorkbench = context.hostType === 'agent' && slot === AGENT_WORKBENCH_FIXED_SLOT
 
     return [
       {
@@ -90,23 +88,19 @@ export class ProcurementQuoteComparisonViewProvider implements IXpertViewExtensi
         activation: {
           requiredFeatures: [PROCUREMENT_QUOTE_COMPARISON_FEATURE]
         },
-        ...(isAgentFixedWorkbench
-          ? {
-              workbench: {
-                fixed: true,
-                menu: {
-                  enabled: true,
-                  label: text('Procurement Quote Comparison', '采购比价助手'),
-                  order: 30,
-                  icon: {
-                    type: 'svg',
-                    value: PROCUREMENT_ICON,
-                    alt: 'Procurement Quote Comparison'
-                  }
-                }
-              }
+        workbench: {
+          openMode: 'auto',
+          menu: {
+            enabled: true,
+            label: text('Procurement Quote Comparison', '采购比价助手'),
+            order: 30,
+            icon: {
+              type: 'svg',
+              value: PROCUREMENT_ICON,
+              alt: 'Procurement Quote Comparison'
             }
-          : {}),
+          }
+        },
         source: {
           provider: PROCUREMENT_QUOTE_COMPARISON_PROVIDER_KEY,
           plugin: PROCUREMENT_QUOTE_COMPARISON_PLUGIN_NAME
@@ -156,6 +150,10 @@ export class ProcurementQuoteComparisonViewProvider implements IXpertViewExtensi
           {
             key: 'assistant.chat.send_message',
             label: text('Send to Assistant Chat', '发送到 Assistant 对话')
+          },
+          {
+            key: 'workbench.navigation.open',
+            label: text('Open Project Pipeline', '打开项目流水线')
           }
         ],
         actions: [
@@ -301,12 +299,19 @@ export class ProcurementQuoteComparisonViewProvider implements IXpertViewExtensi
       return {}
     }
 
-    return this.service.getWorkbenchData(scopeFromContext(context), {
+    const scope = scopeFromContext(context)
+    const data = await this.service.getWorkbenchData(scope, {
       caseId: getStringParameter(query.parameters, 'caseId') ?? query.selectionId,
       search: query.search,
       page: query.page,
       pageSize: query.pageSize
     })
+    const caseId = getStringParameter(query.parameters, 'caseId') ?? query.selectionId
+    if (!this.erpRuntime || !caseId) return data
+    return {
+      ...data,
+      meta: { erp: await this.erpRuntime.readWorkbenchStatus(scope, caseId) }
+    }
   }
 
   async executeViewAction(
@@ -572,15 +577,7 @@ async function readPackageFile(packageName: string, relativePath: string) {
 }
 
 function isSupportedSlot(context: XpertResolvedViewHostContext, slot: string) {
-  if (context.hostType === 'project') {
-    return slot === PROJECT_DETAIL_SECTIONS_SLOT
-  }
-
-  if (context.hostType === 'agent') {
-    return slot === AGENT_WORKBENCH_FIXED_SLOT || slot === AGENT_WORKBENCH_MAIN_SLOT
-  }
-
-  return false
+  return context.hostType === 'agent' && slot === AGENT_WORKBENCH_SLOT
 }
 
 function scopeFromContext(context: XpertResolvedViewHostContext): ProcurementScope {
@@ -588,7 +585,7 @@ function scopeFromContext(context: XpertResolvedViewHostContext): ProcurementSco
     tenantId: context.tenantId,
     organizationId: context.organizationId ?? null,
     workspaceId: context.workspaceId ?? null,
-    projectId: context.hostType === 'project' ? context.hostId : null,
+    projectId: context.runtimeScope?.projectId ?? null,
     assistantId: context.hostType === 'agent' ? context.hostId : undefined,
     userId: context.userId
   }

@@ -1,6 +1,6 @@
 # `@xpert-ai/erp-core`
 
-`@xpert-ai/erp-core` is the platform-independent shared contract package for Xpert Agentic ERP. It defines the business references, scopes, versions, approvals, Agent actions, evidence, events, SOP handoffs, and read-only adapter contracts that ERP Apps and Plugins can use with long-term compatibility.
+`@xpert-ai/erp-core` is the shared contract package for the Xpert Agentic ERP application cluster. It defines the business references, scopes, versions, approvals, Agent actions, evidence, events, SOP handoffs, and adapter contracts used by ERP Apps and Plugins with long-term compatibility.
 
 The current version is the `0.1.0` contract preview. This package contains only Zod schemas, TypeScript types, version constants, pure functions, and stable error codes. It does not register an Xpert Plugin, own business tables, or access data from other Plugins directly.
 
@@ -13,7 +13,7 @@ The design RFC is available at [`docs/agentic-erp/p0/erp-core-rfc.md`](../../doc
 - Use revisions and expected revisions to protect concurrency consistency in cross-module collaboration.
 - Link approvals, human confirmations, Agent runs, evidence, and events as structured, auditable facts.
 - Let business Plugins retain ownership of their entities, tables, status extensions, and business rules.
-- Keep the contracts independently testable without the Xpert platform, accounts, or real business data.
+- Keep the contracts independently testable without a running Xpert host, accounts, or real business data.
 
 ## Technical architecture
 
@@ -35,7 +35,7 @@ The design RFC is available at [`docs/agentic-erp/p0/erp-core-rfc.md`](../../doc
              └──────────────────┬─────────────────┘
                                 │ Shared business contracts
 ┌───────────────────────────────▼──────────────────────────────┐
-│ @xpert-ai/erp-core                                           │
+│ @xpert-ai/erp-core · Xpert Agentic ERP contracts              │
 │ IDs · Scope · References · Documents · Approvals              │
 │ Agent Actions · Evidence · Events · SOP Handoff              │
 │ Adapter Contracts · Posting Preview · Error Codes             │
@@ -66,7 +66,7 @@ erp-core ──> zod
 erp-core ──X──> NestJS, TypeORM, Xpert Plugin SDK, HTTP, concrete domain Plugins
 ```
 
-`erp-core` depends only on `zod`. Finance and Procurement can depend on `erp-core`, then use their own adapters to convert internal entities into Core references. Core does not depend on Finance or Procurement in the reverse direction. This prevents circular dependencies and keeps one module's database models from spreading across the ERP.
+`erp-core` depends only on `zod`. Finance and Procurement depend on `erp-core`, while the Xpert runtime bridge in `packages/erp-xpert-runtime` depends on both `erp-core` and the Xpert Plugin SDK. Core does not depend on a concrete Xpert runtime or on Finance and Procurement. This keeps the Xpert ERP contracts stable while avoiding circular dependencies and preventing one module's database models from spreading across the ERP.
 
 ## Core contracts
 
@@ -123,6 +123,35 @@ The event envelope consistently carries an event ID, event type, event version, 
 `ErpSopHandoff` represents a business handoff between modules. It carries the source module, target module, source role, target role, SOP, step, source reference, target reference, revision, evidence, and correlation ID.
 
 The platform Project Pipeline is responsible for scheduling, human waits, retries, cancellation, and execution history. Domain Plugins are responsible for business authorization, state transitions, revision checks, and completion facts.
+
+### Adapter Registry
+
+`ErpAdapterDescriptor` is a stable declaration for one runtime adapter. It
+records the owner Plugin, adapter kind, contract version, supported capabilities,
+scope, and whether the adapter is read-only. `InMemoryErpAdapterRegistry` is the
+deterministic reference implementation used by Plugins and tests. Registering
+the same descriptor twice is idempotent. Registering the same reference with a
+different descriptor raises `adapter_conflict`.
+
+The registry contains descriptors only. Executable providers, credentials,
+database connections, and scheduling remain outside Core.
+
+`@xpert-ai/erp-xpert-runtime` bridges these descriptors to Xpert's
+`ProjectPipelineRuntimeAdapterRegistry`. It delegates actor-scoped runtime
+resolution to the Plugin SDK and does not create a second execution registry.
+
+### Project Pipeline execution receipts
+
+`ErpPipelineExecutionReceipt` is business-owned evidence for an accepted
+operation. It binds the adapter and operation reference to the exact Pipeline
+instance, run, round, node instance, generation, attempt, subject, idempotency
+key, output evidence, and observed outcome. `pending` and `unknown` receipts do
+not imply business completion. A Plugin must inspect an uncertain operation
+before replaying it.
+
+The platform `ProjectPipelineOperationReceipt` remains the scheduler's runtime
+receipt. Core's receipt is the domain acceptance fact that a Plugin persists and
+exposes through an evidence resolver.
 
 ## Implementation principles
 
@@ -246,15 +275,21 @@ The P0 boundary remains read-only projections, approval facts, and handoff previ
 
 ### P1 controlled runtime collaboration
 
-Planned work includes:
+The first P1 slice is now implemented:
 
-1. A platform-managed Adapter Registry
-2. Project Pipeline execution receipts and unified idempotency keys
-3. An evidence index and permission-aware evidence resolution
-4. An event Outbox, retries, and correlation-chain queries
-5. A unified runtime bridge between human confirmation and domain commands
-6. A controlled Finance `post` command
-7. Standard recovery flows for failures, returns, and revision conflicts
+- Versioned adapter descriptors and an idempotent Adapter Registry
+- Business-owned Project Pipeline execution receipts
+- Keyed idempotency and digest conflict detection
+- Procurement receipt persistence and evidence resolution
+- Procurement Workbench registry and receipt inspection
+
+The remaining P1 work includes:
+
+1. An evidence index and permission-aware evidence resolution
+2. An event Outbox, retries, and correlation-chain queries
+3. A unified runtime bridge between human confirmation and domain commands
+4. A controlled Finance `post` command
+5. Standard recovery flows for failures, returns, and revision conflicts
 
 P1 still requires domain Plugins to own business facts, while the platform owns scheduling and execution boundaries.
 

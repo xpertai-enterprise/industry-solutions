@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common'
 import {
   ProjectPipelineContributor,
@@ -18,10 +17,19 @@ import {
   type ProjectPipelineSubjectVersion
 } from '@xpert-ai/contracts'
 import { z } from 'zod/v3'
-import { erpEntityRefSchema, erpScopeSchema, type ErpEntityRef } from '@xpert-ai/erp-core'
+import {
+  createErpPipelineExecutionReceipt,
+  erpDigest,
+  erpEntityRefSchema,
+  erpPipelineExecutionReceiptSchema,
+  erpScopeSchema,
+  type ErpEntityRef,
+  type ErpPipelineExecutionReceipt,
+} from '@xpert-ai/erp-core'
 import { PROCUREMENT_QUOTE_COMPARISON_VIEW_KEY } from './constants.js'
 import { erpScopeFromProcurementContext, procurementErpProjectionSchema, readProcurementErpProjection } from './erp-projection.js'
 import { ProcurementQuoteComparisonService } from './procurement-quote-comparison.service.js'
+import { ProcurementErpRuntimeService } from './procurement-erp-runtime.service.js'
 import type { ProcurementScope } from './types.js'
 
 // Xpert stores plugin project types under the namespaced application key that
@@ -39,6 +47,8 @@ export const PROCUREMENT_PIPELINE_SUBJECT_REF = 'procurement.comparison_case@1'
 export const PROCUREMENT_PIPELINE_SUBJECT_SCHEMA_REF = 'procurement.comparison_case_input@1'
 export const PROCUREMENT_PIPELINE_PROJECTION_SCHEMA_REF = 'procurement.comparison_projection@1'
 export const PROCUREMENT_PIPELINE_EVIDENCE_REF = 'procurement.comparison_evidence@1'
+export const PROCUREMENT_PIPELINE_RECEIPT_SCHEMA_REF = 'erp.pipeline_receipt@1'
+export const PROCUREMENT_PIPELINE_RECEIPT_EVIDENCE_REF = 'procurement.erp_pipeline_receipt@1'
 export const PROCUREMENT_PIPELINE_REVIEW_OPERATION_REF = 'procurement.review_comparison@1'
 export const PROCUREMENT_PIPELINE_APPROVAL_REF = 'procurement.supplier_selection@1'
 
@@ -64,14 +74,18 @@ function ledgerReference(c: ProjectPipelineContext, input: SubjectInput): ErpEnt
 }
 
 function digest(value: unknown) {
-  return createHash('sha256').update(JSON.stringify(value)).digest('hex')
+  return erpDigest(value)
 }
 
-function procurementScope(c: ProjectPipelineContext): ProcurementScope {
+export function procurementScope(c: ProjectPipelineContext): ProcurementScope {
   if (!c.actor.organizationId) throw new ForbiddenException('ERP_ORGANIZATION_REQUIRED')
   return {
     tenantId: c.actor.tenantId,
     organizationId: c.actor.organizationId,
+    // Project Pipeline contexts do not carry the legacy workspace field. The
+    // Procurement domain uses an explicit null to represent that same scope,
+    // so keep the value stable for its case-access guard.
+    workspaceId: null,
     projectId: c.projectId,
     userId: c.actor.userId
   }
@@ -145,7 +159,10 @@ export function configuration() {
           operationRef: PROCUREMENT_PIPELINE_REVIEW_OPERATION_REF,
           completionRef: 'platform.output-validated@1',
           inputBindings: { subject: { from: 'subject' } },
-          outputPorts: { result: PROCUREMENT_PIPELINE_PROJECTION_SCHEMA_REF }
+          outputPorts: {
+            result: PROCUREMENT_PIPELINE_PROJECTION_SCHEMA_REF,
+            receipt: PROCUREMENT_PIPELINE_RECEIPT_SCHEMA_REF
+          }
         },
         {
           key: 'approve-supplier',
@@ -213,16 +230,20 @@ export function configuration() {
 export const descriptors: ProjectPipelineExtensionDescriptor[] = [
   { kind: 'schema', ref: PROCUREMENT_PIPELINE_SUBJECT_SCHEMA_REF },
   { kind: 'schema', ref: PROCUREMENT_PIPELINE_PROJECTION_SCHEMA_REF },
+  { kind: 'schema', ref: PROCUREMENT_PIPELINE_RECEIPT_SCHEMA_REF },
   { kind: 'subject', ref: PROCUREMENT_PIPELINE_SUBJECT_REF, outputSchemaRef: PROCUREMENT_PIPELINE_SUBJECT_SCHEMA_REF },
   {
     kind: 'operation',
     ref: PROCUREMENT_PIPELINE_REVIEW_OPERATION_REF,
     effects: 'read_only',
-    idempotency: 'read_only',
-    retry: 'never',
+    idempotency: 'keyed_receipt',
+    retry: 'after_confirmed_failure',
     requiredCapabilities: [],
     inputs: { subject: { schemaRef: PROCUREMENT_PIPELINE_SUBJECT_SCHEMA_REF, cardinality: 'one' } },
-    outputs: { result: PROCUREMENT_PIPELINE_PROJECTION_SCHEMA_REF }
+    outputs: {
+      result: PROCUREMENT_PIPELINE_PROJECTION_SCHEMA_REF,
+      receipt: PROCUREMENT_PIPELINE_RECEIPT_SCHEMA_REF
+    }
   },
   { kind: 'policy', ref: PROCUREMENT_PIPELINE_APPROVAL_REF, outcomes: ['approve', 'reject'] }
 ]
@@ -265,6 +286,16 @@ export class ProcurementPipelineProjectionSchema {
   readonly ref = PROCUREMENT_PIPELINE_PROJECTION_SCHEMA_REF
   parse(value: unknown) {
     return procurementErpProjectionSchema.parse(value)
+  }
+}
+
+@Injectable()
+@Adapter('schema', PROCUREMENT_PIPELINE_RECEIPT_SCHEMA_REF)
+export class ProcurementPipelineReceiptSchema {
+  readonly kind = 'schema'
+  readonly ref = PROCUREMENT_PIPELINE_RECEIPT_SCHEMA_REF
+  parse(value: unknown) {
+    return erpPipelineExecutionReceiptSchema.parse(value)
   }
 }
 
@@ -332,7 +363,10 @@ export class ProcurementPipelineReviewOperation {
   readonly kind = 'operation'
   readonly ref = PROCUREMENT_PIPELINE_REVIEW_OPERATION_REF
 
-  constructor(private readonly service: ProcurementQuoteComparisonService) {}
+  constructor(
+    private readonly service: ProcurementQuoteComparisonService,
+    private readonly erpRuntime: ProcurementErpRuntimeService
+  ) {}
 
   async execute(c: ProjectPipelineOperationContext): Promise<ProjectPipelineOperationReceipt> {
     const subject = c.subjects[0]
@@ -340,24 +374,96 @@ export class ProcurementPipelineReviewOperation {
     const parsed = parseSubjectKey(subject.objectKey)
     const value = await projection(this.service, c, parsed)
     const receiptKey = c.work.operationId
+    const output = {
+      resolverRef: PROCUREMENT_PIPELINE_EVIDENCE_REF,
+      objectKey: subject.objectKey,
+      version: receiptKey,
+      digest: digest(value),
+      schemaRef: PROCUREMENT_PIPELINE_PROJECTION_SCHEMA_REF,
+      producerOperationId: c.work.operationId
+    }
+    const observedAt = new Date().toISOString()
+    const receipt = createErpPipelineExecutionReceipt({
+      schemaVersion: 'erp.pipeline-receipt.v1',
+      receiptId: `erp-receipt-${c.work.operationId}`,
+      idempotencyKey: c.idempotencyKey,
+      plugin: 'procurement',
+      adapterRef: PROCUREMENT_PIPELINE_REVIEW_OPERATION_REF,
+      operationRef: PROCUREMENT_PIPELINE_REVIEW_OPERATION_REF,
+      scope: erpScope(c),
+      subject: value.case,
+      execution: {
+        instanceId: c.work.instanceId,
+        runId: c.work.runId,
+        roundId: c.work.roundId,
+        nodeInstanceId: c.work.nodeInstanceId,
+        operationId: c.work.operationId,
+        generation: c.work.generation,
+        attempt: 1
+      },
+      status: 'succeeded',
+      outcome: 'succeeded',
+      outputs: { result: output },
+      evidence: [],
+      observedAt,
+      completedAt: observedAt
+    })
+    const persisted = await this.erpRuntime.saveReceipt(procurementScope(c), receipt, parsed.caseId)
+    const receiptOutput = {
+      resolverRef: PROCUREMENT_PIPELINE_RECEIPT_EVIDENCE_REF,
+      objectKey: c.idempotencyKey,
+      version: String(c.work.generation),
+      digest: persisted.digest,
+      schemaRef: PROCUREMENT_PIPELINE_RECEIPT_SCHEMA_REF,
+      producerOperationId: c.work.operationId
+    }
     return {
       status: 'succeeded',
       receiptKey,
       outputs: {
-        result: {
-          resolverRef: PROCUREMENT_PIPELINE_EVIDENCE_REF,
-          objectKey: subject.objectKey,
-          version: receiptKey,
-          digest: digest(value),
-          schemaRef: PROCUREMENT_PIPELINE_PROJECTION_SCHEMA_REF,
-          producerOperationId: c.work.operationId
-        }
+        result: output,
+        receipt: receiptOutput
       }
     }
   }
 
-  inspect(c: ProjectPipelineOperationContext): ProjectPipelineOperationReceipt {
-    return { status: 'unknown', receiptKey: c.work.operationId }
+  async inspect(c: ProjectPipelineOperationContext): Promise<ProjectPipelineOperationReceipt> {
+    try {
+      const receipt = await this.erpRuntime.readReceipt(procurementScope(c), c.idempotencyKey)
+      const receiptOutput = {
+        resolverRef: PROCUREMENT_PIPELINE_RECEIPT_EVIDENCE_REF,
+        objectKey: c.idempotencyKey,
+        version: String(receipt.execution.generation),
+        digest: await this.receiptDigest(c, receipt),
+        schemaRef: PROCUREMENT_PIPELINE_RECEIPT_SCHEMA_REF,
+        producerOperationId: c.work.operationId
+      }
+      return {
+        status: receipt.status === 'succeeded' ? 'succeeded' : 'unknown',
+        receiptKey: c.work.operationId,
+        outputs: { ...receipt.outputs, receipt: receiptOutput }
+      }
+    } catch {
+      return { status: 'unknown', receiptKey: c.work.operationId }
+    }
+  }
+
+  private async receiptDigest(c: ProjectPipelineOperationContext, receipt: ErpPipelineExecutionReceipt) {
+    const stored = await this.erpRuntime.readReceipt(procurementScope(c), receipt.idempotencyKey)
+    return digest(stored)
+  }
+}
+
+@Injectable()
+@Adapter('evidence', PROCUREMENT_PIPELINE_RECEIPT_EVIDENCE_REF)
+export class ProcurementPipelineReceiptEvidence {
+  readonly kind = 'evidence'
+  readonly ref = PROCUREMENT_PIPELINE_RECEIPT_EVIDENCE_REF
+
+  constructor(private readonly erpRuntime: ProcurementErpRuntimeService) {}
+
+  async read(c: ProjectPipelineContext, reference: ProjectPipelineEvidenceRef) {
+    return this.erpRuntime.readReceipt(procurementScope(c), reference.objectKey, reference.digest)
   }
 }
 
@@ -396,8 +502,10 @@ export const procurementPipelineProviders = [
   ProcurementPipelineContribution,
   ProcurementPipelineSubjectSchema,
   ProcurementPipelineProjectionSchema,
+  ProcurementPipelineReceiptSchema,
   ProcurementPipelineSubject,
   ProcurementPipelineEvidence,
+  ProcurementPipelineReceiptEvidence,
   ProcurementPipelineReviewOperation,
   ProcurementPipelineApprovalPolicy
 ]

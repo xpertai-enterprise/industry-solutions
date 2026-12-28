@@ -123,7 +123,14 @@ export function withDecisionOutput(
     },
     submitDecision(c, input, origin) {
       return cases.manager.transaction((tx) =>
-        decideDelay(tx, { ...c, assistantId: c.xpertId }, c.sourceBindingRef, input, origin, c)
+        decideDelay(
+          tx,
+          { ...c, assistantId: c.xpertId },
+          c.sourceBindingRef,
+          input,
+          origin === 'lark' ? 'lark' : 'workbench',
+          c
+        )
       )
     }
   }

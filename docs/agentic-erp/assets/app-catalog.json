@@ -350,22 +350,32 @@
       "domainEn": "Procurement & supply",
       "domainZh": "采购与供应链",
       "statusLabelEn": "Existing",
-      "statusLabelZh": "已存在"
+      "statusLabelZh": "已存在",
+      "parentApp": "purchase-orders",
+      "capabilityType": "sourcing"
     },
     {
       "slug": "purchase-orders",
-      "nameEn": "Purchase Orders",
-      "nameZh": "采购订单",
+      "nameEn": "Purchase & Procurement",
+      "nameZh": "采购管理与寻源",
       "domain": "supply",
       "status": "planned",
       "phase": "P1",
       "paths": "",
-      "description": "purchase request, order, receipt and invoice handoff",
+      "description": "primary purchase app for purchase requests, RFQs, quote comparison capability, supplier award, purchase orders, receipt and invoice handoff",
       "color": "#D97706",
       "domainEn": "Procurement & supply",
       "domainZh": "采购与供应链",
       "statusLabelEn": "Planned",
-      "statusLabelZh": "规划中"
+      "statusLabelZh": "规划中",
+      "capabilities": [
+        "purchase_request",
+        "rfq",
+        "supplier_award",
+        "purchase_order",
+        "receipt_handoff",
+        "invoice_handoff"
+      ]
     },
     {
       "slug": "supplier-management",

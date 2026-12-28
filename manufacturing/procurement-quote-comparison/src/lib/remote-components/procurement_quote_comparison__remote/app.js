@@ -319,6 +319,22 @@
       }
     }
 
+    async function openPipeline(projectId) {
+      if (!projectId) {
+        notify('error', '当前采购项目还没有绑定 Project')
+        return
+      }
+      try {
+        const reply = await request('invokeClientCommand', {
+          commandKey: 'workbench.navigation.open',
+          payload: { target: 'project.pipelines', projectId }
+        })
+        if (!reply || !reply.result || reply.result.success !== true) throw new Error('打开项目流水线失败')
+      } catch (error) {
+        notify('error', getErrorMessage(error))
+      }
+    }
+
     const isDetail = Boolean(selectedCaseId && data && data.item)
 
     return h(
@@ -371,7 +387,7 @@
           )
         )
       ),
-      isDetail ? renderDetail(data.item, xpertId, setXpertId, uploadFile, runAction, busy) : renderList()
+      isDetail ? renderDetail(Object.assign({}, data.item, { meta: data.meta }), xpertId, setXpertId, uploadFile, runAction, busy, openPipeline) : renderList()
     )
 
     function renderList() {
@@ -503,7 +519,7 @@
     }
   }
 
-  function renderDetail(detail, xpertId, setXpertId, uploadFile, runAction, busy) {
+  function renderDetail(detail, xpertId, setXpertId, uploadFile, runAction, busy, openPipeline) {
     const item = detail.case || {}
     const documents = detail.documents || []
     const requirementDocs = documents.filter((document) => document.role === 'requirement')
@@ -667,9 +683,60 @@
               value: configuredXpertId,
               onChange: (event) => setXpertId(event.target.value)
             })
-          )
+          ),
+          renderErpPanel(detail.meta && detail.meta.erp, item.projectId, openPipeline)
         )
       )
+    )
+  }
+
+  function renderErpPanel(erp, projectId, openPipeline) {
+    const registry = erp && erp.registry
+    const adapters = registry && Array.isArray(registry.adapters) ? registry.adapters : []
+    const latest = erp && erp.latestReceipt && erp.latestReceipt.receipt
+    return h(
+      'section',
+      { className: 'proc-panel proc-erp-panel' },
+      panelHeader('ERP Runtime', 'Adapter Registry 和 Project Pipeline 执行回执'),
+      h(
+        'div',
+        { className: 'proc-erp-summary' },
+        compactMetric('已注册适配器', adapters.length),
+        compactMetric('最近状态', latest ? latest.status : '尚未执行')
+      ),
+      adapters.length
+        ? h(
+            'div',
+            { className: 'proc-erp-adapters' },
+            adapters.map((adapter) =>
+              h(
+                'div',
+                { className: 'proc-erp-adapter', key: adapter.adapterRef },
+                h('strong', null, displayText(adapter.title) || adapter.adapterRef),
+                h('span', null, `${adapter.kind} · ${adapter.ownerPlugin} · ${adapter.readOnly ? '只读' : '受控执行'}`)
+              )
+            )
+          )
+        : h('div', { className: 'proc-empty-state compact' }, h('span', null, 'Adapter Registry 尚未加载')),
+      latest
+        ? h(
+            'div',
+            { className: 'proc-erp-receipt' },
+            h('strong', null, '最近一次执行回执'),
+            h('span', null, `状态 ${latest.status} · 结果 ${latest.outcome || 'pending'}`),
+            h('span', null, `操作 ${latest.operationRef}`),
+            h('span', null, `幂等键 ${latest.idempotencyKey}`),
+            h('span', null, `Run ${latest.execution && latest.execution.runId ? latest.execution.runId : '-'}`),
+            h('span', null, `Digest ${erp.latestReceipt.digest}`),
+            projectId
+              ? h(
+                  'button',
+                  { className: 'xui-button xui-button-soft proc-erp-open-button', onClick: () => openPipeline(projectId) },
+                  '查看项目流水线'
+                )
+              : null
+          )
+        : h('div', { className: 'proc-empty-state compact' }, h('span', null, '完成一次比价复核后，这里会显示业务执行回执。'))
     )
   }
 
@@ -1182,6 +1249,14 @@
 .proc-status-succeeded, .proc-status-parsed, .proc-status-completed, .proc-status-extracted, .proc-status-low { color: var(--xui-color-success); background: var(--xui-color-success-background); }
 .proc-status-medium, .proc-status-parsing, .proc-status-reviewing { color: var(--xui-color-warning, #b45309); background: var(--xui-color-warning-background, #fffbeb); }
 .proc-status-draft, .proc-status-files_uploaded, .proc-status-uploaded, .proc-status-unsupported { color: var(--xui-color-primary); background: color-mix(in srgb, var(--xui-color-primary) 12%, transparent); }
+.proc-erp-panel { border-color: color-mix(in srgb, var(--xui-color-primary) 34%, var(--xui-color-border)); }
+.proc-erp-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.proc-erp-adapters, .proc-erp-receipt { display: grid; gap: 7px; }
+.proc-erp-adapter, .proc-erp-receipt { border: 1px solid var(--xui-color-border); border-radius: 8px; background: color-mix(in srgb, var(--xui-color-card) 90%, var(--xui-color-muted) 10%); padding: 9px; }
+.proc-erp-adapter { display: grid; gap: 3px; }
+.proc-erp-adapter span, .proc-erp-receipt span { color: var(--xui-color-muted-foreground); font-size: 11px; line-height: 1.4; word-break: break-word; }
+.proc-erp-receipt { margin-top: 10px; }
+.proc-erp-open-button { margin-top: 4px; }
 @media (max-width: 900px) {
   .proc-header, .proc-detail-hero, .proc-list-overview, .proc-list-toolbar, .proc-detail-grid, .proc-kv-grid, .proc-verdict-head, .proc-verdict-metrics { grid-template-columns: 1fr; }
   .proc-case-head { display: none; }

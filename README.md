@@ -103,7 +103,7 @@ XpertAI **[Coding Project](https://github.com/xpert-ai/loop-factory)** already s
 | --- | --- | --- |
 | **Xpert Quality · Quality management** | Order traceability, material data checks, and factory incident simulations | Trace incoming defects to a supplier's previous issues, track 8D corrective actions, and check later batches for recurrence. |
 | **Xpert Accounting · Multi-client bookkeeping** | A single company's ledger and collaborative close exercises | Give supervisors a view of missing documents, review progress, and deadlines across clients while keeping access separate for each client. |
-| **Xpert Procurement · Purchasing** | Requirements and supplier quote comparison | Follow the selected quote through ordering, receiving, and invoicing. Flag discrepancies in quantity, unit price, and delivery. |
+| **Xpert Purchase & Procurement · Purchasing** | Requirements and supplier quote comparison | Follow the selected quote through ordering, receiving, and invoicing. Flag discrepancies in quantity, unit price, and delivery. |
 
 ## Agentic ERP application catalog
 
@@ -154,8 +154,10 @@ The target portfolio below contains 55 Apps across nine domains. “Existing” 
 
 **Target phase:** `P1` · **Primary color:** `#D97706`
 
-- <img src="docs/agentic-erp/assets/icons/procurement-quote-comparison.svg" alt="Procurement Quote Comparison" width="28" height="28"> **Procurement Quote Comparison** · `procurement-quote-comparison` · **Existing** · `P1` — requirements, supplier quotes, comparison and controlled recommendation · [`manufacturing/procurement-quote-comparison`](manufacturing/procurement-quote-comparison/)
-- <img src="docs/agentic-erp/assets/icons/purchase-orders.svg" alt="Purchase Orders" width="28" height="28"> **Purchase Orders** · `purchase-orders` · **Planned** · `P1` — purchase request, order, receipt and invoice handoff
+**Module boundary:** Purchase & Procurement owns the purchase lifecycle from request and RFQ through supplier award and purchase order. Procurement Quote Comparison is an existing sourcing capability within this App. Receiving, Accounts Payable, and General Ledger remain owned by their respective Apps.
+
+- <img src="docs/agentic-erp/assets/icons/purchase-orders.svg" alt="Purchase & Procurement" width="28" height="28"> **Purchase & Procurement** · `purchase-orders` · **Planned** · `P1` — the primary purchase app for purchase requests, RFQs, supplier awards, purchase orders, receipt and invoice handoff
+- <img src="docs/agentic-erp/assets/icons/procurement-quote-comparison.svg" alt="Procurement Quote Comparison" width="28" height="28"> **Procurement Quote Comparison** · `procurement-quote-comparison` · **Existing capability** · `P1` — the sourcing and quote-comparison capability inside Purchase & Procurement, covering requirements, supplier quotes, comparison and controlled award recommendation · [`manufacturing/procurement-quote-comparison`](manufacturing/procurement-quote-comparison/)
 - <img src="docs/agentic-erp/assets/icons/supplier-management.svg" alt="Supplier Management" width="28" height="28"> **Supplier Management** · `supplier-management` · **Planned** · `P1` — supplier qualification, performance, risk and terms
 - <img src="docs/agentic-erp/assets/icons/product-catalog.svg" alt="Product Catalog" width="28" height="28"> **Product Catalog** · `product-catalog` · **Planned** · `P1` — product, variant, unit, price and sourcing data
 - <img src="docs/agentic-erp/assets/icons/inventory-warehouse.svg" alt="Inventory & Warehouse" width="28" height="28"> **Inventory & Warehouse** · `inventory-warehouse` · **Planned** · `P2` — stock ledger, locations, reservations, counts and transfers
@@ -262,7 +264,7 @@ Each App / Plugin slice should ship its domain rules, state machine, Remote View
 | Stage | Apps / Plugins | Existing starting points |
 | --- | --- | --- |
 | P0 foundation | `erp-core` and `erp-workbench` for master data, documents, approvals, policy, audit, evidence, events, and navigation | `packages/shadcn-ui` and the existing plugin Remote View / Assistant patterns |
-| P1 commercial and finance loop | CRM, quoting / sales, procurement, inventory, AR / AP, banking, and general ledger | `sales/crm`, `finance/general-ledger`, and procurement quote comparison |
+| P1 commercial and finance loop | CRM, quoting / sales, Purchase & Procurement, inventory, AR / AP, banking, and general ledger | `sales/crm`, `finance/general-ledger`, and procurement quote comparison |
 | P2 manufacturing and delivery | BOM / engineering change, planning / MRP, production, quality, maintenance, batch / serial traceability | BOM, BOM lifecycle, material identity governance, smart maintenance, EV motor lifecycle, and factory operations |
 | P3 people, projects, and service | HR, attendance, payroll sandbox, projects, timesheets, service tickets, knowledge, and customer follow-up | ERPLite’s HR map and the Finance collaboration / permission work |
 | P4 ecosystem and scale | Budgeting, cash flow, BI, bank / tax / e-commerce / MES connectors, POS, imports / exports, migrations, upgrades, localization, and multi-entity support | Sales reconciliation, margin improvement, and existing industry apps |
@@ -274,7 +276,7 @@ The first end-to-end acceptance chain should be **party / item master data → q
 | Phase | Outcome | Work required | Acceptance |
 | --- | --- | --- | --- |
 | [P0 contracts](docs/agentic-erp/p0/) | Multiple contributors can work in parallel | Inventory current plugins, define IDs / events / permissions / errors, choose `erp-core` ownership, write RFCs and ADRs, define fixtures and licensing rules | A cross-plugin master-data, document, and evidence example passes build, typecheck, and contract tests |
-| P1 order and cash | Existing ledger receives real operating documents | Deliver master data, sales, procurement, inventory, AR / AP, banking, posting, reversal, idempotency, audit, and workbench links | A fictional sale and purchase complete their flows and cross-link inventory, ledger, and evidence cards |
+| P1 order and cash | Existing ledger receives real operating documents | Deliver master data, sales, Purchase & Procurement, inventory, AR / AP, banking, posting, reversal, idempotency, audit, and workbench links | A fictional sale and purchase complete their flows and cross-link inventory, ledger, and evidence cards |
 | P2 production | An order can be planned, built, checked, and delivered | Deliver BOM, change impact, shortage / planning, work orders, issue / return, reporting, completion, quality, batch / serial, maintenance, and costing | A drawing revision identifies affected stock, work orders, and open purchases, with quantities, cost, quality, and shipment traceability |
 | P3 people and projects | Service and project companies can adopt the suite | Deliver organization, employees, attendance, payroll sandbox, projects, timesheets, service, and sensitive-data controls | Authorized users can trace project cost, effort, service commitments, and collections. Payroll and payment still require human confirmation |
 | P4 ecosystem | The community can install, upgrade, and connect the suite | Deliver budget / cash flow, BI, connectors, imports / exports, migrations, backups, observability, localization, and multi-entity support | At least one connector has mapping, retry, idempotency, health checks, offline verification, and an upgrade rehearsal |
@@ -284,7 +286,7 @@ The first end-to-end acceptance chain should be **party / item master data → q
 | Contributor profile | Good first slice |
 | --- | --- |
 | Finance and controls | AR / AP, banking, assets, budgeting, close, posting rules, segregation of duties, and fictional acceptance cases |
-| Procurement and supply chain | Inquiry, comparison, purchasing, receiving, inventory, batches, and supplier performance |
+| Procurement and supply chain | Purchase & Procurement, inquiry, comparison, receiving, inventory, batches, and supplier performance |
 | Manufacturing and quality | BOM, engineering change, MRP, work orders, quality, traceability, and maintenance |
 | HR, projects, and service | Organization, employees, attendance, payroll sandbox, projects, timesheets, and service workflows |
 | Domain engineering | Models, services, events, migrations, idempotency, permissions, and audit for a bounded Plugin slice |

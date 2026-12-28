@@ -33,8 +33,8 @@ These SVGs share a visual system rather than a repeated symbol. Every icon uses 
 
 ### Procurement & supply / 采购与供应链
 
-- ![Procurement Quote Comparison](./icons/procurement-quote-comparison.svg) [Procurement Quote Comparison / 采购比价](./icons/procurement-quote-comparison.svg) · Existing · P1
-- ![Purchase Orders](./icons/purchase-orders.svg) [Purchase Orders / 采购订单](./icons/purchase-orders.svg) · Planned · P1
+- ![Procurement Quote Comparison](./icons/procurement-quote-comparison.svg) [Procurement Quote Comparison / 采购比价](./icons/procurement-quote-comparison.svg) · Existing capability within Purchase & Procurement · P1
+- ![Purchase & Procurement](./icons/purchase-orders.svg) [Purchase & Procurement / 采购管理与寻源](./icons/purchase-orders.svg) · Planned · P1
 - ![Supplier Management](./icons/supplier-management.svg) [Supplier Management / 供应商管理](./icons/supplier-management.svg) · Planned · P1
 - ![Product Catalog](./icons/product-catalog.svg) [Product Catalog / 产品目录](./icons/product-catalog.svg) · Planned · P1
 - ![Inventory & Warehouse](./icons/inventory-warehouse.svg) [Inventory & Warehouse / 库存与仓储](./icons/inventory-warehouse.svg) · Planned · P2

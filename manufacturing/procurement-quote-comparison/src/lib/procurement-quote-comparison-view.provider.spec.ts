@@ -3,7 +3,8 @@ import {
   PROCUREMENT_QUOTE_COMPARISON_FEATURE,
   PROCUREMENT_QUOTE_COMPARISON_PROVIDER_KEY,
   PROCUREMENT_QUOTE_COMPARISON_REMOTE_ENTRY_KEY,
-  PROCUREMENT_QUOTE_COMPARISON_VIEW_KEY
+  PROCUREMENT_QUOTE_COMPARISON_VIEW_KEY,
+  AGENT_WORKBENCH_SLOT,
 } from './constants.js'
 
 describe('ProcurementQuoteComparisonViewProvider', () => {
@@ -20,33 +21,54 @@ describe('ProcurementQuoteComparisonViewProvider', () => {
     deleteComparisonCase: jest.fn()
   })
 
-  it('registers a remote workbench view on project detail sections', () => {
+  it('does not publish the Procurement Workbench from a Project host', () => {
     const provider = new ProcurementQuoteComparisonViewProvider(createService())
+    const context = {
+      tenantId: 'tenant-1',
+      organizationId: 'org-1',
+      userId: 'user-1',
+      hostType: 'project' as const,
+      hostId: 'project-1',
+      slots: [{ key: 'detail.sections', mode: 'sections' as const }]
+    }
 
-    const manifests = provider.getViewManifests(
-      {
-        tenantId: 'tenant-1',
-        userId: 'user-1',
-        hostType: 'project',
-        hostId: 'project-1',
-        slots: [{ key: 'detail.sections', mode: 'sections' }]
-      },
-      'detail.sections'
-    )
+    expect(provider.supports(context)).toBe(false)
+    expect(provider.getViewManifests(context, 'detail.sections')).toEqual([])
+    expect(provider.getViewManifests(context, 'project.workbench')).toEqual([])
+  })
 
-    expect(provider.supports({ tenantId: 'tenant-1', userId: 'user-1', hostType: 'project', hostId: 'project-1', slots: [] })).toBe(true)
+  it('publishes the Procurement Workbench in the Assistant Workbench slot', () => {
+    const provider = new ProcurementQuoteComparisonViewProvider(createService())
+    const context = {
+      tenantId: 'tenant-1',
+      organizationId: 'org-1',
+      workspaceId: 'workspace-1',
+      userId: 'user-1',
+      hostType: 'agent' as const,
+      hostId: 'xpert-1',
+      slots: [{ key: AGENT_WORKBENCH_SLOT, mode: 'sections' as const }]
+    }
+
+    const manifests = provider.getViewManifests(context, AGENT_WORKBENCH_SLOT)
+    expect(provider.supports(context)).toBe(true)
     expect(manifests).toHaveLength(1)
-    expect(manifests[0].key).toBe(PROCUREMENT_QUOTE_COMPARISON_VIEW_KEY)
-    expect(manifests[0].key).not.toContain('__')
+    expect(manifests[0]).toMatchObject({
+      hostType: 'agent',
+      slot: AGENT_WORKBENCH_SLOT,
+      key: PROCUREMENT_QUOTE_COMPARISON_VIEW_KEY,
+      workbench: { openMode: 'auto', menu: { enabled: true } }
+    })
     expect(manifests[0].source.provider).toBe(PROCUREMENT_QUOTE_COMPARISON_PROVIDER_KEY)
     expect(manifests[0].activation?.requiredFeatures).toEqual([PROCUREMENT_QUOTE_COMPARISON_FEATURE])
     expect(manifests[0].view.type).toBe('remote_component')
   })
 
-  it('registers a fixed workbench view on agent workbench slots', () => {
-    const provider = new ProcurementQuoteComparisonViewProvider(createService())
+  it('uses the Project runtime scope while the Assistant owns the host', async () => {
+    const service = createService()
+    service.getWorkbenchData.mockResolvedValue({ items: [], total: 0, summary: {} })
+    const provider = new ProcurementQuoteComparisonViewProvider(service)
 
-    const manifests = provider.getViewManifests(
+    await provider.getViewData(
       {
         tenantId: 'tenant-1',
         organizationId: 'org-1',
@@ -54,17 +76,56 @@ describe('ProcurementQuoteComparisonViewProvider', () => {
         userId: 'user-1',
         hostType: 'agent',
         hostId: 'xpert-1',
-        slots: [{ key: 'agent.workbench.fixed', mode: 'sections' }]
+        runtimeScope: { projectId: 'project-1' },
+        slots: [{ key: AGENT_WORKBENCH_SLOT, mode: 'sections' }]
       },
-      'agent.workbench.fixed'
+      PROCUREMENT_QUOTE_COMPARISON_VIEW_KEY,
+      {}
     )
 
-    expect(provider.supports({ tenantId: 'tenant-1', userId: 'user-1', hostType: 'agent', hostId: 'xpert-1', slots: [] })).toBe(true)
-    expect(manifests).toHaveLength(1)
-    expect(manifests[0].hostType).toBe('agent')
-    expect(manifests[0].slot).toBe('agent.workbench.fixed')
-    expect(manifests[0].workbench?.fixed).toBe(true)
-    expect(manifests[0].workbench?.menu?.enabled).toBe(true)
+    expect(service.getWorkbenchData).toHaveBeenCalledWith(
+      expect.objectContaining({ assistantId: 'xpert-1', projectId: 'project-1' }),
+      expect.any(Object)
+    )
+  })
+
+  it('publishes the ERP registry and latest execution receipt through view metadata', async () => {
+    const service = createService()
+    service.getWorkbenchData.mockResolvedValue({ items: [], total: 0, summary: {} })
+    const erpRuntime = {
+      readWorkbenchStatus: jest.fn().mockResolvedValue({
+        registry: { schemaVersion: 'erp.registry.v1', generatedAt: '2026-01-02T03:04:05.000Z', adapters: [] },
+        latestReceipt: null
+      })
+    }
+    const provider = new ProcurementQuoteComparisonViewProvider(service, undefined, erpRuntime)
+
+    const data = await provider.getViewData(
+      {
+        tenantId: 'tenant-1',
+        organizationId: 'org-1',
+        workspaceId: 'workspace-1',
+        projectId: 'project-1',
+        userId: 'user-1',
+        hostType: 'agent',
+        hostId: 'xpert-1',
+        runtimeScope: { projectId: 'project-1' },
+        slots: [{ key: AGENT_WORKBENCH_SLOT, mode: 'sections' }]
+      },
+      PROCUREMENT_QUOTE_COMPARISON_VIEW_KEY,
+      { parameters: { caseId: 'case-1' } } as never
+    )
+
+    expect(data.meta).toEqual({
+      erp: {
+        registry: { schemaVersion: 'erp.registry.v1', generatedAt: '2026-01-02T03:04:05.000Z', adapters: [] },
+        latestReceipt: null
+      }
+    })
+    expect(erpRuntime.readWorkbenchStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: 'tenant-1', projectId: 'project-1' }),
+      'case-1'
+    )
   })
 
   it('serves a remote component that auto-refreshes while parsing results are being saved', async () => {
@@ -78,7 +139,7 @@ describe('ProcurementQuoteComparisonViewProvider', () => {
         userId: 'user-1',
         hostType: 'agent',
         hostId: 'xpert-1',
-        slots: [{ key: 'agent.workbench.fixed', mode: 'sections' }]
+        slots: [{ key: AGENT_WORKBENCH_SLOT, mode: 'sections' }]
       },
       PROCUREMENT_QUOTE_COMPARISON_VIEW_KEY,
       {
@@ -104,7 +165,7 @@ describe('ProcurementQuoteComparisonViewProvider', () => {
         userId: 'user-1',
         hostType: 'agent',
         hostId: 'xpert-1',
-        slots: [{ key: 'agent.workbench.fixed', mode: 'sections' }]
+        slots: [{ key: AGENT_WORKBENCH_SLOT, mode: 'sections' }]
       },
       PROCUREMENT_QUOTE_COMPARISON_VIEW_KEY,
       'create_comparison_case',
@@ -145,7 +206,7 @@ describe('ProcurementQuoteComparisonViewProvider', () => {
         userId: 'user-1',
         hostType: 'agent',
         hostId: 'xpert-1',
-        slots: [{ key: 'agent.workbench.fixed', mode: 'sections' }]
+        slots: [{ key: AGENT_WORKBENCH_SLOT, mode: 'sections' }]
       },
       PROCUREMENT_QUOTE_COMPARISON_VIEW_KEY,
       'delete_comparison_case',
@@ -188,7 +249,7 @@ describe('ProcurementQuoteComparisonViewProvider', () => {
         userId: 'user-1',
         hostType: 'agent',
         hostId: 'xpert-1',
-        slots: [{ key: 'agent.workbench.fixed', mode: 'sections' }]
+        slots: [{ key: AGENT_WORKBENCH_SLOT, mode: 'sections' }]
       },
       PROCUREMENT_QUOTE_COMPARISON_VIEW_KEY,
       'create_case_from_requirement_file',
@@ -245,7 +306,7 @@ describe('ProcurementQuoteComparisonViewProvider', () => {
         userId: 'user-1',
         hostType: 'agent',
         hostId: 'xpert-1',
-        slots: [{ key: 'agent.workbench.fixed', mode: 'sections' }]
+        slots: [{ key: AGENT_WORKBENCH_SLOT, mode: 'sections' }]
       },
       PROCUREMENT_QUOTE_COMPARISON_VIEW_KEY,
       'create_case_from_requirement_file',
@@ -291,7 +352,7 @@ describe('ProcurementQuoteComparisonViewProvider', () => {
         userId: 'user-1',
         hostType: 'agent',
         hostId: 'xpert-1',
-        slots: [{ key: 'agent.workbench.fixed', mode: 'sections' }]
+        slots: [{ key: AGENT_WORKBENCH_SLOT, mode: 'sections' }]
       },
       PROCUREMENT_QUOTE_COMPARISON_VIEW_KEY,
       'create_case_from_requirement_file',
@@ -353,7 +414,7 @@ describe('ProcurementQuoteComparisonViewProvider', () => {
         userId: 'user-1',
         hostType: 'agent',
         hostId: 'xpert-1',
-        slots: [{ key: 'agent.workbench.fixed', mode: 'sections' }]
+        slots: [{ key: AGENT_WORKBENCH_SLOT, mode: 'sections' }]
       },
       PROCUREMENT_QUOTE_COMPARISON_VIEW_KEY,
       'start_requirement_parse',
@@ -415,7 +476,7 @@ describe('ProcurementQuoteComparisonViewProvider', () => {
         userId: 'user-1',
         hostType: 'agent',
         hostId: 'xpert-1',
-        slots: [{ key: 'agent.workbench.fixed', mode: 'sections' }]
+        slots: [{ key: AGENT_WORKBENCH_SLOT, mode: 'sections' }]
       },
       PROCUREMENT_QUOTE_COMPARISON_VIEW_KEY,
       'mark_parse_message_dispatched',
@@ -462,7 +523,7 @@ describe('ProcurementQuoteComparisonViewProvider', () => {
         userId: 'user-1',
         hostType: 'agent',
         hostId: 'xpert-1',
-        slots: [{ key: 'agent.workbench.fixed', mode: 'sections' }]
+        slots: [{ key: AGENT_WORKBENCH_SLOT, mode: 'sections' }]
       },
       PROCUREMENT_QUOTE_COMPARISON_VIEW_KEY,
       'create_case_from_requirement_file',
@@ -506,7 +567,7 @@ describe('ProcurementQuoteComparisonViewProvider', () => {
         userId: 'user-1',
         hostType: 'agent',
         hostId: 'xpert-1',
-        slots: [{ key: 'agent.workbench.fixed', mode: 'sections' }]
+        slots: [{ key: AGENT_WORKBENCH_SLOT, mode: 'sections' }]
       },
       PROCUREMENT_QUOTE_COMPARISON_VIEW_KEY,
       'upload_supplier_quote_file',

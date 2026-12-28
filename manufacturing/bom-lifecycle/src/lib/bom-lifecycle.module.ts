@@ -10,6 +10,7 @@ import { BomPipelineRefreshService } from './integration/project-pipeline/bom-pi
 import { BomExecutionObserverService } from './integration/project-pipeline/bom-execution-observer.service'
 import { RetryFlowNodeService } from './application/flow/retry-flow-node.service'
 import { FeatureMappingGenerationService } from './application/capabilities/master-data/feature-mapping-generation.service'
+import { FeatureMappingGenerationProcessor } from './application/capabilities/master-data/feature-mapping-generation.processor'
 import { FeatureDispatchService } from './document-bom/evolution/feature-dispatch.service'
 import { FeatureDispatchProcessor } from './document-bom/evolution/feature-dispatch.processor'
 import { FeatureProposalService } from './document-bom/evolution/feature-proposal.service'
@@ -158,7 +159,7 @@ const BOM_LIFECYCLE_PROVIDERS = [
   FlowAccessPolicyService,
   LifecycleStore,
   SuperBomFeatureEvolutionProvider, FeatureEvaluationModelService, FeatureExtractionEvaluationService,
-  FeatureProposalService, FeatureCandidateGenerationService, FeatureMappingGenerationService, FeatureDraftTaskService,
+  FeatureProposalService, FeatureCandidateGenerationService, FeatureMappingGenerationService, FeatureMappingGenerationProcessor, FeatureDraftTaskService,
   FeatureDispatchService, FeatureDispatchProcessor, FeatureDraftProcessor, ProductIntakeTaskService, ProductIntakeProcessor, ProductIntakeRecoveryService,
   FeatureExtractionBatchService, FeatureExtractionBatchProcessor, FeatureExtractionBatchRecoveryService,
   ReferenceMatchRecoveryService, ReferenceMatchRecoveryProcessor, ReferenceMatchRecoveryScanner,

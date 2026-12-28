@@ -12,6 +12,7 @@ jest.mock('@xpert-ai/plugin-sdk', () => ({
 import { ForbiddenException } from '@nestjs/common'
 import { WORKBENCH_NAVIGATION_OPEN_COMMAND } from '@xpert-ai/contracts'
 import { FourLayerKnowledgeService } from '../application/capabilities/knowledge/four-layer-knowledge.service'
+import { FeatureEvaluationModelService } from '../document-bom/evolution/feature-evaluation-model.service'
 import { BomRuleAdminService } from '../evolution/bom-rule-admin.service'
 import {
   BOM_LIFECYCLE_APPLICATION_MANAGEMENT_VIEW_KEY,
@@ -104,7 +105,7 @@ describe('BomLifecycleApplicationManagementViewProvider', () => {
     })
   })
 
-  it('succeeds on knowledge_setup and rule_baselines reads under ReadData capability isolation', async () => {
+  it('succeeds on knowledge_setup, rule_baselines and feature_evaluation_model under View capability isolation', async () => {
     const inspect = jest.fn(async ({ targetId }: { targetId: string }) => ({
       targetId,
       canManage: true,
@@ -120,6 +121,30 @@ describe('BomLifecycleApplicationManagementViewProvider', () => {
         throw new ForbiddenException(`Capability ${capability.key} is not bound for ReadData`)
       })
     }
+    const copilotId = '25d2c170-4980-41b3-9022-0736c0d27e32'
+    const providerId = '45d2c170-4980-41b3-9022-0736c0d27e34'
+    const modelRepo = {
+      findOne: jest.fn(async () => null),
+      create: jest.fn((value: unknown) => value),
+      save: jest.fn(async (value: unknown) => value)
+    }
+    const evalDataSource = {
+      query: jest.fn(async (sql: string) => {
+        if (sql.includes('FROM copilot_role_default')) return []
+        if (sql.includes('AND c.role = \'primary\'')) return []
+        if (sql.includes('FROM copilot c') && sql.includes('LEFT JOIN copilot_model default_model')) {
+          return [{ id: copilotId, name: 'Org LLM', role: 'secondary', defaultModel: 'qwen3.6-plus', providerId, providerOptions: null }]
+        }
+        if (sql.includes('FROM copilot_model m')) return [{ copilotId, model: 'qwen3.6-plus' }]
+        return []
+      }),
+      getRepository: jest.fn(() => modelRepo)
+    }
+    const forbiddenPluginContext = {
+      resolve: jest.fn(() => {
+        throw new ForbiddenException('middlewareViewLease(plugin) forbids XPERT_AGENT_MIDDLEWARE_RUNTIME_TOKEN in View callbacks')
+      })
+    }
     const provider = new BomLifecycleApplicationManagementViewProvider(
       new FourLayerKnowledgeService(readOnlyCapabilities as never),
       {} as never,
@@ -127,7 +152,7 @@ describe('BomLifecycleApplicationManagementViewProvider', () => {
       {} as never,
       {} as never,
       new BomRuleAdminService(readOnlyCapabilities as never),
-      {} as never
+      new FeatureEvaluationModelService(evalDataSource as never, forbiddenPluginContext as never)
     )
 
     const knowledgeResult = await provider.getViewData(context, BOM_LIFECYCLE_APPLICATION_MANAGEMENT_VIEW_KEY, {
@@ -148,6 +173,21 @@ describe('BomLifecycleApplicationManagementViewProvider', () => {
     expect(items).toHaveLength(4)
     expect(items.every((item) => item.status === 'missing' && !item.initializationError)).toBe(true)
     expect(inspect).toHaveBeenCalledTimes(4)
+
+    const evalResult = await provider.getViewData(context, BOM_LIFECYCLE_APPLICATION_MANAGEMENT_VIEW_KEY, {
+      parameters: { table: 'feature_evaluation_model', pageKey: BOM_LIFECYCLE_APPLICATION_MANAGEMENT_VIEW_KEY }
+    })
+    expect(evalResult.item).toEqual({
+      current: null,
+      source: 'unconfigured',
+      copilots: [{ id: copilotId, name: 'Org LLM', role: 'secondary', defaultModel: 'qwen3.6-plus', models: ['qwen3.6-plus'] }]
+    })
+
+    const saved = await provider.executeViewAction(context, BOM_LIFECYCLE_APPLICATION_MANAGEMENT_VIEW_KEY, 'save_feature_evaluation_model', {
+      input: { copilotId, model: 'qwen3.6-plus' }
+    })
+    expect(saved).toMatchObject({ success: true, data: { copilotId, model: 'qwen3.6-plus' } })
+    expect(forbiddenPluginContext.resolve).not.toHaveBeenCalled()
   })
 
   it('only exposes safe Baidu OCR connection metadata to the remote view', async () => {

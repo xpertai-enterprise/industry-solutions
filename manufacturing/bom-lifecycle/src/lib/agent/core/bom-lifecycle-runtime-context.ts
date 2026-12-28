@@ -29,7 +29,7 @@ const pipelineContextSchema = z.object({
 export const bomLifecycleRequestContextSchema = z.object({
   projectPipeline: z.unknown().optional(),
   caseId: caseIdSchema.optional(),
-  operationId: z.string().trim().min(1).max(128).optional(),
+  operationId: z.string().trim().min(1).max(160).optional(),
   nodeKey: z.string().trim().min(1).max(160).optional(),
   allowedAgentToolNames: z.array(z.string().trim().min(1).max(160)).max(128).optional(),
   bomLifecycleFlow: z.object({

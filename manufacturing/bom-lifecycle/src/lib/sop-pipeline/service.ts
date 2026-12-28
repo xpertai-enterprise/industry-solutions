@@ -78,6 +78,7 @@ export interface SubmitAssistantWorkInput {
   summary: string
   outcome?: string
   projectId?: string
+  executionId?: string
 }
 
 export interface SubmitAssistantWorkResult {
@@ -252,45 +253,89 @@ export class BomSopPipelineService {
   ): Promise<StoredSopReceipt | null> {
     const repo = this.receiptRepo()
     if (repo) {
+      if (typeof repo.find === 'function') {
+        const rows = await repo.find({ where: { scopeKey, operationId }, take: 2 })
+        if (rows.length > 1) {
+          throw new ConflictException('BOM_SOP_OPERATION_AMBIGUOUS')
+        }
+        return rows[0] ? entityToRecord(rows[0]) : null
+      }
       const entity = await repo.findOne({ where: { scopeKey, operationId } })
       return entity ? entityToRecord(entity) : null
     }
+    const matches: StoredSopReceipt[] = []
     for (const record of this.fallbackReceipts.values()) {
-      if (record.scopeKey === scopeKey && record.operationId === operationId) return record
+      if (record.scopeKey === scopeKey && record.operationId === operationId) {
+        matches.push(record)
+      }
     }
-    return null
+    if (matches.length > 1) {
+      throw new ConflictException('BOM_SOP_OPERATION_AMBIGUOUS')
+    }
+    return matches[0] ?? null
   }
 
   private async saveReceipt(record: StoredSopReceipt): Promise<StoredSopReceipt> {
     const repo = this.receiptRepo()
     if (repo) {
-      const entity = repo.create({
-        ...(record.id ? { id: record.id } : {}),
-        tenantId: record.tenantId,
-        organizationId: record.organizationId ?? undefined,
-        scopeKey: record.scopeKey,
-        createdById: record.createdById,
-        xpertId: record.xpertId,
-        conversationId: record.conversationId,
-        projectId: record.projectId,
-        operationId: record.operationId,
-        sopKey: record.sopKey,
-        operationRef: record.operationRef,
-        nodeKey: record.nodeKey,
-        kind: record.kind,
-        status: record.status,
-        roundId: record.roundId,
-        generation: record.generation,
-        inputDigest: record.inputDigest,
-        subjectObjectKey: record.subjectObjectKey,
-        executorXpertId: record.executorXpertId,
-        executorExecutionId: record.executorExecutionId,
-        allowedOutcomes: record.allowedOutcomes,
-        evidenceRef: record.evidenceRef,
-        output: record.output
-      })
-      const saved = await repo.save(entity)
-      return entityToRecord(saved)
+      const toEntity = (id?: string) =>
+        repo.create({
+          ...(id ? { id } : {}),
+          tenantId: record.tenantId,
+          organizationId: record.organizationId ?? undefined,
+          scopeKey: record.scopeKey,
+          createdById: record.createdById,
+          xpertId: record.xpertId,
+          conversationId: record.conversationId,
+          projectId: record.projectId,
+          operationId: record.operationId,
+          sopKey: record.sopKey,
+          operationRef: record.operationRef,
+          nodeKey: record.nodeKey,
+          kind: record.kind,
+          status: record.status,
+          roundId: record.roundId,
+          generation: record.generation,
+          inputDigest: record.inputDigest,
+          subjectObjectKey: record.subjectObjectKey,
+          executorXpertId: record.executorXpertId,
+          executorExecutionId: record.executorExecutionId,
+          allowedOutcomes: record.allowedOutcomes,
+          evidenceRef: record.evidenceRef,
+          output: record.output
+        })
+      try {
+        const saved = await repo.save(toEntity(record.id))
+        return entityToRecord(saved)
+      } catch (error) {
+        const errCode = (error as { code?: string })?.code
+        const errMsg = error instanceof Error ? error.message : String(error)
+        const isUniqueRace =
+          !record.id &&
+          (errCode === '23505' || errMsg.includes('bom_sop_pipeline_receipt_identity') || errMsg.includes('duplicate key'))
+        if (!isUniqueRace) throw error
+        const concurrent = await repo.findOne({
+          where: { scopeKey: record.scopeKey, projectId: record.projectId, operationId: record.operationId }
+        })
+        if (!concurrent) throw error
+        if (
+          concurrent.sopKey !== record.sopKey ||
+          concurrent.nodeKey !== record.nodeKey ||
+          concurrent.kind !== record.kind ||
+          concurrent.roundId !== record.roundId ||
+          concurrent.generation !== record.generation ||
+          concurrent.inputDigest !== record.inputDigest ||
+          (concurrent.tenantId ?? '') !== record.tenantId ||
+          (concurrent.organizationId ?? null) !== record.organizationId
+        ) {
+          throw new ConflictException('BOM_SOP_RECEIPT_CONFLICT')
+        }
+        if (concurrent.status === 'accepted' || record.status === 'pending') {
+          return entityToRecord(concurrent)
+        }
+        const merged = await repo.save(toEntity(concurrent.id))
+        return entityToRecord(merged)
+      }
     }
     const stored: StoredSopReceipt = { ...record }
     this.fallbackReceipts.set(mapKey(record.scopeKey, record.projectId, record.operationId), stored)
@@ -468,7 +513,14 @@ export class BomSopPipelineService {
     if (existing.kind !== 'assistant') {
       throw new ConflictException('BOM_SOP_OPERATION_NOT_ASSISTANT')
     }
-    if (existing.executorXpertId && input.scope.xpertId && existing.executorXpertId !== input.scope.xpertId) {
+    if (input.projectId && existing.projectId !== input.projectId) {
+      throw new ForbiddenException('BOM_SOP_PROJECT_MISMATCH')
+    }
+    if (
+      (existing.executorXpertId && input.scope.xpertId && existing.executorXpertId !== input.scope.xpertId) ||
+      (existing.executorExecutionId && input.executionId && existing.executorExecutionId !== input.executionId) ||
+      (existing.conversationId && input.scope.conversationId && existing.conversationId !== input.scope.conversationId)
+    ) {
       throw new ForbiddenException('BOM_SOP_EXECUTOR_MISMATCH')
     }
     if (existing.allowedOutcomes?.length) {
@@ -530,6 +582,18 @@ export class BomSopPipelineService {
     if (!existing || existing.status !== 'accepted' || !existing.evidenceRef) return null
     this.assertReceiptMatchesWork(existing, context, meta, true)
     return { result: existing.evidenceRef }
+  }
+
+  async reconcileAssistantWork(
+    context: ProjectPipelineAssistantContext,
+    operationRef: string
+  ): Promise<Record<string, ProjectPipelineEvidenceRef> | null> {
+    for (const subject of context.subjects) {
+      if (!(await this.checkCurrentSubject(context, subject))) {
+        throw new ConflictException('BOM_SOP_SUBJECT_SUPERSEDED')
+      }
+    }
+    return this.collectAssistantWork(context, operationRef)
   }
 
   async executeServiceOperation(
@@ -717,20 +781,6 @@ export class BomSopPipelineService {
       }
     }
     return true
-  }
-
-  async recordAcceptedAssistantResult(
-    context: ProjectPipelineAssistantContext,
-    operationRef: string,
-    summary: string,
-    outcome?: string
-  ): Promise<ProjectPipelineEvidenceRef> {
-    const meta = workByOperationRef.get(operationRef)
-    if (!meta || meta.kind !== 'assistant') {
-      throw new ConflictException(`BOM_SOP_UNKNOWN_ASSISTANT_OPERATION:${operationRef}`)
-    }
-    const stored = await this.storeAcceptedReceipt(context, meta, { summary, outcome })
-    return stored.evidenceRef!
   }
 
   private async storeAcceptedReceipt(

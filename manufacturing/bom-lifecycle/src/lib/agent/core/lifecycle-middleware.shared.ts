@@ -113,6 +113,7 @@ const directChatReadTools = new Set<string>([
     'list_pbom_library', 'get_pbom_match', 'get_pbom_facets', 'get_configuration_projection',
     'get_material_requests', 'search_formal_materials', 'get_sales_inquiry'].map(lifecycleArtifactName)
 ])
+const sopReceiptSubmissionTools = new Set<string>([lifecycleArtifactName('submit_sop_work')])
 const governedCaseTools = new Set<string>([...BOM_AGENT_TOOL_NAMES, 'document-evidence-specialist', 'requirement-evidence-specialist'])
 
 function runtimeToolPolicy(options: LifecycleMiddlewareRuntimeOptions, runtime: unknown) {
@@ -125,13 +126,13 @@ function runtimeToolPolicy(options: LifecycleMiddlewareRuntimeOptions, runtime: 
   const investigation = z.object({ nodeKey: z.literal('product-feature-investigation') }).passthrough().safeParse(resolved['documentBomExecution'])
   const investigationTools = investigation.success ? documentStageToolNames('product-feature-investigation') : undefined
   const names = bound ? bound.allowedAgentToolNames : options.fallbackAgentToolNames !== undefined
-    ? options.fallbackAgentToolNames ?? [...directChatReadTools]
+    ? options.fallbackAgentToolNames ?? [...directChatReadTools, ...sopReceiptSubmissionTools]
     : resolved.allowedAgentToolNames ?? investigationTools
   const allowed = names ? new Set(names.filter(name => !investigationTools || investigationTools.includes(name))) : undefined
   return { context: resolved, allows: (name: string) => {
     if (name.startsWith('bom_lifecycle_notice_') || name.startsWith('bom_lifecycle_technical_notice_')) return false
     if (allowed) return allowed.has(name)
-    return !options.requireNodeForWrites || !governedCaseTools.has(name) || directChatReadTools.has(name)
+    return !options.requireNodeForWrites || !governedCaseTools.has(name) || directChatReadTools.has(name) || sopReceiptSubmissionTools.has(name)
   } }
 }
 

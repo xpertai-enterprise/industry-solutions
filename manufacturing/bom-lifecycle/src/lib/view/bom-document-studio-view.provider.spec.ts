@@ -4,7 +4,8 @@ import type { XpertResolvedViewHostContext } from '@xpert-ai/contracts'
 import { BomDocumentStudioViewProvider, documentBomPreviewCatalog, documentViewActor } from './bom-document-studio-view.provider'
 import { DOCUMENT_BOM_BLUEPRINTS, DOCUMENT_BOM_STUDIO_FEATURE } from '../document-bom/blueprints'
 import { studioSnapshotSchema } from '../document-bom/contracts'
-import type { DocumentQueryService } from '../document-bom/runtime/document-query.service'
+import { DomainRuleViolation } from '../domain/errors'
+import { DocumentQueryService } from '../document-bom/runtime/document-query.service'
 import type { DocumentRuntimeService } from '../document-bom/runtime/document-runtime.service'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -449,5 +450,124 @@ describe('Document BOM preview provider', () => {
       {}
     )
     expect(visitor.meta).toEqual({ mode: 'live', readOnly: true, permissions: [] })
+  })
+
+  it('authorizes the actual Case of a component_search artifact and blocks cross-Case searchId or file probing', async () => {
+    const authorizedCaseId = '0173aeb3-2b1a-4dff-b50e-cd5fa8813efb'
+    const otherCaseId = '99999999-9999-4999-8999-999999999999'
+    const authorizedSearchId = '11111111-1111-4111-8111-111111111111'
+    const otherSearchId = '22222222-2222-4222-8222-222222222222'
+
+    const makeSearchPayload = (id: string, materialNo: string, name: string) => ({
+      request: { featureKeys: ['power'], search: 'motor', constraints: [], additionalConstraints: [], limit: 10 },
+      matchId: '33333333-3333-4333-8333-333333333333',
+      featuresId: '44444444-4444-4444-8444-444444444444',
+      requirements: {},
+      candidates: [{
+        id,
+        materialNo,
+        name,
+        unit: 'EA',
+        source: 'material_master',
+        attributes: {},
+        checks: [],
+        status: 'compatible'
+      }],
+      catalogStatus: 'available',
+      truncated: false,
+      searchedAt: '2026-12-28T00:00:00.000Z'
+    })
+
+    const artifacts = new Map([
+      [authorizedSearchId, { id: authorizedSearchId, caseId: authorizedCaseId, kind: 'component_search', payload: makeSearchPayload('cand-ok', 'M-OK', 'Authorized Motor') }],
+      [otherSearchId, { id: otherSearchId, caseId: otherCaseId, kind: 'component_search', payload: makeSearchPayload('cand-secret', 'M-SECRET', 'Cross-Case Secret') }]
+    ])
+
+    const store = {
+      dataSource: {
+        manager: {
+          getRepository: () => ({
+            findOneBy: jest.fn(async (where: { id?: string }) => (where.id ? artifacts.get(where.id) ?? null : null))
+          })
+        }
+      },
+      requireCase: jest.fn(async (_manager: unknown, caseId: string) => ({
+        caseEntity: { id: caseId },
+        documentCase: { caseId, kind: 'contract' }
+      }))
+    }
+    const realQueryService = new DocumentQueryService(store as never, {} as never, {} as never)
+    jest.spyOn(realQueryService, 'assertStudioCase').mockResolvedValue(undefined as never)
+
+    const caseProjects = {
+      availableCaseIdsForContext: jest.fn(async () => [authorizedCaseId]),
+      assertCaseReadableInContext: jest.fn(async (_ctx: unknown, id: string) => {
+        if (id !== authorizedCaseId) throw new DomainRuleViolation('case_project_mismatch', '当前公开项目未关联此 Case。')
+      })
+    }
+    const sources = {
+      originalFile: jest.fn(async () => ({ fileName: 'secret.pdf', mimeType: 'application/pdf', reference: {} }))
+    }
+
+    const liveProvider = new BomDocumentStudioViewProvider(
+      undefined,
+      undefined,
+      realQueryService,
+      sources as never,
+      undefined,
+      undefined,
+      caseProjects as never
+    )
+
+    const visitorContext: XpertResolvedViewHostContext = {
+      hostType: 'project',
+      hostId: 'project-1',
+      tenantId: 'tenant-1',
+      organizationId: 'org-1',
+      userId: 'visitor-1',
+      slots: ['project.content']
+    }
+
+    await expect(
+      liveProvider.getViewData(visitorContext, DOCUMENT_BOM_BLUEPRINTS[0].viewKey, {
+        parameters: { table: 'component_candidates', searchId: otherSearchId }
+      })
+    ).rejects.toMatchObject({ code: 'case_project_mismatch' })
+
+    await expect(
+      liveProvider.getViewData(visitorContext, DOCUMENT_BOM_BLUEPRINTS[0].viewKey, {
+        selectionId: authorizedCaseId,
+        parameters: { table: 'component_candidates', searchId: otherSearchId }
+      })
+    ).rejects.toMatchObject({ code: 'case_project_mismatch' })
+
+    await expect(
+      liveProvider.getViewData(
+        {
+          ...context,
+          capabilities: { features: [DOCUMENT_BOM_STUDIO_FEATURE] },
+          hostState: { agent: { key: 'Agent_BomEngineer' } }
+        },
+        DOCUMENT_BOM_BLUEPRINTS[0].viewKey,
+        {
+          selectionId: authorizedCaseId,
+          parameters: { table: 'component_candidates', searchId: otherSearchId }
+        }
+      )
+    ).rejects.toMatchObject({ code: 'case_project_mismatch' })
+
+    const allowedCandidates = await liveProvider.getViewData(visitorContext, DOCUMENT_BOM_BLUEPRINTS[0].viewKey, {
+      parameters: { table: 'component_candidates', searchId: authorizedSearchId }
+    })
+    expect(allowedCandidates).toMatchObject({ total: 1 })
+
+    await expect(
+      liveProvider.resolveViewFile(visitorContext, DOCUMENT_BOM_BLUEPRINTS[0].viewKey, {
+        targetId: otherCaseId,
+        fileKey: '77777777-7777-4777-8777-777777777777',
+        purpose: 'preview'
+      })
+    ).rejects.toMatchObject({ code: 'case_project_mismatch' })
+    expect(sources.originalFile).not.toHaveBeenCalled()
   })
 })

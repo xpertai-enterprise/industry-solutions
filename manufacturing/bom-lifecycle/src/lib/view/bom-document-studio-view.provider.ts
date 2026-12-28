@@ -1,7 +1,7 @@
 import { knowledgeGuardProvidersFromView } from '../application/capabilities/knowledge/managed-knowledge-policy'
 import { adoptAndAnalyze } from '../document-bom/runtime/adopt-and-analyze'
 import { CaseProjectService } from '../application/core/case-project/case-project.service'
-import { hasViewFeatureOrProjectHost, isReadOnlyViewContext, PROJECT_CONTENT_SLOT, supportsShowcaseViewHost } from './public-visitor-context'
+import { hasViewFeatureOrProjectHost, isReadOnlyViewContext, isRestrictedVisitorContext, PROJECT_CONTENT_SLOT, supportsShowcaseViewHost } from './public-visitor-context'
 import { CASE_PROJECT_TABLE, OPEN_CASE_PROJECT_ACTION, openCaseProjectSchema } from '../domain/case-project'
 import { toolCompletedHostEvents } from './tool-completed-host-events'
 import { comparisonQuerySchema } from '../document-bom/comparison-contracts'
@@ -75,10 +75,12 @@ export class BomDocumentStudioViewProvider implements IXpertViewExtensionProvide
     if (this.queryService && !query.selectionId?.startsWith('preview-')) {
       const actor = documentViewActor(context)
       this.queryService.assertRead(actor)
-      if (query.parameters?.['table'] === CASE_PROJECT_TABLE) return { item: await this.caseProjects!.selection(context) }
-      if (actor.readOnly && query.selectionId) {
+      if (query.parameters?.['table'] === CASE_PROJECT_TABLE) {
         if (!this.caseProjects) throw new DomainRuleViolation('case_project_mismatch', '当前公开项目未关联此 Case。')
-        await this.caseProjects.assertCaseReadableInContext(context, query.selectionId)
+        return { item: await this.caseProjects.selection(context) }
+      }
+      if (query.selectionId) {
+        await this.assertReadableCaseInViewContext(context, actor, query.selectionId)
       }
       if (query.parameters?.['table'] === 'feature_batch_status') {
         const caseId = z.string().uuid().parse(query.selectionId)
@@ -98,8 +100,19 @@ export class BomDocumentStudioViewProvider implements IXpertViewExtensionProvide
         return { item: await this.queryService.comparison(actor, blueprint.kind, input, z.number().int().min(1).max(100000).parse(query.page ?? 1),
           query.parameters['table'] === 'candidate_structure' ? z.string().min(1).max(200).parse(query.parameters['candidateId']) : undefined) }
       }
-      if (query.parameters?.['table'] === 'component_candidates') return this.queryService.componentCandidates(actor, blueprint.kind,
-        z.string().uuid().parse(query.parameters['searchId']), z.number().int().min(1).max(100000).parse(query.page ?? 1))
+      if (query.parameters?.['table'] === 'component_candidates') {
+        const expectedCaseId = query.selectionId ? z.string().uuid().parse(query.selectionId) : undefined
+        return this.queryService.componentCandidates(
+          actor,
+          blueprint.kind,
+          z.string().uuid().parse(query.parameters['searchId']),
+          z.number().int().min(1).max(100000).parse(query.page ?? 1),
+          {
+            expectedCaseId,
+            authorizeCase: (caseId) => this.assertReadableCaseInViewContext(context, actor, caseId)
+          }
+        )
+      }
       if (query.parameters?.['table'] === 'customer_options') {
         if (actor.readOnly) return { item: { customerProjectCodes: [] }, meta: { tableKey: 'customer_options', readOnly: true } }
         if (!this.lifecycleQuery) return { item: { customerProjectCodes: [] }, meta: { tableKey: 'customer_options', errorCode: 'customer_options_unavailable' } }
@@ -278,9 +291,19 @@ export class BomDocumentStudioViewProvider implements IXpertViewExtensionProvide
     if (!blueprint || !this.queryService || !this.sources || !['preview', 'download'].includes(request.purpose)) throw new DomainRuleViolation('source_preview_unavailable', '来源预览不可用')
     const actor = documentViewActor(context)
     const caseId = z.string().uuid().parse(request.targetId)
+    await this.assertReadableCaseInViewContext(context, actor, caseId)
     await this.queryService.assertStudioCase(actor, blueprint.kind, caseId)
     try { return await this.sources.originalFile(actor, caseId, request.fileKey) }
     catch (error) { if (error instanceof DomainRuleViolation) throw new BadRequestException({ message: error.message, code: error.code }); throw error }
+  }
+
+  private async assertReadableCaseInViewContext(context: XpertResolvedViewHostContext, actor: DocumentActor, caseId: string): Promise<void> {
+    if (!actor.readOnly) return
+    if (!this.caseProjects) throw new DomainRuleViolation('case_project_mismatch', '当前公开项目未关联此 Case。')
+    await this.caseProjects.assertCaseReadableInContext(context, caseId)
+    if (!isRestrictedVisitorContext(context) && context.hostType !== 'project' && context.runtimeScope?.projectId) {
+      await this.caseProjects.assertSelectedCase(context, caseId)
+    }
   }
 
   private async ensureCaseKnowledgeScope(context: XpertResolvedViewHostContext, actor: DocumentActor, caseId: string) {

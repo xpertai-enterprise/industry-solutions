@@ -97,11 +97,23 @@ export class DocumentQueryService {
     this.assertRead(actor)
     return readCandidateComparison(this.store, this.selection, actor, kind, query, page, candidateId)
   }
-  async componentCandidates(actor: DocumentActor, kind: DocumentBomKind, searchId: string, page: number) {
+  async componentCandidates(
+    actor: DocumentActor,
+    kind: DocumentBomKind,
+    searchId: string,
+    page: number,
+    options?: { expectedCaseId?: string; authorizeCase?: (caseId: string) => Promise<void> }
+  ) {
     this.assertRead(actor)
     const manager = this.store.dataSource.manager
     const artifact = await manager.getRepository(DocumentBomArtifactEntity).findOneBy(scopedWhere<DocumentBomArtifactEntity>(actor.scope, { id: searchId, kind: 'component_search' }))
     if (!artifact) throw new DomainRuleViolation('component_search_missing', 'Component search was not found')
+    if (options?.expectedCaseId && artifact.caseId !== options.expectedCaseId) {
+      throw new DomainRuleViolation('case_project_mismatch', '当前项目或所选 Case 与该选型检索记录不一致。')
+    }
+    if (options?.authorizeCase) {
+      await options.authorizeCase(artifact.caseId)
+    }
     const { documentCase } = await this.store.requireCase(manager, artifact.caseId, actor.scope)
     if (!documentStudioKinds(kind).includes(documentCase.kind)) throw new DomainRuleViolation('studio_case_kind_mismatch', 'Open this Case in its corresponding Studio')
     const record = componentSearchRecordSchema.parse(artifact.payload)

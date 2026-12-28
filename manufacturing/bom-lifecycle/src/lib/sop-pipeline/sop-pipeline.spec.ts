@@ -47,6 +47,7 @@ import {
 } from './definition'
 import { BOM_LIFECYCLE_PROJECT_PIPELINES } from './directory'
 import { BomSopPipelineService } from './service'
+import { createSubmitSopWorkTool } from './submit-sop-work.tool'
 
 const HOST_CAPABILITIES: ProjectPipelineHostCapabilities = {
   protocols: [1],
@@ -513,5 +514,130 @@ describe('BOM SOP native project pipelines', () => {
     const byName = new Map(checks.map((item) => [item.name, item.expression]))
     expect(byName.get('bom_sop_pipeline_receipt_kind')).toBe(`"kind" IN ('assistant', 'service')`)
     expect(byName.get('bom_sop_pipeline_receipt_status')).toBe(`"status" IN ('pending', 'accepted')`)
+  })
+
+  it('binds tool execution identity, supports assistant_operation reconcile recovery, and survives multi-replica 23505 insert races', async () => {
+    const rows = new Map<string, Record<string, unknown>>()
+    let seq = 0
+    let injectDuplicateOnFirstInsert = true
+    const repo = {
+      findOne: jest.fn(async ({ where }: { where: Record<string, unknown> }) => {
+        for (const row of rows.values()) {
+          if (Object.entries(where).every(([k, v]) => row[k] === v)) return { ...row }
+        }
+        return null
+      }),
+      find: jest.fn(async ({ where }: { where: Record<string, unknown> }) => {
+        const out: Record<string, unknown>[] = []
+        for (const row of rows.values()) {
+          if (Object.entries(where).every(([k, v]) => row[k] === v)) out.push({ ...row })
+        }
+        return out
+      }),
+      create: jest.fn((data: Record<string, unknown>) => ({ ...data })),
+      save: jest.fn(async (entity: Record<string, unknown>) => {
+        if (!entity['id'] && injectDuplicateOnFirstInsert) {
+          injectDuplicateOnFirstInsert = false
+          const winnerId = `receipt-${++seq}`
+          rows.set(winnerId, { ...entity, id: winnerId })
+          const err = Object.assign(new Error('duplicate key value violates unique constraint "bom_sop_pipeline_receipt_identity"'), {
+            code: '23505'
+          })
+          throw err
+        }
+        const id = typeof entity['id'] === 'string' ? entity['id'] : `receipt-${++seq}`
+        const saved = { ...entity, id }
+        rows.set(id, saved)
+        return { ...saved }
+      })
+    }
+    const dataSource = { getRepository: jest.fn(() => repo) }
+    const service = new BomSopPipelineService(undefined, dataSource as never)
+
+    const baseCtx = {
+      actor: { tenantId: 'tenant-1', organizationId: 'org-1', userId: 'user-1' },
+      projectId: 'project-race-1'
+    }
+    const subject = await service.resolveSubject(baseCtx, { subjectKey: 'CASE-RACE', version: '1' })
+    const workCtx = {
+      ...baseCtx,
+      work: {
+        instanceId: 'inst-race',
+        runId: 'run-race',
+        roundId: 'round-race',
+        nodeInstanceId: 'node-intake',
+        generation: 1,
+        operationId: 'op-race-1',
+        inputDigest: subject.digest
+      },
+      executor: { xpertId: 'xpert-inq', executionId: 'exec-race-1', conversationId: 'conv-race-1' },
+      inputs: {},
+      context: {},
+      parameters: {},
+      subjects: [subject]
+    }
+
+    const AssistantAdapterClass = BOM_SOP_ADAPTERS.find((Cls) => {
+      const instance = new (Cls as new (s: BomSopPipelineService) => { kind?: string; ref?: string })(service)
+      return instance.kind === 'assistant_operation' && instance.ref === 'bom_sop.contract_to_bom.intake_sources@1'
+    }) as new (s: BomSopPipelineService) => {
+      prepare: (c: typeof workCtx) => Promise<unknown>
+      collect: (c: typeof workCtx) => Promise<Record<string, ProjectPipelineEvidenceRef> | null>
+      reconcile?: (c: typeof workCtx) => Promise<Record<string, ProjectPipelineEvidenceRef> | null>
+    }
+    expect(AssistantAdapterClass).toBeDefined()
+    const adapter = new AssistantAdapterClass(service)
+    expect(typeof adapter.reconcile).toBe('function')
+
+    // Survives simulated multi-replica 23505 unique-constraint race on initial prepare insert
+    await adapter.prepare(workCtx)
+    expect(await adapter.reconcile!(workCtx)).toBeNull()
+
+    // Tool constructed with mismatched executionId or conversationId or projectId must be rejected
+    const wrongExecTool = createSubmitSopWorkTool(service, {
+      tenantId: 'tenant-1',
+      organizationId: 'org-1',
+      userId: 'user-1',
+      projectId: 'project-race-1',
+      xpertId: 'xpert-inq',
+      executionId: 'exec-other',
+      conversationId: 'conv-race-1'
+    } as never)
+    await expect(
+      wrongExecTool.invoke({ operationId: 'op-race-1', summary: 'Spoofed execution attempt' })
+    ).rejects.toThrow('BOM_SOP_EXECUTOR_MISMATCH')
+
+    const wrongConvTool = createSubmitSopWorkTool(service, {
+      tenantId: 'tenant-1',
+      organizationId: 'org-1',
+      userId: 'user-1',
+      projectId: 'project-race-1',
+      xpertId: 'xpert-inq',
+      executionId: 'exec-race-1',
+      conversationId: 'conv-other'
+    } as never)
+    await expect(
+      wrongConvTool.invoke({ operationId: 'op-race-1', summary: 'Spoofed conversation attempt' })
+    ).rejects.toThrow('BOM_SOP_EXECUTOR_MISMATCH')
+
+    const rightTool = createSubmitSopWorkTool(service, {
+      tenantId: 'tenant-1',
+      organizationId: 'org-1',
+      userId: 'user-1',
+      projectId: 'project-race-1',
+      xpertId: 'xpert-inq',
+      executionId: 'exec-race-1',
+      conversationId: 'conv-race-1'
+    } as never)
+    const raw = await rightTool.invoke({ operationId: 'op-race-1', summary: 'Verified contract intake sources' })
+    expect(JSON.parse(String(raw))).toMatchObject({
+      recorded: true,
+      status: 'accepted',
+      operationId: 'op-race-1'
+    })
+
+    const collected = await adapter.collect(workCtx)
+    expect(collected).toEqual({ result: expect.objectContaining({ producerOperationId: 'op-race-1' }) })
+    expect(await adapter.reconcile!(workCtx)).toEqual(collected)
   })
 })

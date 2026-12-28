@@ -103,6 +103,10 @@ function createAssistantOperationAdapter(operationRef: string): Type<unknown> {
     collect(context: ProjectPipelineAssistantContext) {
       return this.service.collectAssistantWork(context, operationRef)
     }
+
+    reconcile(context: ProjectPipelineAssistantContext) {
+      return this.service.reconcileAssistantWork(context, operationRef)
+    }
   }
   return BomSopAssistantOperationAdapter
 }

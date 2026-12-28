@@ -23,7 +23,9 @@ export function createSubmitSopWorkTool(
         scope: scopeFromContext(context),
         operationId: input.operationId,
         summary: input.summary,
-        outcome: input.outcome
+        outcome: input.outcome,
+        projectId: context.projectId,
+        executionId: context.executionId
       })
       return JSON.stringify({
         recorded: true,

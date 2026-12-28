@@ -10,6 +10,7 @@ import type { LifecycleScope } from '../../../domain/types'
 import { LifecycleAgentExecutionEntity, LifecycleCaseEntity } from '../../../infrastructure/entities'
 import { scopedColumns, scopedWhere } from '../scope'
 import { CaseProjectService } from './case-project.service'
+import { assertTargetAssistantAppointmentReady } from './assistant-appointment-readiness'
 import { appendBomPipelineRefresh } from '../../../integration/project-pipeline/bom-pipeline-refresh'
 
 export type CaseAgentDispatchSeed = Pick<LifecycleAgentExecutionEntity,
@@ -30,6 +31,16 @@ export class CaseAgentDispatchService {
     input: Omit<AgentMiddlewareAssistantTaskInput, 'projectId'>,
     beforeReserve?: (manager: EntityManager) => Promise<void>): Promise<AgentMiddlewareAssistantTaskResult> {
     const projectId = await this.projects.executionProject(scope, seed.caseId)
+    if (input.target?.kind === 'external_assistant') {
+      await assertTargetAssistantAppointmentReady(this.capabilities, {
+        scope,
+        projectId,
+        requesterXpertId: input.target.requesterXpertId,
+        requesterAgentKey: input.target.requesterAgentKey,
+        targetAgentKey: input.target.expectation.agentKey,
+        targetTemplateKey: input.target.expectation.templateKey,
+      })
+    }
     // A request key binds one exact operation, including its prompt, tool envelope and target.
     const digest = createHash('sha256').update(canonical({ seed, input, projectId })).digest('hex')
     const reservation = await this.dataSource.transaction(async manager => {

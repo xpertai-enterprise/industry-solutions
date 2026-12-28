@@ -176,7 +176,7 @@ export function DocumentBomStudio({ kind }: { kind: DocumentBomKind }) {
   const inspect = (key: string) => {
     setInspected(key)
     setInspectionVersion((value) => value + 1)
-    if (window.matchMedia('(max-width: 79.99rem)').matches) setSurface('preview')
+    if (window.matchMedia('(max-width: 47.99rem)').matches) setSurface('preview')
   }
   const panelProps = { snapshot, product, i18n, inspected, inspectionVersion, onInspect: inspect, onProduct, onlyChanges, onOnlyChanges: setOnlyChanges }
   return <><StudioShell fullWidth={location.tab === 'matching'} changeReview={location.tab === 'changes'} surface={surface} onSurfaceChange={setSurface} snapshot={snapshot} i18n={i18n} onBack={() => void back()} onRefresh={() => void load(lastQuery.current)}

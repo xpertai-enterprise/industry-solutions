@@ -28,7 +28,9 @@ import {
   type ProjectPipelineEvidenceRef,
   type ProjectPipelineHostCapabilities
 } from '@xpert-ai/contracts'
+import { getMetadataArgsStorage } from 'typeorm'
 import { BOM_PROJECT_TYPES, BOM_SOP_PROJECT_TYPE } from '../project-type'
+import { BomSopReceiptEntity } from './sop-receipt.entity'
 import { bomLifecycleApp } from '../bom-lifecycle.app'
 import { BOM_SOP_ADAPTERS, BOM_SOP_PROVIDERS } from './adapters'
 import {
@@ -502,5 +504,14 @@ describe('BOM SOP native project pipelines', () => {
     const executed = await replicaA.executeServiceOperation(serviceOpCtx, 'bom_sop.contract_to_bom.record_bom_change_approved@1')
     expect(executed.status).toBe('succeeded')
     expect(await replicaB.inspectServiceOperation(serviceOpCtx, 'bom_sop.contract_to_bom.record_bom_change_approved@1')).toEqual(executed)
+  })
+
+  it('declares matching TypeORM @Check constraints on BomSopReceiptEntity so schema sync preserves them', () => {
+    const checks = getMetadataArgsStorage().checks.filter((item) => item.target === BomSopReceiptEntity)
+    const names = checks.map((item) => item.name).sort()
+    expect(names).toEqual(['bom_sop_pipeline_receipt_kind', 'bom_sop_pipeline_receipt_status'])
+    const byName = new Map(checks.map((item) => [item.name, item.expression]))
+    expect(byName.get('bom_sop_pipeline_receipt_kind')).toBe(`"kind" IN ('assistant', 'service')`)
+    expect(byName.get('bom_sop_pipeline_receipt_status')).toBe(`"status" IN ('pending', 'accepted')`)
   })
 })

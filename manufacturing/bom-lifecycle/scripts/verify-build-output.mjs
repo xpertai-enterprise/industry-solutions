@@ -66,6 +66,18 @@ for (const [entryKey, markers] of Object.entries(REQUIRED_CSS_MARKERS)) {
   }
 }
 
+const PREVIEW_POLYFILL_PATTERN = /Symbol\.asyncIterator,\{configurable:(!0|true),writable:(!0|true),enumerable:(!1|false)/
+for (const { key, sourcePreview } of remoteComponentEntries) {
+  if (!sourcePreview) continue
+  const previewJsPath = join(distRemoteRoot, key, 'preview.js')
+  const previewJs = await readFile(previewJsPath, 'utf8')
+  if (!PREVIEW_POLYFILL_PATTERN.test(previewJs) || !previewJs.includes('ReadableStream') || !previewJs.includes('releaseLock')) {
+    throw new Error(
+      `Remote Component preview bundle is missing the ReadableStream Symbol.asyncIterator polyfill: ${relative(packageRoot, previewJsPath)}`
+    )
+  }
+}
+
 for (const { key, sourceDirectory, sourcePreview } of remoteComponentEntries) {
   const sourceAssets = [
     ...(sourceDirectory && sourceDirectory !== key ? ['app.js', 'app.css'].map(filename => ({ directory: sourceDirectory, filename })) : []),

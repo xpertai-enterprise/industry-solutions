@@ -1,4 +1,4 @@
-import { Column, Entity, Index } from 'typeorm'
+import { Check, Column, Entity, Index } from 'typeorm'
 import type { ProjectPipelineEvidenceRef } from '@xpert-ai/contracts'
 import { lifecycleTableName } from '../constants'
 import { LifecycleScopedEntity } from '../infrastructure/entities/base.entity'
@@ -8,6 +8,8 @@ import type { BomSopWorkOutput } from './service'
 @Entity(lifecycleTableName('sop_pipeline_receipt'))
 @Index('bom_sop_pipeline_receipt_identity', ['scopeKey', 'projectId', 'operationId'], { unique: true })
 @Index('bom_sop_pipeline_receipt_op_lookup', ['scopeKey', 'operationId'])
+@Check('bom_sop_pipeline_receipt_kind', `"kind" IN ('assistant', 'service')`)
+@Check('bom_sop_pipeline_receipt_status', `"status" IN ('pending', 'accepted')`)
 export class BomSopReceiptEntity extends LifecycleScopedEntity {
   @Column({ type: 'varchar', length: 160 })
   projectId!: string

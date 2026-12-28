@@ -515,6 +515,7 @@ const platformGovernance = {
         { id: 'platform.project.access', category: 'Project', operations: ['listReadable', 'assertManage', 'assertEdit', 'assertAssistant'] },
         { id: 'platform.project.provisioning', category: 'Project', operations: ['ensure'] },
         { id: 'platform.project.pipelines', category: 'Pipeline', operations: ['list', 'graph', 'rounds', 'refresh', 'synchronize'] },
+        { id: 'platform.project.pipeline_catalog', category: 'Pipeline', operations: ['list'] },
         { id: 'platform.project.pipeline_commands', category: 'Pipeline', operations: ['configure', 'start', 'decide', 'nextRound', 'cancel', 'retry'] },
         { id: 'platform.project.pipeline_provider_actions', category: 'Pipeline', operations: ['list', 'submit'] },
         { id: 'platform.assistant_task', category: 'Assistant', operations: ['resolvePublishedAgent', 'getPublishedContext', 'getTaskStatus', 'assertExternalAssistantBinding', 'listExternalAssistantBindings', 'listCorrelatedExecutions', 'cancelTask', 'preparePipelineTask', 'startTask'] },

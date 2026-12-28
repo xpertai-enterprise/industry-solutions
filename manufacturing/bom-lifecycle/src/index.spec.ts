@@ -99,7 +99,7 @@ describe('BOM lifecycle plugin metadata', () => {
     expect(governance.sops).toHaveLength(4)
     expect(governance.projectTypes).toHaveLength(2)
     expect(governance.notificationsSafety.outbox.connectedAssistantCount).toBe(9)
-    expect(governance.notificationsSafety.permissions.runtimeCapabilities).toHaveLength(15)
+    expect(governance.notificationsSafety.permissions.runtimeCapabilities).toHaveLength(16)
   })
 
   it.each(['汽车零部件', '汽车驱动电机'])(

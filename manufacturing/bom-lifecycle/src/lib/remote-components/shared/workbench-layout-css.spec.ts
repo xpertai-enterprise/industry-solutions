@@ -41,8 +41,8 @@ describe('Shift-left compiled CSS layout contract across remote components', () 
     'bom-production-workbench'
   ])('%s defines responsive desktop split-pane and narrow-screen surface switching', (entryKey) => {
     const css = compact(readBundleCss(entryKey))
-    const desktopMedia = mediaBlocks(css, '@media(min-width:80rem)')
-    const mobileMedia = mediaBlocks(css, '@media(max-width:79.99rem)')
+    const desktopMedia = mediaBlocks(css, '@media(min-width:48rem)')
+    const mobileMedia = mediaBlocks(css, '@media(max-width:47.99rem)')
 
     expect(css).toMatch(/\.fulfillment-resizable-split\.items-stretch\{[^}]*flex:1[^}]*min-height:0/)
     expect(desktopMedia).toContain('.fulfillment-resizable-split')

@@ -7,18 +7,19 @@ const PLATFORM_CAPABILITY_PATTERN = /^platform(?:\.[\w-]+)+$/
 const OPERATION_PATTERN = /^[a-zA-Z]\w*(?:\.[a-zA-Z]\w*)?$/
 
 describe('bomLifecyclePermissions', () => {
-  it('declares baidu-ocr integration read and all 15 verified SDK platform runtime capabilities', () => {
+  it('declares baidu-ocr integration read and all 16 verified SDK platform runtime capabilities', () => {
     const sdk = jest.requireActual('@xpert-ai/plugin-sdk') as Record<string, { id?: string } | undefined>
     const integration = bomLifecyclePermissions.filter((entry) => entry.type === 'integration')
     const runtime = bomLifecyclePermissions.filter((entry): entry is RuntimePermission => entry.type === 'runtime')
 
     expect(integration).toEqual([{ type: 'integration', service: 'baidu-ocr', operations: ['read'] }])
-    expect(runtime).toHaveLength(15)
+    expect(runtime).toHaveLength(16)
 
     const expectedPairs: Array<[string, string]> = [
       ['ProjectAccessRuntimeCapability', 'platform.project.access'],
       ['ProjectProvisioningRuntimeCapability', 'platform.project.provisioning'],
       ['ProjectPipelinesRuntimeCapability', 'platform.project.pipelines'],
+      ['ProjectPipelineCatalogRuntimeCapability', 'platform.project.pipeline_catalog'],
       ['ProjectPipelineCommandsRuntimeCapability', 'platform.project.pipeline_commands'],
       ['ProjectPipelineEvidenceRuntimeCapability', 'platform.project.pipeline_evidence'],
       ['ProjectPipelineProviderActionsRuntimeCapability', 'platform.project.pipeline_provider_actions'],

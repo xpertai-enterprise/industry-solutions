@@ -30,7 +30,7 @@ export function StudioShell({ snapshot, i18n, selection, actions, editor, previe
     <div className="studio-body flex min-h-0 flex-1 flex-col px-5 pb-4 pt-3" data-mobile-surface={surface}>
       {!fullWidth && <Tabs value={surface} onValueChange={(value) => { if (value === 'editor' || value === 'preview') onSurfaceChange(value) }} className="studio-mobile-switch mb-2 shrink-0 self-end"><TabsList><TabsTrigger value="editor">{i18n.t('editor')}</TabsTrigger><TabsTrigger value="preview">{i18n.t('previewPane')}</TabsTrigger></TabsList></Tabs>}
       {fullWidth ? <div className="flex h-full min-h-0 min-w-0 flex-col">{editor}</div> : <StudioSplitPane viewportBound initialEditorWidth={changeReview ? 72 : 58} ariaLabel={i18n.t('resize')} resetTitle={i18n.t('reset')}
-        left={<div className="studio-editor flex min-h-0 min-w-0 flex-col pr-0 xl:pr-4">{editor}</div>}
+        left={<div className="studio-editor flex min-h-0 min-w-0 flex-col pr-0 md:pr-4">{editor}</div>}
         right={<div className="studio-preview flex h-full min-h-0 min-w-0 flex-col">{preview}</div>} />}
     </div>
     <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t bg-background px-5 py-3" data-testid="studio-footer">{footer}</footer>

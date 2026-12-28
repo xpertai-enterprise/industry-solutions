@@ -19,6 +19,7 @@ import type { AgentMiddlewareAssistantTaskInput } from '@xpert-ai/plugin-sdk'
 import { dispatchDocumentExecution } from './execution-dispatch'
 import { identificationHash } from './product-identification'
 import { CaseProjectService } from '../../application/core/case-project/case-project.service'
+import { assertTargetAssistantAppointmentReady } from '../../application/core/case-project/assistant-appointment-readiness'
 import { BOM_PIPELINE_PROVIDER, BOM_PIPELINE_RUN_NODE } from '../../integration/project-pipeline/constants'
 import { handoffIntakeRow } from './product-intake-rows'
 
@@ -169,7 +170,15 @@ export class ProductIntakeTaskService {
     assertDocumentAuthority(actor, 'upsert_product')
     if (actor.surface !== 'view' || !actor.scope.userId || candidate.state.userId !== actor.scope.userId)
       throw new DomainRuleViolation('product_intake_actor_mismatch', 'Resume identification as its original user.')
-    await this.projects.executionProject(actor.scope, caseId)
+    const projectId = await this.projects.executionProject(actor.scope, caseId)
+    await assertTargetAssistantAppointmentReady(this.capabilities, {
+      scope: actor.scope,
+      projectId,
+      requesterXpertId: actor.scope.xpertId!,
+      requesterAgentKey: actor.agentKey,
+      targetAgentKey: 'Agent_InquiryEngineer',
+      targetTemplateKey: 'bom-lifecycle-inquiry-engineer',
+    })
     if (candidate.state.dispatch?.input.pipelineSource || candidate.state.nextInput?.pipelineCommand) {
       const { projectId, links } = await this.projects.synchronizePipeline(actor.scope, caseId)
       const context = { projectId, actor: { tenantId: actor.scope.tenantId!, organizationId: actor.scope.organizationId, userId: actor.scope.userId } }

@@ -1,4 +1,5 @@
 import { assertDocumentExecutionReady } from './document-execution-readiness'
+import { assertTargetAssistantAppointmentReady } from '../../application/core/case-project/assistant-appointment-readiness'
 import { savePipelineExecution } from '../../integration/project-pipeline/bom-pipeline-execution'
 import { appendCasePipelineRefresh } from '../../integration/project-pipeline/bom-pipeline-refresh'
 import { CaseProjectService } from '../../application/core/case-project/case-project.service'
@@ -75,10 +76,30 @@ export class DocumentExecutionService {
       throw new DomainRuleViolation('view_execution_required', '请从当前 Case 的工作台启动助手。')
     const manager = this.store.dataSource.manager
     const { caseEntity } = await this.store.requireCase(manager, input.caseId, actor.scope)
-    if (!findDocumentBlueprint(caseEntity.flowTemplateKey, caseEntity.flowTemplateVersion)?.pipelineLayout)
+    const targetAgentKey = input.nodeKey === 'document-products' ? 'Agent_InquiryEngineer' : 'Agent_BomEngineer'
+    const targetTemplateKey = input.nodeKey === 'document-products' ? 'bom-lifecycle-inquiry-engineer' : 'bom-lifecycle-bom-engineer'
+    if (!findDocumentBlueprint(caseEntity.flowTemplateKey, caseEntity.flowTemplateVersion)?.pipelineLayout) {
+      const projectId = await this.caseProjects.executionProject(actor.scope, input.caseId)
+      await assertTargetAssistantAppointmentReady(this.capabilities, {
+        scope: actor.scope,
+        projectId,
+        requesterXpertId: actor.scope.xpertId,
+        requesterAgentKey: actor.agentKey,
+        targetAgentKey,
+        targetTemplateKey,
+      })
       return { kind: 'legacy', input }
+    }
 
     const { graph, links, context } = await this.workbenchRound(actor, input.caseId, roundId)
+    await assertTargetAssistantAppointmentReady(this.capabilities, {
+      scope: actor.scope,
+      projectId: context.projectId,
+      requesterXpertId: actor.scope.xpertId,
+      requesterAgentKey: actor.agentKey,
+      targetAgentKey,
+      targetTemplateKey,
+    })
     const owner = documentExecutionOwner(input.nodeKey)
     const node = graph.nodes.find(item => item.projection.nodeKey === owner && item.projection.kind === 'work' &&
       item.projection.expansionKey === (input.productLineId ?? input.caseId))
@@ -121,6 +142,14 @@ export class DocumentExecutionService {
     if (actor.surface !== 'view' || !actor.scope.xpertId) throw new DomainRuleViolation('view_execution_required', 'Start a document task from its Studio')
     const projectId = await this.caseProjects.executionProject(actor.scope, input.caseId)
     const xpertId = actor.scope.xpertId
+    await assertTargetAssistantAppointmentReady(this.capabilities, {
+      scope: actor.scope,
+      projectId,
+      requesterXpertId: xpertId,
+      requesterAgentKey: actor.agentKey,
+      targetAgentKey: input.nodeKey === 'document-products' ? 'Agent_InquiryEngineer' : 'Agent_BomEngineer',
+      targetTemplateKey: input.nodeKey === 'document-products' ? 'bom-lifecycle-inquiry-engineer' : 'bom-lifecycle-bom-engineer',
+    })
     await this.refresh(actor, input.caseId)
     await this.sources.refresh(actor, input.caseId, { rereadText: input.nodeKey === 'document-products' })
     const prepared = await this.store.dataSource.transaction(async (manager) => {

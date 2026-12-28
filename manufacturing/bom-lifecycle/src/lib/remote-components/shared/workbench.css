@@ -26,13 +26,13 @@ body { background: var(--background); color: var(--foreground); font: 14px/1.5 v
 .collapsed-panel-rail { display: flex; height: 100%; flex-direction: column; align-items: center; gap: 0.5rem; padding: 0.5rem 0; }
 .collapsed-panel-label { writing-mode: vertical-rl; font-size: 0.75rem; color: var(--muted-foreground); }
 .fulfillment-resizable-split.items-stretch { flex: 1 1 0%; min-height: 0; }
-@media (max-width: 79.99rem) {
+@media (max-width: 47.99rem) {
   .studio-body .fulfillment-resizable-split { grid-template-columns: minmax(0, 1fr); }
   .studio-body[data-mobile-surface="editor"] .fulfillment-resizable-split > :last-child,
   .studio-body[data-mobile-surface="editor"] .studio-preview { display: none; }
   .studio-body[data-mobile-surface="preview"] .studio-editor { display: none; }
 }
-@media (min-width: 80rem) {
+@media (min-width: 48rem) {
   .studio-mobile-switch { display: none; }
   .fulfillment-resizable-split {
     grid-template-columns: minmax(0, var(--fulfillment-editor-width, 58%)) 12px minmax(0, 1fr);

@@ -116,10 +116,21 @@ It does not replace an App-owned repository.
 - `packages/erp-xpert-runtime/src/outbox.ts`
 - `manufacturing/procurement-quote-comparison/src/lib/procurement-evidence-index.ts`
 - Permission filtering, retry, and dead-letter contract tests
-- Workbench evidence and event-chain links remain the next UI slice
+- Workbench evidence and event-chain links are implemented by P1-B-003
 
 The P1-B acceptance boundary is recorded in the package and runtime test
 reports. No business fact is changed by indexing or Outbox inspection.
+
+P1-B-003 now adds `ErpPipelineReceiptLinks`. A receipt exposes stable,
+read-only evidence and Project Pipeline event pointers, including the resolver,
+object key, version, digest, event type, correlation ID, and causation ID. The
+Procurement runtime returns the versioned link envelope beside the latest
+receipt, and the Workbench panel renders separate evidence-link and event-chain
+groups. The resolver remains owned by the App or host runtime. It does not
+turn a link into a download permission or a business mutation.
+
+The local evidence matrix is recorded in
+[`p1-b-003-local-acceptance.md`](./p1-b-003-local-acceptance.md).
 
 ### Purchase Request and RFQ foundation
 
@@ -138,12 +149,33 @@ These contracts do not create purchase orders, send RFQs, or approve a request
 automatically. The approval stage requires decision evidence, and the handoff
 only declares the next SOP.
 
-### P1-C human confirmation bridge and controlled Finance command
+### P1-C human confirmation bridge
 
-- Consume the exact human approval evidence and current revision.
-- Add a controlled Finance `post` command behind role and confirmation checks.
-- Bind the command to the same receipt identity and an idempotency key.
-- Keep posting separate from the existing review-only `ErpPostingPreview`.
+P1-C-001 now provides a pure `bridgeErpApprovalToControlledCommand` contract.
+It accepts only an `execute` Agent action, an approved human decision, a
+matching target and revision, current revision equality, and non-empty
+approval evidence. It emits a revision-bound command envelope with the
+approval evidence preserved exactly. It has no side effects and does not
+execute Finance posting.
+
+The local rejection matrix is recorded in
+[`p1-c-001-local-acceptance.md`](./p1-c-001-local-acceptance.md).
+
+The next slice is P1-C-002, which may add a Finance-owned controlled `post`
+operation behind role and confirmation checks.
+
+### Purchase & Procurement sourcing capability
+
+P1-PUR-003 now turns the existing Quote Comparison projection into a scoped,
+read-only sourcing review result. A case is `ready_for_review` only when it is
+in review and has supplier quotes, source documents, and source evidence. The
+recommendation is optional for review readiness. Missing inputs produce a
+stable blocker matrix. Completed cases and cross-project references are
+rejected from a new sourcing review.
+
+The contract does not award a supplier, create a purchase order, send an RFQ,
+or approve a request. Its behavior matrix is recorded in
+[`p1-pur-003-local-acceptance.md`](./p1-pur-003-local-acceptance.md).
 
 ### P1-D recovery and operational acceptance
 

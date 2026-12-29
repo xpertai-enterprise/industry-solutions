@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import {
   createErpPipelineExecutionReceipt,
+  createErpPipelineReceiptLinks,
   ErpCoreError,
   erpDigest,
   erpPipelineExecutionReceiptSchema,
@@ -135,6 +136,7 @@ export class ProcurementErpRuntimeService {
     return {
       registry: this.registry.snapshot(),
       latestReceipt: latest,
+      receiptLinks: latest ? createErpPipelineReceiptLinks(latest.receipt, latest.digest) : null,
     }
   }
 }

@@ -161,6 +161,20 @@ The platform `ProjectPipelineOperationReceipt` remains the scheduler's runtime
 receipt. Core's receipt is the domain acceptance fact that a Plugin persists and
 exposes through an evidence resolver.
 
+P1-B-003 adds `ErpPipelineReceiptLinks`. This is a versioned, read-only
+envelope that relates a business receipt to its receipt evidence, output
+evidence, Project Pipeline run, and operation events. Each link carries a
+resolver reference, object key, version, and digest or event correlation
+metadata. Core creates pointers only. The producing App or host runtime owns
+resolution, authorization, and any underlying storage.
+
+P1-C-001 adds `ErpControlledCommand` and
+`bridgeErpApprovalToControlledCommand`. The bridge is pure and revision-bound.
+It accepts an executable Agent action only after a matching approved human
+decision, human confirmation, current revision, and approval evidence have
+been validated. It preserves the approved evidence in the command envelope and
+does not execute a domain operation.
+
 ## Implementation principles
 
 ### Schema-first validation

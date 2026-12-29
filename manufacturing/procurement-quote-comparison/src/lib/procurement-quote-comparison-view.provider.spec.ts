@@ -95,7 +95,8 @@ describe('ProcurementQuoteComparisonViewProvider', () => {
     const erpRuntime = {
       readWorkbenchStatus: jest.fn().mockResolvedValue({
         registry: { schemaVersion: 'erp.registry.v1', generatedAt: '2026-01-02T03:04:05.000Z', adapters: [] },
-        latestReceipt: null
+        latestReceipt: null,
+        receiptLinks: null
       })
     }
     const provider = new ProcurementQuoteComparisonViewProvider(service, undefined, erpRuntime)
@@ -150,6 +151,30 @@ describe('ProcurementQuoteComparisonViewProvider', () => {
 
     expect(entry.html).toContain('startAutoRefresh')
     expect(entry.html).toContain('解析结果会自动刷新')
+  })
+
+  it('renders receipt evidence and event-chain sections in the Workbench panel', async () => {
+    const provider = new ProcurementQuoteComparisonViewProvider(createService())
+
+    const entry = await provider.getRemoteComponentEntry(
+      {
+        tenantId: 'tenant-1',
+        organizationId: 'org-1',
+        workspaceId: 'workspace-1',
+        hostType: 'agent',
+        hostId: 'xpert-1',
+        slots: [{ key: AGENT_WORKBENCH_SLOT, mode: 'sections' }]
+      },
+      PROCUREMENT_QUOTE_COMPARISON_VIEW_KEY,
+      {
+        isolation: 'iframe',
+        entry: PROCUREMENT_QUOTE_COMPARISON_REMOTE_ENTRY_KEY
+      }
+    )
+
+    expect(entry.html).toContain('证据链接')
+    expect(entry.html).toContain('事件链')
+    expect(entry.html).toContain('receiptLinks')
   })
 
   it('uses the current agent host as default procurement Xpert for new cases', async () => {

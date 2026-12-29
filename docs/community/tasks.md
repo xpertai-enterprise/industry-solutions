@@ -63,8 +63,8 @@ The P1 implementation context is in [`docs/agentic-erp/p1/README.md`](../agentic
 | P1-A-002 | Accepted | Capture Procurement Workbench runtime evidence | `phase:P1`, `app:purchase`, `type:workbench`, `needs:ui-acceptance` | Screenshots and Project Pipeline receipt | P1-A-001 |
 | P1-B-001 | Baseline | Add a permission-aware ERP evidence index | `phase:P1`, `app:erp-core`, `type:runtime` | Evidence lookup contract and App-owned implementation | P1-A-001 |
 | P1-B-002 | Baseline | Add the ERP event Outbox and correlation chain | `phase:P1`, `app:erp-core`, `type:runtime`, `needs:runtime-review` | Outbox state contract and retry fixture | P1-B-001 |
-| P1-B-003 | Planned | Show evidence and event links beside the receipt | `phase:P1`, `type:workbench`, `needs:ui-acceptance` | Workbench evidence panel and UI walkthrough | P1-B-001, P1-B-002 |
-| P1-C-001 | Planned | Bridge exact human approval evidence into controlled commands | `phase:P1`, `type:runtime`, `needs:domain-review` | Confirmation bridge contract and rejection tests | P1-B-001 |
+| P1-B-003 | Baseline | Show evidence and event links beside the receipt | `phase:P1`, `type:workbench`, `needs:ui-acceptance` | Receipt-link contract, runtime status links, and Workbench panel evidence | P1-B-001, P1-B-002 |
+| P1-C-001 | Baseline | Bridge exact human approval evidence into controlled commands | `phase:P1`, `type:runtime`, `needs:domain-review` | Confirmation bridge contract and rejection tests | P1-B-001 |
 | P1-C-002 | Planned | Add the Finance controlled `post` command | `phase:P1`, `app:finance`, `type:runtime`, `needs:domain-review` | Role and confirmation guarded command | P1-C-001 |
 | P1-D-001 | Planned | Define recovery for cancelled, returned, and stale receipts | `phase:P1`, `type:runtime`, `type:test` | Recovery state matrix and replay fixture | P1-B-002 |
 | P1-D-002 | Planned | Add operational acceptance for Project Pipeline outcomes | `phase:P1`, `type:test`, `needs:runtime-review` | Configure/start/approve/reject/retry/cancel report | P1-D-001 |

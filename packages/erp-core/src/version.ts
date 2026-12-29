@@ -10,6 +10,7 @@ export const ERP_OUTBOX_SCHEMA_VERSION = 'erp.outbox.v1' as const
 export const ERP_COLLABORATION_SCHEMA_VERSION = 'erp.collaboration.v1' as const
 export const ERP_REGISTRY_SCHEMA_VERSION = 'erp.registry.v1' as const
 export const ERP_PIPELINE_RECEIPT_SCHEMA_VERSION = 'erp.pipeline-receipt.v1' as const
+export const ERP_RECEIPT_LINK_SCHEMA_VERSION = 'erp.receipt-link.v1' as const
 
 export const erpDocumentSchemaVersion = ERP_DOCUMENT_SCHEMA_VERSION
 export const erpApprovalSchemaVersion = ERP_APPROVAL_SCHEMA_VERSION
@@ -21,3 +22,4 @@ export const erpOutboxSchemaVersion = ERP_OUTBOX_SCHEMA_VERSION
 export const erpCollaborationSchemaVersion = ERP_COLLABORATION_SCHEMA_VERSION
 export const erpRegistrySchemaVersion = ERP_REGISTRY_SCHEMA_VERSION
 export const erpPipelineReceiptSchemaVersion = ERP_PIPELINE_RECEIPT_SCHEMA_VERSION
+export const erpReceiptLinkSchemaVersion = ERP_RECEIPT_LINK_SCHEMA_VERSION

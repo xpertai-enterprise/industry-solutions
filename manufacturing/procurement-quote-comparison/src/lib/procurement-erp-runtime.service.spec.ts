@@ -63,7 +63,14 @@ function fixture() {
     create: vi.fn((value) => value),
     save: vi.fn(async (value) => ({ ...value, createdAt: new Date('2026-12-28T05:00:01.000Z') })),
   }
-  const registry = { registerDescriptors: vi.fn() }
+  const registry = {
+    registerDescriptors: vi.fn(),
+    snapshot: vi.fn(() => ({
+      schemaVersion: 'erp.registry.v1',
+      generatedAt: '2026-12-28T05:00:01.000Z',
+      adapters: [],
+    })),
+  }
   const service = new ProcurementErpRuntimeService(repository as never, registry as never)
   return { service, repository, registry }
 }
@@ -141,5 +148,35 @@ describe('ProcurementErpRuntimeService receipt persistence', () => {
     await expect(service.readReceipt(scope, 'missing-operation')).rejects.toMatchObject<Partial<ErpCoreError>>({
       code: 'receipt_not_found',
     })
+  })
+
+  it('keeps receipt links explicitly empty before a case has a receipt', async () => {
+    const { service, repository } = fixture()
+    repository.findOne.mockResolvedValue(undefined)
+
+    const status = await service.readWorkbenchStatus(scope, 'case-1')
+
+    expect(status.latestReceipt).toBeNull()
+    expect(status.receiptLinks).toBeNull()
+  })
+
+  it('exposes receipt evidence and Project Pipeline event links in Workbench status', async () => {
+    const { service, repository } = fixture()
+    const value = receipt()
+    const storedDigest = erpDigest(value)
+    repository.findOne.mockResolvedValue({ receipt: value, digest: storedDigest })
+
+    const status = await service.readWorkbenchStatus(scope, 'case-1')
+
+    expect(status.latestReceipt).toEqual({ receipt: value, digest: storedDigest })
+    expect(status.receiptLinks).toMatchObject({
+      schemaVersion: 'erp.receipt-link.v1',
+      receiptId: value.receiptId,
+    })
+    expect(status.receiptLinks.links).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'evidence', relation: 'receipt', digest: storedDigest }),
+      expect.objectContaining({ kind: 'event', relation: 'pipeline_run', correlationId: 'instance-1' }),
+      expect.objectContaining({ kind: 'event', relation: 'pipeline_operation', causationId: 'operation-1' }),
+    ]))
   })
 })

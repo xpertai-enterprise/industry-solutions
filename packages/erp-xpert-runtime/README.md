@@ -13,6 +13,15 @@ exposes an actor-scoped ERP descriptor snapshot for Workbench inspection.
 The bridge does not persist business facts, execute a scheduler, store
 credentials, or replace the Project Pipeline registry.
 
+## Controlled command bridge
+
+The package exports `ErpControlledCommandBridge` as a thin runtime facade over
+Core's `bridgeErpApprovalToControlledCommand`. It keeps the same pure,
+revision-bound validation for `execute` actions, human confirmation, approved
+decisions, matching targets, and approval evidence. The facade produces a
+command envelope only. A domain App must still own authorization, persistence,
+idempotency, and any controlled side effect.
+
 ## Registration flow
 
 ```text

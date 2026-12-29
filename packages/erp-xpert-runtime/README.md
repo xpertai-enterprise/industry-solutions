@@ -22,6 +22,13 @@ decisions, matching targets, and approval evidence. The facade produces a
 command envelope only. A domain App must still own authorization, persistence,
 idempotency, and any controlled side effect.
 
+## Operational acceptance and recovery
+
+`ErpPipelineRecoveryPlanner` and `ErpProjectPipelineOperationalAcceptance`
+expose the Core recovery and Project Pipeline acceptance contracts through the
+Xpert runtime package. They are reference facades for local evidence. They do
+not schedule work, persist receipts, or replay business effects.
+
 ## Registration flow
 
 ```text

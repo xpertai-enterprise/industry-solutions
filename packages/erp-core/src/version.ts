@@ -12,6 +12,7 @@ export const ERP_REGISTRY_SCHEMA_VERSION = 'erp.registry.v1' as const
 export const ERP_PIPELINE_RECEIPT_SCHEMA_VERSION = 'erp.pipeline-receipt.v1' as const
 export const ERP_RECEIPT_LINK_SCHEMA_VERSION = 'erp.receipt-link.v1' as const
 export const ERP_PIPELINE_RECOVERY_SCHEMA_VERSION = 'erp.pipeline-recovery.v1' as const
+export const ERP_PIPELINE_OPERATIONAL_ACCEPTANCE_SCHEMA_VERSION = 'erp.pipeline-operational-acceptance.v1' as const
 
 export const erpDocumentSchemaVersion = ERP_DOCUMENT_SCHEMA_VERSION
 export const erpApprovalSchemaVersion = ERP_APPROVAL_SCHEMA_VERSION
@@ -25,3 +26,4 @@ export const erpRegistrySchemaVersion = ERP_REGISTRY_SCHEMA_VERSION
 export const erpPipelineReceiptSchemaVersion = ERP_PIPELINE_RECEIPT_SCHEMA_VERSION
 export const erpReceiptLinkSchemaVersion = ERP_RECEIPT_LINK_SCHEMA_VERSION
 export const erpPipelineRecoverySchemaVersion = ERP_PIPELINE_RECOVERY_SCHEMA_VERSION
+export const erpPipelineOperationalAcceptanceSchemaVersion = ERP_PIPELINE_OPERATIONAL_ACCEPTANCE_SCHEMA_VERSION

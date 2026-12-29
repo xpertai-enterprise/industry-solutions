@@ -190,6 +190,13 @@ to a separate Purchase Order control boundary. It never awards a supplier or
 creates a Purchase Order. The behavior matrix is recorded in
 [`p1-pur-004-local-acceptance.md`](./p1-pur-004-local-acceptance.md).
 
+P1-PUR-005 now defines the current Purchase Order contract and lifecycle. A
+Purchase Order draft can be created explicitly from an approved award, then
+advance through approval, issue, receipt, and close with revision-bound
+evidence. It does not persist, send, receive, invoice, or pay. The behavior
+matrix is recorded in
+[`p1-pur-005-local-acceptance.md`](./p1-pur-005-local-acceptance.md).
+
 ### P1-D recovery and operational acceptance
 
 - P1-D-001 now standardizes inspection of unknown and cancelled outcomes,
@@ -200,8 +207,13 @@ creates a Purchase Order. The behavior matrix is recorded in
 - The runtime facade remains a reference planner. It is not a scheduler or
   production persistence layer. The local evidence is recorded in
   [`p1-d-001-local-acceptance.md`](./p1-d-001-local-acceptance.md).
-- Add platform acceptance checks for configure, start, approve, reject, retry,
-  cancel, and next-round behavior.
+- P1-D-002 now provides a reusable operational acceptance report for
+  configure, start, approve, reject, retry, cancel, and next-round paths. It
+  records round, generation, attempt, and stable blockers without becoming a
+  scheduler. The local evidence is recorded in
+  [`p1-d-002-local-acceptance.md`](./p1-d-002-local-acceptance.md).
+- Integrate the operational report with host-level configure, start, approve,
+  reject, retry, cancel, and next-round checks.
 - Add runtime dashboards only after the underlying receipts and evidence are
   queryable.
 

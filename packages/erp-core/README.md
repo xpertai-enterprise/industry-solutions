@@ -310,8 +310,13 @@ The remaining P1 work includes:
 1. Workbench evidence and event-chain links beside the receipt
 2. An event Outbox persistence adapter and correlation-chain queries
 3. A unified runtime bridge between human confirmation and domain commands
-4. A controlled Finance `post` command
-5. Standard recovery flows for failures, returns, and revision conflicts
+4. Production host wiring for controlled Finance `post`
+5. Project Pipeline operational acceptance and host-level recovery execution
+
+The current package also exports a side-effect-free recovery planner and an
+operational acceptance report contract. They preserve round, generation,
+attempt, revision, and idempotency evidence without becoming a scheduler or
+business persistence layer.
 
 P1 still requires domain Plugins to own business facts, while the platform owns scheduling and execution boundaries.
 

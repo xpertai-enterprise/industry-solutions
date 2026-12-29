@@ -15,6 +15,7 @@ import {
 import { procurementQuoteComparisonTemplates } from './lib/procurement-quote-comparison.templates.js'
 import { PROCUREMENT_PIPELINE_SOP_KEY, PROCUREMENT_PIPELINE_TEMPLATE_REF } from './lib/procurement-pipeline.js'
 export * from './lib/purchase-supplier-award.js'
+export * from './lib/purchase-order.js'
 
 const moduleDir = dirname(fileURLToPath(import.meta.url))
 

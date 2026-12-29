@@ -161,8 +161,13 @@ execute Finance posting.
 The local rejection matrix is recorded in
 [`p1-c-001-local-acceptance.md`](./p1-c-001-local-acceptance.md).
 
-The next slice is P1-C-002, which may add a Finance-owned controlled `post`
-operation behind role and confirmation checks.
+P1-C-002 now declares `finance.post@1` as a Finance-owned controlled
+operation. The adapter accepts the Core command envelope only with a matching
+ledger target and revision, scoped organization, confirmation ID, and
+approval evidence, then delegates to Finance's existing `runCommand` for role
+authorization, CAS, idempotency, and mutation. It does not expose a direct
+Agent posting tool. The local evidence is recorded in
+[`p1-c-002-local-acceptance.md`](./p1-c-002-local-acceptance.md).
 
 ### Purchase & Procurement sourcing capability
 
@@ -177,11 +182,24 @@ The contract does not award a supplier, create a purchase order, send an RFQ,
 or approve a request. Its behavior matrix is recorded in
 [`p1-pur-003-local-acceptance.md`](./p1-pur-003-local-acceptance.md).
 
+P1-PUR-004 now defines a supplier award as a revision-bound, controlled
+recommendation. It requires the selected quote to be part of a ready review,
+keeps project scope and source evidence, and supports approve, reject, request
+changes, and return decisions with decision evidence. An approval only points
+to a separate Purchase Order control boundary. It never awards a supplier or
+creates a Purchase Order. The behavior matrix is recorded in
+[`p1-pur-004-local-acceptance.md`](./p1-pur-004-local-acceptance.md).
+
 ### P1-D recovery and operational acceptance
 
-- Standardize inspection of unknown, cancelled, returned, and stale-revision
-  outcomes.
-- Add recovery actions that inspect before replay and preserve historical rounds.
+- P1-D-001 now standardizes inspection of unknown and cancelled outcomes,
+  explicit return requests, and stale-revision handling through a pure
+  recovery planner.
+- Recovery plans require inspection before replay, preserve historical rounds,
+  and retain the original idempotency key for a permitted deterministic retry.
+- The runtime facade remains a reference planner. It is not a scheduler or
+  production persistence layer. The local evidence is recorded in
+  [`p1-d-001-local-acceptance.md`](./p1-d-001-local-acceptance.md).
 - Add platform acceptance checks for configure, start, approve, reject, retry,
   cancel, and next-round behavior.
 - Add runtime dashboards only after the underlying receipts and evidence are
@@ -229,6 +247,7 @@ corepack pnpm --filter @xpert-ai/plugin-procurement-quote-comparison test
 corepack pnpm --filter @xpert-ai/plugin-procurement-quote-comparison exec vitest run src/lib/erp-tools-and-pipeline.spec.ts
 corepack pnpm --filter @xpert-ai/plugin-procurement-quote-comparison build
 corepack pnpm verify:erp-p0-p1
+corepack pnpm verify:erp-p1-current
 ```
 
 The commands validate the source and packaged artifact. They do not by
@@ -246,5 +265,5 @@ The P1-A-002 Procurement Workbench and Project Pipeline evidence is recorded in
 - No shared ERP database or cross-Plugin table reads
 - No global scheduler or replacement for Project Pipeline
 - No automatic supplier approval, posting, payment, or closing
-- No Finance mutation command
+- No automatic Finance mutation from an Agent tool
 - No claim that a platform runtime status is business acceptance

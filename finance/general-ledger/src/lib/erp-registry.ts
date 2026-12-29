@@ -46,6 +46,17 @@ export const FINANCE_ERP_ADAPTER_DESCRIPTORS: readonly ErpAdapterDescriptor[] = 
     scope: 'project',
     readOnly: true,
   }),
+  descriptor({
+    adapterRef: 'finance.post@1',
+    ownerPlugin: 'finance',
+    kind: 'operation',
+    contractVersion: 'erp-core.v1',
+    title: 'Finance controlled post',
+    description: 'Executes a revision-bound, human-confirmed post command through the Finance domain store.',
+    capabilities: ['execute', 'inspect'],
+    scope: 'project',
+    readOnly: false,
+  }),
 ]
 
 /** Injectable Finance-owned registry. Runtime implementations remain in Finance. */

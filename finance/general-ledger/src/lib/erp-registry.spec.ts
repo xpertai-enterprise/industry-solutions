@@ -8,6 +8,7 @@ describe('Finance ERP adapter registry', () => {
 
     expect(registry.list().map((item) => item.adapterRef)).toEqual([
       'finance.ledger_reference@1',
+      'finance.post@1',
       'finance.posting_preview_evidence@1',
       'finance.posting_preview@1',
     ])
@@ -18,6 +19,12 @@ describe('Finance ERP adapter registry', () => {
       capabilities: ['resolve', 'read'],
     })
     expect(registry.require('finance.posting_preview@1')).toMatchObject({
+      ownerPlugin: 'finance',
+      kind: 'operation',
+      readOnly: false,
+      capabilities: ['execute', 'inspect'],
+    })
+    expect(registry.require('finance.post@1')).toMatchObject({
       ownerPlugin: 'finance',
       kind: 'operation',
       readOnly: false,

@@ -63,6 +63,17 @@ export const PROCUREMENT_ERP_ADAPTER_DESCRIPTORS: readonly ErpAdapterDescriptor[
     readOnly: true,
   }),
   descriptor({
+    adapterRef: 'procurement.recommend_supplier_award@1',
+    ownerPlugin: 'procurement',
+    kind: 'operation',
+    contractVersion: 'erp-core.v1',
+    title: 'Procurement supplier award recommendation',
+    description: 'Produces a revision-bound, human-controlled supplier award recommendation without creating a Purchase Order.',
+    capabilities: ['execute', 'inspect'],
+    scope: 'project',
+    readOnly: false,
+  }),
+  descriptor({
     adapterRef: 'procurement.erp_pipeline_receipt@1',
     ownerPlugin: 'procurement',
     kind: 'evidence',

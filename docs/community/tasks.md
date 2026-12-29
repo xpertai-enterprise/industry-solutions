@@ -65,8 +65,8 @@ The P1 implementation context is in [`docs/agentic-erp/p1/README.md`](../agentic
 | P1-B-002 | Baseline | Add the ERP event Outbox and correlation chain | `phase:P1`, `app:erp-core`, `type:runtime`, `needs:runtime-review` | Outbox state contract and retry fixture | P1-B-001 |
 | P1-B-003 | Baseline | Show evidence and event links beside the receipt | `phase:P1`, `type:workbench`, `needs:ui-acceptance` | Receipt-link contract, runtime status links, and Workbench panel evidence | P1-B-001, P1-B-002 |
 | P1-C-001 | Baseline | Bridge exact human approval evidence into controlled commands | `phase:P1`, `type:runtime`, `needs:domain-review` | Confirmation bridge contract and rejection tests | P1-B-001 |
-| P1-C-002 | Planned | Add the Finance controlled `post` command | `phase:P1`, `app:finance`, `type:runtime`, `needs:domain-review` | Role and confirmation guarded command | P1-C-001 |
-| P1-D-001 | Planned | Define recovery for cancelled, returned, and stale receipts | `phase:P1`, `type:runtime`, `type:test` | Recovery state matrix and replay fixture | P1-B-002 |
+| P1-C-002 | Baseline | Add the Finance controlled `post` command | `phase:P1`, `app:finance`, `type:runtime`, `needs:domain-review` | Role and confirmation guarded command | P1-C-001 |
+| P1-D-001 | Baseline | Define recovery for cancelled, returned, and stale receipts | `phase:P1`, `type:runtime`, `type:test` | Recovery state matrix and replay fixture | P1-B-002 |
 | P1-D-002 | Planned | Add operational acceptance for Project Pipeline outcomes | `phase:P1`, `type:test`, `needs:runtime-review` | Configure/start/approve/reject/retry/cancel report | P1-D-001 |
 
 ## Purchase & Procurement App tasks
@@ -80,7 +80,7 @@ small slices.
 | P1-PUR-001 | Baseline | Define the Purchase Request contract and state machine | `phase:P1`, `app:purchase`, `type:contract` | Envelope, states, fixture, and contract tests | P0-006 |
 | P1-PUR-002 | Baseline | Define RFQ roles, Assistant, and SOP stages | `phase:P1`, `app:purchase`, `type:scenario`, `type:docs` | Role matrix and approval/evidence checklist | P1-PUR-001 |
 | P1-PUR-003 | Baseline | Verify Quote Comparison as the sourcing capability | `phase:P1`, `app:purchase`, `type:test`, `needs:domain-review` | Comparison behavior matrix and review pack | P1-A-001 |
-| P1-PUR-004 | Planned | Define supplier award as a controlled recommendation | `phase:P1`, `app:purchase`, `type:contract`, `needs:domain-review` | Award contract with revision and approval evidence | P1-PUR-003 |
+| P1-PUR-004 | Baseline | Define supplier award as a controlled recommendation | `phase:P1`, `app:purchase`, `type:contract`, `needs:domain-review` | Award contract with revision and approval evidence | P1-PUR-003 |
 | P1-PUR-005 | Planned | Define the Purchase Order current schema and lifecycle | `phase:P1`, `app:purchase`, `type:domain` | Entity, state rules, and domain tests | P1-PUR-004 |
 | P1-PUR-006 | Planned | Define receipt handoff to Inventory & Warehouse | `phase:P1`, `app:purchase`, `type:rfc`, `needs:runtime-review` | Handoff contract and cross-App fixture | P1-PUR-005 |
 | P1-PUR-007 | Planned | Define invoice handoff to Finance | `phase:P1`, `app:purchase`, `app:finance`, `type:rfc` | Invoice handoff and Finance preview fixture | P1-PUR-005 |

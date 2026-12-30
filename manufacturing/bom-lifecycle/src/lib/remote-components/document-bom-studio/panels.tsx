@@ -1,7 +1,7 @@
 import { MatchingWorkspace } from './MatchingWorkspace'
 import { ChangeTreeTable } from './ChangeTreeTable'
 import { ChangeNodeInspector } from './ChangeNodeInspector'
-import { planComparisonTree } from './plan-review-state'
+import { planComparisonTree, referenceReuse } from './plan-review-state'
 import type { PlanReviewDecision } from '../../document-bom/runtime/plan-review-contracts'
 import { CandidateComparison, CandidateSummary } from './CandidateComparison'
 import { matchingMessageKey, candidateReasonKey } from './matching-state'
@@ -80,7 +80,8 @@ export function MaterialResolutionPanel({ product, i18n }: PanelProps) {
   return <><Heading title={i18n.t('resolve')} hint={i18n.t('materialsHint')} />{product.materials.length ? <div className="divide-y">{product.materials.map((material) => <div key={material.id} className="flex items-center justify-between gap-3 py-4"><span className="flex items-center gap-3 text-sm"><Icon icon={PackageIcon} className="size-5 text-muted-foreground" />{i18n.localize(material.name)}</span><Status value={material.status} i18n={i18n} /></div>)}</div> : <Empty>{i18n.t('noMaterials')}</Empty>}</>
 }
 export function ValidationPanel({ product, i18n, inspected, onInspect, planRuntime }: PanelProps) {
-  return <><Heading title={i18n.t('lock')} hint={i18n.t('validationHint')} /><div className="divide-y">{product.checks.map((check) => <div key={check.key} className="min-w-0 space-y-2 py-4">
+  const reuse = planRuntime?.phase === 'validated' && referenceReuse(product, planRuntime)
+  return <><Heading title={i18n.t(reuse ? 'bomReuseReady' : 'lock')} hint={i18n.t(reuse ? 'bomReuseReadyHint' : 'validationHint')} /><div className="divide-y">{product.checks.map((check) => <div key={check.key} className="min-w-0 space-y-2 py-4">
     <div className="flex min-w-0 items-center gap-3">{check.passed ? <Icon icon={CheckmarkCircle02Icon} className="size-5 shrink-0 text-primary" /> : <Icon icon={AlertCircleIcon} className="size-5 shrink-0 text-destructive" />}<Button variant="ghost" className="h-auto min-w-0 flex-1 justify-start whitespace-normal text-left" onClick={() => onInspect(check.key)} aria-pressed={inspected === check.key}>{i18n.localize(check.label)}</Button><StudioStatusBadge status={check.passed ? 'passed' : 'notPassed'}>{i18n.t(check.passed ? 'passed' : 'notPassed')}</StudioStatusBadge></div>
     {!check.passed && <div className="min-w-0 pl-8"><ValidationReasons check={check} product={product} i18n={i18n} runtime={planRuntime} /></div>}
   </div>)}</div>{product.outcome === 'reused' && <ReuseNotice i18n={i18n} />}</>

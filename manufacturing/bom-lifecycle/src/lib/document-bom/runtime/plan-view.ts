@@ -1,6 +1,7 @@
 import { text, type StudioBomNode, type StudioEvidence } from '../contracts'
 import type { EngineeringLine, EngineeringOperation, EngineeringPlan } from './engineering'
 import type { PlanReviewRecord } from './plan-review-contracts'
+import { isReusablePlan } from './effective-plan'
 
 const titles: Record<EngineeringOperation['type'], string> = {
   update_root_attribute: '更新产品属性', update_component_attribute: '更新组件属性',
@@ -30,6 +31,7 @@ export function projectStudioLine(line: EngineeringLine): StudioBomNode {
 }
 export interface PlanStudioPatch {
   planId: string
+  reusablePlanId?: string
   phase: 'plan_draft'
   blockers: string[]
   operations: ReturnType<typeof projectPlanOperation>[]
@@ -39,5 +41,10 @@ export interface PlanStudioPatch {
   reviews?: PlanReviewRecord[]
 }
 export function projectPlanStudioPatch(input: { planId: string; plan: EngineeringPlan; lines: EngineeringLine[]; omitted: string[]; review?: PlanReviewRecord }): PlanStudioPatch {
-  return { planId: input.planId, phase: 'plan_draft', blockers: input.plan.blockers, operations: input.plan.operations.map(projectPlanOperation), proposedTree: input.lines.map(projectStudioLine), previewOmitted: input.omitted, ...(input.review ? { review: input.review } : {}) }
+  return {
+    planId: input.planId, phase: 'plan_draft',
+    ...(isReusablePlan(input.plan) ? { reusablePlanId: input.planId } : {}),
+    blockers: input.plan.blockers, operations: input.plan.operations.map(projectPlanOperation),
+    proposedTree: input.lines.map(projectStudioLine), previewOmitted: input.omitted, ...(input.review ? { review: input.review } : {})
+  }
 }

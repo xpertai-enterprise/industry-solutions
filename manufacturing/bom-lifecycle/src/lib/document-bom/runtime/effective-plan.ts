@@ -16,3 +16,8 @@ export function effectivePlanOperations(model: SuperBomModel, operations: Engine
 export function effectiveDocumentPlan(model: SuperBomModel, plan: EngineeringPlan): EngineeringPlan {
   return { ...plan, operations: effectivePlanOperations(model, plan.operations) }
 }
+
+/** Evaluate the effective plan, never the empty placeholder in a partially loaded view. */
+export function isReusablePlan(plan: EngineeringPlan) {
+  return plan.evaluationComplete && plan.blockers.length === 0 && plan.operations.length === 0
+}

@@ -10,6 +10,7 @@ const receiptSchema = z.object({
       productLineId: z.string().optional(),
       planPatch: z.object({
         planId: z.string(),
+        reusablePlanId: z.string().optional(),
         phase: z.literal('plan_draft'),
         blockers: z.array(z.string()),
         operations: z.array(z.record(z.unknown())),
@@ -67,6 +68,7 @@ export function applyPlanPatch(data: LiveStudioData, response: JsonObject): Live
           ...product,
           revision: receipt.revision,
           phase: patch.phase,
+          reusablePlanId: patch.reusablePlanId,
           artifacts: { ...product.artifacts, plan: patch.planId },
           planReviews: (() => { const incoming = [...(patch.reviews ?? []), ...(patch.review ? [patch.review] : [])]; return incoming.length ? [...product.planReviews.filter((review) => !incoming.some((item) => item.featureKey === review.featureKey)), ...incoming as typeof product.planReviews] : product.planReviews })()
         })

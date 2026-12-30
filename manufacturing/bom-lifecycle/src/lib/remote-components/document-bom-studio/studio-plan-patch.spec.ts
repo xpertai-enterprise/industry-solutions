@@ -1,5 +1,7 @@
 import { applyPlanPatch, planReviewSaveFeedback } from './studio-plan-patch'
 import type { LiveStudioData } from './LiveDocumentBomStudio'
+import { projectPlanStudioPatch } from '../../document-bom/runtime/plan-view'
+import { referenceReuse } from './plan-review-state'
 
 const data = {
   snapshot: { case: { id: 'case', revision: 3 }, products: [{ id: 'product', revision: 4, outcome: 'blocked', bomChangePlanId: 'old-plan', operations: [{ id: 'old' }], blockers: [{ en_US: 'old', zh_Hans: 'old' }], proposedTree: [], previewOmitted: [] }] },
@@ -18,6 +20,21 @@ it('applies every reference decision from one batched save', () => {
   const patched = applyPlanPatch(data, { data: { receipt: { revision: 6, caseRevision: 5, productLineId: 'product', planPatch: { planId: 'batch-plan', phase: 'plan_draft', blockers: [], operations: [], proposedTree: [], previewOmitted: [], reviews: [{ featureKey: 'cool_method' }, { featureKey: 'freq' }] } } } })
   expect(patched?.response.runtime?.products[0].planReviews).toEqual([{ featureKey: 'cool_method' }, { featureKey: 'freq' }])
   expect(patched?.snapshot?.products[0]).toMatchObject({ revision: 6, outcome: 'pending', blockers: [] })
+})
+
+it('replaces the reuse decision together with the reviewed plan without a full reload', () => {
+  const initial = structuredClone(data)
+  initial.snapshot!.products[0].pbomSelectionId = 'match'
+  initial.response.runtime!.products[0].artifacts.match = 'match'
+  const save = (previous: LiveStudioData, planId: string, evaluationComplete: boolean) => {
+    const planPatch = projectPlanStudioPatch({ planId, plan: { evaluationComplete, blockers: [], operations: [] }, lines: [], omitted: [] })
+    return applyPlanPatch(previous, { data: { receipt: { revision: 5, caseRevision: 4, productLineId: 'product', planPatch: { ...planPatch } } } })!
+  }
+  const equal = save(initial, 'equal-plan', true)
+  expect(referenceReuse(equal.snapshot!.products[0], equal.response.runtime!.products[0])).toEqual({ planId: 'equal-plan', matchId: 'match' })
+  const incomplete = save(equal, 'new-plan', false)
+  expect(incomplete.response.runtime!.products[0].reusablePlanId).toBeUndefined()
+  expect(referenceReuse(incomplete.snapshot!.products[0], incomplete.response.runtime!.products[0])).toBeUndefined()
 })
 
 it('keeps the full reload path when the receipt has no plan patch', () => {

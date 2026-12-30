@@ -1,7 +1,7 @@
 jest.mock('@xpert-ai/plugin-sdk', () => ({ createRuntimeCapability: (id: string) => ({ id }), pluginArtifactTableName: (namespace: string, key: string) => `plugin_${namespace}_${key}`, XPERT_RUNTIME_CAPABILITIES_TOKEN: { id: 'capabilities' }, RequestContext: { currentUser: () => undefined, currentUserId: () => undefined } }))
 import { DataSource } from 'typeorm'
 import { DocumentQueryService } from './document-query.service'
-import { DocumentBomStore } from './document-bom.store'
+import { DOCUMENT_BOM_ENGINEERING_FEATURE, DocumentBomStore } from './document-bom.store'
 import { DocumentBomArtifactEntity, DocumentBomCaseEntity, LifecycleCaseProductEntity, ProductIntakeTaskEntity } from './document-bom.entities'
 import { LifecycleCaseEntity, LifecycleSourceDocumentEntity, MaterialCreationRequestEntity, SuperBomVersionEntity } from '../../infrastructure/entities'
 import type { DocumentActor } from './contracts'
@@ -44,6 +44,52 @@ it('opens a single product step without loading the published model library, evo
   expect(models).not.toHaveBeenCalled()
   expect(evolution.get).not.toHaveBeenCalled()
   expect(full).not.toHaveBeenCalled()
+})
+
+function validatedStep() {
+  const { source, query, product, artifacts, full } = fixture()
+  const matchId = '33333333-3333-4333-8333-333333333333', planId = '44444444-4444-4444-8444-444444444444'
+  const bomId = '55555555-5555-4555-8555-555555555555', validationId = '66666666-6666-4666-8666-666666666666'
+  product.phase = 'validated'
+  product.artifacts = { match: matchId, plan: planId, bom: bomId, validation: validationId }
+  const lines: EngineeringLine[] = [{ key: 'root', parentKey: null, materialNo: 'AUTO-MOTOR-001', name: '电机', quantity: 1, unit: 'EA', status: 'active', change: 'unchanged', materialStatus: 'formal', attributes: {} }]
+  const base = { caseId, productLineId: productId, createdAt: new Date(), revision: 1 }
+  const plan: DocumentBomArtifactEntity = Object.assign(new DocumentBomArtifactEntity(), base, { id: planId, kind: 'plan', inputArtifacts: { match: matchId },
+    payload: { operations: [], blockers: [], evaluationComplete: true } })
+  const bom = Object.assign(new DocumentBomArtifactEntity(), base, { id: bomId, kind: 'bom', contentHash: 'current', payload: { lines, planId, technicalBomId: productId } })
+  const validation = Object.assign(new DocumentBomArtifactEntity(), base, { id: validationId, kind: 'validation',
+    payload: { bomArtifactId: bomId, bomContentHash: 'current', planId, issues: [] } })
+  artifacts.mockImplementation(async options => {
+    const ids = !Array.isArray(options?.where) && options?.where?.id
+    return [plan, bom, validation].filter(row => typeof ids === 'object' && ids.value.includes(row.id))
+  })
+  const fetchPinned = jest.spyOn(source.getRepository(DocumentBomArtifactEntity), 'findOneBy').mockResolvedValue(plan)
+  const engineer = { ...actor, features: [...actor.features, DOCUMENT_BOM_ENGINEERING_FEATURE] }
+  const read = (tab: 'bom' | 'validation') => query.studioStep(engineer, 'contract', caseId, { productLineId: productId, tab })
+  return { plan, product, read, fetchPinned, full }
+}
+
+it.each(['bom', 'validation'] as const)('identifies a validated zero-change plan on the %s page without loading the full Case', async tab => {
+  const { read, plan, fetchPinned, full } = validatedStep()
+  const response = await read(tab)
+  expect(response.runtime.products[0]).toMatchObject({ phase: 'validated', reusablePlanId: plan.id })
+  expect(response.runtime.permissions).toContain('confirm_reuse')
+  expect(response.item.products[0].checks[0].passed).toBe(true)
+  expect(fetchPinned).not.toHaveBeenCalled()
+  expect(full).not.toHaveBeenCalled()
+})
+
+it.each(['changed', 'incomplete', 'blocked', 'stale match', 'missing current plan'])('does not infer reuse from unloaded operations (%s)', async scenario => {
+  const { read, plan, product } = validatedStep()
+  if (scenario === 'changed') plan.payload['operations'] = [{ id: 'color', type: 'update_root_attribute', targetNodeKey: 'root',
+    featureKey: 'color', oldValue: 'blue', newValue: 'silver', status: 'accepted', origin: 'feature_delta', evidence: product.input.sourceReferences }]
+  if (scenario === 'incomplete') plan.payload['evaluationComplete'] = false
+  if (scenario === 'blocked') plan.payload['blockers'] = ['reference_feature_unknown:color']
+  if (scenario === 'stale match') product.artifacts.match = caseId
+  if (scenario === 'missing current plan') product.artifacts.plan = caseId
+  const response = await read('validation')
+  expect(response.item.products[0].operations).toEqual([])
+  expect(response.runtime.products[0].reusablePlanId).toBeUndefined()
 })
 
 it('includes the current source-row revision for manual editing while retaining stale-write rejection', async () => {

@@ -1,6 +1,6 @@
 import { findDocumentBlueprint } from '../blueprints'
 import { completeReferenceMatch } from './reference-match-outbox'
-import { effectiveDocumentPlan } from './effective-plan'
+import { effectiveDocumentPlan, isReusablePlan } from './effective-plan'
 import { PbomStructureGraphService } from '../../application/nodes/pbom-selection/pbom-structure-graph.service'
 import { previewDocumentPlan } from './plan-preview'
 import { technicalDraftChecks } from './technical-draft'
@@ -208,7 +208,7 @@ export class DocumentEngineeringService {
       if (product.artifacts.plan !== input.planId || product.artifacts.match !== input.matchId) throw new DomainRuleViolation('reuse_evaluation_stale', 'Refresh the current match and evaluation before confirming reuse')
       const plan = effectiveDocumentPlan(model, engineeringPlanSchema.parse((await this.store.requireArtifact(tx, 'plan', input.planId)).payload))
       await this.assertSelectionVersions(tx, plan)
-      if (!plan.evaluationComplete || plan.blockers.length || plan.operations.length) throw new DomainRuleViolation('reuse_not_allowed', 'Reuse requires a complete evaluation with zero effective changes')
+      if (!isReusablePlan(plan)) throw new DomainRuleViolation('reuse_not_allowed', 'Reuse requires a complete evaluation with zero effective changes')
       const coveredGaps = await assertEngineeringGapsClosed(tx, plan)
       const artifact = await this.store.artifact(tx, 'reuse', documentPayload({ planId: input.planId, matchId: input.matchId, rootId: match.selectedRootId, rootContentHash: match.rootContentHash, confirmedById: actor.scope.userId, confirmedAt: new Date().toISOString() }))
       for (const gap of coveredGaps) { gap.status = 'resolved'; gap.resolutionArtifactId = input.planId; gap.resolvedById = actor.scope.userId; gap.resolutionReason = 'Human-confirmed component reuse covering the exact source clause'; await tx.manager.getRepository(ProductRequirementGapEntity).save(gap) }

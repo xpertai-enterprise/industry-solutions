@@ -12,7 +12,7 @@ import {
   UnfoldLessIcon
 } from '@hugeicons/core-free-icons'
 import { Icon, AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction, Badge, Button, Checkbox, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@xpert-ai/plugin-shadcn-ui'
-import { objectArray, objectValue, stringValue, numberValue, remoteBridge, type JsonObject } from '../../bom-lifecycle-flow/src/bridge'
+import { objectArray, objectValue, stringValue, numberValue, publicWorkbenchOnly, remoteBridge, type JsonObject } from '../../bom-lifecycle-flow/src/bridge'
 import { semanticCategoryLabel } from '../../../domain/super-bom-labels'
 import { PbomExtraction } from './PbomExtraction'
 import { PbomClassificationReview } from './PbomClassificationReview'
@@ -53,7 +53,7 @@ export function ObjectFeatureWorkspace({ detail, i18n, onControl, onSaved, onMod
   const activeKey = selected === null ? defaultSelection?.key : selected
   const row = allRows.find(r => r.key === activeKey)
   const ready = workspace?.['modelReady'] === true
-  const editable = root['status'] === 'active' && ready && !saving
+  const editable = !publicWorkbenchOnly && root['status'] === 'active' && ready && !saving
   const definitions = objectArray(workspace?.['definitions'])
   const categories = [...new Set(definitions.map(f => stringValue(f['categoryKey'])).filter(Boolean))]
   const count = Object.keys(changes).length + Object.keys(nodeClasses).length + Object.keys(nodeMappings).length + rejected.length

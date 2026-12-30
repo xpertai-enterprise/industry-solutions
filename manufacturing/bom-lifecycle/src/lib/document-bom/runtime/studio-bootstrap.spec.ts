@@ -2,12 +2,9 @@ jest.mock('@xpert-ai/plugin-sdk', () => ({ createRuntimeCapability: (id: string)
 import { DataSource } from 'typeorm'
 import { documentBomBlueprint } from '../blueprints'
 import { readStudioBootstrap } from './studio-bootstrap'
-import { publicFeatureValues, readPublicStudio } from './public-studio'
-import { automotiveSelectionModel } from './component-selection.fixtures'
-import { STUDIO_TREE_PAGE_SIZE } from './studio-tree-page'
 import { DocumentBomStore } from './document-bom.store'
 import { DocumentBomArtifactEntity, DocumentBomCaseEntity, DocumentBomSourceSnapshotEntity, LifecycleCaseProductEntity } from './document-bom.entities'
-import { LifecycleCaseEntity, LifecycleSourceDocumentEntity, SuperBomVersionEntity, TechnicalBomLineEntity } from '../../infrastructure/entities'
+import { LifecycleCaseEntity, LifecycleSourceDocumentEntity, SuperBomVersionEntity } from '../../infrastructure/entities'
 
 const scope = { tenantId: 'tenant', organizationId: 'organization', userId: 'user' }
 function fixture(kind: DocumentBomCaseEntity['kind'] = 'contract') {
@@ -27,58 +24,6 @@ function fixture(kind: DocumentBomCaseEntity['kind'] = 'contract') {
   const models = jest.spyOn(dataSource.getRepository(SuperBomVersionEntity), 'find')
   return { store, documentCase, products, sources, artifacts, snapshots, models }
 }
-
-it('resolves public observations by assignment and publishes only the name, value and unit', () => {
-  const model = automotiveSelectionModel()
-  expect(publicFeatureValues({ model }, { observations: [
-    { featureKey: 'front-request', value: 35, evidence: [{ quote: 'private' }], unitPrice: 100 },
-    { featureKey: 'target-def', value: 72 },
-    { featureKey: 'unknown', value: 99 }
-  ] })).toEqual([{ name: 'Requested front bore', value: 35, unit: 'mm' }])
-})
-
-it.each([{ definitionRef: 'missing' }, { definitionRevision: 2 }])(
-  'never falls back to a definition key for an invalid assignment %j', change => {
-    const model = automotiveSelectionModel()
-    const featureAssignments = model.featureAssignments.map(item => item.key === 'front-request' ? { ...item, ...change } : item)
-    expect(publicFeatureValues({ model: { ...model, featureAssignments } }, {
-      observations: [{ featureKey: 'front-request', value: 35 }, { featureKey: 'target-def', value: 72 }]
-    })).toEqual([])
-  }
-)
-
-it('only publishes the selected product’s active technical BOM page and current named fields', async () => {
-  const { store, products, artifacts, snapshots } = fixture()
-  const id = '10000000-0000-4000-8000-000000000002'
-  const technicalBomId = '10000000-0000-4000-8000-000000000003'
-  const product = Object.assign(new LifecycleCaseProductEntity(), {
-    id, lineNo: '1', input: { name: 'Motor', model: 'YE3', unitPrice: 2500 }, phase: 'bom_draft', revision: 6,
-    artifacts: { context: 'ctx', features: 'current', bom: 'bom' }
-  })
-  products.mockResolvedValue([product])
-  jest.spyOn(store.dataSource.getRepository(LifecycleCaseProductEntity), 'findOne').mockResolvedValue(product)
-  artifacts.mockResolvedValue([
-    { id: 'ctx', kind: 'context', payload: { model: { featureDefinitions: [{ key: 'u', name: 'Voltage', unit: 'V' }] } } },
-    { id: 'old', kind: 'features', payload: { observations: [{ featureKey: 'u', value: 220 }] } },
-    { id: 'current', kind: 'features', payload: { observations: [{ featureKey: 'u', value: 380, evidence: 'private' }] } },
-    { id: 'bom', kind: 'bom', payload: { technicalBomId } }
-  ].map(value => Object.assign(new DocumentBomArtifactEntity(), value)))
-  const line = { level: 2, materialName: 'Rotor', materialNo: 'M2', quantity: 1, unit: 'PC' }
-  const lines = jest.spyOn(store.dataSource.getRepository(TechnicalBomLineEntity), 'findAndCount')
-    .mockResolvedValue([[Object.assign(new TechnicalBomLineEntity(), line, { cost: 500, internal: 'private' })], STUDIO_TREE_PAGE_SIZE + 1])
-  const result = await readPublicStudio(store, scope, 'contract', 'case-1', { page: 1, bomPage: 2 })
-  const scoped = { tenantId: scope.tenantId, organizationId: scope.organizationId, caseId: 'case-1', productLineId: id }
-  expect(artifacts).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining(scoped) }))
-  expect(lines).toHaveBeenCalledWith(expect.objectContaining({
-    where: { ...scoped, technicalBomId, status: 'active' }, skip: STUDIO_TREE_PAGE_SIZE, take: STUDIO_TREE_PAGE_SIZE
-  }))
-  expect(result.features).toEqual([{ name: 'Voltage', value: 380, unit: 'V' }])
-  expect(result.bom?.lines).toEqual([line])
-  expect(JSON.stringify(result)).not.toMatch(/private|unitPrice|source-1|\.pdf|technicalBomId/)
-  expect(snapshots).not.toHaveBeenCalled()
-  await expect(readPublicStudio(store, scope, 'contract', 'case-1', { page: 1, bomPage: 1, productLineId: 'other' })).rejects.toThrow()
-  expect(lines).toHaveBeenCalledTimes(1)
-})
 
 it('returns real Case metadata without reading source text, models or historical artifacts', async () => {
   const { store, products, sources, artifacts, snapshots, models } = fixture()

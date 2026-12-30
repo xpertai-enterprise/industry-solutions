@@ -4,6 +4,7 @@ import type { EngineeringLine } from './engineering'
 import { DomainRuleViolation } from '../../domain/errors'
 
 export const STUDIO_TREE_PAGE_SIZE = 50
+export const STUDIO_BOM_SEARCH_LIMIT = 200
 export const studioTreePageSchema = z.object({
   artifactId: z.string(), nodes: z.array(bomNodeSchema), total: z.number(), matching: z.number(),
   page: z.number(), pageSize: z.number(), hasMore: z.boolean(), globalIssues: z.array(z.string()).default([])

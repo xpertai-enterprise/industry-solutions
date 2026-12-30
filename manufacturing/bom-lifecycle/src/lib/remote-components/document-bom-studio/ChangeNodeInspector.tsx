@@ -38,7 +38,7 @@ export function ChangeNodeInspector({ snapshot, ...props }: ChangeReviewProps & 
     <div className="flex h-12 shrink-0 items-center gap-2 border-b px-4 text-sm font-semibold"><Icon icon={FileTextIcon} className="size-4" />{i18n.t(onlyChanges ? 'changeTreeNodeDetails' : 'inlineNodeComparisonDetails')}</div>
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-testid="change-node-inspector">
       <div className="min-w-0 p-4">
-      {lazy.error && <p role="alert" className="text-sm text-destructive">{lazy.error}</p>}
+      {lazy.error && <p role="alert" className="text-sm text-destructive">{i18n.t(lazy.error)}</p>}
       <BomTreeIssues issues={lazy.globalIssues} i18n={i18n} />
       {!row || !model ? <p className="p-4 text-sm text-muted-foreground">{i18n.t('changeTreeEmpty')}</p> : <>
         <p className="break-words text-xs leading-5 text-muted-foreground">{path || i18n.t('changeTreeRoot')}</p>

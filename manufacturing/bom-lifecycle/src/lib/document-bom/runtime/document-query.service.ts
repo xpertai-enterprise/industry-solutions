@@ -8,7 +8,6 @@ import { canManageMasterData } from '../../application/core/master-data-access'
 import { fieldSearchReports } from './field-search-progress'
 import { documentCaseProgress } from './case-progress'
 import { readStudioBootstrap } from './studio-bootstrap'
-import { readPublicStudio } from './public-studio'
 import { phaseTab } from './studio-phase'
 import { componentInvestigations } from './component-investigation'
 import { readCandidateComparison } from './comparison-reader'
@@ -268,10 +267,6 @@ export class DocumentQueryService {
     this.assertRead(actor)
     return readStudioBootstrap(this.store, actor.scope, kind, caseId, page, productLineId)
   }
-  async publicStudio(actor: DocumentActor, kind: DocumentBomKind, caseId: string, input: { page: number; productLineId?: string; bomPage: number }) {
-    this.assertRead(actor)
-    return readPublicStudio(this.store, actor.scope, kind, caseId, input)
-  }
   async studioStep(actor: DocumentActor, kind: DocumentBomKind, caseId: string, input: StudioStepInput = {}) {
     const overview = await this.bootstrap(actor, kind, caseId, input.page ?? 1, input.productLineId)
     const selected = input.productLineId ?? overview.products[0]?.id
@@ -369,7 +364,7 @@ export class DocumentQueryService {
     const sourceViews = sources.map((source) => {
       const snapshot = snapshots.find((item) => item.sourceId === source.id && item.sourceRevision === source.snapshotRevision)?.snapshot
       const pages = [...new Set(snapshot?.chunks.map((item) => item.page ?? 1) ?? [])]
-      return { id: source.id, revision: source.snapshotRevision ?? undefined, ...(source.knowledgeDocumentId && !actor.readOnly ? { originalFile: { revision: source.snapshotRevision ?? 'unprocessed', fileKey: JSON.stringify({ sourceId: source.id, revision: source.snapshotRevision ?? 'unprocessed' }) } } : {}), name: text(source.name, source.name), sourceType: source.sourceType, processMessage: source.status === 'failed' ? source.processMessage?.slice(0, 500) : undefined, status: ['recognized', 'reviewed'].includes(source.status) ? 'ready' : 'review', pages: pages.length, excerpts: [], previewPages: read ? [] : pages.map((page) => ({ number: page, label: snapshot!.chunks.some((chunk) => chunk.page !== undefined) ? text(`第 ${page} 页`, `Page ${page}`) : text('解析正文（无原始页码）', 'Extracted text (unpaginated)'), blocks: snapshot!.chunks.filter((chunk) => (chunk.page ?? 1) === page).map((chunk) => ({ id: chunk.id, kind: 'paragraph', text: text(chunk.text, chunk.text) })) })) }
+      return { id: source.id, revision: source.snapshotRevision ?? undefined, ...(source.knowledgeDocumentId && (!actor.readOnly || actor.previewFiles) ? { originalFile: { revision: source.snapshotRevision ?? 'unprocessed', fileKey: JSON.stringify({ sourceId: source.id, revision: source.snapshotRevision ?? 'unprocessed' }) } } : {}), name: text(source.name, source.name), sourceType: source.sourceType, processMessage: source.status === 'failed' ? source.processMessage?.slice(0, 500) : undefined, status: ['recognized', 'reviewed'].includes(source.status) ? 'ready' : 'review', pages: pages.length, excerpts: [], previewPages: read ? [] : pages.map((page) => ({ number: page, label: snapshot!.chunks.some((chunk) => chunk.page !== undefined) ? text(`第 ${page} 页`, `Page ${page}`) : text('解析正文（无原始页码）', 'Extracted text (unpaginated)'), blocks: snapshot!.chunks.filter((chunk) => (chunk.page ?? 1) === page).map((chunk) => ({ id: chunk.id, kind: 'paragraph', text: text(chunk.text, chunk.text) })) })) }
     })
     let evolution = featureRead ? await this.evolution.get(actor.scope, caseId, true, read?.productLineId) : { gaps: [], requests: [], adoptions: [], dispatches: [] }
     const latestRequirements = new Map<string, string>()

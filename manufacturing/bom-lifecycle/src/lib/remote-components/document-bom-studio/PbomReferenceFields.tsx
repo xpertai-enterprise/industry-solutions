@@ -18,7 +18,7 @@ export function PbomReferenceFields({ caseId, productLineId, initial, busy }: {
     const [page, exact] = await Promise.all([
       remoteBridge.requestData({ selectionId: caseId, search, parameters }),
       selected ? remoteBridge.requestData({ selectionId: caseId, parameters: { ...parameters, itemNumber: selected } }) : Promise.resolve({ items: [] })
-    ])
+    ]).catch(() => { throw new Error('暂时无法查询 PBOM，请稍后重试。') })
     return [...(page['items'] as unknown as PbomOption[] ?? []), ...(exact['items'] as unknown as PbomOption[] ?? [])]
   }, [caseId, parameters])
   React.useEffect(() => {
@@ -27,7 +27,7 @@ export function PbomReferenceFields({ caseId, productLineId, initial, busy }: {
     if (!number) return
     void remoteBridge.requestData({ selectionId: caseId, parameters: { ...parameters, itemNumber: number } }).then(response => {
       if (current) setVersions((response['items'] as unknown as PbomOption[])?.find(item => item.value === number)?.versions ?? [])
-    }).catch(cause => { if (current) setError(cause instanceof Error ? cause.message : 'PBOM 版本加载失败') })
+    }).catch(() => { if (current) setError('暂时无法加载 PBOM 版本，请稍后重试') })
       .finally(() => { if (current) setLoading(false) })
     return () => { current = false }
   }, [caseId, parameters, number])

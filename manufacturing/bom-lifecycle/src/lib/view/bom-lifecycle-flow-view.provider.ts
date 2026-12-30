@@ -1,6 +1,7 @@
 import { knowledgeGuardProvidersFromView } from '../application/capabilities/knowledge/managed-knowledge-policy'
 import { CaseProjectService } from '../application/core/case-project/case-project.service'
-import { hasViewFeatureOrProjectHost, isReadOnlyViewContext, PROJECT_CONTENT_SLOT, supportsShowcaseViewHost } from './public-visitor-context'
+import { assertPanel, publicEntry, publicManifests } from './public-workbench'
+import { hasViewFeatureOrProjectHost, isPublicWorkbenchOnly, isReadOnlyViewContext, PROJECT_CONTENT_SLOT, supportsShowcaseViewHost } from './public-visitor-context'
 import { CASE_PROJECT_TABLE, OPEN_CASE_PROJECT_ACTION, openCaseProjectSchema } from '../domain/case-project'
 import { caseProjectActionManifest } from './case-project-view'
 import { canCreateAnyCaseForAgent, canCreateCaseTypeForAgent } from '../application/core/case-creation-policy'
@@ -403,10 +404,11 @@ export class BomLifecycleFlowViewProvider implements IXpertViewExtensionProvider
   ) {}
 
   supports(context: XpertResolvedViewHostContext): boolean {
-    return supportsShowcaseViewHost(context)
+    return supportsShowcaseViewHost(context, { publicSummary: true })
   }
 
   getViewManifests(context: XpertResolvedViewHostContext, slot: string): XpertExtensionViewManifest[] {
+    if (isPublicWorkbenchOnly(context)) return publicManifests(context, slot, 'flow')
     const isProjectSlot = slot === PROJECT_CONTENT_SLOT
     if (isProjectSlot ? context.hostType !== 'project' : (slot !== AGENT_WORKBENCH_MAIN_SLOT && slot !== AGENT_WORKBENCH_FIXED_SLOT)) return []
     const fixed = slot === AGENT_WORKBENCH_FIXED_SLOT
@@ -636,10 +638,14 @@ export class BomLifecycleFlowViewProvider implements IXpertViewExtensionProvider
     query: XpertViewQuery,
     _runtime?: XpertViewProviderRuntime
   ): Promise<XpertViewDataResult> {
+    if (isPublicWorkbenchOnly(context)) assertPanel(context, viewKey, 'flow')
     if (viewKey !== BOM_LIFECYCLE_FLOW_VIEW_KEY) return {}
     const scope = scopeFromContext(context)
     const readOnly = isReadOnlyViewContext(context)
     const tableKey = parameter(query, 'table') ?? 'cases'
+    if (isPublicWorkbenchOnly(context) && ![CASE_PROJECT_TABLE, 'cases', 'flow_case', 'case_overview'].includes(tableKey)) {
+      throw new DomainRuleViolation('case_project_mismatch', '此查询不属于当前项目。')
+    }
     if (tableKey === 'document_bom_preview_templates') {
       return hasViewFeatureOrProjectHost(context, BOM_LIFECYCLE_WORKBENCH_FEATURE) ? documentBomPreviewCatalog(context) : { meta: { errorCode: 'view_feature_not_available' } }
     }
@@ -1441,10 +1447,11 @@ export class BomLifecycleFlowViewProvider implements IXpertViewExtensionProvider
   }
 
   async getRemoteComponentEntry(
-    _context: XpertResolvedViewHostContext,
+    context: XpertResolvedViewHostContext,
     viewKey: string,
     component: XpertRemoteComponentViewSchema['component']
   ): Promise<XpertRemoteComponentEntry> {
+    if (isPublicWorkbenchOnly(context)) return publicEntry(context, viewKey, 'flow', component)
     if (viewKey !== BOM_LIFECYCLE_FLOW_VIEW_KEY || component.entry !== BOM_LIFECYCLE_FLOW_REMOTE_ENTRY_KEY) {
       return {
         html: '<!doctype html><html><body>Unsupported BOM lifecycle flow component.</body></html>',

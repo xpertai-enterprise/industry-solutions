@@ -511,6 +511,7 @@ export class CaseKnowledgeScopeService {
     page?: number;
     pageSize?: number;
     search?: string;
+    projectOnly?: boolean;
     targetScope?: SourceDocumentScopeFilter;
     sourceType?: EvidenceSourceType;
   }) {
@@ -532,7 +533,8 @@ export class CaseKnowledgeScopeService {
       input.scope,
     );
     const documents = this.documentsApi();
-    const linkedDocuments = input.targetScope === "customer_shared"
+    const targetScope = input.projectOnly ? "case_specific" : input.targetScope;
+    const linkedDocuments = targetScope === "customer_shared"
       ? []
       : await this.getLinkedSourceDocuments(
           input.caseId,
@@ -540,8 +542,8 @@ export class CaseKnowledgeScopeService {
           input.scope,
         );
     const requestedFolders = [
-      ...(input.targetScope === "customer_shared" ? [] : [caseFolder]),
-      ...(input.targetScope === "case_specific" ? [] : [sharedFolder]),
+      ...(targetScope === "customer_shared" ? [] : [caseFolder]),
+      ...(targetScope === "case_specific" ? [] : [sharedFolder]),
     ].map((folder) =>
       input.sourceType
         ? {
@@ -564,6 +566,7 @@ export class CaseKnowledgeScopeService {
         caseFolder,
         sharedFolder,
         input.search,
+        input.projectOnly,
       ),
     ]);
     const merged = [
@@ -688,6 +691,7 @@ export class CaseKnowledgeScopeService {
   }
 
   async requireSourceDocumentReference(input: {
+    projectOnly?: boolean;
     caseId: string;
     knowledgebaseId?: string;
     knowledgeDocumentId: string;
@@ -733,7 +737,7 @@ export class CaseKnowledgeScopeService {
             }),
           })
       : null;
-    if (!document || (!caseScoped && !customerShared && !governedLinkedSource)) {
+    if (!document || (!caseScoped && !(customerShared && !input.projectOnly) && !governedLinkedSource)) {
       throw new DomainRuleViolation(
         "case_document_out_of_scope",
         "Document is not contained by the customer shared or current Case source folder, and is not a governed handoff source",
@@ -1188,12 +1192,15 @@ async function countEffectiveSourceDocuments(
   caseFolder: KnowledgeFolderReference,
   sharedFolder: KnowledgeFolderReference,
   search?: string,
+  projectOnly = false,
 ): Promise<EffectiveSourceDocumentCounts> {
   const scopeFolders = {
     case_specific: caseFolder,
     customer_shared: sharedFolder,
   } satisfies Record<SourceDocumentTargetScope, KnowledgeFolderReference>;
-  const scopes = Object.keys(scopeFolders) as SourceDocumentTargetScope[];
+  const scopes: SourceDocumentTargetScope[] = projectOnly
+    ? ["case_specific"]
+    : (Object.keys(scopeFolders) as SourceDocumentTargetScope[]);
   const [scopeEntries, folderEntries] = await Promise.all([
     Promise.all(
       scopes.map(async (targetScope) => [
@@ -1221,7 +1228,7 @@ async function countEffectiveSourceDocuments(
       ),
     ),
   ]);
-  const scopeCounts = Object.fromEntries(scopeEntries) as Record<
+  const scopeCounts = { customer_shared: 0, ...Object.fromEntries(scopeEntries) } as Record<
     SourceDocumentTargetScope,
     number
   >;

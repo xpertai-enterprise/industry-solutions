@@ -20,10 +20,10 @@ export class CaseDocumentOperationsService {
     private readonly capabilities: RuntimeCapabilityRegistry
   ) {}
 
-  async originalFile(caseId: string, fileKey: string, scope: LifecycleScope): Promise<XpertViewFileResource> {
+  async originalFile(caseId: string, fileKey: string, scope: LifecycleScope, projectOnly = false): Promise<XpertViewFileResource> {
     const key = z.object({ knowledgebaseId: z.string().uuid(), documentId: z.string().min(1).max(200), version: z.number().int().nonnegative() }).strict().parse(JSON.parse(fileKey))
     const reference = await this.caseKnowledgeScope.requireSourceDocumentReference({
-      caseId, knowledgebaseId: key.knowledgebaseId, knowledgeDocumentId: key.documentId, scope
+      caseId, knowledgebaseId: key.knowledgebaseId, knowledgeDocumentId: key.documentId, scope, ...(projectOnly && { projectOnly })
     })
     const result = await this.capabilities.require(KnowledgebaseDocumentsRuntimeCapability).getDocumentStatus({
       knowledgebaseId: reference.knowledgebaseId, documentIds: [reference.knowledgeDocumentId]

@@ -22,6 +22,8 @@ export function resolveBoundProjectId(context: XpertResolvedViewHostContext): st
   if (typeof publicProjectId === 'string' && publicProjectId.trim()) {
     return publicProjectId.trim()
   }
+  // A read-only Assistant link needs the project authorized by the host, even if a runtime selector was supplied.
+  if (isPublicWorkbenchOnly(context)) return null
   if (context.hostType === 'project' && context.hostId?.trim()) {
     return context.hostId.trim()
   }

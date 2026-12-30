@@ -9,7 +9,8 @@ import { QuotationExcelService, type QuotationExcelModel } from '../application/
 import { AGENT_WORKBENCH_FIXED_SLOT, AGENT_WORKBENCH_MAIN_SLOT, BOM_COMMERCIAL_FEATURE, BOM_LIFECYCLE_PLUGIN_NAME, BOM_QUOTATION_REMOTE_ENTRY_KEY, BOM_QUOTATION_VIEW_KEY, BOM_QUOTATION_VIEW_PROVIDER_KEY } from '../constants'
 import { failure, inputNumber, inputObject, inputString, loadRemoteComponent, parameter, scopeFromContext, success, viewWorkspaceFileReference, viewWorkspaceFileScope } from './master-data-view.helpers'
 import { CaseProjectService } from '../application/core/case-project/case-project.service'
-import { hasViewFeatureOrProjectHost, isReadOnlyViewContext, PROJECT_CONTENT_SLOT, supportsShowcaseViewHost } from './public-visitor-context'
+import { assertPanel, publicEntry, publicManifests } from './public-workbench'
+import { hasViewFeatureOrProjectHost, isPublicWorkbenchOnly, isReadOnlyViewContext, PROJECT_CONTENT_SLOT, supportsShowcaseViewHost } from './public-visitor-context'
 
 const EXPORT_FOLDER = 'exports/quotations'
 const XLSX_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -27,9 +28,10 @@ export class BomQuotationViewProvider implements IXpertViewExtensionProvider {
     @Optional() private readonly caseProjects?: CaseProjectService
   ) {}
 
-  supports(context: XpertResolvedViewHostContext) { return supportsShowcaseViewHost(context) }
+  supports(context: XpertResolvedViewHostContext) { return supportsShowcaseViewHost(context, { publicSummary: true }) }
 
   getViewManifests(context: XpertResolvedViewHostContext, slot: string): XpertExtensionViewManifest[] {
+    if (isPublicWorkbenchOnly(context)) return publicManifests(context, slot, 'quotation')
     const isProjectSlot = slot === PROJECT_CONTENT_SLOT
     if (isProjectSlot ? context.hostType !== 'project' : (slot !== AGENT_WORKBENCH_MAIN_SLOT && slot !== AGENT_WORKBENCH_FIXED_SLOT)) return []
     const fixed = slot === AGENT_WORKBENCH_FIXED_SLOT
@@ -64,6 +66,7 @@ export class BomQuotationViewProvider implements IXpertViewExtensionProvider {
   async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery, runtime?: XpertViewProviderRuntime): Promise<XpertViewDataResult> {
     const _capabilities = runtime?.capabilities ?? this.runtimeCapabilities
     void _capabilities
+    if (isPublicWorkbenchOnly(context)) assertPanel(context, viewKey, 'quotation')
     if (viewKey !== BOM_QUOTATION_VIEW_KEY) return {}
     if (!hasViewFeatureOrProjectHost(context, BOM_COMMERCIAL_FEATURE)) return { meta: { errorCode: 'view_feature_not_available', requiredFeatureKeys: [BOM_COMMERCIAL_FEATURE] } }
     const scope = scopeFromContext(context)
@@ -123,6 +126,7 @@ export class BomQuotationViewProvider implements IXpertViewExtensionProvider {
   }
 
   async resolveViewFile(context: XpertResolvedViewHostContext, viewKey: string, request: XpertViewFileAccessRequest): Promise<XpertViewFileResource> {
+    if (isPublicWorkbenchOnly(context)) throw new Error('公开项目不提供原文件。')
     if (viewKey !== BOM_QUOTATION_VIEW_KEY || request.purpose !== 'download') throw new Error('报价文件访问请求无效')
     if (!hasFeature(context, BOM_COMMERCIAL_FEATURE)) throw new Error('view_feature_not_available')
     const filePath = request.fileKey.trim()
@@ -135,7 +139,8 @@ export class BomQuotationViewProvider implements IXpertViewExtensionProvider {
     return { reference: { ...reference, size: resolved.size ?? reference.size ?? null }, fileName, mimeType: XLSX_MIME_TYPE, ...(typeof resolved.size === 'number' ? { size: resolved.size } : {}) }
   }
 
-  async getRemoteComponentEntry(_context: XpertResolvedViewHostContext, viewKey: string, component: XpertRemoteComponentViewSchema['component']): Promise<XpertRemoteComponentEntry> {
+  async getRemoteComponentEntry(context: XpertResolvedViewHostContext, viewKey: string, component: XpertRemoteComponentViewSchema['component']): Promise<XpertRemoteComponentEntry> {
+    if (isPublicWorkbenchOnly(context)) return publicEntry(context, viewKey, 'quotation', component)
     if (viewKey !== BOM_QUOTATION_VIEW_KEY || component.entry !== BOM_QUOTATION_REMOTE_ENTRY_KEY) return { html: 'Unsupported component', contentType: 'text/html; charset=utf-8' }
     return loadRemoteComponent(BOM_QUOTATION_REMOTE_ENTRY_KEY, 'Quotation Workbench')
   }

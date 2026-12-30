@@ -1,5 +1,6 @@
 import { BomTreeIssues } from './BomTreeIssues'
 import { useLazyBomTree } from './use-lazy-bom-tree'
+import { STUDIO_BOM_SEARCH_LIMIT } from '../../document-bom/runtime/studio-tree-page'
 import { isKnownComponentUnit } from '../../document-bom/runtime/component-requirements'
 import { ComponentDraftControls, ComponentDraftEditor, ComponentDraftInfo, componentTypeMessage, type SaveComponentEdit } from './ComponentDraftControls'
 import { ComponentChanges } from './ComponentChanges'
@@ -57,7 +58,7 @@ export function ChangeTreeTable(props: ChangeReviewProps) {
   const product = React.useMemo(() => ({ ...incoming, referenceTree: lazy.nodes }), [incoming, lazy.nodes])
   const model = React.useMemo(() => { try { return buildChangeTree(product) } catch { return null } }, [product.referenceTree, product.operations])
   if (!model) return <p role="alert" className="p-4 text-destructive">{i18n.t('invalidTree')}</p>
-  return <>{lazy.error && <p role="alert" className="text-sm text-destructive">{lazy.error}</p>}<BomTreeIssues issues={lazy.globalIssues} i18n={props.i18n} /><IndexedChangeTree key={`${product.id}:${product.trees?.reference?.artifactId ?? ''}`} {...props} product={product} model={model} lazy={lazy} /></>
+  return <>{lazy.error && <p role="alert" className="text-sm text-destructive">{i18n.t(lazy.error)}</p>}<BomTreeIssues issues={lazy.globalIssues} i18n={props.i18n} /><IndexedChangeTree key={`${product.id}:${product.trees?.reference?.artifactId ?? ''}`} {...props} product={product} model={model} lazy={lazy} /></>
 }
 
 function IndexedChangeTree({ model, product, i18n, inspected, inspectionVersion, onInspect, runtime, onSave, disabled, serverError, onEditClauses, onComponentEdit, onlyChanges, onOnlyChanges, lazy }: ChangeReviewProps & { model: ChangeTree; lazy: ReturnType<typeof useLazyBomTree> }) {
@@ -113,7 +114,10 @@ function IndexedChangeTree({ model, product, i18n, inspected, inspectionVersion,
     <ComponentChanges product={product} runtime={runtime} i18n={i18n} onSave={onComponentEdit} disabled={disabled} serverError={serverError} />
     <p className="text-xs text-muted-foreground">{product.referenceBom}</p>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="relative min-w-48 flex-1 sm:max-w-72"><Icon icon={Search01Icon} className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" aria-label={i18n.t('inlineSearch')} placeholder={i18n.t('inlineSearch')} value={search} onChange={event => setSearch(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && product.trees?.reference) lazy.searchAll(search) }} /></div>
+      <div className="relative min-w-48 flex-1 sm:max-w-72"><Icon icon={Search01Icon} className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" maxLength={product.trees?.reference ? STUDIO_BOM_SEARCH_LIMIT : undefined} aria-label={i18n.t('inlineSearch')} placeholder={i18n.t('inlineSearch')} value={search} onChange={event => {
+        setSearch(event.target.value)
+        if (lazy.search && event.target.value.trim() !== lazy.search) lazy.searchAll('')
+      }} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && product.trees?.reference) lazy.searchAll(search) }} /></div>
       {product.trees?.reference && <Button variant="outline" size="sm" disabled={lazy.loading} onClick={() => lazy.searchAll(search)}>搜索整棵 BOM</Button>}
       <div className="flex flex-wrap items-center gap-3"><label className="flex cursor-pointer items-center gap-2 whitespace-nowrap text-sm"><Checkbox checked={onlyChanges} onCheckedChange={checked => {
         const next = checked === true

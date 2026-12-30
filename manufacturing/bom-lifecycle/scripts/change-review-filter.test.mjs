@@ -57,6 +57,7 @@ async function mount(t, configure = () => {}) {
     descriptors.set(key, Object.getOwnPropertyDescriptor(globalThis, key))
     Object.defineProperty(globalThis, key, { value: key === 'window' ? w : w[key], configurable: true, writable: true })
   }
+  Object.assign(w, { TextEncoder, TextDecoder })
   w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
   w.HTMLElement.prototype.scrollIntoView = function () {}
   w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
@@ -113,6 +114,11 @@ test('the built filter shows all 22 comparisons in both panes, then hides unchan
   assert.match(app.w.document.querySelector('[data-testid="change-node-inspector"]').textContent, /无变更/)
   const beforeReload = app.requests.filter(request => request.type === 'requestData').length
   await app.settle(() => app.send({ type: 'hostEvent', event: { type: 'dataChanged' } }))
+  // Change review keeps the selected version until the user explicitly refreshes.
+  assert.equal(app.requests.filter(request => request.type === 'requestData').length, beforeReload)
+  const refresh = [...app.w.document.querySelectorAll('button')].find(button => button.textContent === '更新到最新版本')
+  assert.ok(refresh)
+  await app.settle(() => refresh.click())
   await app.settle()
   assert.ok(app.requests.filter(request => request.type === 'requestData').length > beforeReload)
   assert.equal(app.checkbox().getAttribute('aria-checked'), 'false')

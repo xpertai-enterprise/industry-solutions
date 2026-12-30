@@ -29,6 +29,8 @@ interface PendingRequest {
 
 const CHANNEL = 'xpertai.remote_component'
 const VERSION = 1
+/** UI/data-source hint supplied by the provider. Never infer permissions from a URL or initialQuery. */
+export const publicWorkbenchOnly = typeof document !== 'undefined' && document.documentElement.dataset['publicWorkbenchOnly'] === 'true'
 const pending = new Map<string, PendingRequest>()
 const initListeners = new Set<(init: RemoteInit) => void>()
 const eventListeners = new Set<(event: JsonObject) => void>()
@@ -118,6 +120,7 @@ export const remoteBridge = {
 }
 
 function request(type: string, body: JsonObject, transfer: Transferable[] = [], timeoutMs = 30_000): Promise<JsonObject> {
+  if (publicWorkbenchOnly && type !== 'requestData' && !(type === 'requestFileAccess' && body['purpose'] === 'preview')) return Promise.reject(new Error('Read-only'))
   const requestId = String(++sequence)
   return new Promise((resolve, reject) => {
     const timeout = window.setTimeout(() => {

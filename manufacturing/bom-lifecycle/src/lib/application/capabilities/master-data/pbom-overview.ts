@@ -9,9 +9,9 @@ import { scopedWhere } from '../../core/scope'
 import { pbomFeatureTargets, pbomValueContext } from '../../../domain/pbom-feature-targets'
 import { evaluateSuperBomApplicability } from '../../../domain/super-bom-model'
 
-export async function loadPbomOverview(manager: EntityManager, scope: LifecycleScope, filter: OverviewFilter) {
+export async function loadPbomOverview(manager: EntityManager, scope: LifecycleScope, filter: OverviewFilter, rootIds?: string[]) {
   const roots = await manager.getRepository(PbomRootEntity).find({
-    where: scopedWhere<PbomRootEntity>(scope, { status: 'active' }),
+    where: scopedWhere<PbomRootEntity>(scope, { status: 'active', ...(rootIds ? { id: In(rootIds) } : {}) }),
     select: ['id', 'name', 'itemNumber', 'productFamily', 'sourceSystem', 'superBomVersionId', 'status', 'rootExternalKey']
   })
   const assessedRoots = roots.map(root => ({ ...root, definitionKey: root.id }))
@@ -54,9 +54,9 @@ export async function loadPbomOverview(manager: EntityManager, scope: LifecycleS
     }
     values.push(...nodeFacts.map(f => ({...f,featureKey:JSON.stringify([f.nodeKey,f.featureKey])})))
   }
-  const imports = await manager.getRepository(PbomDocumentImportEntity).find({where:scopedWhere<PbomDocumentImportEntity>(scope,{}),select:['id','status']})
+  const imports = rootIds ? [] : await manager.getRepository(PbomDocumentImportEntity).find({where:scopedWhere<PbomDocumentImportEntity>(scope,{}),select:['id','status']})
   let included = imports
-  if (filter.productFamily || filter.sourceSystem) {
+  if (!rootIds && (filter.productFamily || filter.sourceSystem)) {
     const drafts = await manager.getRepository(PbomDocumentDraftEntity).find({where:scopedWhere<PbomDocumentDraftEntity>(scope,{}),select:['importId','rootExternalKey']})
     const lineages = new Set(selected.map(r=>r.rootExternalKey)), ids = new Set(drafts.filter(d=>lineages.has(d.rootExternalKey)).map(d=>d.importId))
     included = imports.filter(run=>ids.has(run.id))

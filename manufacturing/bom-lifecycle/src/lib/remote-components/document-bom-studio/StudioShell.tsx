@@ -12,7 +12,7 @@ export function StudioShell({ snapshot, i18n, selection, actions, editor, previe
   changeReview?: boolean; fullWidth?: boolean;
   surface: 'editor' | 'preview'; onSurfaceChange: (surface: 'editor' | 'preview') => void;
   snapshot: Pick<StudioSnapshot, 'mode' | 'blueprint' | 'case'>; i18n: StudioI18n; selection: React.ReactNode; actions?: React.ReactNode; editor: React.ReactNode; preview: React.ReactNode;
-  footer: React.ReactNode; onBack: () => void; onRefresh: () => void; flowButton: React.ReactNode
+  footer: React.ReactNode; onBack?: () => void; onRefresh: () => void; flowButton: React.ReactNode
 }) {
   return <main className="document-studio flex h-dvh min-h-0 min-w-0 flex-col bg-background text-foreground" data-testid="document-bom-studio" data-matching={fullWidth || undefined}>
     <header className="studio-context-bar flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-5 py-2" data-testid="studio-context-bar">
@@ -24,7 +24,7 @@ export function StudioShell({ snapshot, i18n, selection, actions, editor, previe
         <DocumentCaseStatus snapshot={snapshot} i18n={i18n} />
         <span className="text-xs text-muted-foreground">R{snapshot.case.revision}</span>
         <Button variant="ghost" size="icon" className="size-8" title={i18n.t('refresh')} aria-label={i18n.t('refresh')} onClick={onRefresh}><Icon icon={RefreshCwIcon} className="size-4" /></Button>
-        <Button variant="ghost" size="icon" className="size-8" title={i18n.t('back')} aria-label={i18n.t('back')} onClick={onBack}><Icon icon={ArrowLeft02Icon} className="size-4" /></Button>
+        {onBack && <Button variant="ghost" size="icon" className="size-8" title={i18n.t('back')} aria-label={i18n.t('back')} onClick={onBack}><Icon icon={ArrowLeft02Icon} className="size-4" /></Button>}
       </div>
     </header>
     <div className="studio-body flex min-h-0 flex-1 flex-col px-5 pb-4 pt-3" data-mobile-surface={surface}>

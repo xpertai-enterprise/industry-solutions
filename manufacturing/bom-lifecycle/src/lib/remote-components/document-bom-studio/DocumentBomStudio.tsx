@@ -2,6 +2,7 @@ import { returnToProjectPipeline } from '../shared/pipeline-return'
 import { loadCaseProjectSelection, projectCaseQuery, openCaseProject, assertNavigationSuccess } from '../shared/case-project-navigation'
 import type { CaseProjectSelection } from '../../domain/case-project'
 import { LiveDocumentBomStudio, liveResponseSchema, type LiveStudioData } from './LiveDocumentBomStudio'
+import { PublicDocumentStudio } from './PublicDocumentStudio'
 import * as React from 'react'
 import { z } from 'zod/v3'
 import { AlertCircleIcon, Loading02Icon, WorkflowIcon } from '@hugeicons/core-free-icons'
@@ -71,6 +72,7 @@ export function DocumentBomStudio({ kind }: { kind: DocumentBomKind }) {
           if (request !== sequence.current) return
           projectSelectionRef.current = selection
           setProjectSelection(selection)
+          if (selection.publicWorkbenchOnly) return
           query = projectCaseQuery(selection, lastQuery.current)
           if (!selection.readOnly && !selection.projectId && typeof query['selectionId'] === 'string') {
             await openCaseProject(query['selectionId'], blueprint.viewKey, typeof query['parameters'] === 'object' && !Array.isArray(query['parameters']) && query['parameters'] ? query['parameters'] : {}, () => request === sequence.current)
@@ -165,6 +167,7 @@ export function DocumentBomStudio({ kind }: { kind: DocumentBomKind }) {
       if (response['success'] === false) throw new Error('navigation_failed')
     } catch { setError(true) }
   }
+  if (projectSelection?.publicWorkbenchOnly) return <PublicDocumentStudio selection={projectSelection} kind={kind} i18n={i18n} />
   if (liveData) return <LiveDocumentBomStudio data={liveData} kind={kind} query={viewQuery} reload={load} onViewQuery={adoptViewQuery} onData={setLiveData} onExecutions={(executions) => setLiveData((current) => current ? { ...current, response: { ...current.response, executions } } : current)} i18n={i18n} projectSelection={projectSelection} />
   if (bootstrap) return <StudioBootstrapView data={bootstrap} query={viewQuery} i18n={i18n} error={error} onQuery={adoptViewQuery} onRetry={() => void load(lastQuery.current)} onBack={() => { void returnToProjectPipeline(projectSelection?.case?.id ?? '').catch(() => setError(true)) }} />
   if (error || !snapshot || !location) return <main className="grid h-dvh place-items-center bg-background text-foreground"><div role={error ? 'alert' : 'status'} className="flex max-w-md flex-col items-center gap-4 p-6 text-center">{error ? <Icon icon={AlertCircleIcon} className="size-7" /> : <Icon icon={Loading02Icon} className="size-7 animate-spin" />}<p>{i18n.t(error ? 'error' : 'loading')}</p>{error && <Button variant="outline" onClick={() => void load(lastQuery.current)}>{i18n.t('refresh')}</Button>}</div></main>

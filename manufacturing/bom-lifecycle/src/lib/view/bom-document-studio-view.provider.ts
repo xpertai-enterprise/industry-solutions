@@ -1,7 +1,8 @@
 import { knowledgeGuardProvidersFromView } from '../application/capabilities/knowledge/managed-knowledge-policy'
 import { adoptAndAnalyze } from '../document-bom/runtime/adopt-and-analyze'
 import { CaseProjectService } from '../application/core/case-project/case-project.service'
-import { hasViewFeatureOrProjectHost, isReadOnlyViewContext, isRestrictedVisitorContext, PROJECT_CONTENT_SLOT, supportsShowcaseViewHost } from './public-visitor-context'
+import { hasViewFeatureOrProjectHost, isReadOnlyViewContext, isPublicWorkbenchOnly, isRestrictedVisitorContext, PROJECT_CONTENT_SLOT, supportsShowcaseViewHost } from './public-visitor-context'
+import { PUBLIC_STUDIO_TABLE } from '../document-bom/runtime/public-studio-contract'
 import { CASE_PROJECT_TABLE, OPEN_CASE_PROJECT_ACTION, openCaseProjectSchema } from '../domain/case-project'
 import { toolCompletedHostEvents } from './tool-completed-host-events'
 import { comparisonQuerySchema } from '../document-bom/comparison-contracts'
@@ -43,12 +44,26 @@ export class BomDocumentStudioViewProvider implements IXpertViewExtensionProvide
   private readonly previewEngines = new Map<string, { script: string; css: string }>()
   constructor(@Optional() private readonly executions?: DocumentExecutionService, @Optional() private readonly runtime?: DocumentRuntimeService, @Optional() private readonly queryService?: DocumentQueryService, @Optional() private readonly sources?: DocumentSourceService, @Optional() private readonly knowledge?: CaseKnowledgeScopeService, @Optional() private readonly lifecycleQuery?: LifecycleQueryService, @Optional() private readonly caseProjects?: CaseProjectService, @Optional() private readonly featureBatches?: FeatureExtractionBatchService) {}
 
-  supports(context: XpertResolvedViewHostContext) { return supportsShowcaseViewHost(context) }
+  supports(context: XpertResolvedViewHostContext) { return supportsShowcaseViewHost(context, { publicSummary: true }) }
 
   getViewManifests(context: XpertResolvedViewHostContext, slot: string): XpertExtensionViewManifest[] {
     const isProjectSlot = slot === PROJECT_CONTENT_SLOT
     if (isProjectSlot ? context.hostType !== 'project' : (slot !== AGENT_WORKBENCH_MAIN_SLOT && slot !== AGENT_WORKBENCH_FIXED_SLOT)) return []
     const blueprints = DOCUMENT_BOM_BLUEPRINTS.filter((blueprint) => (isProjectSlot ? blueprint.kind !== 'sales_order' : (slot !== AGENT_WORKBENCH_FIXED_SLOT || blueprint.kind !== 'sales_order')))
+    if (isPublicWorkbenchOnly(context)) {
+      if (!this.supports(context)) return []
+      return blueprints.filter(blueprint => blueprint.kind === 'contract').map(blueprint => ({
+        key: blueprint.viewKey, title: blueprint.title, icon: DOCUMENT_STUDIO_ICONS[blueprint.kind],
+        description: { zh_Hans: '只读浏览当前项目的产品明细、成品特征和技术 BOM。', en_US: 'View this project’s products, specifications and technical BOM.' },
+        hostType: 'agent', slot, order: 42, refreshable: true, access: { publicVisitor: 'allow' },
+        activation: { requiredFeatures: [DOCUMENT_BOM_STUDIO_FEATURE] },
+        workbench: { fixed: true, openMode: 'auto', menu: { enabled: true, label: blueprint.title, icon: DOCUMENT_STUDIO_ICONS[blueprint.kind] } },
+        source: { provider: DOCUMENT_BOM_STUDIO_PROVIDER, plugin: BOM_LIFECYCLE_PLUGIN_NAME },
+        view: { type: 'remote_component', runtime: 'react', protocolVersion: 1, component: { isolation: 'iframe', entry: blueprint.entry }, dataSource: { mode: 'platform' } },
+        dataSource: { mode: 'platform', querySchema: { supportsPagination: true, defaultPageSize: 20, supportsSelection: true, supportsParameters: true }, cache: { enabled: false } },
+        actions: []
+      }))
+    }
     return blueprints.map((blueprint, index) => ({
       key: blueprint.viewKey, title: blueprint.title, description: { en_US: 'Identify products from documents, match BOMs, review changes and lock per-product results.', zh_Hans: '从文档识别产品，匹配 BOM、审核变更并锁定逐产品结果。' },
       icon: DOCUMENT_STUDIO_ICONS[blueprint.kind],
@@ -72,6 +87,32 @@ export class BomDocumentStudioViewProvider implements IXpertViewExtensionProvide
     if (!hasViewFeatureOrProjectHost(context, DOCUMENT_BOM_STUDIO_FEATURE)) return { meta: { errorCode: 'view_feature_not_available' } }
     const blueprint = DOCUMENT_BOM_BLUEPRINTS.find((item) => item.viewKey === viewKey)
     if (!blueprint) return { meta: { errorCode: 'studio_view_not_found' } }
+    if (isPublicWorkbenchOnly(context)) {
+      if (!this.supports(context) || !this.caseProjects || !this.queryService || blueprint.kind !== 'contract') {
+        throw new BadRequestException('public_studio_unavailable')
+      }
+      const actor = documentViewActor(context)
+      this.queryService.assertRead(actor)
+      const selection = await this.caseProjects.selection(context)
+      const table = query.parameters?.['table']
+      if (query.selectionId && query.selectionId !== selection.case?.id) throw new BadRequestException('case_project_mismatch')
+      if (table === CASE_PROJECT_TABLE) {
+        const selected = selection.case
+        const summary = selected ? { id: selected.id, caseNo: selected.caseNo, title: selected.title, viewKey: selected.viewKey,
+          flowTemplateKey: selected.flowTemplateKey, flowTemplateVersion: selected.flowTemplateVersion } : null
+        return { item: { projectId: selection.projectId, projectName: selection.projectName, case: summary,
+          status: selection.status, readOnly: true, publicWorkbenchOnly: true } }
+      }
+      if (table !== PUBLIC_STUDIO_TABLE || !selection.case || selection.status !== 'ready' || selection.case.viewKey !== viewKey) {
+        throw new BadRequestException('public_studio_unavailable')
+      }
+      const page = z.number().int().min(1).max(100000)
+      const data = await this.queryService.publicStudio(actor, blueprint.kind, selection.case.id, {
+        page: page.parse(query.page ?? 1), bomPage: page.parse(query.parameters?.['bomPage'] ?? 1),
+        productLineId: z.string().uuid().optional().parse(query.parameters?.['productLineId'])
+      })
+      return { item: data, meta: { readOnly: true, tableKey: PUBLIC_STUDIO_TABLE } }
+    }
     if (this.queryService && !query.selectionId?.startsWith('preview-')) {
       const actor = documentViewActor(context)
       this.queryService.assertRead(actor)
@@ -198,6 +239,7 @@ export class BomDocumentStudioViewProvider implements IXpertViewExtensionProvide
       if (!hasViewFeatureOrProjectHost(context, DOCUMENT_BOM_STUDIO_FEATURE)) throw new DomainRuleViolation('view_feature_not_available', 'Document Studio feature is unavailable')
       const blueprint = DOCUMENT_BOM_BLUEPRINTS.find((item) => item.viewKey === viewKey)
       if (!blueprint) throw new DomainRuleViolation('not_implemented', '当前为结构预览，业务动作尚未接入。')
+      if (isPublicWorkbenchOnly(context)) throw new DomainRuleViolation('document_view_readonly', '当前为只读模式。')
       if (actionKey === 'load_source_preview_engines') {
         const cached = this.previewEngines.get(blueprint.entry)
         const engines = cached ?? await readSourcePreviewEngines(blueprint.entry)
@@ -287,6 +329,7 @@ export class BomDocumentStudioViewProvider implements IXpertViewExtensionProvide
   }
 
   async resolveViewFile(context: XpertResolvedViewHostContext, viewKey: string, request: XpertViewFileAccessRequest): Promise<XpertViewFileResource> {
+    if (isPublicWorkbenchOnly(context)) throw new DomainRuleViolation('source_file_unavailable', '当前为只读展示，原文件不公开。')
     const blueprint = DOCUMENT_BOM_BLUEPRINTS.find((item) => item.viewKey === viewKey)
     if (!blueprint || !this.queryService || !this.sources || !['preview', 'download'].includes(request.purpose)) throw new DomainRuleViolation('source_preview_unavailable', '来源预览不可用')
     const actor = documentViewActor(context)

@@ -29,7 +29,13 @@ export function resolveBoundProjectId(context: XpertResolvedViewHostContext): st
   return typeof runtimeProjectId === 'string' && runtimeProjectId.trim() ? runtimeProjectId.trim() : null
 }
 
-export function supportsShowcaseViewHost(context: XpertResolvedViewHostContext): boolean {
+/** Set by the authenticated public Assistant host, never by the browser's query parameters. */
+export function isPublicWorkbenchOnly(context: XpertResolvedViewHostContext): boolean {
+  return isRestrictedVisitorContext(context) && context.hostState?.['publicWorkbenchOnly'] === true
+}
+
+export function supportsShowcaseViewHost(context: XpertResolvedViewHostContext, options?: { publicSummary: boolean }): boolean {
+  if (isPublicWorkbenchOnly(context)) return options?.publicSummary === true && context.hostType === 'agent' && !!resolveBoundProjectId(context)
   return context.hostType === 'agent' || context.hostType === 'project'
 }
 

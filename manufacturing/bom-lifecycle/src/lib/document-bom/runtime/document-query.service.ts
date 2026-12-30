@@ -8,6 +8,7 @@ import { canManageMasterData } from '../../application/core/master-data-access'
 import { fieldSearchReports } from './field-search-progress'
 import { documentCaseProgress } from './case-progress'
 import { readStudioBootstrap } from './studio-bootstrap'
+import { readPublicStudio } from './public-studio'
 import { phaseTab } from './studio-phase'
 import { componentInvestigations } from './component-investigation'
 import { readCandidateComparison } from './comparison-reader'
@@ -266,6 +267,10 @@ export class DocumentQueryService {
   async bootstrap(actor: DocumentActor, kind: DocumentBomKind, caseId: string, page = 1, productLineId?: string) {
     this.assertRead(actor)
     return readStudioBootstrap(this.store, actor.scope, kind, caseId, page, productLineId)
+  }
+  async publicStudio(actor: DocumentActor, kind: DocumentBomKind, caseId: string, input: { page: number; productLineId?: string; bomPage: number }) {
+    this.assertRead(actor)
+    return readPublicStudio(this.store, actor.scope, kind, caseId, input)
   }
   async studioStep(actor: DocumentActor, kind: DocumentBomKind, caseId: string, input: StudioStepInput = {}) {
     const overview = await this.bootstrap(actor, kind, caseId, input.page ?? 1, input.productLineId)

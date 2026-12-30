@@ -7,6 +7,7 @@ export const caseProjectSelectionSchema = z.object({
   projectName: z.string().nullable(),
   case: z.object({ id: z.string().uuid(), caseNo: z.string(), title: z.string(), viewKey: z.string(), flowTemplateKey: z.string(), flowTemplateVersion: z.number(), customerCode: z.string().optional() }).nullable(),
   status: z.enum(['personal', 'unlinked', 'pending', 'ready']),
+  publicWorkbenchOnly: z.literal(true).optional(),
   readOnly: z.boolean().optional()
 })
 export type CaseProjectSelection = z.infer<typeof caseProjectSelectionSchema>

@@ -1,4 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common'
+import { isPublicWorkbenchOnly } from './public-visitor-context'
+import { assertPanel, publicEntry, publicManifests } from './public-workbench'
+import { CaseProjectService } from '../application/core/case-project/case-project.service'
+import { Inject, Injectable, Optional } from '@nestjs/common'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
@@ -14,9 +17,12 @@ import { BOM_NODE_WORKBENCH_KEY, BOM_NODE_WORKBENCH_PROVIDER, BOM_NODE_WORKBENCH
 @ViewExtensionProvider(BOM_NODE_WORKBENCH_PROVIDER)
 export class BomNodeWorkbenchViewProvider implements IXpertViewExtensionProvider {
   constructor(@Inject(BomLifecycleFlowViewProvider) private readonly flow: Pick<BomLifecycleFlowViewProvider,
-    'supports' | 'getViewManifests' | 'getViewData' | 'executeViewAction' | 'executeViewFileAction'>) {}
-  supports(context: XpertResolvedViewHostContext) { return context.hostType === 'agent' }
+    'supports' | 'getViewManifests' | 'getViewData' | 'executeViewAction' | 'executeViewFileAction'>,
+    @Optional() private readonly caseProjects?: CaseProjectService) {}
+  supports(context: XpertResolvedViewHostContext) { return context.hostType === 'agent' && this.flow.supports(context) }
   getViewManifests(context: XpertResolvedViewHostContext, slot: string): XpertExtensionViewManifest[] {
+    if (!this.supports(context)) return []
+    if (isPublicWorkbenchOnly(context)) return publicManifests(context, slot, 'nodes')
     return this.flow.getViewManifests(context, slot).map(manifest => ({ ...manifest,
       key: BOM_NODE_WORKBENCH_KEY, title: { en_US: 'BOM workspaces', zh_Hans: 'BOM 业务工作台' },
       description: { en_US: 'Case creation, master data and node workspaces for Project pipelines.', zh_Hans: '项目流水线的场景创建、主数据与节点工作台。' },
@@ -27,21 +33,23 @@ export class BomNodeWorkbenchViewProvider implements IXpertViewExtensionProvider
     }))
   }
   getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery, runtime?: XpertViewProviderRuntime) {
-    this.assertView(viewKey)
+    this.assertView(context, viewKey)
+    if (isPublicWorkbenchOnly(context)) assertPanel(context, viewKey, 'nodes')
     return runtime !== undefined
       ? this.flow.getViewData(context, BOM_LIFECYCLE_FLOW_VIEW_KEY, query, runtime)
       : this.flow.getViewData(context, BOM_LIFECYCLE_FLOW_VIEW_KEY, query)
   }
   executeViewAction(context: XpertResolvedViewHostContext, viewKey: string, actionKey: string, request: XpertViewActionRequest) {
-    this.assertView(viewKey)
+    this.assertView(context, viewKey)
     return this.flow.executeViewAction(context, BOM_LIFECYCLE_FLOW_VIEW_KEY, actionKey, request)
   }
   executeViewFileAction(context: XpertResolvedViewHostContext, viewKey: string, actionKey: string, request: XpertViewActionRequest, file: XpertViewFileActionFile) {
-    this.assertView(viewKey)
+    this.assertView(context, viewKey)
     return this.flow.executeViewFileAction(context, BOM_LIFECYCLE_FLOW_VIEW_KEY, actionKey, request, file)
   }
-  async getRemoteComponentEntry(_context: XpertResolvedViewHostContext, viewKey: string, component: XpertRemoteComponentViewSchema['component']) {
-    this.assertView(viewKey)
+  async getRemoteComponentEntry(context: XpertResolvedViewHostContext, viewKey: string, component: XpertRemoteComponentViewSchema['component']) {
+    this.assertView(context, viewKey)
+    if (isPublicWorkbenchOnly(context)) return publicEntry(context, viewKey, 'nodes', component)
     if (component.entry !== BOM_NODE_WORKBENCH_ENTRY) throw new Error('Unsupported BOM workspace component')
     const root = join(__dirname, '..', 'remote-components', BOM_NODE_WORKBENCH_ENTRY)
     const require = createRequire(__filename)
@@ -52,5 +60,7 @@ export class BomNodeWorkbenchViewProvider implements IXpertViewExtensionProvider
     ])
     return { html: renderRemoteReactIframeHtml({ title: 'BOM workspaces', lang: 'zh-Hans', appScript, appCss, reactUmd, reactDomUmd }), contentType: 'text/html; charset=utf-8' as const }
   }
-  private assertView(key: string) { if (key !== BOM_NODE_WORKBENCH_KEY) throw new Error('Unsupported BOM workspace view') }
+  private assertView(context: XpertResolvedViewHostContext, key: string) {
+    if (key !== BOM_NODE_WORKBENCH_KEY || !this.supports(context)) throw new Error('Unsupported BOM workspace view')
+  }
 }

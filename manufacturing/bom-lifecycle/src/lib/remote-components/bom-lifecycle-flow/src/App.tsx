@@ -11,7 +11,7 @@ import { Icon, type IconSvgElement, Badge, Button, cn } from '@xpert-ai/plugin-s
 import '../../shared/workbench.css'
 import { ASSISTANT_CONTEXT_SET_COMMAND } from '@xpert-ai/contracts'
 import { configureDebug, debugLogger } from './debug'
-import { objectArray, objectValue, remoteBridge, stringValue, type JsonObject } from './bridge'
+import { objectArray, objectValue, publicWorkbenchOnly, remoteBridge, stringValue, type JsonObject } from './bridge'
 import { buildBomLifecycleAssistantContext, clearBomLifecycleAssistantContext } from './assistant-context'
 import { createI18n, normalizeLocale, type SupportedLocale } from './i18n'
 import { buildFlowProjection, buildLaneAgentExecutions, type AgentExecutionSummary } from './model'
@@ -39,7 +39,7 @@ export function BomFlowApp({ workspaceOnly = false }: { workspaceOnly?: boolean 
   const [flowTemplateData, setFlowTemplateData] = React.useState<JsonObject[]>([])
   const [availableActionKeys, setAvailableActionKeys] = React.useState<Set<string>>(new Set())
   const [availableFeatureKeys, setAvailableFeatureKeys] = React.useState<Set<string>>(new Set())
-  const [readOnly, setReadOnly] = React.useState(false)
+  const [readOnly, setReadOnly] = React.useState(publicWorkbenchOnly)
   const caseNavigation = React.useRef(createLatestNavigation())
   React.useEffect(() => () => caseNavigation.current.cancel(), [])
   const [projectSelection, setProjectSelection] = React.useState<CaseProjectSelection>()
@@ -82,7 +82,7 @@ export function BomFlowApp({ workspaceOnly = false }: { workspaceOnly?: boolean 
     setFlowTemplateData(objectArray(meta?.['flowTemplates']))
     const selection = await loadCaseProjectSelection()
     setProjectSelection(selection)
-    const isReadOnly = isMetaReadOnly || selection.readOnly === true
+    const isReadOnly = publicWorkbenchOnly || isMetaReadOnly || selection.readOnly === true
     setReadOnly(isReadOnly)
     const items = objectArray(response['items'])
     if (selection.case && !items.some(item => item['id'] === selection.case?.id)) items.unshift(selection.case)
@@ -141,7 +141,7 @@ export function BomFlowApp({ workspaceOnly = false }: { workspaceOnly?: boolean 
       setPreviewTemplate(stringValue(initialParameters?.['previewTemplate']))
       setPreviewProduct(stringValue(initialParameters?.['previewProduct']))
       initialNodeRef.current = stringValue(initialParameters?.['selectedNodeId'])
-      if (workspaceOnly && initialParameters?.['createScenario'] === true) setCreateCaseOpen(true)
+      if (!publicWorkbenchOnly && workspaceOnly && initialParameters?.['createScenario'] === true) setCreateCaseOpen(true)
       setLocale(normalized)
       setReady(true)
       void refreshRef.current()

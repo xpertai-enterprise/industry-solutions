@@ -1,3 +1,4 @@
+import { publicWorkbenchOnly as readOnly } from '../bom-lifecycle-flow/src/bridge'
 import { StudioStatusBadge } from './StudioStatusBadge'
 import * as React from 'react'
 import { z } from 'zod/v3'
@@ -92,12 +93,12 @@ export function SourceUploadPanel({ caseId, sourceTypes, busy, disabled, frozen 
         : readiness.unknown ? t('部分资料状态待确认，请刷新状态后继续。', 'Some source statuses are unconfirmed. Refresh before continuing.')
           : t('资料已就绪，可以进入产品明细。', 'Sources are ready. Continue to product lines.')
   return <section className="min-w-0 rounded-xl border" aria-label={i18n.t('sourceUpload')}>
-    <header className="space-y-2 p-4">
+    {!readOnly && <header className="space-y-2 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-sm font-medium">{t('来源资料', 'Source documents')}</h3><Button size="sm" disabled={busy || disabled} aria-expanded={adding} aria-controls={`${id}-upload`} onClick={() => setAdding(value => !value)}><Icon icon={Add01Icon} className="size-4" />{t('添加资料', 'Add documents')}</Button></div>
       <p className="text-xs text-muted-foreground">{t('上传本次 Case 的资料，用于识别产品和提取要求。', 'Upload documents for this Case to identify products and extract requirements.')}</p>
       {readiness.total > 0 && <p className="text-xs text-muted-foreground" role="status">{t(`共 ${readiness.total} 份 · 已就绪 ${readiness.ready} 份`, `${readiness.total} source(s) · ${readiness.ready} ready`)}{readiness.failed > 0 && <span className="ml-2 text-destructive">{t(`失败 ${readiness.failed} 份`, `${readiness.failed} failed`)}</span>}{readiness.processing > 0 && <span className="ml-2">{t(`处理中 ${readiness.processing} 份`, `${readiness.processing} processing`)}</span>}</p>}
-    </header>
-    {adding && <div id={`${id}-upload`} className="studio-edit-form mx-4 mb-4 min-w-0 space-y-4 rounded-lg bg-muted/40 p-4">
+    </header>}
+    {!readOnly && adding && <div id={`${id}-upload`} className="studio-edit-form mx-4 mb-4 min-w-0 space-y-4 rounded-lg bg-muted/40 p-4">
       <div className="grid min-w-0 gap-4 sm:grid-cols-2">
         <div className="min-w-0 space-y-2"><Label htmlFor={`${id}-type`}>{i18n.t('sourceType')}</Label><Select value={sourceType} disabled={busy || disabled} onValueChange={value => { const next = sourceTypes.find(type => type === value); if (next) setSourceType(next) }}><SelectTrigger id={`${id}-type`}><SelectValue /></SelectTrigger><SelectContent>{sourceTypes.map(value => <SelectItem key={value} value={value}>{i18n.t(value)}</SelectItem>)}</SelectContent></Select></div>
         <div className="min-w-0 space-y-2"><Label htmlFor={`${id}-choose`}>{t('文件', 'File')}</Label><input ref={input} type="file" className="hidden" onChange={event => { void selectFile(event.target.files?.[0]); event.target.value = '' }} /><Button id={`${id}-choose`} variant="outline" disabled={busy || disabled} onClick={() => input.current?.click()}><Icon icon={FileAddIcon} className="size-4" />{i18n.t(file ? 'replaceSourceFile' : 'selectSourceFile')}</Button></div>
@@ -123,6 +124,6 @@ export function SourceUploadPanel({ caseId, sourceTypes, busy, disabled, frozen 
         </div>
       </article>
     })}
-    <footer className="space-y-3 border-t p-4"><div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm" role="status">{nextHint}</p>{onContinue && <Button size="sm" disabled={busy || !readiness.canContinue} onClick={onContinue}>{t('下一步：产品明细', 'Next: product lines')}<Icon icon={ArrowRight02Icon} className="size-4" /></Button>}</div><p className="text-xs text-muted-foreground">{frozen ? t('产品清单已确认，来源资料已锁定，可以继续查看文件。', 'The product list is confirmed. Sources are locked and remain available for viewing.') : disabled ? t('当前助手没有修改来源资料的权限。', 'This assistant cannot modify source documents.') : t('确认产品清单后，来源资料将锁定。', 'Sources will be locked after the product list is confirmed.')}</p></footer>
+    {!readOnly && <footer className="space-y-3 border-t p-4"><div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm" role="status">{nextHint}</p>{onContinue && <Button size="sm" disabled={busy || !readiness.canContinue} onClick={onContinue}>{t('下一步：产品明细', 'Next: product lines')}<Icon icon={ArrowRight02Icon} className="size-4" /></Button>}</div><p className="text-xs text-muted-foreground">{frozen ? t('产品清单已确认，来源资料已锁定，可以继续查看文件。', 'The product list is confirmed. Sources are locked and remain available for viewing.') : disabled ? t('当前助手没有修改来源资料的权限。', 'This assistant cannot modify source documents.') : t('确认产品清单后，来源资料将锁定。', 'Sources will be locked after the product list is confirmed.')}</p></footer>}
   </section>
 }

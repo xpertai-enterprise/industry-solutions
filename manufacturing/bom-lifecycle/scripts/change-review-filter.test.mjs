@@ -153,6 +153,19 @@ for (const tab of ['changes', 'bom']) {
   })
 }
 
+test('a read-only view cannot confirm reuse or lock even if the product snapshot has member permissions', async t => {
+  const app = await mount(t, data => {
+    validatedProduct(data)
+    data.meta = { readOnly: true }
+  }, { tab: 'validation' })
+  const { document } = app.w
+  assert.ok(document.querySelector('[data-testid="studio-readonly-badge"]'))
+  assert.ok(document.querySelector('[data-testid="bom-draft-notice"]'))
+  assert.equal(document.querySelector('[data-testid="confirm-bom-reuse"]'), null)
+  assert.doesNotMatch(document.body.textContent, /确认锁定技术 BOM/)
+  assert.equal(app.requests.filter(request => request.type === 'executeAction').length, 0)
+})
+
 test('the lock permission alone cannot approve a reuse or produce a duplicate lock', async t => {
   const app = await mount(t, data => {
     validatedProduct(data)
@@ -189,6 +202,7 @@ test('the built filter shows all 22 comparisons in both panes, then hides unchan
   assert.match(app.w.document.querySelector('[data-testid="change-node-inspector"]').textContent, /无变更/)
   const beforeReload = app.requests.filter(request => request.type === 'requestData').length
   await app.settle(() => app.send({ type: 'hostEvent', event: { type: 'dataChanged' } }))
+  // Change review keeps the selected version until the user explicitly refreshes.
   assert.equal(app.requests.filter(request => request.type === 'requestData').length, beforeReload)
   const refresh = [...app.w.document.querySelectorAll('button')].find(button => button.textContent === '更新到最新版本')
   assert.ok(refresh)

@@ -22,8 +22,9 @@ import { type PbomSection, type PbomTab } from './location'
 
 type I18n = ReturnType<typeof createPbomLibraryI18n>
 
-export function PbomLibraryHeader({ i18n, section, documentImports, busy, onSection, onImportPackage, onUpload, onTemplate, onSync, onIndex }: {
+export function PbomLibraryHeader({ readOnly, i18n, section, documentImports, busy, onSection, onImportPackage, onUpload, onTemplate, onSync, onIndex }: {
   i18n: I18n
+  readOnly?: boolean
   section: PbomSection
   documentImports: React.ReactNode
   busy: boolean
@@ -48,7 +49,7 @@ export function PbomLibraryHeader({ i18n, section, documentImports, busy, onSect
       <SelectTrigger className="h-9 w-full" aria-label={t('toolbar.pages')}><SelectValue/></SelectTrigger>
       <SelectContent>{sections.map(item => <SelectItem key={item.key} value={item.key}>{item.label}</SelectItem>)}</SelectContent>
     </Select></div>
-    <div className="pbom-global-actions" role="group" aria-label={t('toolbar.global')}>
+    {readOnly ? <Badge variant="outline">{i18n.locale.startsWith('zh') ? '只读模式' : 'Read-only'}</Badge> : <div className="pbom-global-actions" role="group" aria-label={t('toolbar.global')}>
       <DropdownMenu><DropdownMenuTrigger asChild>
         <Button variant="outline" className="pbom-global-action" title={t('toolbar.import')} aria-label={t('toolbar.import')}>
           <Icon icon={Upload01Icon} className="size-4" aria-hidden="true"/><span className="pbom-global-action-label">{t('toolbar.import')}</span><Icon icon={ArrowDown01Icon} className="pbom-global-action-label size-3.5" aria-hidden="true"/>
@@ -68,11 +69,12 @@ export function PbomLibraryHeader({ i18n, section, documentImports, busy, onSect
         <DropdownMenuItem disabled={busy} onClick={onSync}>{t('toolbar.sync')}</DropdownMenuItem>
         <DropdownMenuItem disabled={busy} onClick={onIndex}>{t('toolbar.index')}</DropdownMenuItem>
       </DropdownMenuContent></DropdownMenu>
-    </div>
+    </div>}
   </header>
 }
 
-export function PbomContentBar({ root, i18n, modelReady, tab, editing, busy, onSelect, onTab, onSave, onRefresh, onExport, onModel, onRebind, onStatus }: {
+export function PbomContentBar({ readOnly, root, i18n, modelReady, tab, editing, busy, onSelect, onTab, onSave, onRefresh, onExport, onModel, onRebind, onStatus }: {
+  readOnly?: boolean
   root?: JsonObject
   i18n: I18n
   modelReady: boolean
@@ -102,8 +104,8 @@ export function PbomContentBar({ root, i18n, modelReady, tab, editing, busy, onS
   const saveHint = !editing.saving && (tab !== 'features' || !editing.count) ? t('toolbar.revisionHint') : saveLabel
   const saveHintId = React.useId()
   return <div className="pbom-content-bar" role="region" aria-label={t('toolbar.current')} data-testid="pbom-content-bar">
-    <div className="pbom-current-selector"><PbomRevisionSelector compact root={root} onSelect={onSelect}/></div>
-    {root && <>
+    <div className="pbom-current-selector">{<PbomRevisionSelector compact root={root} onSelect={onSelect}/>}</div>
+    {root && !readOnly && <>
       <Badge variant="outline" className="pbom-current-status">{statusLabel}</Badge>
       <Button variant="ghost" className="pbom-model-link" disabled={!stringValue(root['superBomVersionId'])} title={`${t('toolbar.model')}：${model}${modelReady ? '' : ` · ${t('toolbar.checkModel')}`}`} aria-label={`${t('toolbar.model')}：${model}`} onClick={onModel}>
         <Icon icon={Link02Icon} className="size-4 shrink-0" aria-hidden="true"/><span className="truncate">{model}</span>
@@ -119,7 +121,7 @@ export function PbomContentBar({ root, i18n, modelReady, tab, editing, busy, onS
         <SelectContent>{tabs.map(item => <SelectItem key={item.key} value={item.key}>{item.label}</SelectItem>)}</SelectContent>
       </Select>
     </div>
-    <div className="pbom-current-actions" role="group" aria-label={t('toolbar.actions')}>
+    {readOnly ? <Button variant="ghost" disabled={busy} onClick={onRefresh}>{t('toolbar.refresh')}</Button> : <div className="pbom-current-actions" role="group" aria-label={t('toolbar.actions')}>
       <span className="inline-flex shrink-0" title={saveHint}><Button className="pbom-save-action" aria-label={saveLabel} aria-describedby={saveHintId} disabled={!root || !editing.count || editing.saving || tab !== 'features'} onClick={onSave}>
         <Icon icon={SaveIcon} className="size-4 shrink-0" aria-hidden="true"/><span className="pbom-save-label">{saveLabel}</span>
         {editing.count > 0 && <span className="pbom-save-count" aria-label={t('toolbar.pending', { count: editing.count })}>{editing.count}</span>}
@@ -135,6 +137,6 @@ export function PbomContentBar({ root, i18n, modelReady, tab, editing, busy, onS
         <DropdownMenuSeparator/>
         <DropdownMenuItem disabled={status === 'draft' || busy} onClick={onStatus}>{status === 'active' ? t('toolbar.disable') : t('toolbar.enable')}</DropdownMenuItem>
       </DropdownMenuContent></DropdownMenu>
-    </div>
+    </div>}
   </div>
 }

@@ -12,7 +12,8 @@ import { BOM_LIFECYCLE_FLOW_VIEW_KEY } from '../../../constants'
 import type { CaseProjectSelection } from '../../../domain/case-project'
 import { DomainRuleViolation } from '../../../domain/errors'
 import type { LifecycleScope } from '../../../domain/types'
-import { LifecycleCaseEntity } from '../../../infrastructure/entities'
+import { LifecycleCaseProductEntity, DocumentBomArtifactEntity } from '../../../document-bom/runtime/document-bom.entities'
+import { LifecycleCaseEntity, PbomRootEntity } from '../../../infrastructure/entities'
 import { scopedWhere } from '../scope'
 import { BOM_LIFECYCLE_AGENT_KEYS } from '../../../assistant/assistant-role.constants'
 import { caseProjectAssistants } from './case-project-assistants'
@@ -83,6 +84,19 @@ export class CaseProjectService {
       return cases.map(entity => entity.id)
     }
     return this.availableCaseIds(this.scope(context))
+  }
+
+  /** Pin the library to the actual roots and revisions selected on products in this project. */
+  async selectedPbomIds(context: XpertResolvedViewHostContext): Promise<string[]> {
+    const selected = await this.selection(context)
+    if (!selected.case || selected.status !== 'ready') return []
+    const scope = { tenantId: context.tenantId, organizationId: context.organizationId ?? undefined }
+    const rows = await this.dataSource.manager.getRepository(LifecycleCaseProductEntity).createQueryBuilder('product')
+      .innerJoin(DocumentBomArtifactEntity, 'artifact', "artifact.id::text = product.artifacts ->> 'match' AND artifact.kind = 'match' AND artifact.productLineId = product.id AND artifact.caseId = product.caseId AND artifact.tenantId = product.tenantId AND artifact.organizationId = product.organizationId")
+      .innerJoin(PbomRootEntity, 'root', "root.id::text = artifact.payload ->> 'selectedRootId' AND root.contentHash = artifact.payload ->> 'rootContentHash' AND root.tenantId = product.tenantId AND root.organizationId = product.organizationId")
+      .where(scopedWhere<LifecycleCaseProductEntity>(scope, { caseId: selected.case.id }))
+      .select('root.id', 'id').distinct(true).getRawMany<{ id: string }>()
+    return rows.map(row => row.id)
   }
 
   /** Ensure visitor/project reads cannot inspect Cases outside the authorized public project. */

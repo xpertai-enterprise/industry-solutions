@@ -4,7 +4,7 @@ import { Download01Icon, Loading02Icon, RefreshCwIcon } from '@hugeicons/core-fr
 import { Icon, Button } from '@xpert-ai/plugin-shadcn-ui'
 import type { StudioEvidence, StudioSource } from '../../document-bom/contracts'
 import { originalPreviewKind } from '../../document-bom/original-evidence'
-import { remoteBridge } from '../bom-lifecycle-flow/src/bridge'
+import { publicWorkbenchOnly, remoteBridge } from '../bom-lifecycle-flow/src/bridge'
 import type { StudioI18n } from './i18n'
 import { loadSourcePreviewEngines } from './source-preview-loader'
 import './original-file-preview.css'
@@ -40,7 +40,7 @@ export function OriginalFilePreview({ source, caseId, evidence, request, i18n }:
     let active = true; let objectUrl: string | undefined
     const abort = new AbortController(); setFile(undefined); setError('')
     void (async () => {
-      const cached = fileCache.get(fileKey)
+      const cached = !publicWorkbenchOnly && fileCache.get(fileKey)
       if (cached) {
         if (!active) return
         objectUrl = URL.createObjectURL(cached.blob)
@@ -53,7 +53,7 @@ export function OriginalFilePreview({ source, caseId, evidence, request, i18n }:
       if (!response.ok) throw new Error(`原文件读取失败 (${response.status})`)
       const blob = await response.blob()
       if (!active) return
-      cacheFile(fileKey, { blob, name: grant.fileName, mime: grant.mimeType ?? blob.type })
+      if (!publicWorkbenchOnly) cacheFile(fileKey, { blob, name: grant.fileName, mime: grant.mimeType ?? blob.type })
       objectUrl = URL.createObjectURL(blob)
       setFile({ blob, name: grant.fileName, mime: grant.mimeType ?? blob.type, url: objectUrl })
     })().catch((reason: Error) => { if (active) setError(reason.message) })
@@ -71,7 +71,7 @@ export function OriginalFilePreview({ source, caseId, evidence, request, i18n }:
     return () => { active = false }
   }, [needsEngine])
   const download = () => { if (!file) return; const link = document.createElement('a'); link.href = file.url; link.download = file.name; link.click() }
-  const fileMeta = file ? <><span className="shrink-0 text-xs text-muted-foreground">{originalPreviewKind(file.name, file.mime)?.toUpperCase()} · {(file.blob.size / 1024).toFixed(0)} KB</span><Button variant="ghost" size="sm" className="h-7 shrink-0 gap-1 px-2 text-xs" aria-label="下载原文件" onClick={download}><Icon icon={Download01Icon} className="size-3" />下载原文件</Button></> : undefined
+  const fileMeta = file ? <><span className="shrink-0 text-xs text-muted-foreground">{originalPreviewKind(file.name, file.mime)?.toUpperCase()} · {(file.blob.size / 1024).toFixed(0)} KB</span>{!publicWorkbenchOnly && <Button variant="ghost" size="sm" className="h-7 shrink-0 gap-1 px-2 text-xs" aria-label="下载原文件" onClick={download}><Icon icon={Download01Icon} className="size-3" />下载原文件</Button>}</> : undefined
   const loadedEngines = engines as NonNullable<Window['BomLifecycleSourcePreview']>
   return <div className="flex min-h-0 flex-1 flex-col">
     {staleEvidence && <p role="status" className="border-b p-2 text-xs text-destructive">此证据引用的是旧来源版本。当前显示最新原文件，已停止自动高亮，请重新提取并复核。</p>}

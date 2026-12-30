@@ -1,5 +1,8 @@
 import { assertMasterDataManage, canManageMasterData } from '../application/core/master-data-access'
 import { beginMappingReviewSchema, mappingReviewIdSchema } from '../application/capabilities/master-data/pbom-mapping-review'
+import { isPublicWorkbenchOnly } from './public-visitor-context'
+import { assertPanel, publicEntry, publicManifests } from './public-workbench'
+import { CaseProjectService } from '../application/core/case-project/case-project.service'
 import { PBOM_LIBRARY_ICON as ICON } from '../ui/module-icons'
 import { importPbomObjectDataSchema } from '../application/capabilities/master-data/pbom-object-batch'
 import { pbomObjectMatchSchema } from '../application/capabilities/master-data/pbom-object-matching'
@@ -68,12 +71,14 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
     @Optional() @Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN)
     private readonly runtimeCapabilities?: AgentMiddlewareRuntimeCapabilityRegistry,
     @Optional() private readonly documentImports?: PbomDocumentImportService,
-    @Optional() private readonly extractionTasks?: PbomExtractionTasksService
+    @Optional() private readonly extractionTasks?: PbomExtractionTasksService,
+    @Optional() private readonly caseProjects?: CaseProjectService
   ) {}
 
   supports(context: XpertResolvedViewHostContext) { return context.hostType === 'agent' }
 
   getViewManifests(context: XpertResolvedViewHostContext, slot: string): XpertExtensionViewManifest[] {
+    if (isPublicWorkbenchOnly(context)) return publicManifests(context, slot, 'pbom')
     if (!canManageMasterData()) return []
 
     if (slot !== AGENT_WORKBENCH_MAIN_SLOT && slot !== AGENT_WORKBENCH_FIXED_SLOT) return []
@@ -129,21 +134,30 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
   }
 
   async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery, runtime?: XpertViewProviderRuntime): Promise<XpertViewDataResult> {
-    assertMasterDataManage()
+    if (isPublicWorkbenchOnly(context)) assertPanel(context, viewKey, 'pbom')
+    const publicProject = isPublicWorkbenchOnly(context)
+    if (!publicProject) assertMasterDataManage()
     const capabilities = runtime?.capabilities ?? this.runtimeCapabilities
 
     if (viewKey !== BOM_PBOM_LIBRARY_VIEW_KEY) return {}
     const scope = scopeFromContext(context)
     const table = parameter(query, 'table') ?? 'library'
-    if (pbomReadOnly(context)) {
+    const rootIds = publicProject ? await this.caseProjects!.selectedPbomIds(context) : undefined
+    if (rootIds && !['library', 'overview'].includes(table)) {
+      if (!['detail', 'revisions'].includes(table) || !rootIds.includes(parameter(query, 'rootId') ?? '')) throw new Error('view_data_unavailable')
+    }
+    if ((publicProject && table !== 'overview') || (!publicProject && pbomReadOnly(context))) {
       const meta = { table, readOnly: true }
       if (table === 'detail') {
         const rootId = parameter(query, 'rootId')
         return { item: rootId ? await this.library.get(scope, rootId) : null, meta }
       }
-      if (table === 'revisions') return { items: await this.library.revisions(scope, parameter(query, 'rootId') ?? ''), meta }
+      if (table === 'revisions') {
+        const revisions = await this.library.revisions(scope, parameter(query, 'rootId') ?? '')
+        return { items: rootIds ? revisions.filter(root => rootIds.includes(root.id)) : revisions, meta }
+      }
       if (table !== 'library') return { items: [], total: 0, meta }
-      const result = await this.library.list(scope, { page: query.page, pageSize: query.pageSize, search: query.search, status: parameter(query, 'status') })
+      const result = await this.library.list(scope, { rootIds, page: query.page, pageSize: query.pageSize, search: query.search, status: parameter(query, 'status') })
       return { items: result.items, total: result.total, meta }
     }
     if (table === 'object_package') return { item: await this.library.exportObjectPackage(scope, parameter(query, 'rootId') ?? '') }
@@ -170,8 +184,8 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
       const overview = await this.library.overview(scope, {
         sourceSystem: parameter(query, 'sourceSystem'), productFamily: parameter(query, 'productFamily'),
         missingOnly: parameter(query, 'missingOnly') === 'true', page: query.page, pageSize: query.pageSize
-      })
-      return { item: overview, meta: { table } }
+      }, ...(rootIds ? [rootIds] as const : [] as const))
+      return { item: overview, meta: { table, ...(publicProject ? { readOnly: true } : {}) } }
     }
     if (table === 'feature_options') {
       const rootId = parameter(query, 'rootId')
@@ -201,6 +215,7 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
   }
 
   async executeViewAction(context: XpertResolvedViewHostContext, viewKey: string, actionKey: string, request: XpertViewActionRequest): Promise<XpertViewActionResult> {
+    if (isPublicWorkbenchOnly(context)) return failure('当前公开项目仅供查看。')
     assertMasterDataManage()
 
     if (viewKey !== BOM_PBOM_LIBRARY_VIEW_KEY) return failure('不支持的 View')
@@ -284,6 +299,7 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
   }
 
   async executeViewFileAction(context: XpertResolvedViewHostContext, viewKey: string, actionKey: string, request: XpertViewActionRequest, file: XpertViewFileActionFile): Promise<XpertViewActionResult> {
+    if (isPublicWorkbenchOnly(context)) return failure('当前公开项目仅供查看。')
     assertMasterDataManage()
 
     if (pbomReadOnly(context)) return failure('此工作台仅支持查看 PBOM，请在基础数据管理员中维护修订。')
@@ -302,6 +318,7 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
   }
 
   async resolveViewFile(context: XpertResolvedViewHostContext, viewKey: string, request: XpertViewFileAccessRequest): Promise<XpertViewFileResource> {
+    if (isPublicWorkbenchOnly(context)) throw new Error('公开项目不提供原文件。')
     assertMasterDataManage()
 
     if (viewKey !== BOM_PBOM_LIBRARY_VIEW_KEY || request.purpose !== 'download') throw new Error('标准 PBOM 文件访问请求无效')
@@ -315,7 +332,8 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
     return { reference: { ...reference, size: resolved.size ?? reference.size ?? null }, fileName, mimeType: XLSX_MIME_TYPE, ...(typeof resolved.size === 'number' ? { size: resolved.size } : {}) }
   }
 
-  async getRemoteComponentEntry(_context: XpertResolvedViewHostContext, viewKey: string, component: XpertRemoteComponentViewSchema['component']): Promise<XpertRemoteComponentEntry> {
+  async getRemoteComponentEntry(context: XpertResolvedViewHostContext, viewKey: string, component: XpertRemoteComponentViewSchema['component']): Promise<XpertRemoteComponentEntry> {
+    if (isPublicWorkbenchOnly(context)) return publicEntry(context, viewKey, 'pbom', component)
     assertMasterDataManage()
 
     if (viewKey !== BOM_PBOM_LIBRARY_VIEW_KEY || component.entry !== BOM_PBOM_LIBRARY_REMOTE_ENTRY_KEY) return { html: 'Unsupported component', contentType: 'text/html; charset=utf-8' }

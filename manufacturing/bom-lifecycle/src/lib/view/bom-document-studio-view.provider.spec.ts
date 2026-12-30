@@ -13,7 +13,6 @@ import { join } from 'node:path'
 import { readSourcePreviewEngines, SOURCE_PREVIEW_ENGINE_MARKER } from './master-data-view.helpers'
 import type { LifecycleQueryService } from '../application/core/lifecycle-query.service'
 import { DOCUMENT_INTAKE_MIDDLEWARE } from '../document-bom/runtime/capability-contracts'
-
 const context: XpertResolvedViewHostContext = { tenantId: 'preview-tenant', organizationId: 'preview-org', userId: 'preview-user', hostType: 'agent', hostId: 'preview-assistant', slots: [], capabilities: { features: [DOCUMENT_BOM_STUDIO_FEATURE] } }
 
 it('keeps product analysis scoped to one product and routes the old batch command to recovery only', async () => {
@@ -105,7 +104,7 @@ describe('Document BOM preview provider', () => {
   it.each(['agent.workbench.fixed', 'agent.workbench.main'])('allows the paginated product scope request in %s', (slot) => {
     for (const manifest of provider.getViewManifests(context, slot)) {
       expect(manifest.dataSource?.querySchema).toMatchObject({
-        supportsPagination: true, defaultPageSize: 20, supportsSelection: true, supportsParameters: true
+        supportsPagination: true, defaultPageSize: 20, supportsSelection: true, supportsParameters: true, supportsSearch: true
       })
     }
   })
@@ -323,6 +322,7 @@ describe('Document BOM preview provider', () => {
       DOCUMENT_BOM_BLUEPRINTS.filter((item) => item.kind !== 'sales_order').map((item) => item.viewKey)
     )
     for (const manifest of projectManifests) {
+      expect(manifest.dataSource?.querySchema?.supportsSearch).toBe(true)
       expect(manifest.access).toEqual({ publicVisitor: 'allow' })
       expect(manifest.activation).toBeUndefined()
       expect(manifest.workbench).toBeUndefined()
@@ -346,6 +346,7 @@ describe('Document BOM preview provider', () => {
     const queryService = {
       assertRead: jest.fn(),
       assertStudioCase: jest.fn(async () => undefined),
+      treePage: jest.fn(async () => ({ matching: 0, nodes: [] })),
       studioStep: jest.fn(async () => ({ item: { case: { id: caseId } }, runtime: { permissions: [], products: [] } })),
       studioStatus: jest.fn(async () => ({ products: [], sources: [], productIntake: null }))
     }
@@ -371,6 +372,18 @@ describe('Document BOM preview provider', () => {
       organizationId: 'org-1',
       userId: 'visitor-1',
       slots: ['project.content']
+    }
+
+    const productLineId = '20000000-0000-4000-8000-000000000001', artifactId = '30000000-0000-4000-8000-000000000001'
+    const search = { selectionId: caseId, search: '方向牌', parameters: { table: 'studio_bom_tree', productLineId, artifactId } }
+    const key = DOCUMENT_BOM_BLUEPRINTS[0].viewKey
+    await expect(liveProvider.getViewData(visitorContext, key, { ...search, selectionId: 'other' })).rejects.toThrow('case_project_mismatch')
+    expect(queryService.treePage).not.toHaveBeenCalled()
+    const member = { ...context, hostState: { agent: { key: 'Agent_BomEngineer' } } }
+    for (const host of [visitorContext, member]) {
+      await expect(liveProvider.getViewData(host, key, search)).resolves.toMatchObject({ item: { matching: 0 } })
+      expect(queryService.treePage).toHaveBeenLastCalledWith(expect.anything(), 'contract', caseId,
+        expect.objectContaining({ productLineId, artifactId, page: 1, search: '方向牌' }))
     }
 
     const step = await liveProvider.getViewData(visitorContext, DOCUMENT_BOM_BLUEPRINTS[0].viewKey, {

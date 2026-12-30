@@ -19,6 +19,7 @@ const newOption = { id: 'auto-v2', label: 'AUTO-MOTOR-DEMO / 2.0', familyId: 'au
 async function mount(t, options = [oldOption]) {
   const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'http://localhost/', runScripts: 'outside-only', pretendToBeVisual: true })
   const w = dom.window
+  Object.assign(w, { TextEncoder, TextDecoder })
   const descriptors = new Map()
   for (const key of ['window', 'document', 'navigator', 'HTMLElement', 'HTMLInputElement', 'Node', 'NodeFilter', 'Element', 'DocumentFragment', 'MutationObserver', 'CustomEvent', 'Event', 'MouseEvent', 'KeyboardEvent', 'getComputedStyle']) {
     descriptors.set(key, Object.getOwnPropertyDescriptor(globalThis, key))

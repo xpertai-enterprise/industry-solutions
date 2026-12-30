@@ -22,6 +22,8 @@ export function resolveBoundProjectId(context: XpertResolvedViewHostContext): st
   if (typeof publicProjectId === 'string' && publicProjectId.trim()) {
     return publicProjectId.trim()
   }
+  // A read-only Assistant link needs the project authorized by the host, even if a runtime selector was supplied.
+  if (isPublicWorkbenchOnly(context)) return null
   if (context.hostType === 'project' && context.hostId?.trim()) {
     return context.hostId.trim()
   }
@@ -29,7 +31,13 @@ export function resolveBoundProjectId(context: XpertResolvedViewHostContext): st
   return typeof runtimeProjectId === 'string' && runtimeProjectId.trim() ? runtimeProjectId.trim() : null
 }
 
-export function supportsShowcaseViewHost(context: XpertResolvedViewHostContext): boolean {
+/** Set by the authenticated public Assistant host, never by the browser's query parameters. */
+export function isPublicWorkbenchOnly(context: XpertResolvedViewHostContext): boolean {
+  return isRestrictedVisitorContext(context) && context.hostState?.['publicWorkbenchOnly'] === true
+}
+
+export function supportsShowcaseViewHost(context: XpertResolvedViewHostContext, options?: { publicSummary: boolean }): boolean {
+  if (isPublicWorkbenchOnly(context)) return options?.publicSummary === true && context.hostType === 'agent' && !!resolveBoundProjectId(context)
   return context.hostType === 'agent' || context.hostType === 'project'
 }
 

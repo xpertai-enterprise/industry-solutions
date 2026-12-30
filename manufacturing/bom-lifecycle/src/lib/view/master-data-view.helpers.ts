@@ -153,14 +153,18 @@ export function failure(error: unknown): XpertViewActionResult {
   return { success: false, message: { en_US: message, zh_Hans: message } }
 }
 
-export async function loadRemoteComponent(entryKey: string, title: string): Promise<XpertRemoteComponentEntry> {
+export async function loadRemoteComponent(entryKey: string, title: string, options?: { publicWorkbenchOnly: true; preview?: boolean }): Promise<XpertRemoteComponentEntry> {
   const root = join(dirname(__dirname), 'remote-components', entryKey)
-  const [appScript, appCss, react, reactDom] = await Promise.all([
+  const [appScript, appCss, react, reactDom, engines] = await Promise.all([
     readFile(join(root, 'app.js'), 'utf8'), readFile(join(root, 'app.css'), 'utf8'),
-    readPackageFile('react', 'umd/react.production.min.js'), readPackageFile('react-dom', 'umd/react-dom.production.min.js')
+    readPackageFile('react', 'umd/react.production.min.js'), readPackageFile('react-dom', 'umd/react-dom.production.min.js'),
+    options?.preview ? readSourcePreviewEngines(entryKey) : undefined
   ])
   return {
-    html: renderRemoteReactIframeHtml({ title, lang: 'zh-Hans', reactUmd: react, reactDomUmd: reactDom, appCss, appScript }),
+    html: renderRemoteReactIframeHtml({ title, lang: 'zh-Hans', reactUmd: react, reactDomUmd: reactDom, appCss: engines ? engines.css + '\n' + appCss : appCss,
+      // Select the data source before the first render, including effects that run before the first read.
+      // This hint is never used to authorize a request. The provider checks the host for every call.
+      appScript: options?.publicWorkbenchOnly ? "document.documentElement.dataset.publicWorkbenchOnly = 'true';\n" + (engines ? engines.script + '\n;' : '') + appScript : appScript }),
     contentType: 'text/html; charset=utf-8'
   }
 }

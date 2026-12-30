@@ -63,11 +63,11 @@ export class PbomLibraryService {
   mappingReviewContext(scope: LifecycleScope, input: z.infer<typeof mappingReviewContextSchema>) { return this.dataSource.transaction(m => mappingReviewContext(m, scope, input)) }
   confirmMappingReview(scope: LifecycleScope, input: z.infer<typeof submitMappingDecisionsSchema>) { return this.dataSource.transaction(m => confirmMappingReview(m, scope, input)) }
 
-  overview(scope: LifecycleScope, filter: OverviewFilter = {}) {
-    return this.dataSource.transaction('REPEATABLE READ', manager => loadPbomOverview(manager, scope, filter))
+  overview(scope: LifecycleScope, filter: OverviewFilter = {}, rootIds?: string[]) {
+    return this.dataSource.transaction('REPEATABLE READ', manager => loadPbomOverview(manager, scope, filter, rootIds))
   }
 
-  async list(scope: LifecycleScope, input: { page?: number; pageSize?: number; search?: string; status?: string }) {
+  async list(scope: LifecycleScope, input: { rootIds?: string[]; page?: number; pageSize?: number; search?: string; status?: string }) {
     const page = Math.max(1, input.page ?? 1)
     const pageSize = Math.min(100, Math.max(1, input.pageSize ?? 30))
     const where = input.search?.trim()
@@ -77,7 +77,7 @@ export class PbomLibraryService {
         ]
       : scopedWhere<PbomRootEntity>(scope, input.status && input.status !== 'all' ? { status: input.status as PbomRootEntity['status'] } : {})
     const [items, total] = await this.dataSource.manager.getRepository(PbomRootEntity).findAndCount({
-      where,
+      where: input.rootIds ? [where].flat().map(filter => ({ ...filter, id: In(input.rootIds!) })) : where,
       order: { status: 'ASC', updatedAt: 'DESC' },
       skip: (page - 1) * pageSize,
       take: pageSize

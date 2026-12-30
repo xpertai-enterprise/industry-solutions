@@ -69,7 +69,7 @@ export function NodeDetailDialog({ node, i18n, runningAgent, canRunNodeAgent, re
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>{i18n.t('actions.close')}</Button>
         {!readOnly && node.executable && node.executionMode === 'agent_assisted' && <Button variant="secondary" disabled={!canRunAgent || runningAgent} title={!canRunNodeAgent ? i18n.t('actions.notAvailable') : undefined} onClick={() => onRunAgent(node)} data-testid="run-flow-node-agent">{runningAgent ? <Icon icon={Loading02Icon} className="size-4 animate-spin" /> : <Icon icon={SparklesIcon} className="size-4" />}{runningAgent ? i18n.t('actions.runningNodeAgent') : i18n.t('actions.runNodeAgent')}</Button>}
-        {node.kind === 'task' && <Button disabled={!available} title={!hasWorkspaceFeature ? i18n.t('actions.notAvailable') : undefined} onClick={() => externallyImplemented ? onOpenExternal(node.workspaceKey) : implemented && onOpenWorkspace(node.workspaceKey)}>{available ? i18n.t('actions.openStep') : hasWorkspaceFeature ? i18n.t('dialog.futurePhase') : i18n.t('actions.notAvailable')}<Icon icon={ArrowDownRight01Icon} className="size-4" /></Button>}
+        {node.kind === 'task' && (!readOnly || available) && <Button disabled={!available} title={!hasWorkspaceFeature ? i18n.t('actions.notAvailable') : undefined} onClick={() => externallyImplemented ? onOpenExternal(node.workspaceKey) : implemented && onOpenWorkspace(node.workspaceKey)}>{available ? i18n.t('actions.openStep') : hasWorkspaceFeature ? i18n.t('dialog.futurePhase') : i18n.t('actions.notAvailable')}<Icon icon={ArrowDownRight01Icon} className="size-4" /></Button>}
       </DialogFooter>
     </DialogContent>
   </Dialog>

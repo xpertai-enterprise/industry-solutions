@@ -4,6 +4,8 @@ import { caseProjectActionManifest } from './case-project-view'
 import { LifecycleCustomerService } from '../application/core/lifecycle-customer.service'
 import { DocumentCenterCreationService, createDocumentCenterCustomerSchema, createDocumentCenterCaseSchema } from '../application/core/document-center-creation.service'
 import { canCreateCaseTypeForAgent } from '../application/core/case-creation-policy'
+import { isPublicWorkbenchOnly } from './public-visitor-context'
+import { assertPanel, publicEntry, publicManifests } from './public-workbench'
 import { DOCUMENT_CENTER_ICON } from '../ui/module-icons'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -122,6 +124,7 @@ export class BomLifecycleDocumentCenterViewProvider implements IXpertViewExtensi
   }
 
   getViewManifests(context: XpertResolvedViewHostContext, slot: string): XpertExtensionViewManifest[] {
+    if (isPublicWorkbenchOnly(context)) return publicManifests(context, slot, 'documents')
     if (slot !== AGENT_WORKBENCH_MAIN_SLOT && slot !== AGENT_WORKBENCH_FIXED_SLOT) return []
     const fixed = slot === AGENT_WORKBENCH_FIXED_SLOT
     return [{
@@ -188,12 +191,18 @@ export class BomLifecycleDocumentCenterViewProvider implements IXpertViewExtensi
   }
 
   async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery, _runtime?: XpertViewProviderRuntime): Promise<XpertViewDataResult> {
+    if (isPublicWorkbenchOnly(context)) assertPanel(context, viewKey, 'documents')
     if (viewKey !== BOM_LIFECYCLE_DOCUMENT_CENTER_VIEW_KEY) return {}
     if (!hasFeature(context, BOM_CASE_DOCUMENTS_FEATURE)) return { meta: { errorCode: 'view_feature_not_available', requiredFeatureKeys: [BOM_CASE_DOCUMENTS_FEATURE] } }
     const scope = scopeFromContext(context)
     const table = parameter(query, 'table') ?? 'case_scopes'
     const page = boundedInteger(query.page, 1, 10_000, 1)
     const pageSize = boundedInteger(query.pageSize, 1, 50, 20)
+    if (isPublicWorkbenchOnly(context)) {
+      if (!this.caseProjects || ![CASE_PROJECT_TABLE, 'case_scopes', 'effective_documents', 'extraction_runs'].includes(table)) throw new Error('view_data_unavailable')
+      const target = parameter(query, 'caseId')
+      if (target) await this.caseProjects.assertCaseReadableInContext(context, requiredUuid(target, 'caseId'))
+    }
     if (table === CASE_PROJECT_TABLE) return { item: await this.caseProjects!.selection(context) }
     if (table === 'creation_options') {
       return { item: canCreate(context) ? await this.creation.options(scope) : {}, meta: { canCreate: canCreate(context) } }
@@ -205,13 +214,14 @@ export class BomLifecycleDocumentCenterViewProvider implements IXpertViewExtensi
     if (table === 'case_scopes') {
       const customerCode = boundedCustomerCode(parameter(query, 'customerCode'))
       const selectedCaseId = parameter(query, 'caseId')
-      const availableCaseIds = await this.caseProjects!.availableCaseIds(scope)
+      const availableCaseIds = isPublicWorkbenchOnly(context) ? await this.caseProjects!.availableCaseIdsForContext(context) : await this.caseProjects!.availableCaseIds(scope)
       const result = await this.caseKnowledgeScope.listCaseScopes(scope, page, pageSize, boundedSearch(query.search), customerCode, selectedCaseId ? requiredUuid(selectedCaseId, 'caseId') : undefined, availableCaseIds)
       return { items: result.items, total: result.total, meta: { table, page, pageSize, customerCode: customerCode ?? null } }
     }
     if (table === 'effective_documents') {
       const caseId = requiredUuid(parameter(query, 'caseId'), 'caseId')
-      const targetScope = enumParameter(query, 'targetScope', documentScopeFilters)
+      const projectOnly = isPublicWorkbenchOnly(context)
+      const targetScope = projectOnly ? 'case_specific' : enumParameter(query, 'targetScope', documentScopeFilters)
       const sourceType = enumParameter(query, 'sourceType', UPLOADABLE_SOURCE_TYPES)
       try {
         const result = await this.caseKnowledgeScope.listEffectiveSourceDocuments({
@@ -221,6 +231,7 @@ export class BomLifecycleDocumentCenterViewProvider implements IXpertViewExtensi
           pageSize,
           search: boundedSearch(query.search),
           targetScope,
+          ...(projectOnly && { projectOnly }),
           sourceType
         })
         return {
@@ -229,7 +240,7 @@ export class BomLifecycleDocumentCenterViewProvider implements IXpertViewExtensi
           meta: {
             table,
             caseFolder: result.caseFolder,
-            sharedFolder: result.sharedFolder,
+            ...(!projectOnly && { sharedFolder: result.sharedFolder }),
             counts: result.counts,
             targetScope: targetScope ?? 'all',
             sourceType: sourceType ?? null,
@@ -272,11 +283,17 @@ export class BomLifecycleDocumentCenterViewProvider implements IXpertViewExtensi
   }
 
   async resolveViewFile(context: XpertResolvedViewHostContext, viewKey: string, request: XpertViewFileAccessRequest): Promise<XpertViewFileResource> {
+    if (isPublicWorkbenchOnly(context)) {
+      assertPanel(context, viewKey, 'documents')
+      if (request.purpose !== 'preview' || !this.caseProjects) throw new Error('view_file_access_unavailable')
+      await this.caseProjects.assertCaseReadableInContext(context, requiredUuid(request.targetId, 'caseId'))
+    }
     if (viewKey !== BOM_LIFECYCLE_DOCUMENT_CENTER_VIEW_KEY || !hasFeature(context, BOM_CASE_DOCUMENTS_FEATURE) || !['preview', 'download'].includes(request.purpose)) throw new Error('view_file_access_unavailable')
-    return this.documentOperations.originalFile(requiredUuid(request.targetId, 'caseId'), request.fileKey, scopeFromContext(context))
+    return this.documentOperations.originalFile(requiredUuid(request.targetId, 'caseId'), request.fileKey, scopeFromContext(context), isPublicWorkbenchOnly(context))
   }
 
   async executeViewAction(context: XpertResolvedViewHostContext, viewKey: string, actionKey: string, request: XpertViewActionRequest): Promise<XpertViewActionResult> {
+    if (isPublicWorkbenchOnly(context)) return failure('当前公开项目仅供查看。')
     if (viewKey !== BOM_LIFECYCLE_DOCUMENT_CENTER_VIEW_KEY) return failure('Unsupported view')
     if (!hasFeature(context, BOM_CASE_DOCUMENTS_FEATURE)) return featureFailure(BOM_CASE_DOCUMENTS_FEATURE)
     if (actionKey === 'refresh') return success('Document center refreshed', '资料中心已刷新')
@@ -398,6 +415,7 @@ export class BomLifecycleDocumentCenterViewProvider implements IXpertViewExtensi
     request: XpertViewActionRequest,
     file: XpertViewFileActionFile
   ): Promise<XpertViewActionResult> {
+    if (isPublicWorkbenchOnly(context)) return failure('当前公开项目仅供查看。')
     if (viewKey !== BOM_LIFECYCLE_DOCUMENT_CENTER_VIEW_KEY || actionKey !== 'upload_source_document') return failure('Unsupported file action')
     if (!hasFeature(context, BOM_CASE_DOCUMENTS_FEATURE)) return featureFailure(BOM_CASE_DOCUMENTS_FEATURE)
     try {
@@ -413,10 +431,11 @@ export class BomLifecycleDocumentCenterViewProvider implements IXpertViewExtensi
   }
 
   async getRemoteComponentEntry(
-    _context: XpertResolvedViewHostContext,
+    context: XpertResolvedViewHostContext,
     viewKey: string,
     component: XpertRemoteComponentViewSchema['component']
   ): Promise<XpertRemoteComponentEntry> {
+    if (isPublicWorkbenchOnly(context)) return publicEntry(context, viewKey, 'documents', component)
     if (viewKey !== BOM_LIFECYCLE_DOCUMENT_CENTER_VIEW_KEY || component.entry !== BOM_LIFECYCLE_DOCUMENT_CENTER_REMOTE_ENTRY_KEY) {
       return { html: '<!doctype html><html><body>Unsupported document center component.</body></html>', contentType: 'text/html; charset=utf-8' }
     }

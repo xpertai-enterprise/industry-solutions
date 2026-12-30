@@ -541,6 +541,26 @@ export class CaseKnowledgeScopeService {
           caseFolder.knowledgebaseId,
           input.scope,
         );
+    // Visitors may inspect linked records, never enumerate the knowledgebase or customer folders.
+    if (input.projectOnly) {
+      const search = input.search?.trim().toLowerCase();
+      const linked = linkedDocuments.filter((document) =>
+        !search || document.name?.toLowerCase().includes(search),
+      );
+      const folders = { case_specific: emptySourceTypeCounts(), customer_shared: emptySourceTypeCounts() };
+      for (const document of linked) {
+        const type = sourceTypeFromFolderPath(document.folderPath);
+        if (type) folders.case_specific[type]++;
+      }
+      const matches = linked
+        .filter((document) => !input.sourceType || sourceTypeFromFolderPath(document.folderPath) === input.sourceType)
+        .sort((left, right) => timestamp(right.updatedAt) - timestamp(left.updatedAt));
+      return {
+        knowledgebaseId: caseFolder.knowledgebaseId, caseFolder, sharedFolder,
+        documents: matches.slice(take - pageSize, take), total: matches.length, page, pageSize,
+        counts: { total: linked.length, scopes: { case_specific: linked.length, customer_shared: 0 }, folders },
+      };
+    }
     const requestedFolders = [
       ...(targetScope === "customer_shared" ? [] : [caseFolder]),
       ...(targetScope === "case_specific" ? [] : [sharedFolder]),
@@ -717,26 +737,28 @@ export class CaseKnowledgeScopeService {
         "Document is outside the Case Source KB boundary",
       );
     }
+    const findLink = () => this.dataSource.manager
+      .getRepository(LifecycleSourceDocumentEntity)
+      .findOne({
+        where: scopedWhere<LifecycleSourceDocumentEntity>(input.scope, {
+          caseId: input.caseId,
+          knowledgebaseId: caseFolder.knowledgebaseId,
+          knowledgeDocumentId: input.knowledgeDocumentId,
+        }),
+      });
+    if (input.projectOnly && !(await findLink())) {
+      throw new DomainRuleViolation("case_document_out_of_scope", "Document is not linked to this Case");
+    }
     const result = await this.documentsApi().getDocumentStatus({
       knowledgebaseId: caseFolder.knowledgebaseId,
       documentIds: [input.knowledgeDocumentId],
     });
-    const document = result.documents[0];
+    const document = result.documents.find((item) => item.id === input.knowledgeDocumentId);
     const caseScoped =
       document && isFolderUnder(document.folderPath, caseFolder.folderPath);
     const customerShared =
       document && isFolderUnder(document.folderPath, sharedFolder.folderPath);
-    const governedLinkedSource = document
-      ? await this.dataSource.manager
-          .getRepository(LifecycleSourceDocumentEntity)
-          .findOne({
-            where: scopedWhere<LifecycleSourceDocumentEntity>(input.scope, {
-              caseId: input.caseId,
-              knowledgebaseId: caseFolder.knowledgebaseId,
-              knowledgeDocumentId: input.knowledgeDocumentId,
-            }),
-          })
-      : null;
+    const governedLinkedSource = input.projectOnly || (document && !caseScoped && !customerShared && await findLink());
     if (!document || (!caseScoped && !(customerShared && !input.projectOnly) && !governedLinkedSource)) {
       throw new DomainRuleViolation(
         "case_document_out_of_scope",
@@ -1063,7 +1085,8 @@ export class CaseKnowledgeScopeService {
       knowledgebaseId,
       documentIds,
     });
-    return result.documents;
+    const linked = new Set(documentIds);
+    return result.documents.filter((item) => linked.has(item.id));
   }
 
   private documentsApi() {

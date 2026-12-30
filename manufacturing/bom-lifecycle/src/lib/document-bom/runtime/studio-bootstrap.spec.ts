@@ -2,7 +2,8 @@ jest.mock('@xpert-ai/plugin-sdk', () => ({ createRuntimeCapability: (id: string)
 import { DataSource } from 'typeorm'
 import { documentBomBlueprint } from '../blueprints'
 import { readStudioBootstrap } from './studio-bootstrap'
-import { readPublicStudio } from './public-studio'
+import { publicFeatureValues, readPublicStudio } from './public-studio'
+import { automotiveSelectionModel } from './component-selection.fixtures'
 import { STUDIO_TREE_PAGE_SIZE } from './studio-tree-page'
 import { DocumentBomStore } from './document-bom.store'
 import { DocumentBomArtifactEntity, DocumentBomCaseEntity, DocumentBomSourceSnapshotEntity, LifecycleCaseProductEntity } from './document-bom.entities'
@@ -26,6 +27,25 @@ function fixture(kind: DocumentBomCaseEntity['kind'] = 'contract') {
   const models = jest.spyOn(dataSource.getRepository(SuperBomVersionEntity), 'find')
   return { store, documentCase, products, sources, artifacts, snapshots, models }
 }
+
+it('resolves public observations by assignment and publishes only the name, value and unit', () => {
+  const model = automotiveSelectionModel()
+  expect(publicFeatureValues({ model }, { observations: [
+    { featureKey: 'front-request', value: 35, evidence: [{ quote: 'private' }], unitPrice: 100 },
+    { featureKey: 'target-def', value: 72 },
+    { featureKey: 'unknown', value: 99 }
+  ] })).toEqual([{ name: 'Requested front bore', value: 35, unit: 'mm' }])
+})
+
+it.each([{ definitionRef: 'missing' }, { definitionRevision: 2 }])(
+  'never falls back to a definition key for an invalid assignment %j', change => {
+    const model = automotiveSelectionModel()
+    const featureAssignments = model.featureAssignments.map(item => item.key === 'front-request' ? { ...item, ...change } : item)
+    expect(publicFeatureValues({ model: { ...model, featureAssignments } }, {
+      observations: [{ featureKey: 'front-request', value: 35 }, { featureKey: 'target-def', value: 72 }]
+    })).toEqual([])
+  }
+)
 
 it('only publishes the selected product’s active technical BOM page and current named fields', async () => {
   const { store, products, artifacts, snapshots } = fixture()

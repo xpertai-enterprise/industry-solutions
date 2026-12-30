@@ -2,6 +2,7 @@ import { In } from 'typeorm'
 import { z } from 'zod/v3'
 import { scopedWhere } from '../../application/core/scope'
 import { DomainRuleViolation } from '../../domain/errors'
+import { getSuperBomFeatures, superBomModelSchema } from '../../domain/super-bom-model'
 import type { LifecycleScope } from '../../domain/types'
 import { TechnicalBomLineEntity } from '../../infrastructure/entities'
 import type { DocumentBomKind } from '../contracts'
@@ -11,18 +12,26 @@ import { publicStudioSchema } from './public-studio-contract'
 import { readStudioBootstrap } from './studio-bootstrap'
 import { STUDIO_TREE_PAGE_SIZE } from './studio-tree-page'
 
-const definitions = z.object({ model: z.object({ featureDefinitions: z.array(z.object({
-  key: z.string(), name: z.string(), unit: z.string().optional()
-})) }) })
+// Compact snapshots omit assignments. Never interpret a broken assignment as a definition key.
+const definitionSnapshot = z.object({
+  featureAssignments: z.undefined(),
+  featureDefinitions: z.array(z.object({ key: z.string(), name: z.string(), unit: z.string().optional() }))
+})
+const featureContext = z.object({
+  model: z.union([
+    definitionSnapshot.transform(snapshot => snapshot.featureDefinitions),
+    superBomModelSchema.transform(getSuperBomFeatures)
+  ])
+})
 const observations = z.object({ observations: z.array(z.unknown()) })
 const field = z.object({ featureKey: z.string(), value: z.union([z.string(), z.number().finite(), z.boolean()]), unit: z.string().optional() })
 
 /** Only named engineering values from the current feature artifact are public. */
 export function publicFeatureValues(context: unknown, features: unknown) {
-  const model = definitions.safeParse(context)
+  const parsed = featureContext.safeParse(context)
   const values = observations.safeParse(features)
-  if (!model.success || !values.success) return []
-  const fields = new Map(model.data.model.featureDefinitions.map(item => [item.key, item]))
+  if (!parsed.success || !values.success) return []
+  const fields = new Map(parsed.data.model.map(item => [item.key, item]))
   return values.data.observations.flatMap(item => {
     const result = field.safeParse(item)
     if (!result.success) return []

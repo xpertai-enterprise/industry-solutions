@@ -1,4 +1,5 @@
 import { access, readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { remoteComponentEntries } from './remote-component-entries.mjs'
@@ -28,6 +29,22 @@ const requiredOutputs = [
 ]
 
 await Promise.all(requiredOutputs.map((output) => access(output)))
+
+// The host stamps plugin provenance on root providers. A nested Nest provider
+// alone is discovered as a builtin and cannot satisfy an application role.
+const require = createRequire(import.meta.url)
+const { AGENT_MIDDLEWARE_STRATEGY } = require('@xpert-ai/plugin-sdk')
+const { BomLifecycleModule } = require('../dist/lib/bom-lifecycle.module.js')
+const { BOM_LIFECYCLE_APP_ROLES } = require('../dist/lib/app-roles.js')
+const middleware = new Set(Reflect.getMetadata('providers', BomLifecycleModule)
+  .map(provider => Reflect.getMetadata(AGENT_MIDDLEWARE_STRATEGY, provider)))
+for (const role of BOM_LIFECYCLE_APP_ROLES) {
+  for (const { provider } of role.access.tools) {
+    if (!middleware.has(provider)) {
+      throw new Error(`Role ${role.key} requires ${provider} to be registered on BomLifecycleModule`)
+    }
+  }
+}
 
 for (const asset of remoteAssets) {
   const sourcePath = join(sourceRemoteRoot, asset.source)

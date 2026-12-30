@@ -1,4 +1,4 @@
-import { applyPlanPatch, planReviewSaveFeedback } from './studio-plan-patch'
+import { applyDismissalPatch, applyPlanPatch, planReviewSaveFeedback } from './studio-plan-patch'
 import type { LiveStudioData } from './LiveDocumentBomStudio'
 
 const data = {
@@ -30,4 +30,23 @@ it('reports a saved decision independently from remaining unit checks and effect
   expect(planReviewSaveFeedback(response(['reference_feature_unknown:power']), 'power')?.message).toBe('planSavedReview')
   expect(planReviewSaveFeedback(response(['reference_unit_mismatch:other']), 'power')?.message).toBe('planSavedNoChange')
   expect(planReviewSaveFeedback(response([], [{ id: 'review:power:structure' }]), 'power')?.message).toBe('planSaved')
+})
+
+it('updates a group of reviewed requirements and both revision counters without updating a different product', () => {
+  const gap = { id: 'a', mergedGapIds: ['a', 'b'], productLineId: 'product', status: 'open', input: { category: 'business_info', engineeringImpact: true } }
+  const original = { ...data, response: { runtime: { ...data.response.runtime, caseRevision: 9,
+    evolution: { gaps: [gap, { ...gap, id: 'other' }, { ...gap, id: 'b', productLineId: 'second' }] } } } } as unknown as LiveStudioData
+  const receipt = { caseId: 'case', productLineId: 'product', revision: 5, caseRevision: 10, documentRevision: 4, dismissedGapIds: ['a', 'b'] }
+  const save = (overrides = {}) => applyDismissalPatch(original, { data: { receipt: { ...receipt, ...overrides } } }, 'product', { gapId: 'a', reason: 'checked' })
+  const result = save()
+  expect(result?.response.runtime?.evolution.gaps.map(g => g.status)).toEqual(['dismissed', 'open', 'open'])
+  expect(result?.response.runtime?.evolution.gaps[0]).toMatchObject({ resolutionReason: 'checked', input: { engineeringImpact: false } })
+  expect(result?.response.runtime?.caseRevision).toBe(10)
+  expect(result?.snapshot?.case.revision).toBe(4)
+  expect(result?.snapshot?.products[0].revision).toBe(5)
+  expect(result?.response.runtime?.products[0].revision).toBe(5)
+  expect(gap.status).toBe('open')
+  for (const stale of [{ caseId: 'elsewhere' }, { productLineId: 'second' }, { revision: 6 }, { documentRevision: 7 }, { caseRevision: 11 }, { dismissedGapIds: ['a'] }]) {
+    expect(save(stale)).toBeUndefined()
+  }
 })

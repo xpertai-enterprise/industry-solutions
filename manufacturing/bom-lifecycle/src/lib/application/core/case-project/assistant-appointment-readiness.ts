@@ -1,10 +1,15 @@
 import {
+  AssistantMiddlewareAccessRuntimeCapability,
   AssistantTaskRuntimeCapability,
   ProjectAccessRuntimeCapability,
   ProjectPipelineCatalogRuntimeCapability,
   type RuntimeCapabilityRegistry,
 } from '@xpert-ai/plugin-sdk'
 import { BOM_LIFECYCLE_PLUGIN_NAME } from '../../../constants'
+import { BOM_CASE_PROJECT_TYPE } from '../../../project-type'
+import {
+  DOCUMENT_BOM_ENGINEERING_FEATURE, DOCUMENT_BOM_INTAKE_FEATURE, DOCUMENT_ENGINEERING_MIDDLEWARE, DOCUMENT_INTAKE_MIDDLEWARE
+} from '../../../document-bom/runtime/capability-contracts'
 import { DomainRuleViolation } from '../../../domain/errors'
 import type { LifecycleScope } from '../../../domain/types'
 import { BOM_SOP_CONTRIBUTION_KEY } from '../../../sop-pipeline/definition'
@@ -13,6 +18,7 @@ interface RoleMeta {
   readonly roleKey: string
   readonly roleLabel: string
   readonly assistantLabel: string
+  readonly documentTool?: { provider: string; requiredFeature: string }
 }
 
 const AGENT_ROLE_MAP: Readonly<Record<string, RoleMeta>> = {
@@ -23,11 +29,13 @@ const AGENT_ROLE_MAP: Readonly<Record<string, RoleMeta>> = {
   },
   Agent_InquiryEngineer: {
     roleKey: 'inquiry_engineer',
+    documentTool: { provider: DOCUMENT_INTAKE_MIDDLEWARE, requiredFeature: DOCUMENT_BOM_INTAKE_FEATURE },
     roleLabel: '技术征询工程师',
     assistantLabel: '技术征询工程助手',
   },
   Agent_BomEngineer: {
     roleKey: 'bom_engineer',
+    documentTool: { provider: DOCUMENT_ENGINEERING_MIDDLEWARE, requiredFeature: DOCUMENT_BOM_ENGINEERING_FEATURE },
     roleLabel: 'BOM 工程师',
     assistantLabel: 'BOM 工程助手',
   },
@@ -44,11 +52,9 @@ const AGENT_ROLE_MAP: Readonly<Record<string, RoleMeta>> = {
 }
 
 /**
- * Verifies the target governed role assistant holds an active platform
- * `AssistantAppointment` (`岗位任职`) before dispatching a Case/Document Agent
- * run. Without an active appointment, Xpert 3.44.4 disables every managed
- * plugin middleware on the target assistant and leaves only built-in tools
- * (for example `send_notification`).
+ * Installation bindings establish identity, not appointment. Check the exact project and
+ * published tool for document runs. Only the managed SOP catalog exposes appointment IDs.
+ * The platform remains the live authority for every tool call.
  */
 export async function assertTargetAssistantAppointmentReady(
   capabilities: RuntimeCapabilityRegistry | undefined,
@@ -59,11 +65,11 @@ export async function assertTargetAssistantAppointmentReady(
     requesterAgentKey: string
     targetAgentKey: string
     targetTemplateKey?: string
+    documentTask?: boolean
   },
 ): Promise<void> {
   if (
     typeof capabilities?.get !== 'function' ||
-    !ProjectPipelineCatalogRuntimeCapability ||
     !ProjectAccessRuntimeCapability ||
     !AssistantTaskRuntimeCapability
   ) {
@@ -73,9 +79,8 @@ export async function assertTargetAssistantAppointmentReady(
   const roleMeta = AGENT_ROLE_MAP[input.targetAgentKey]
   if (!roleMeta) return
 
-  const catalogApi = capabilities.get(ProjectPipelineCatalogRuntimeCapability)
   const projectAccessApi = capabilities.get(ProjectAccessRuntimeCapability)
-  if (typeof catalogApi?.list !== 'function' || typeof projectAccessApi?.listReadable !== 'function') {
+  if (typeof projectAccessApi?.listReadable !== 'function') {
     return
   }
 
@@ -121,14 +126,34 @@ export async function assertTargetAssistantAppointmentReady(
   const project = (
     await projectAccessApi.listReadable({ actor, projectIds: [input.projectId] })
   ).find((item) => item.projectId === input.projectId)
-  const memberIds = [...new Set(project?.assistantIds ?? [])]
-  if (!project?.canManage || !memberIds.length || memberIds.length > 100) {
+  if (!project) return
+  const isCase = project.applicationKey === BOM_CASE_PROJECT_TYPE.applicationKey &&
+    project.projectTypeKey === BOM_CASE_PROJECT_TYPE.projectTypeKey
+  if (!isCase && !project.canManage) return
+  const bindingError = () => new DomainRuleViolation('assistant_role_binding_invalid',
+    `当前 Case 无法唯一关联本应用的「${roleMeta.roleLabel}」助手。请检查当前实例的岗位绑定、项目助手和发布版本。`)
+  let memberIds = [...new Set(project.assistantIds ?? [])]
+  if (isCase && project.canManage && typeof projectAccessApi.assertManage === 'function') {
+    const managed = await projectAccessApi.assertManage({ actor, projectId: input.projectId, includeApplicationBindings: true })
+    const assignedId = managed.applicationBindings?.roles?.[roleMeta.roleKey]
+    if (managed.projectId !== input.projectId || !managed.canManage || !assignedId || !memberIds.includes(assignedId)) {
+      throw bindingError()
+    }
+    memberIds = [assignedId]
+  }
+  // Legacy access records cannot select a role directly. Keep the existing bounded lookup.
+  if (memberIds.length > 100) return
+  if (!memberIds.length) {
+    if (isCase && project.canManage) throw bindingError()
     return
   }
 
   let targetXpertId: string
   if (input.requesterAgentKey === input.targetAgentKey) {
-    if (!memberIds.includes(input.requesterXpertId)) return
+    if (!memberIds.includes(input.requesterXpertId)) {
+      if (isCase) throw bindingError()
+      return
+    }
     targetXpertId = input.requesterXpertId
   } else {
     if (typeof taskRuntime?.getPublishedContext !== 'function') return
@@ -170,10 +195,29 @@ export async function assertTargetAssistantAppointmentReady(
       }
       verified.push(candidate)
     }
-    if (verified.length !== 1) return
+    if (verified.length !== 1) {
+      if (isCase && (project.canManage || verified.length > 1)) throw bindingError()
+      return
+    }
     targetXpertId = verified[0].id
   }
 
+  if (isCase && input.documentTask && roleMeta.documentTool && AssistantMiddlewareAccessRuntimeCapability) {
+    const middleware = capabilities.get(AssistantMiddlewareAccessRuntimeCapability)
+    if (typeof middleware?.assertAccess === 'function') {
+      try {
+        await middleware.assertAccess({
+          actor, assistantId: targetXpertId, scope: { type: 'project', projectId: input.projectId }, ...roleMeta.documentTool,
+        })
+      } catch {
+        throw new DomainRuleViolation('assistant_middleware_unavailable',
+          `当前项目无法使用「${roleMeta.assistantLabel}」的文档工具。请检查项目授权、当前应用的「${roleMeta.roleLabel}」任职及助手已发布的工具。`)
+      }
+    }
+  }
+  if (!project.canManage || !ProjectPipelineCatalogRuntimeCapability) return
+  const catalogApi = capabilities.get(ProjectPipelineCatalogRuntimeCapability)
+  if (typeof catalogApi?.list !== 'function') return
   const catalog = await catalogApi.list({ projectId: input.projectId, actor }, { protocol: 3 })
   const sopItems = (catalog?.items ?? []).filter((item) => item.contributionKey === BOM_SOP_CONTRIBUTION_KEY)
   if (!catalog?.canManage || !sopItems.length) {
@@ -191,7 +235,7 @@ export async function assertTargetAssistantAppointmentReady(
   if (!hasAppointment) {
     throw new DomainRuleViolation(
       'assistant_appointment_required',
-      `目标岗位助手「${roleMeta.assistantLabel}」尚未完成「${roleMeta.roleLabel}」（${roleMeta.roleKey}）岗位任职，平台已禁用其 BOM 工具。请先在「插件 → 应用 → BOM 全生命周期 → 设置（岗位任职）」中保存全部岗位助手的任职后再发起任务。`,
+      `目标岗位助手「${roleMeta.assistantLabel}」尚未完成「${roleMeta.roleLabel}」（${roleMeta.roleKey}）岗位任职，平台已禁用其 BOM 工具。请先在「插件 → 应用 → BOM 全生命周期 → 设置（岗位任职）」中核对当前实例的该岗位任职后再发起任务。`,
     )
   }
 }

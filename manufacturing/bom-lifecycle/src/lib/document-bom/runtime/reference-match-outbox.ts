@@ -1,8 +1,7 @@
 import { In } from 'typeorm'
 import { z } from 'zod/v3'
-import { scopedColumns, scopedWhere } from '../../application/core/scope'
+import { scopedWhere } from '../../application/core/scope'
 import { OutboxEventEntity } from '../../infrastructure/entities'
-import { DomainRuleViolation } from '../../domain/errors'
 import type { DocumentTransaction } from './document-bom.store'
 
 export const REFERENCE_MATCH_EVENT = 'document.reference_match.requested'
@@ -16,19 +15,7 @@ export const referenceMatchIntentSchema = z.object({
   outcome: z.enum(['ready', 'superseded']).optional(), errorCode: z.string().optional(), errorMessage: z.string().optional()
 }).strict()
 
-/** The pending match is part of the human confirmation commit, never an after-commit notification. */
-export async function stageReferenceMatch(tx: DocumentTransaction, featuresId: string, operationId: string) {
-  if (!tx.product?.artifacts.context) throw new DomainRuleViolation('reference_match_context_missing', 'Confirmed features require a frozen context')
-  const product = tx.product
-  const repository = tx.manager.getRepository(OutboxEventEntity)
-  await repository.save(repository.create({ ...scopedColumns(tx.actor.scope), caseId: product.caseId,
-    eventType: REFERENCE_MATCH_EVENT, aggregateType: 'document_product', aggregateId: product.id,
-    idempotencyKey: referenceMatchKey(product.id, featuresId), status: 'pending', attemptCount: 0, availableAt: new Date(),
-    payload: { featuresId, contextId: product.artifacts.context, expectedRevision: product.revision + 1,
-      operationId, agentKey: tx.actor.agentKey } }))
-}
-
-/** Candidate persistence and intent completion share the Case transaction, including manual retries. */
+/** Matching still settles requests accepted before confirmation and matching were separated. */
 export async function completeReferenceMatch(tx: DocumentTransaction, operationId: string, candidateArtifactId: string) {
   const product = tx.product!
   const repository = tx.manager.getRepository(OutboxEventEntity)

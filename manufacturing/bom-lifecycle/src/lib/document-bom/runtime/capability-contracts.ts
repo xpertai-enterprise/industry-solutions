@@ -1,3 +1,4 @@
+import { SOURCE_SCAN_WORKFLOW_KEY } from '../workflow-keys'
 export const DOCUMENT_CONFLICT_RESEARCH_TOOLS = ['bom_lifecycle_document_conflict_read', 'bom_lifecycle_document_conflict_search', 'bom_lifecycle_document_conflict_visual', 'bom_lifecycle_document_save_conflict_research'] as const
 import { DOCUMENT_EVIDENCE_AGENT_TOOL, DOCUMENT_EVIDENCE_OWNED_TOOLS } from './evidence-groups'
 import type { DocumentActionKey } from './actions'
@@ -49,7 +50,11 @@ export const DOCUMENT_AGENT_TOOL_NAMES = [
   'bom_lifecycle_document_validate_bom',
 ] as const
 
-export function documentStageToolNames(nodeKey: string): string[] {
+export function documentStageToolNames(nodeKey: string, workflowKey?: string | null): string[] {
+  if (nodeKey === 'product-features' && workflowKey === SOURCE_SCAN_WORKFLOW_KEY) {
+    return ['bom_lifecycle_document_context', 'bom_lifecycle_document_read_source', 'bom_lifecycle_document_requirement_scan',
+      documentToolName('put_requirement_gap'), documentToolName('put_change_intent'), documentToolName('review_source_chunk'), documentToolName('finish_extraction')]
+  }
   if (nodeKey === 'product-feature-investigation') return ['bom_lifecycle_document_context', 'bom_lifecycle_document_plan_evidence', ...DOCUMENT_CONFLICT_RESEARCH_TOOLS.filter(name => name !== 'bom_lifecycle_document_save_conflict_research'), 'knowledge_document_view_images', 'bom_lifecycle_document_submit_feature_investigation']
   const actions = DOCUMENT_STAGE_ACTIONS[nodeKey]
   if (!actions) return []

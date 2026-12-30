@@ -1,5 +1,5 @@
 import { DOCUMENT_BOM_BLUEPRINTS, documentBomBlueprint } from './blueprints'
-import { selectStudioExecutions, type StudioExecution } from './execution-history'
+import { resolvedFeatureAttempt, selectStudioExecutions, type StudioExecution } from './execution-history'
 
 const blueprint = documentBomBlueprint('contract')
 function execution(id: string, nodeKey: string, productLineId: string | null, status: StudioExecution['status'] = 'succeeded', createdAt = '2026-09-01T10:00:00.000Z'): StudioExecution {
@@ -74,4 +74,19 @@ it('labels source scans separately from feature extraction and keeps independent
   const entries = selectStudioExecutions([...records, scan], blueprint, 'features', 'auto-product-a')
   expect(entries.find(e => e.execution.id === 'scan-1')).toMatchObject({ sequence: 1, title: { zh_Hans: '资料要求扫描' } })
   expect(entries.filter(e => e.execution.id.startsWith('features')).map(e => e.sequence)).toEqual([1, 2])
+})
+
+it('separates a past incomplete attempt from a later resolution of this product only', () => {
+  const item = { ...execution('old', 'product-features', 'motor'), completedAt: '2026-12-29T08:39:47Z', businessStatus: 'incomplete' as const, errorMessage: 'feature_extraction_incomplete' }
+  const current = { id: 'motor', extractionComplete: true, featureReviews: [{current:true, reviewedAt:'2026-12-29T08:40:32Z'}] }
+  expect(resolvedFeatureAttempt(item, current)).toBe(true)
+  expect(resolvedFeatureAttempt(item, { ...current, id: 'different' })).toBe(false)
+  expect(resolvedFeatureAttempt(item, { ...current, extractionComplete: false })).toBe(false)
+  expect(resolvedFeatureAttempt(item, { ...current, featureReviews: [{...current.featureReviews[0], current:false}] })).toBe(false)
+  expect(resolvedFeatureAttempt(item, { ...current, featureReviews: [], featuresConfirmedAt:'2026-12-29T08:40:53Z' })).toBe(true)
+  expect(resolvedFeatureAttempt({ ...item, businessStatus:'partial' }, current)).toBe(true)
+  expect(resolvedFeatureAttempt({ ...item, completedAt: '2026-12-29T09:00:00Z' }, current)).toBe(false)
+  expect(resolvedFeatureAttempt({ ...item, status:'failed' }, current)).toBe(false)
+  expect(resolvedFeatureAttempt({ ...item, nodeKey:'product-pbom-match' }, current)).toBe(false)
+  expect(item.errorMessage).toBe('feature_extraction_incomplete')
 })

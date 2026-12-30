@@ -18,3 +18,12 @@ it('explains both structured and legacy field-only conflict errors with a valid 
 it('does not invent a feature target for unrelated failures', () => {
   expect(describeActionFailure(new Error('连接失败，请重试'), product, studioI18n('zh-Hans'))).toEqual({ featureKeys: [], message: '连接失败，请重试' })
 })
+it('explains an existing unit rejection using the current feature definition and keeps unrelated failures intact', () => {
+  const voltage = { featureContract: [{ ...product.featureContract[0], key: 'rated_voltage', name: '额定电压', unit: 'V' }] }
+  const reason = new StudioActionFailure('feature_unit_mismatch:rated_voltage:V', 'feature_validation_failed')
+  const result = describeActionFailure(reason, voltage, studioI18n('zh-CN'))
+  expect(result.featureKeys).toEqual(['rated_voltage'])
+  expect(result.message).toMatch(/额定电压.*V.*手动填写/)
+  expect(result.message).not.toContain('feature_unit_mismatch')
+  expect(describeActionFailure(reason, product, studioI18n('zh-CN')).message).toBe(reason.message)
+})

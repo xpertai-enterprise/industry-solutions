@@ -1,4 +1,5 @@
 import { BomEvolutionOutboxService } from '../../evolution/bom-evolution-outbox.service'
+import { isCommercialReference } from './requirement-classification'
 import { requirementRoute } from './requirement-route'
 import { type FeatureRevision, isFeatureRevision } from './feature-revision-contracts'
 import { featureRevisionDescription, featureRevisionTitle } from './feature-revision'
@@ -184,7 +185,7 @@ export class FeatureGapService {
         item.input = { ...item.input, engineeringImpact: false }
         item.status = 'dismissed'; item.resolutionReason = input.reason; item.resolvedById = actor.scope.userId; await repository.save(item)
       }
-      return { artifactId: gap.id }
+      return { artifactId: gap.id, dismissedGapIds: equivalent.map(item => item.id) }
     })
   }
 
@@ -223,6 +224,10 @@ export async function assertEngineeringGapsClosed(tx: DocumentTransaction, plan?
   for (const gap of gaps) {
     if (gap.input.category === 'clarification') {
       if (!await clarificationResolved(tx, gap)) blocked.push(gap)
+      continue
+    }
+    if (gap.status === 'open' && !gap.requestId && isCommercialReference(gap.input)) {
+      await assertDocumentEvidence(tx, gap.input.evidence)
       continue
     }
     if (historicalConflictRequirement(gap, product)) continue

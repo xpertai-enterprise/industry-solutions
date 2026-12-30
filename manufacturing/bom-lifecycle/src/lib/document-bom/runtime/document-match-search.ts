@@ -43,7 +43,7 @@ export async function searchDocumentReferences(tx: DocumentTransaction, context:
     const validStructure = lines.length > 0 && validateEngineeringTree(lines).length === 0
     return { id: root.id, code: root.itemNumber, version: root.version, score: objectSummary.score, admission, structureComparison,
       eligible: validStructure && objectComparisons.length > 0 && admission === 'passed',
-      reason: !validStructure ? 'reference_structure_invalid' : objectSummary.required !== objectSummary.requiredMatched ? 'required_feature_mismatch' : objectSummary.unresolved ? 'reference_data_unresolved' : objectSummary.changedObjects ? 'partial_reference_match' : 'complete_feature_match',
+      reason: !validStructure ? 'reference_structure_invalid' : admission === 'blocked' ? 'required_feature_mismatch' : objectSummary.unresolved ? 'reference_data_unresolved' : objectSummary.changedObjects ? 'partial_reference_match' : 'complete_feature_match',
       differences: objectComparisons.filter(r => r.status !== 'matched').map(r => ({ ...r })), objectComparisons, objectSummary,
       snapshot: { rootContentHash: root.contentHash, rootRevision: root.revision, lines, features: referenceValues.map(({ featureKey, featureName, normalizedValue, unit, referenceMappings }) => ({ featureKey, featureName, normalizedValue, ...(unit ? { unit } : {}), ...(referenceMappings?.length ? { referenceMappings } : {}) })) }
     }

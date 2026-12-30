@@ -8,6 +8,8 @@ import { featureDiagnostics, featureValidation } from './engineering'
 import { automotiveSelectionModel } from './component-selection.fixtures'
 import { documentStoredFeatureObservationSchema, type DocumentActor } from './contracts'
 import { DocumentProductService } from './document-product.service'
+import { ProductRequirementGapEntity } from '../evolution/entities'
+import { sourceProductRows } from './product-source-rows'
 import { DocumentBomStore, documentHash, documentPayload } from './document-bom.store'
 import { DocumentBomCaseEntity, DocumentBomArtifactEntity, DocumentBomOperationEntity, DocumentBomSourceReadEntity, DocumentBomSourceSnapshotEntity, LifecycleCaseProductEntity } from './document-bom.entities'
 import { LifecycleAgentExecutionEntity, LifecycleCaseEntity, LifecycleSourceDocumentEntity } from '../../infrastructure/entities'
@@ -60,16 +62,16 @@ it('records missing required values without fabricated evidence, and omits absen
   expect(unreportedRequiredFeatures(model, [missing], 'run-2', new Set())).toHaveLength(3)
 })
 
-function fixture() {
+function fixture(frozenModel = model, sourceText = evidence.quote) {
   const ds = new DataSource({ type: 'postgres', driver: {} }), store = new DocumentBomStore(ds)
   const caseId = randomUUID(), productLineId = randomUUID(), contextId = randomUUID()
   const actor: DocumentActor = { surface: 'agent', agentKey: 'Agent_BomEngineer', scope: { tenantId: randomUUID(), organizationId: randomUUID(), userId: randomUUID() }, features: ['bom_lifecycle.document_engineering'], execution: { caseId, productLineId, nodeKey: 'product-features', operationId: 'automotive-extraction-1' } }
   jest.spyOn(ds.getRepository(LifecycleAgentExecutionEntity), 'findOne').mockResolvedValue(Object.assign(new LifecycleAgentExecutionEntity(), { ...actor.execution, agentKey: actor.agentKey, status: 'running' }))
-  const product = Object.assign(new LifecycleCaseProductEntity(), { id: productLineId, caseId, revision: 1, phase: 'features_draft', artifacts: { context: contextId }, observations: [], changeIntents: [], blockers: [], input: { sourceReferences: [evidence] } })
+  const product: LifecycleCaseProductEntity = Object.assign(new LifecycleCaseProductEntity(), { id: productLineId, caseId, revision: 1, phase: 'features_draft', artifacts: { context: contextId }, observations: [], changeIntents: [], blockers: [], input: { sourceReferences: [evidence] } })
   const caseEntity = Object.assign(new LifecycleCaseEntity(), { id: caseId, revision: 1 })
   const documentCase = Object.assign(new DocumentBomCaseEntity(), { caseId, revision: 1, productsConfirmed: true })
   // Match persisted artifacts: JSON serialization omits undefined optional fields.
-  const context = Object.assign(new DocumentBomArtifactEntity(), { id: contextId, payload: documentPayload({ versionId: randomUUID(), familyId: randomUUID(), version: '1', contentHash: 'model', model }) })
+  const context = Object.assign(new DocumentBomArtifactEntity(), { id: contextId, payload: documentPayload({ versionId: randomUUID(), familyId: randomUUID(), version: '1', contentHash: 'model', model: frozenModel }) })
   const operations: DocumentBomOperationEntity[] = [], reviews: DocumentBomArtifactEntity[] = []
   jest.spyOn(ds, 'transaction').mockImplementation(async (work) => typeof work === 'function' ? work(ds.manager) : undefined as never)
   jest.spyOn(store, 'requireCase').mockResolvedValue({ caseEntity, documentCase })
@@ -88,10 +90,10 @@ function fixture() {
   jest.spyOn(ops, 'create').mockImplementation(value => Object.assign(new DocumentBomOperationEntity(), value))
   jest.spyOn(ops, 'save').mockImplementation(async value => { const row = Object.assign(new DocumentBomOperationEntity(), value); operations.push(row); return row })
   jest.spyOn(ds.getRepository(DocumentBomArtifactEntity), 'find').mockResolvedValue(reviews)
-  const source = Object.assign(new LifecycleSourceDocumentEntity(), { snapshotRevision: 'r1', status: 'recognized' })
+  const source = Object.assign(new LifecycleSourceDocumentEntity(), { id: evidence.sourceId, snapshotRevision: 'r1', status: 'recognized' })
   jest.spyOn(ds.getRepository(LifecycleSourceDocumentEntity), 'findOne').mockResolvedValue(source)
   jest.spyOn(ds.getRepository(LifecycleSourceDocumentEntity), 'findOneByOrFail').mockResolvedValue(source)
-  const snapshot = Object.assign(new DocumentBomSourceSnapshotEntity(), { sourceRevision: 'r1', snapshot: { chunks: [{ id: 'motor', text: evidence.quote }] } })
+  const snapshot = Object.assign(new DocumentBomSourceSnapshotEntity(), { sourceRevision: 'r1', snapshot: { chunks: [{ id: 'motor', text: sourceText }] } })
   jest.spyOn(ds.getRepository(DocumentBomSourceSnapshotEntity), 'findOne').mockResolvedValue(snapshot)
   jest.spyOn(ds.getRepository(DocumentBomSourceSnapshotEntity), 'findOneByOrFail').mockResolvedValue(snapshot)
   const reads = jest.spyOn(ds.getRepository(DocumentBomSourceReadEntity), 'find').mockResolvedValue([Object.assign(new DocumentBomSourceReadEntity(), { chunkId: 'motor' })])
@@ -99,6 +101,80 @@ function fixture() {
   const input = { caseId, productLineId, expectedRevision: 1, operationId: 'automotive-batch-1', results: Array.from({ length: 10 }, (_, i) => found(i)) }
   return { service, actor, product, input, operations, reviews, reads, ds }
 }
+const electricalModel = parseSuperBomModel(superBomFixture({ requirementCategories: [{ code: 'motor', name: '电机参数' }], features: [
+  { key: 'rated_voltage', name: '额定电压', valueType: 'enum', unit: 'V', options: [{ value: '380' }, { value: '660' }], required: true, requirementCategoryCode: 'motor' },
+  { key: 'rated_frequency', name: '额定频率', valueType: 'enum', unit: 'Hz', options: [{ value: '50' }], required: true, requirementCategoryCode: 'motor' }
+] }))
+function electricalRow(headers = '电压(V) | 频率(Hz)', values = '380 | 50') {
+  const text = `| 序号 | 型号 | ${headers} |\n| --- | --- | --- | --- |\n| 1 | YE3-112M-4 | ${values} |`
+  const f = fixture(electricalModel, text)
+  const [row] = sourceProductRows({ id: evidence.sourceId, revision: 'r1', chunks: [{ id: 'motor', text }] })
+  Object.assign(f.product.input, { lineNo: '1', rawExtraction: { schemaVersion: 1, rows: [row] } })
+  const result = (key: string, value: string, unit?: string) => ({
+    status: 'identified', observation: { featureKey: key, value, ...(unit !== undefined ? { unit } : {}), confidence: 1, evidence: [{
+      sourceId: evidence.sourceId, sourceRevision: 'r1', chunkId: 'motor', quote: value, productScope: { kind: 'row' as const, rowId: row.rowId }
+    }] }
+  })
+  return { ...f, result }
+}
+
+it('uses verified column units on the first write and merges the same enum values resubmitted with units', async () => {
+  const f = electricalRow()
+  const results = [f.result('rated_voltage', '380'), f.result('rated_frequency', '50')]
+  const first = await f.service.putFeatures(f.actor, { ...f.input, results })
+  expect(first.featureBatch?.items).toMatchObject([{ status: 'saved' }, { status: 'saved' }])
+  expect(first.blockers).toEqual([])
+  expect(f.product.observations.map(({ value, unit }) => [value, unit])).toEqual([['380', 'V'], ['50', 'Hz']])
+  const again = await f.service.putFeatures(f.actor, { ...f.input, operationId: 'unit-retry', expectedRevision: first.revision,
+    results: [f.result('rated_voltage', '380', 'V'), f.result('rated_frequency', '50', 'Hz')] })
+  expect(again).toMatchObject({ revision: first.revision, blockers: [] })
+  expect(f.product.observations).toHaveLength(2)
+  expect(f.product.observations.map(o => o.evidence)).toEqual(results.map(r => r.observation.evidence))
+})
+
+it('still requires distinct conflict observations after verifying a missing unit', async () => {
+  const f = electricalRow()
+  const observations = [f.result('rated_voltage', '380').observation, f.result('rated_voltage', '380', 'V').observation]
+  await expect(f.service.putConflict(f.actor, { ...f.input, observations })).rejects.toMatchObject({ code: 'distinct_conflict_observations_required' })
+  expect(f.product.observations).toEqual([])
+})
+
+it('keeps different voltages in conflict even when both column units can be recovered', async () => {
+  const f = electricalRow('电压(V) | 备用电压（V）', '380 | 660')
+  const repo = f.ds.getRepository(ProductRequirementGapEntity)
+  const gap = Object.assign(new ProductRequirementGapEntity(), { contextArtifactId: f.product.artifacts.context, input: { featureKey: 'rated_voltage', category: 'normalization' } })
+  jest.spyOn(repo, 'find').mockResolvedValue([gap])
+  jest.spyOn(repo, 'save').mockResolvedValue(gap)
+  const observations = ['380', '660'].map(value => f.result('rated_voltage', value).observation)
+  const saved = await f.service.putConflict(f.actor, { ...f.input, observations })
+  expect(saved.blockers).toEqual(expect.arrayContaining(['feature_conflict:rated_voltage']))
+  expect(f.product.observations.map(({ value, unit }) => [value, unit])).toEqual([['380', 'V'], ['660', 'V']])
+  expect(gap.input.category).toBe('source_conflict')
+})
+
+it.each([
+  ['no header unit', '电压', '50', undefined],
+  ['malformed header unit', '电压(V）', '50', undefined],
+  ['different header unit', '电压(kV)', '50', undefined],
+  ['ambiguous cell', '电压(V)', '380', undefined],
+  ['explicit mismatch', '电压(V)', '50', 'kV'],
+  ['mixed units in the header', '电压(kV) / 电压(V)', '50', undefined]
+] as const)('leaves %s for review instead of forcing the contract unit', async (_, header, other, unit) => {
+  const f = electricalRow(`${header} | 频率(Hz)`, `380 | ${other}`)
+  const saved = await f.service.putFeatures(f.actor, { ...f.input, results: [f.result('rated_voltage', '380', unit)] })
+  expect(saved.blockers).toContain('feature_unit_mismatch:rated_voltage:V')
+  expect(f.product.observations[0].unit).toBe(unit)
+})
+
+it('keeps unverified row associations out of automatic unit completion', async () => {
+  const f = electricalRow()
+  const item = f.result('rated_voltage', '380')
+  item.observation.evidence[0].productScope.rowId = 'unlinked'
+  const saved = await f.service.putFeatures(f.actor, { ...f.input, results: [item] })
+  expect(saved.blockers).toContain('feature_unit_mismatch:rated_voltage:V')
+  expect(f.product.observations[0].evidence[0].rowAssociation?.code).toBe('row_unlinked')
+})
+
 it('commits ten independent feature writes and replays their receipts without rewriting', async () => {
   const f = fixture(), first = await f.service.putFeatures(f.actor, f.input)
   expect(first).toMatchObject({ revision: 11, caseRevision: 11, featureBatch: { submitted: 10, identified: 10, notFound: 0 } })

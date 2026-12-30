@@ -20,3 +20,24 @@ export function assertDiscoveredRequirement(gap: FeatureGapInput) {
       '该要求已明确适用且有明确取值，没有未决问题。请根据原文改用 new_feature、enum_extension、alias、normalization、business_info 或 structure_change；保留真实条件及证据，不编造澄清问题。')
   }
 }
+
+// A model's category or impact flag alone cannot exempt a clause from review.
+// Require financial wording in both the label and every original excerpt.
+// Any unrecognized text (including a second obligation) stays in review.
+const financialSubject = /付款|支付|结算|收款|预付|尾款|货款|账期|发票|开票|税率|增值税|含税|单价|总价|价款|币种|\b(?:payment|invoice|invoicing|vat|currency|price|tax)\b/i
+const financialSubjects = new RegExp(financialSubject.source, 'gi')
+const paymentTerms = /方式|条件|条款|要求|类型|金额|比例|期限|日期|时间|信息|合同|签订|生效|人民币|美元|欧元|银行|电汇|汇款|转账|转帐|承兑|汇票|现金|现款|全额|款项|定金|订金|分期|一次性|付清|专用|普通|电子|开具|提供|收到|采用|按|为|的|和|及|或|不|后|前|内|天|日|月|元|款|付|\b(?:terms?|method|by|bank|transfer|wire|electronic|rate|net|days?|cny|rmb|usd|eur)\b/gi
+
+function financialOnly(text: string) {
+  return text.replace(financialSubjects, '').replace(paymentTerms, '').replace(/[\d\s.,，。:：、;；%％()（）¥￥$/-]/g, '') === ''
+}
+
+export function isCommercialReference(input: FeatureGapInput): boolean {
+  if (input.category !== 'business_info' || input.featureKey || input.modelChange || hasUnresolvedRequirement(input)) return false
+  if (input.detail && input.detail.relation !== 'standalone') return false
+  if (typeof input.value !== 'string' && typeof input.value !== 'number') return false
+  const fields = [input.label, String(input.value), input.unit ?? '', input.suggestion ?? '']
+  if (input.detail) fields.push(input.detail.subject, input.detail.condition, input.detail.constraint, input.detail.relatedClause)
+  return financialSubject.test(input.label) && fields.every(financialOnly) && input.evidence.length > 0 &&
+    input.evidence.every(({ quote }) => financialSubject.test(quote) && financialOnly(quote))
+}

@@ -9,7 +9,7 @@ import { documentPayload } from '../runtime/document-bom.store'
 import type { FeatureChangeCandidate, FeatureGapInput } from './contracts'
 import { optionalFeatureAbsence } from './optional-absence'
 import type { FeatureChangeRequestEntity } from './entities'
-import { hasUnresolvedRequirement } from './requirement-classification'
+import { hasUnresolvedRequirement, isCommercialReference } from './requirement-classification'
 
 export function requireFeatureCandidate(request: FeatureChangeRequestEntity): FeatureChangeCandidate {
   if (!request.candidate || !request.candidateHash) throw new DomainRuleViolation('feature_candidate_pending', 'The submitted proposal has not produced a validated candidate yet')
@@ -24,11 +24,12 @@ export function classifyFeatureGap(model: SuperBomModel, gap: FeatureGapInput): 
     return { ...gap, engineeringImpact: true }
   }
   const existing = getSuperBomFeatures(model).find((feature) => [feature.key, feature.name, ...feature.aliases].some((label) => semanticKey(label) === semanticKey(gap.label)) || feature.key === gap.featureKey)
-  // Agent classification is a suggestion; only an explicit human review can clear its impact.
+  // Unresolved qualifications always require review, even for a financial clause.
   if (gap.category === 'clarification' || hasUnresolvedRequirement(gap)) return { ...gap, category: 'clarification', engineeringImpact: true, ...(existing ? { featureKey: existing.key } : {}) }
   // Qualification is evidence, not a review channel. Keep explicit business and
   // structural clauses distinct even when their labels resemble a model field.
-  if (['business_info', 'structure_change'].includes(gap.category)) return { ...gap, engineeringImpact: true }
+  if (gap.category === 'business_info') return { ...gap, engineeringImpact: !isCommercialReference(gap) }
+  if (gap.category === 'structure_change') return { ...gap, engineeringImpact: true }
   if (!existing) return { ...gap, engineeringImpact: true }
   if (gap.category === 'source_conflict') return { ...gap, engineeringImpact: true, featureKey: existing.key }
   if (gap.value === null && !['structure_change', 'business_info'].includes(gap.category)) {

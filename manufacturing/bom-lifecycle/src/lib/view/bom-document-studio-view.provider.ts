@@ -215,7 +215,8 @@ export class BomDocumentStudioViewProvider implements IXpertViewExtensionProvide
         if (!this.featureBatches) throw new DomainRuleViolation('feature_batch_unavailable', 'Feature extraction is unavailable')
         const input = actionKey === 'extract_all_features' ? featureExtractionBatchStartSchema.parse(request.input) : z.object({ caseId: z.string().uuid() }).strict().parse(request.input)
         await this.queryService.assertStudioCase(actor, blueprint.kind, input.caseId)
-        return { success: true, data: { batch: actionKey === 'extract_all_features' ? await this.featureBatches.start(actor, input) : await this.featureBatches.cancel(actor, input.caseId) } }
+        // Older workbenches still know the batch action. Only an already accepted batch may resume.
+        return { success: true, data: { batch: actionKey === 'extract_all_features' ? await this.featureBatches.resume(actor, input) : await this.featureBatches.cancel(actor, input.caseId) } }
       }
       if (actionKey === 'get_source_processing_options') {
         const input = z.object({ caseId: z.string().uuid(), fileName: z.string().trim().min(1).max(500), processor: z.string().trim().min(1).max(200).optional(), transformerIntegration: z.string().uuid().optional() }).strict().parse(request.input)

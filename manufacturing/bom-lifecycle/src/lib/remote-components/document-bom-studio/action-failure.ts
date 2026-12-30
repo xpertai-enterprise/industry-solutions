@@ -13,6 +13,8 @@ export function checkResponse(response: JsonObject) {
 }
 export function describeActionFailure(reason: Error, product: Pick<StudioRuntime['products'][number], 'featureContract'> | undefined, i18n: StudioI18n) {
   const definitions = product?.featureContract ?? []
+  const unitError = definitions.find(f => f.unit && reason.message === `feature_unit_mismatch:${f.key}:${f.unit}`)
+  if (unitError) return { featureKeys: [unitError.key], message: i18n.t('featureUnitCorrection', { name: unitError.name, unit: unitError.unit }) }
   const keys = reason instanceof StudioActionFailure ? reason.targets : []
   // Older servers returned only a field key. Keep that failure actionable during upgrades.
   const featureKeys = [...new Set([...keys, ...(definitions.some(f => f.key === reason.message) ? [reason.message] : [])])].filter(key => definitions.some(f => f.key === key))

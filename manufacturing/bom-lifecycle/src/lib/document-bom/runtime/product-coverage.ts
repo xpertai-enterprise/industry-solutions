@@ -1,10 +1,16 @@
 import type { RowSource } from './product-source-rows'
 import type { ProductRow } from './product-row-contracts'
 export interface ProductCoverageInput {
+  kind?: string
   sources: ({ id: string; name: string; status: string } & Partial<RowSource>)[]
-  products: { id: string; input: { unit?: string; rawExtraction?: { rows: ProductRow[] }; sourceReferences: { sourceId: string }[] } }[]
+  products: { id: string; input: { unit?: string; model?: string; name?: string; orderQuantity?: number | null; rawExtraction?: { rows: ProductRow[] }; sourceReferences: { sourceId: string }[] } }[]
 }
-export const invalidProductUnit = (unit: string | undefined) => unit !== undefined && (!unit.trim() || /^[\d\s.,+−-]+$/.test(unit))
+export function invalidProductUnit(unit: string | undefined, kind?: string) {
+  const requiresUnit = kind === 'contract' || kind === 'sales_order'
+  if (unit === undefined) return requiresUnit
+  const value = unit.trim()
+  return !value || /^[\d\s.,+−-]+$/.test(value) || (requiresUnit && value.toUpperCase() === 'UNKNOWN')
+}
 export function productCoverage(input: ProductCoverageInput, options: { requireRows?: boolean; availableRows?: ProductRow[]; requiredRows?: ProductRow[]; unprojectedRows?: { chunkId: string; rowCount: number; reason: string }[] } = {}) {
   const assigned = new Set(input.products.flatMap((product) => product.input.sourceReferences.map((source) => source.sourceId)))
   const unassignedSources = input.sources.filter((source) => !assigned.has(source.id)).map(({ id, name }) => ({ sourceId: id, name }))
@@ -24,7 +30,7 @@ export function productCoverage(input: ProductCoverageInput, options: { requireR
     ...(!input.products.length ? ['product_manifest_empty'] : []),
     ...(!input.sources.length ? ['source_package_empty'] : []),
     ...(unreadableSources.length ? ['sources_not_ready'] : []),
-    ...(input.products.some(p => invalidProductUnit(p.input.unit)) ? ['product_unit_invalid'] : []),
+    ...(input.products.some(p => invalidProductUnit(p.input.unit, input.kind)) ? ['product_unit_invalid'] : []),
     ...(unprojectedRows.length ? ['product_rows_unprojected'] : []),
     ...(duplicateRows.length ? ['product_row_assigned_twice'] : [])
     , ...(missingProductRows.length ? ['product_rows_missing'] : [])

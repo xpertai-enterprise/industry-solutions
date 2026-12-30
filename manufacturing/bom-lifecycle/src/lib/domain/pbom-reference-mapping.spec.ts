@@ -121,3 +121,10 @@ it('requires a reference-value review for a mapping conflict before plan approva
   const confirmed = { ...review, reference: { mode: 'known' as const, value: '双向' } }
   expect(compileDocumentPlan(model, observations, [], match, [confirmed])).toMatchObject({ blockers: [], operations: [] })
 })
+
+it('does not hide an explicit disagreement behind a pending reference mapping', () => {
+  const { model, reference } = fixture()
+  const features = mapReferenceFeatures(model, reference, [fact('rotation', '双'), fact('plate', '单向')])
+  const rows = compareObjectFeatures(model, [{ featureKey: 'plate', value: '双向' }], features, [], [], reference)
+  expect(rows.find(r => r.featureKey === 'plate')).toMatchObject({ status: 'value_mismatch', referenceValue: '单向' })
+})

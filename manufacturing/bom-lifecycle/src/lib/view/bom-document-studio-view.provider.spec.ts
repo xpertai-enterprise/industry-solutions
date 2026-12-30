@@ -16,6 +16,28 @@ import { DOCUMENT_INTAKE_MIDDLEWARE } from '../document-bom/runtime/capability-c
 
 const context: XpertResolvedViewHostContext = { tenantId: 'preview-tenant', organizationId: 'preview-org', userId: 'preview-user', hostType: 'agent', hostId: 'preview-assistant', slots: [], capabilities: { features: [DOCUMENT_BOM_STUDIO_FEATURE] } }
 
+it('keeps product analysis scoped to one product and routes the old batch command to recovery only', async () => {
+  const caseId = '10000000-0000-4000-8000-000000000001', productLineId = '20000000-0000-4000-8000-000000000001'
+  const input = { caseId, expectedRevision: 2, operationId: 'old-batch-request' }
+  const query = { assertRead: jest.fn(), assertStudioCase: jest.fn() }
+  const batches = { start: jest.fn(), resume: jest.fn(async () => ({ status: 'running' })), cancel: jest.fn() }
+  const executions = { startFromWorkbench: jest.fn() }
+  const provider = new BomDocumentStudioViewProvider(executions as never, {} as never, query as never,
+    undefined, undefined, undefined, undefined, batches as never)
+  const live = { ...context, hostState: { agent: { key: 'Agent_BomEngineer' } } }
+  for (const { viewKey } of DOCUMENT_BOM_BLUEPRINTS) {
+    const product = { ...input, productLineId, nodeKey: 'product-features' }
+    await expect(provider.executeViewAction(live, viewKey, 'run_document_node', { input: product })).resolves.toMatchObject({ success: true })
+    expect(executions.startFromWorkbench).toHaveBeenCalledWith(expect.anything(), product, undefined)
+    expect(batches.start).not.toHaveBeenCalled()
+    await expect(provider.executeViewAction(live, viewKey, 'extract_all_features', { input })).resolves.toMatchObject({
+      success: true, data: { batch: { status: 'running' } }
+    })
+    expect(batches.resume).toHaveBeenCalledWith(expect.anything(), input)
+    expect(batches.start).not.toHaveBeenCalled()
+  }
+})
+
 it('reads the product matching status only after checking selected Case access', async () => {
   const caseId = '10000000-0000-4000-8000-000000000001', productLineId = '20000000-0000-4000-8000-000000000001'
   const query = { assertRead: jest.fn(), assertStudioCase: jest.fn(async () => undefined) }

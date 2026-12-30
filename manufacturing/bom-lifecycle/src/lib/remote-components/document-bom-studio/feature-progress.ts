@@ -1,3 +1,4 @@
+import { PRODUCT_ANALYSIS_WORKFLOW_KEY, SOURCE_SCAN_WORKFLOW_KEY } from '../../document-bom/workflow-keys'
 import type { StudioProduct, StudioFeatureGroup } from '../../document-bom/contracts'
 import type { StudioRuntime } from '../../document-bom/runtime/ui-contracts'
 import { presentFeature } from './feature-group-progress'
@@ -40,3 +41,9 @@ export function featureNextStep(product: StudioRuntime['products'][number], prog
 export const featureStateLabels = { unprocessed: 'progressUnprocessed', blocking: 'progressBlocking', review: 'progressReview', optional: 'progressOptional', confirmed: 'progressConfirmed' } as const
 export const featureStepLabels = { bind: 'progressBind', extract: 'progressExtract', resolve: 'progressResolve', scan: 'progressScan', sources: 'progressSources', check: 'progressCheck', confirm: 'progressConfirm', matching: 'progressMatching' } as const
 export const featureStepHints = { bind: 'progressBindHint', extract: 'progressExtractHint', resolve: 'progressResolveHint', scan: 'progressScanHint', sources: 'progressSourcesHint', check: 'progressCheckHint', confirm: 'progressConfirmHint', matching: 'progressMatchingHint' } as const
+
+export function featureTaskForStep(step: ReturnType<typeof featureNextStep>) {
+  if (step === 'extract') return PRODUCT_ANALYSIS_WORKFLOW_KEY
+  if (step === 'scan') return SOURCE_SCAN_WORKFLOW_KEY
+  return undefined
+}

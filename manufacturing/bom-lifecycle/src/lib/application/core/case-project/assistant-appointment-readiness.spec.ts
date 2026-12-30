@@ -1,5 +1,6 @@
 jest.mock('@xpert-ai/plugin-sdk', () => ({
   pluginArtifactTableName: (ns: string, key: string) => `plugin_${ns}_${key}`,
+  AssistantMiddlewareAccessRuntimeCapability: { id: 'platform.assistant_middleware_access' },
   AssistantTaskRuntimeCapability: { id: 'platform.assistant_task' },
   ProjectAccessRuntimeCapability: { id: 'platform.project.access' },
   ProjectPipelinesRuntimeCapability: { id: 'platform.project.pipelines' },
@@ -14,6 +15,7 @@ jest.mock('../../../integration/project-pipeline/bom-pipeline-execution', () => 
 }))
 
 import {
+  AssistantMiddlewareAccessRuntimeCapability,
   AssistantTaskRuntimeCapability,
   ProjectAccessRuntimeCapability,
   ProjectPipelineCatalogRuntimeCapability,
@@ -31,6 +33,8 @@ import type { DocumentActor } from '../../../document-bom/runtime/contracts'
 import type { DocumentQueryService } from '../../../document-bom/runtime/document-query.service'
 import type { DocumentSourceService } from '../../../document-bom/runtime/document-source.service'
 import { LifecycleAgentExecutionEntity, LifecycleCaseEntity } from '../../../infrastructure/entities'
+import { assertTargetAssistantAppointmentReady } from './assistant-appointment-readiness'
+import { BOM_CASE_PROJECT_TYPE } from '../../../project-type'
 import { CaseAgentDispatchService } from './case-agent-dispatch.service'
 
 const CASE_ID = '10000000-0000-4000-8000-000000000010'
@@ -39,6 +43,8 @@ const ORCHESTRATOR_ID = '30000000-0000-4000-8000-000000000030'
 const INQUIRY_ID = '40000000-0000-4000-8000-000000000040'
 
 function buildRegistry(options: {
+  caseRoles?: Record<string,string>
+  rejectMiddleware?: boolean
   catalogAvailable?: boolean
   canManage?: boolean
   assistants?: Array<{ id: string; roleKey: string; appointmentId?: string }>
@@ -82,7 +88,11 @@ function buildRegistry(options: {
         }
   ))
   const startTask = jest.fn(async () => ({ status: 'running' as const }))
+  const assertAccess = jest.fn(async () => { if (options.rejectMiddleware) throw new Error('not accessible') })
+  const assertManage = jest.fn(async () => ({ ...BOM_CASE_PROJECT_TYPE, projectId: PROJECT_ID, canManage: true,
+    applicationBindings: { coordinatorId: ORCHESTRATOR_ID, roles: options.caseRoles } }))
   const listReadable = jest.fn(async () => [{
+    ...(options.caseRoles ? BOM_CASE_PROJECT_TYPE : {}),
     projectId: PROJECT_ID,
     canManage: options.canManage ?? true,
     archived: false,
@@ -91,7 +101,7 @@ function buildRegistry(options: {
   }])
   const catalogList = jest.fn(async () => ({
     canManage: options.canManage ?? true,
-    items: [{ contributionKey: BOM_SOP_CONTRIBUTION_KEY, assistants: options.assistants ?? [] }],
+    items: options.caseRoles ? [] : [{ contributionKey: BOM_SOP_CONTRIBUTION_KEY, assistants: options.assistants ?? [] }],
   }))
   const pipelineGraph = jest.fn(async () => ({
     historical: false,
@@ -109,7 +119,8 @@ function buildRegistry(options: {
 
   const map = new Map<unknown, unknown>([
     [AssistantTaskRuntimeCapability, { listExternalAssistantBindings, getPublishedContext, startTask }],
-    [ProjectAccessRuntimeCapability, { listReadable }],
+    [ProjectAccessRuntimeCapability, { listReadable, assertManage }],
+    [AssistantMiddlewareAccessRuntimeCapability, { assertAccess }],
     [ProjectPipelinesRuntimeCapability, { graph: pipelineGraph }],
     [ProjectPipelineProviderActionsRuntimeCapability, { list: providerActionsList, submit: providerActionsSubmit }],
   ])
@@ -123,7 +134,7 @@ function buildRegistry(options: {
       return map.get(key)
     },
   } as unknown as RuntimeCapabilityRegistry
-  return { registry, listExternalAssistantBindings, startTask, listReadable, catalogList, providerActionsSubmit }
+  return { registry, providerActionsList, assertAccess, assertManage, listExternalAssistantBindings, startTask, listReadable, catalogList, providerActionsSubmit }
 }
 
 const orchestratorActor: DocumentActor = {
@@ -278,4 +289,59 @@ describe('Shift-left assistant appointment readiness gate', () => {
     expect(txSpy).not.toHaveBeenCalled()
     expect(startTask).not.toHaveBeenCalled()
   })
+})
+
+describe('ordinary Case preflight without managed SOP templates', () => {
+  const target = { documentTask: true, scope: orchestratorActor.scope, projectId: PROJECT_ID, requesterXpertId: ORCHESTRATOR_ID,
+    requesterAgentKey:'Agent_LifecycleOrchestrator', targetAgentKey:'Agent_InquiryEngineer', targetTemplateKey:'bom-lifecycle-inquiry-engineer' }
+  it('checks the exact installed role, project and intake middleware even without catalog support', async () => {
+    const f = buildRegistry({caseRoles:{inquiry_engineer: INQUIRY_ID}, catalogAvailable:false})
+    await assertTargetAssistantAppointmentReady(f.registry, target)
+    expect(f.assertManage).toHaveBeenCalledWith(expect.objectContaining({projectId: PROJECT_ID, includeApplicationBindings:true}))
+    expect(f.assertAccess).toHaveBeenCalledWith(expect.objectContaining({ assistantId: INQUIRY_ID, requiredFeature:DOCUMENT_BOM_INTAKE_FEATURE,
+      provider:'bom_lifecycle_document_intake_middleware', scope:{type:'project', projectId:PROJECT_ID} }))
+  })
+  it.each<Record<string, string>>([{}, { inquiry_engineer: 'other-instance' }])('blocks a missing or mismatched Case role binding', async caseRoles => {
+    const f = buildRegistry({caseRoles})
+    await expect(assertTargetAssistantAppointmentReady(f.registry, target)).rejects.toMatchObject({code:'assistant_role_binding_invalid'})
+    expect(f.startTask).not.toHaveBeenCalled()
+  })
+  it('reports inaccessible tools before attempting to dispatch without assuming an appointment diagnosis', async () => {
+    const f = buildRegistry({caseRoles:{inquiry_engineer:INQUIRY_ID},rejectMiddleware:true})
+    await expect(assertTargetAssistantAppointmentReady(f.registry, target)).rejects.toMatchObject({code:'assistant_middleware_unavailable'})
+    expect(f.startTask).not.toHaveBeenCalled()
+  })
+  it('does not ask editors for elevated management rights', async () => {
+    const f = buildRegistry({caseRoles:{inquiry_engineer:INQUIRY_ID},canManage:false})
+    await assertTargetAssistantAppointmentReady(f.registry, target)
+    expect(f.assertManage).not.toHaveBeenCalled()
+    expect(f.assertAccess).toHaveBeenCalledTimes(1)
+  })
+})
+
+it.each([
+  ['dispatch', /暂停派发/],
+  ['round', /轮次已变化/],
+  ['action', /节点.*执行条件.*项目.*权限/],
+] as const)('reports the actual dispatch gate (%s) without asking for blind retries', async (gate, reason) => {
+  const ds = new DataSource({ type: 'postgres', driver: {} })
+  const store = new DocumentBomStore(ds)
+  jest.spyOn(store, 'requireCase').mockResolvedValue({
+    caseEntity: Object.assign(new LifecycleCaseEntity(), {
+      id: CASE_ID, flowTemplateKey: 'contract_document_to_bom', flowTemplateVersion: 2,
+    }),
+    documentCase: Object.assign(new DocumentBomCaseEntity(), { caseId: CASE_ID, kind: 'contract', revision: 1 }),
+  })
+  const f = buildRegistry({ caseRoles: { inquiry_engineer: INQUIRY_ID } })
+  const listing = await f.providerActionsList()
+  if (gate === 'dispatch') listing.dispatchEnabled = false
+  if (gate === 'round') listing.target.roundId = 'new-round'
+  if (gate === 'action') listing.items = []
+  f.providerActionsList.mockResolvedValueOnce(listing)
+  const projects = { synchronizePipeline: async () => ({ projectId: PROJECT_ID, links: { instanceId: 'inst-1' } }) }
+  const service = new DocumentExecutionService(store, {} as DocumentQueryService, {} as DocumentSourceService, f.registry, projects as never)
+  await expect(service.prepareWorkbenchStart(orchestratorActor, {
+    caseId: CASE_ID, expectedRevision: 1, operationId: 'op-dispatch-gate', nodeKey: 'document-products',
+  }, 'round-1')).rejects.toMatchObject({ code: 'pipeline_action_unavailable', message: expect.stringMatching(reason) })
+  expect(f.providerActionsSubmit).not.toHaveBeenCalled()
 })

@@ -78,6 +78,7 @@ export interface DocumentArtifactPointers {
   context?: string; features?: string; matchSearch?: string; match?: string; plan?: string; bom?: string; validation?: string; reuse?: string
 }
 export interface DocumentMutationReceipt {
+  dismissedGapIds?: string[]; documentRevision?: number;
   workspaceProjectId?: string;
   caseId: string; productLineId?: string; revision: number; caseRevision: number;
   componentSearch?: import('./component-change-contracts').ComponentSearchResult;

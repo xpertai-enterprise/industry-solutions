@@ -28,6 +28,10 @@ export const productCoverageSummarySchema = z.object({
   canConfirm: z.boolean(), fingerprint: z.string(), mode: z.enum(['rows', 'evidence']),
   totalRows: z.number(), assignedRows: z.number(), excludedRows: z.number(), pendingRows: z.number(),
   reviewRows: z.number().default(0), automaticRows: z.number().default(0),
+  totals: z.object({
+    modelCount: z.number().int().nonnegative(), namesUsingModel: z.number().int().nonnegative(), unquantified: z.number().int().nonnegative(),
+    quantities: z.array(z.object({ unit: z.string(), quantity: z.string() }).strict())
+  }).strict().optional(),
   productCount: z.number(), blockers: z.array(z.string()), warnings: z.array(z.string()),
   unassignedSourceCount: z.number(), unreadableSourceCount: z.number(),
   missingProductRows: z.array(z.string()), staleRows: z.array(z.string()),
@@ -60,7 +64,7 @@ export const productRowsWriteSchema = z.object({
   batchRef: ref.describe('Copy productBatch.batchRef from document_context.'),
   rowIds: z.array(ref).max(20).describe('Rows judged to be ordered products.'),
   reviewRows: z.array(z.object({ rowId: ref, reason: z.string().trim().min(1).max(1000) }).strict()).max(20).optional()
-    .describe('Hand ambiguous rows to human review so other products can continue. Never exclude a row or invent missing source facts.'),
+    .describe('First check the row with document_read_source and look for supporting clauses. Hand off only rows still unresolved after that check, with the specific missing evidence.'),
   columns: productColumnMappingSchema.optional().describe('Only ambiguous column selections, zero based; one table per call when supplied. Values and citations are restored by the server.'),
 }).strict().refine(value => {
   const ids = [...value.rowIds, ...(value.reviewRows ?? []).map(row => row.rowId)]

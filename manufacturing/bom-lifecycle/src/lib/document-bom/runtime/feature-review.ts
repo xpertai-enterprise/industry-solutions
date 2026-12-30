@@ -1,3 +1,4 @@
+import { preserveFeatureCoverage } from './source-coverage'
 import { featureInvestigationRecordSchema } from '../investigations/contracts'
 import { derivationInputHash, refreshFeatureDerivations } from './feature-derivation'
 import { getSuperBomFeatures } from '../../domain/super-bom-model'
@@ -68,8 +69,10 @@ export async function applyFeatureReview(store: DocumentBomStore, tx: DocumentTr
     selected, reason: input.reason, reviewedById: tx.actor.scope.userId, reviewedAt: new Date().toISOString() })
   const artifact = await store.artifact(tx, 'feature_review', documentPayload(record))
   const next: DocumentFeatureObservation[] = selected ? [{ ...selected, humanReview: { artifactId: artifact.id, reviewedById: record.reviewedById, reviewedAt: record.reviewedAt, reason: record.reason } }] : []
-  product.observations = [...product.observations.filter(o => o.featureKey !== input.featureKey), ...next]
+  const before = product.observations
+  product.observations = [...before.filter(o => o.featureKey !== input.featureKey), ...next]
   await refreshFeatureDerivations(tx, model, context.id)
+  await preserveFeatureCoverage(store, tx, before, input.featureKey, artifact.id)
   const repository = tx.manager.getRepository(ProductRequirementGapEntity)
   const gaps = await repository.find({ where: scopedWhere<ProductRequirementGapEntity>(tx.actor.scope, { caseId: product.caseId, productLineId: product.id, contextArtifactId: context.id }) })
   for (const gap of gaps.filter(g => g.input.category === 'source_conflict' && g.input.featureKey === input.featureKey)) {

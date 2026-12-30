@@ -99,6 +99,7 @@ interface LifecycleMiddlewareRuntimeOptions {
   documentToolErrors?: boolean
   onDocumentExecutionEnd?: (failure?: DocumentToolFailure) => Promise<void>
   authoritativeDocumentExecution?: NonNullable<Awaited<ReturnType<typeof documentMiddlewarePolicy>>>
+  documentTaskGuidance?: string
   fallbackAgentToolNames?: readonly string[] | null
   requireNodeForWrites?: boolean
   allowedRoleKeys?: readonly string[]
@@ -172,7 +173,7 @@ export function createLifecycleMiddlewareRuntime(
       const viewContextPrompt = options.authoritativeDocumentExecution
         ? ['<bom_document_task_scope>', JSON.stringify(options.authoritativeDocumentExecution),
           'This persisted task scope is authoritative. Navigation does not retarget this task. Follow only this node workflow. Human confirmations remain human.',
-          '</bom_document_task_scope>'].join('\n')
+          '</bom_document_task_scope>', options.documentTaskGuidance].filter(Boolean).join('\n')
         : options.includeModelContext
         ? buildBomLifecycleViewContextPrompt(request.runtime)
         : undefined

@@ -165,6 +165,12 @@ export function DocumentBomStudio({ kind }: { kind: DocumentBomKind }) {
       if (response['success'] === false) throw new Error('navigation_failed')
     } catch { setError(true) }
   }
+  if (loading && liveData?.snapshot) {
+    const target = hostQuerySchema.safeParse(viewQuery).data?.parameters?.productLineId
+    if (target && !liveData.snapshot.products.some(row => row.id === target)) {
+      return <main className="grid h-dvh place-items-center" role="status" aria-busy="true">{i18n.t('loadingDetails')}</main>
+    }
+  }
   if (liveData) return <LiveDocumentBomStudio data={liveData} kind={kind} query={viewQuery} reload={load} onViewQuery={adoptViewQuery} onData={setLiveData} onExecutions={(executions) => setLiveData((current) => current ? { ...current, response: { ...current.response, executions } } : current)} i18n={i18n} projectSelection={projectSelection} />
   if (bootstrap) return <StudioBootstrapView data={bootstrap} query={viewQuery} i18n={i18n} error={error} onQuery={adoptViewQuery} onRetry={() => void load(lastQuery.current)} onBack={() => { void returnToProjectPipeline(projectSelection?.case?.id ?? '').catch(() => setError(true)) }} />
   if (error || !snapshot || !location) return <main className="grid h-dvh place-items-center bg-background text-foreground"><div role={error ? 'alert' : 'status'} className="flex max-w-md flex-col items-center gap-4 p-6 text-center">{error ? <Icon icon={AlertCircleIcon} className="size-7" /> : <Icon icon={Loading02Icon} className="size-7 animate-spin" />}<p>{i18n.t(error ? 'error' : 'loading')}</p>{error && <Button variant="outline" onClick={() => void load(lastQuery.current)}>{i18n.t('refresh')}</Button>}</div></main>

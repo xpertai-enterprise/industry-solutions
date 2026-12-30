@@ -20,7 +20,7 @@ async function fixture(confirmed = true, failureCount = 23) {
     items: Array.from({ length: failureCount + 1 }, (_, i) => ({ productLineId: productId(i + 1), operationId: `product-operation-${i + 1}`, revision: 2,
       status: i < failureCount ? 'failed' : 'completed', reason: i < failureCount ? 'feature_extraction_incomplete' : undefined }))
   } })
-  jest.spyOn(db.getRepository(FeatureExtractionBatchEntity), 'findOneBy').mockResolvedValue(batch)
+  const lookup = jest.spyOn(db.getRepository(FeatureExtractionBatchEntity), 'findOneBy').mockResolvedValue(batch)
   const products = db.getRepository(LifecycleCaseProductEntity)
   const unboundedRead = jest.spyOn(products, 'findBy').mockRejectedValue(new Error('Status must not hydrate all products'))
   const createQueryBuilder = products.createQueryBuilder.bind(products)
@@ -36,8 +36,27 @@ async function fixture(confirmed = true, failureCount = 23) {
   })
   const requireCase = jest.fn(async () => ({ documentCase }))
   const service = new FeatureExtractionBatchService({ dataSource: db, requireCase } as never, undefined!, undefined!, undefined!, undefined!, undefined!)
-  return { service, requireCase, countQueries, labelQueries, unboundedRead, batch }
+  return { service, requireCase, countQueries, labelQueries, unboundedRead, batch, lookup }
 }
+
+it('shows no batch operation for a new case without querying product eligibility', async () => {
+  const f = await fixture()
+  f.lookup.mockResolvedValueOnce(null)
+  const result = await f.service.status(actor, caseId)
+  expect(result).toMatchObject({ status: 'idle', eligible: 0 })
+  expect(result).not.toHaveProperty('resumeOperationId')
+  expect(f.countQueries).toHaveLength(0)
+  expect(f.labelQueries).toHaveLength(0)
+})
+
+it('offers only the paused original batch to its owner', async () => {
+  const f = await fixture(true, 0)
+  f.batch.status = 'paused'
+  expect(await f.service.status(actor, caseId)).toMatchObject({ resumeOperationId: 'batch-auto-1' })
+  expect(await f.service.status({ ...actor, scope: { ...actor.scope, userId: 'another' } }, caseId)).not.toHaveProperty('resumeOperationId')
+  f.batch.status = 'running'
+  expect(await f.service.status(actor, caseId)).not.toHaveProperty('resumeOperationId')
+})
 
 it('returns aggregate counts and only the requested failed-product page with readable labels', async () => {
   const f = await fixture()

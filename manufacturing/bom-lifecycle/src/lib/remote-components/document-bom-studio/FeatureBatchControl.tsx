@@ -4,7 +4,7 @@ import { Button } from '@xpert-ai/plugin-shadcn-ui'
 import { remoteBridge } from '../bom-lifecycle-flow/src/bridge'
 import { checkResponse } from './action-failure'
 
-const batchSchema = z.object({ status: z.enum(['idle', 'running', 'completed', 'cancelled', 'paused']), eligible: z.number().default(0), total: z.number(), pending: z.number(), running: z.number(), completed: z.number(), failed: z.number(), skipped: z.number(), page: z.number(), totalPages: z.number(), reason: z.string().nullish(), items: z.array(z.object({ productLineId: z.string(), lineNo: z.string().optional(), name: z.string().optional(), status: z.string(), reason: z.string().nullish() })).default([]) })
+const batchSchema = z.object({ status: z.enum(['idle', 'running', 'completed', 'cancelled', 'paused']), resumeOperationId: z.string().optional(), total: z.number(), pending: z.number(), running: z.number(), completed: z.number(), failed: z.number(), skipped: z.number(), page: z.number(), totalPages: z.number(), reason: z.string().nullish(), items: z.array(z.object({ productLineId: z.string(), lineNo: z.string().optional(), name: z.string().optional(), status: z.string(), reason: z.string().nullish() })).default([]) })
 
 export function FeatureBatchControl({ caseId, revision, pipelineRoundId, onUpdated }: { caseId: string; revision: number; pipelineRoundId?: unknown; onUpdated: () => void }) {
   const [batch, setBatch] = React.useState<z.infer<typeof batchSchema>>()
@@ -22,18 +22,19 @@ export function FeatureBatchControl({ caseId, revision, pipelineRoundId, onUpdat
     const timer = window.setInterval(() => { if (pending) return; pending = true; void refresh().catch(reason => setError(reason instanceof Error ? reason.message : '状态读取失败')).finally(() => { pending = false }) }, 4000)
     return () => window.clearInterval(timer)
   }, [refresh, batch?.status, batch?.running])
+  if (!batch || batch.status === 'idle') return error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null
   const submit = async (action: 'extract_all_features' | 'cancel_feature_batch') => {
     setBusy(true); setError('')
     try {
-      const response = await remoteBridge.executeAction(action, { caseId, ...(action === 'extract_all_features' ? { expectedRevision: revision, operationId: crypto.randomUUID(), ...(typeof pipelineRoundId === 'string' ? { pipelineRoundId } : {}) } : {}) })
+      if (action === 'extract_all_features' && !batch.resumeOperationId) return
+      const response = await remoteBridge.executeAction(action, { caseId, ...(action === 'extract_all_features' ? { expectedRevision: revision, operationId: batch.resumeOperationId, ...(typeof pipelineRoundId === 'string' ? { pipelineRoundId } : {}) } : {}) })
       checkResponse(response); await refresh(); onUpdated()
     } catch (reason) { setError(reason instanceof Error ? reason.message : '批量任务启动失败') }
     finally { setBusy(false) }
   }
   return <section className="flex flex-wrap items-center gap-3 rounded-lg border p-3" aria-label="批量提取特征">
-    <Button disabled={busy || !batch || batch.status === 'running' || (batch.status !== 'paused' && batch.eligible === 0)} onClick={() => void submit('extract_all_features')}>{batch?.status === 'paused' ? '恢复提取' : `提取全部${batch ? `（${batch.eligible} 个待提取）` : ''}`}</Button>
-    <span className="text-xs text-muted-foreground">按产品依次处理，已有结果保留；提取后由你确认。</span>
-    {batch && batch.status !== 'idle' && <span role="status" className="text-xs">完成 {batch.completed}/{batch.total} · 待处理 {batch.pending} · 失败 {batch.failed} · 跳过 {batch.skipped}</span>}
+    {batch.status === 'paused' && batch.resumeOperationId && <Button disabled={busy} onClick={() => void submit('extract_all_features')}>恢复提取</Button>}
+    <span role="status" className="text-xs">已有批量任务 · 完成 {batch.completed}/{batch.total} · 待处理 {batch.pending} · 失败 {batch.failed} · 跳过 {batch.skipped}</span>
     {batch?.status === 'running' && <Button variant="outline" size="sm" disabled={busy} onClick={() => void submit('cancel_feature_batch')}>停止后续提取</Button>}
     {batch?.reason && <p className="w-full text-xs text-muted-foreground">{batch.reason === 'feature_batch_recovery_failed' ? '通信重试未成功，任务已暂停。恢复时会先核对原请求，已保存结果不会重复写入。' : batch.reason === 'feature_batch_requester_unavailable' ? '原助手当前不可用，任务已暂停。恢复助手后可继续。' : batch.reason === 'remaining_products_cancelled' ? '已停止后续产品，当前产品会完成本次任务。' : batch.reason}</p>}
     {batch?.items.filter(item => item.status === 'failed').map(item => <p key={item.productLineId} className="w-full break-words text-xs text-destructive">{item.lineNo ? `第 ${item.lineNo} 行` : `产品 ${item.productLineId}`}{item.name ? ` · ${item.name}` : ''}：{item.reason ?? '提取失败，请打开产品检查后重试。'}</p>)}

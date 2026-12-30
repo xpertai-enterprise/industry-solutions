@@ -3,9 +3,16 @@ import { validateEngineeringTree, type EngineeringMatch } from './engineering'
 import { referenceAdmission } from '../../domain/pbom-reference-structure'
 
 export function documentReferenceAdmission(candidate: EngineeringMatch['candidates'][number]) {
-  if (candidate.admission && candidate.admission !== 'passed') return candidate.admission
+  if (candidate.admission === 'blocked') return 'blocked'
   const rows = candidate.objectComparisons ?? candidate.comparisons
-  return rows?.length ? referenceAdmission(rows) : candidate.admission
+  if (!rows?.length) return candidate.admission
+  // Reopen an earlier unresolved decision only if the frozen evidence contains the relaxed case.
+  const admission = referenceAdmission(rows)
+  if (candidate.admission === 'unresolved' && admission === 'passed' &&
+      (!candidate.snapshot?.lines.length || !rows.some(r => r.status === 'reference_missing' || r.status === 'reference_mapping_unresolved'))) {
+    return 'unresolved'
+  }
+  return admission
 }
 
 /** Recompute from the frozen snapshot, including searches saved before this policy existed. */

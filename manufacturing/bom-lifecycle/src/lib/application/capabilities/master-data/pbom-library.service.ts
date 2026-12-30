@@ -1,3 +1,4 @@
+import { featureOptionCode } from '../../../domain/feature-value-format'
 import { beginMappingReview, beginMappingReviewSchema, getMappingReview, mappingReviewContext, mappingReviewContextSchema, confirmMappingReview } from './pbom-mapping-review'
 import { submitMappingDecisionsSchema } from '../../../domain/pbom-mapping-confirmation'
 import { exportPbomObjectPackage } from './pbom-object-exchange'
@@ -654,14 +655,7 @@ function normalizeFeatureValue(value: JsonValue, definition: SuperBomFeature): J
     if (['true', 'yes', '是'].includes(value.trim().toLowerCase())) return true
     if (['false', 'no', '否'].includes(value.trim().toLowerCase())) return false
   }
-  if (definition.valueType === 'enum' && typeof value === 'string') {
-    const normalized = normalizeComparable(value)
-    const option = definition.options.find((item) => [item['value'], item['code'], item['label']]
-      .some((candidate) => typeof candidate === 'string' && normalizeComparable(candidate) === normalized))
-    const optionValue = option?.['value']
-    if (isJsonValue(optionValue)) return optionValue
-  }
-  return value
+  return featureOptionCode(definition, value)
 }
 
 function featureCoverage(model: SuperBomModel, features: PbomWorkbookFeature[]) {
@@ -676,14 +670,6 @@ function featureCoverage(model: SuperBomModel, features: PbomWorkbookFeature[]) 
     missingRequiredFeatures: missing.map((feature) => ({ key: feature.key, name: feature.name }))
   }
 }
-
-function isJsonValue(value: unknown): value is JsonValue {
-  if (value === null || ['string', 'number', 'boolean'].includes(typeof value)) return true
-  if (Array.isArray(value)) return value.every(isJsonValue)
-  return typeof value === 'object' && Object.values(value).every(isJsonValue)
-}
-
-function normalizeComparable(value: string) { return value.trim().toLowerCase().replace(/[\s_\-./]+/g, '') }
 
 function rebindPreviewDto(prepared: PreparedSuperBomRebind) {
   return {

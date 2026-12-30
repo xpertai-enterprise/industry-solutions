@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { projectSourceRows, type RowSource } from './product-source-rows'
-import { productCoverage, type ProductCoverageInput } from './product-coverage'
+import { invalidProductUnit, productCoverage, type ProductCoverageInput } from './product-coverage'
 import type { ProductCoverageSummary, StoredProductScopeReview, ProductIntakeRowState } from './product-identification-contracts'
 
 export interface IdentificationSource extends RowSource { name: string; status: string; sourceType?: string }
@@ -71,11 +71,56 @@ export function identifyProductScope(input: IdentificationInput) {
     status, canConfirm: blockers.length === 0, fingerprint, mode: rows.length ? 'rows' : 'evidence',
     totalRows: allRows.length, assignedRows: rows.length - unresolved.length, excludedRows: excludedRows.length, pendingRows: unresolved.length,
     reviewRows: reviewRows.length, automaticRows: pending.length,
-    productCount: input.products.length, blockers, warnings: coverage.warnings,
+    productCount: input.products.length, totals: savedProductTotals(input), blockers, warnings: coverage.warnings,
     unassignedSourceCount: coverage.unassignedSources.length, unreadableSourceCount: new Set([...unreadable.map(s => s.id), ...coverage.unreadableSources.map(s => s.sourceId)]).size,
     missingProductRows: coverage.missingProductRows.slice(0,20), staleRows: coverage.staleRows.slice(0,20),
     unassignedRows: { count: unresolved.length, sample: unresolved.slice(0,20).map(r => r.lineNo ?? '') },
     nextAction: status === 'ready_for_review' ? 'human_confirmation' : status === 'in_progress' ? 'read_next_batch' : 'resolve_issues',
   }
   return { summary, rows, allRows, pending, sources, unprojected, unverifiedSources, review, rowStates, products: input.products }
+}
+
+// Sum decimal representations of the stored quantities without binary rounding or unit conversion.
+function sumQuantities(values: number[]) {
+  let total = 0n, scale = 0
+  for (const value of values) {
+    const [mantissa, exponent = '0'] = String(value).split('e')
+    const [whole, fraction = ''] = mantissa.split('.')
+    const places = fraction.length - Number(exponent)
+    const next = Math.max(places, scale)
+    total = total * 10n ** BigInt(next - scale) + BigInt(whole + fraction) * 10n ** BigInt(next - places)
+    scale = next
+  }
+  const digits = String(total).padStart(scale + 1, '0')
+  return scale ? (digits.slice(0, -scale) + '.' + digits.slice(-scale)).replace(/0+$/, '').replace(/\.$/, '') : digits
+}
+
+function savedProductTotals({ products, kind }: IdentificationInput) {
+  const byUnit = new Map<string, number[]>(), models = new Set<string>()
+  let unquantified = 0, namesUsingModel = 0
+  for (const {input} of products) {
+    const model = input.model?.trim(), unit = input.unit?.trim(), count = input.orderQuantity
+    if (model) {
+      models.add(model)
+      if (input.name?.trim() === model) namesUsingModel++
+    }
+    if (!unit || unit.toUpperCase() === 'UNKNOWN' || invalidProductUnit(unit, kind) || count == null || !Number.isFinite(count) || count <= 0) {
+      unquantified++
+      continue
+    }
+    if (!byUnit.has(unit)) byUnit.set(unit, [])
+    byUnit.get(unit)!.push(count)
+  }
+  return { modelCount: models.size, namesUsingModel, unquantified,
+    quantities: [...byUnit].map(([unit, values]) => ({ unit, quantity: sumQuantities(values) })) }
+}
+
+export function savedProductSummary(summary: ProductCoverageSummary) {
+  const { totals, productCount } = summary
+  const parts = [String(productCount) + ' 行产品']
+  if (totals?.modelCount) parts.push(totals.modelCount + ' 款型号')
+  if (totals?.quantities.length) parts.push('数量合计 ' + totals.quantities.map(({quantity,unit}) => quantity + ' ' + unit).join('、'))
+  if (totals?.unquantified) parts.push(totals.unquantified + ' 行缺数量或单位，未计入合计')
+  if (totals?.namesUsingModel) parts.push(totals.namesUsingModel + ' 行以型号暂代品名，请核对原文')
+  return parts.join('，')
 }

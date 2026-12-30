@@ -2,6 +2,7 @@ import { z } from 'zod/v3'
 import { getSuperBomFeatures, type SuperBomModel } from './super-bom-model'
 import { evaluateSuperBomApplicability } from './super-bom-characteristics'
 import { ownsPbomFeature, pbomNodeOwner } from './pbom-feature-ownership'
+import { comparisonOptionValue } from './feature-value-format'
 import { createFeatureValueMatcher } from './feature-value-comparison'
 import type { JsonValue } from './types'
 import { compatibleReferenceFeature, referenceMappingPending, referenceMappingSchema, type MappedReferenceFeature } from './pbom-reference-mapping'
@@ -65,17 +66,18 @@ export function compareObjectFeatures(model: SuperBomModel, observations: Object
       : !compatible ? 'contract_mismatch'
       : f.ownerKind !== 'root' && possible.length > 1 ? 'object_ambiguous'
       : f.ownerKind !== 'root' && !node ? 'object_missing'
-      : value && referenceMappingPending(value) ? 'reference_mapping_unresolved'
-      : !present(target?.value) ? 'case_missing' : !present(value?.normalizedValue) ? 'reference_missing'
+      : !present(target?.value) ? 'case_missing'
+      : !present(value?.normalizedValue) ? value && referenceMappingPending(value) ? 'reference_mapping_unresolved' : 'reference_missing'
       : (target?.unit?.trim() ?? '') !== (value?.unit?.trim() ?? '') ? 'unit_mismatch'
-      : matches(f, target!.value, value!.normalizedValue, f.matchPolicy.mode) ? 'matched' : 'value_mismatch'
+      : !matches(f, target!.value, value!.normalizedValue, f.matchPolicy.mode) ? 'value_mismatch'
+      : referenceMappingPending(value!) ? 'reference_mapping_unresolved' : 'matched'
     const impacts = model.featureUsages.filter(u => u.sourceAssignmentRef === f.key && u.purposes.some(p => ['selection', 'change_impact'].includes(p)) && evaluateSuperBomApplicability(u.applicability, scalarValues) === 'applicable').map(u => objectOwnerName(model, u.targetOwnerKind, u.targetOwnerRef))
     rows.push({ featureKey: f.key, featureName: f.name, definitionRef: f.definitionRef,
       objectKey: f.ownerKind === 'root' ? 'root' : node ? `node:${node.nodeKey}` : `${f.ownerKind}:${f.ownerRef}`,
       objectName: node?.name ?? objectOwnerName(model, f.ownerKind, f.ownerRef), ownerKind: f.ownerKind, ownerRef: f.ownerRef,
       nodeKey: node?.nodeKey ?? null, parentNodeKey: node?.parentNodeKey ?? null,
       mappingCandidates: possible.map(n => ({ key: n.nodeKey, name: n.name })), status,
-      caseValue: display(target?.value), referenceValue: compatible ? display(value?.normalizedValue) : null,
+      caseValue: display(comparisonOptionValue(f, target?.value)), referenceValue: compatible ? display(comparisonOptionValue(f, value?.normalizedValue)) : null,
       caseUnit: target?.unit ?? null, referenceUnit: value?.unit ?? null,
       required: f.matchPolicy.requiredForMatch, weight: f.matchPolicy.weight, mode: f.matchPolicy.mode, impacts: [...new Set(impacts)],
       ...(f.matchPolicy.priority ? { priority: f.matchPolicy.priority } : {}), missingPolicy: f.matchPolicy.missingPolicy,

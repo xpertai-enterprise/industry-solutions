@@ -1,5 +1,4 @@
 import { stageFeatureDispatch } from '../evolution/feature-dispatch-outbox'
-import { stageReferenceMatch } from './reference-match-outbox'
 import { appendCasePipelineRefresh } from '../../integration/project-pipeline/bom-pipeline-refresh'
 import { Injectable } from '@nestjs/common'
 import { InjectDataSource } from '@nestjs/typeorm'
@@ -61,7 +60,7 @@ export class DocumentBomStore {
     return { caseEntity: entity, documentCase }
   }
 
-  async mutate<T extends DocumentMutation>(actor: DocumentActor, action: string, input: T, work: (tx: DocumentTransaction) => Promise<{ artifactId?: string; status?: string; changed?: boolean; planPatch?: DocumentMutationReceipt['planPatch']; featureBatch?: DocumentMutationReceipt['featureBatch']; componentSearch?: DocumentMutationReceipt['componentSearch'] }>): Promise<DocumentMutationReceipt> {
+  async mutate<T extends DocumentMutation>(actor: DocumentActor, action: string, input: T, work: (tx: DocumentTransaction) => Promise<{ artifactId?: string; status?: string; changed?: boolean; dismissedGapIds?: string[]; planPatch?: DocumentMutationReceipt['planPatch']; featureBatch?: DocumentMutationReceipt['featureBatch']; componentSearch?: DocumentMutationReceipt['componentSearch'] }>): Promise<DocumentMutationReceipt> {
     assertDocumentAuthority(actor, action)
     assertDocumentExecution(actor, action, input)
     const managedAgentWrite = actor.surface === 'agent' && Boolean(actor.execution) && Boolean(actor.agentRequestHash)
@@ -91,8 +90,6 @@ export class DocumentBomStore {
       const tx: DocumentTransaction = { manager, caseEntity, documentCase, product: product ?? undefined, actor }
       const result = await work(tx)
       await stageFeatureDispatch(tx, action, input, result.artifactId)
-      if (action === 'confirm_features' && result.artifactId && tx.product)
-        await stageReferenceMatch(tx, result.artifactId, documentHash({ confirmedFeatures: result.artifactId, productLineId: tx.product.id }))
       if (result.changed === false) {
         const receipt: DocumentMutationReceipt = { caseId: input.caseId, ...(tx.product ? { productLineId: tx.product.id } : {}), revision: tx.product?.revision ?? documentCase.revision, caseRevision: caseEntity.revision, status: result.status ?? 'unchanged', blockers: tx.product?.blockers ?? [], ...(result.artifactId ? { artifactId: result.artifactId } : {}), ...(result.planPatch ? { planPatch: result.planPatch } : {}), ...(result.featureBatch ? { featureBatch: result.featureBatch } : {}), ...(result.componentSearch ? { componentSearch: result.componentSearch } : {}) }
         await operationRepository.save(operationRepository.create({ ...scopedColumns(actor.scope), ...identity, productLineId: tx.product?.id, action, inputHash, actorAgentKey: actor.agentKey, surface: actor.surface, receipt }))
@@ -113,7 +110,7 @@ export class DocumentBomStore {
       caseEntity.status = complete ? 'locked' : 'reviewing'
       await manager.getRepository(DocumentBomCaseEntity).save(documentCase)
       await manager.getRepository(LifecycleCaseEntity).save(caseEntity)
-      const receipt: DocumentMutationReceipt = { caseId: input.caseId, ...(tx.product ? { productLineId: tx.product.id } : {}), revision: tx.product?.revision ?? documentCase.revision, caseRevision: caseEntity.revision, status: result.status ?? tx.product?.phase ?? (complete ? 'completed' : 'active'), blockers: tx.product?.blockers ?? [], ...(result.artifactId ? { artifactId: result.artifactId } : {}), ...(result.planPatch ? { planPatch: result.planPatch } : {}), ...(result.featureBatch ? { featureBatch: result.featureBatch } : {}), ...(result.componentSearch ? { componentSearch: result.componentSearch } : {}) }
+      const receipt: DocumentMutationReceipt = { caseId: input.caseId, ...(tx.product ? { productLineId: tx.product.id } : {}), revision: tx.product?.revision ?? documentCase.revision, caseRevision: caseEntity.revision, status: result.status ?? tx.product?.phase ?? (complete ? 'completed' : 'active'), blockers: tx.product?.blockers ?? [], ...(result.artifactId ? { artifactId: result.artifactId } : {}), ...(result.dismissedGapIds ? { dismissedGapIds: result.dismissedGapIds, documentRevision: documentCase.revision } : {}), ...(result.planPatch ? { planPatch: result.planPatch } : {}), ...(result.featureBatch ? { featureBatch: result.featureBatch } : {}), ...(result.componentSearch ? { componentSearch: result.componentSearch } : {}) }
       await operationRepository.save(operationRepository.create({ ...scopedColumns(actor.scope), ...identity, productLineId: tx.product?.id, action, inputHash, actorAgentKey: actor.agentKey, surface: actor.surface, receipt }))
       await appendCasePipelineRefresh(manager, actor.scope, caseEntity)
       return receipt

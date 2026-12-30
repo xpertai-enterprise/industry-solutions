@@ -4,6 +4,7 @@ import { z } from 'zod/v3'
 import { DomainRuleViolation } from '../../domain/errors'
 import type { SuperBomModel } from '../../domain/super-bom-model'
 import { documentFeatureObservationSchema, documentJsonSchema, type DocumentFeatureObservation } from './contracts'
+import type { ProductRow } from './product-row-contracts'
 
 export const FEATURE_BATCH_SIZE = 10
 export const featureResultSchema = z.discriminatedUnion('status', [
@@ -25,6 +26,25 @@ export function prepareFeatureResult(model: SuperBomModel, result: FeatureResult
   }
   if (!feature.required && !feature.matchPolicy.requiredForMatch) throw new DomainRuleViolation('optional_feature_omit_missing', `Omit ${key}: optional features without identified values do not need an update`, [key])
   return { featureKey: key, value: null, confidence: 0, evidence: [], ...(feature.unit ? { unit: feature.unit } : {}), extraction: { operationId, status: 'not_found', reason: result.reason } }
+}
+
+/** Only a verified, unambiguous source cell can supply an omitted unit. Never convert the value. */
+export function withVerifiedRowUnit(model: SuperBomModel, observation: DocumentFeatureObservation, rows?: ProductRow[]): DocumentFeatureObservation {
+  const { value, evidence } = observation
+  if (observation.unit || !rows?.length || !evidence.length || (typeof value !== 'string' && typeof value !== 'number')) return observation
+  const unit = getSuperBomFeatures(model).find(feature => feature.key === observation.featureKey)?.unit
+  if (!unit) return observation
+  for (const ref of evidence) {
+    const scope = ref.productScope
+    if (scope?.kind !== 'row' || ref.rowAssociation) return observation
+    const row = rows.find(r => r.rowId === scope.rowId && r.sourceId === ref.sourceId && r.sourceRevision === ref.sourceRevision && r.chunkId === ref.chunkId)
+    const cells = row?.cells.filter(cell => cell.rawValue === String(value))
+    if (cells?.length !== 1 || cells[0].quote.trim() !== ref.quote.trim()) return observation
+    const header = cells[0].columnPath.join(' ')
+    const suffix = header.match(/^[^()（）]*(?:\(([^()（）]+)\)|（([^()（）]+)）)\s*$/)
+    if ((suffix?.[1] ?? suffix?.[2])?.trim() !== unit) return observation
+  }
+  return { ...observation, unit }
 }
 
 export function unreportedRequiredFeatures(model: SuperBomModel, observations: DocumentFeatureObservation[], operationId: string, preservedManualKeys: ReadonlySet<string>) {

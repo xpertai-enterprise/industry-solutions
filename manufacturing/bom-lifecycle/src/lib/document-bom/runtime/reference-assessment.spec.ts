@@ -56,7 +56,7 @@ it('rechecks mandatory constraints on frozen searches even without a saved admis
   expect(view.admission).toBe('blocked')
   expect(view.objectComparisons?.[0]).toMatchObject({ required: true, status: 'value_mismatch' })
   expect(assessDocumentReference({ ...candidate, admission: 'passed' }).state).toBe('unavailable')
-  expect(assessDocumentReference({ ...candidate, objectComparisons: comparisons.map(row => ({ ...row, status: 'reference_missing' })) }).reason).toBe('required_constraint_unresolved')
+  expect(assessDocumentReference({ ...candidate, objectComparisons: comparisons.map(row => ({ ...row, status: 'reference_missing', referenceValue: null })) }).state).toBe('changes')
 })
 
 it('requires evaluated structure before describing matching features as a complete match', () => {
@@ -108,4 +108,18 @@ it('does not let the adoption API bypass structural validation', async () => {
   f.artifacts.get('match_search')!.payload = documentPayload({ ...search, candidates: [{ ...candidate, eligible: true, snapshot: { ...candidate.snapshot!, lines: [] } }] })
   await expect(f.service.adoptReference(f.tx.actor, f.input)).rejects.toMatchObject({ code: 'pbom_candidate_unavailable' })
   expect(f.save).not.toHaveBeenCalled()
+})
+
+it('allows a missing reference to enter a draft but requires review before approval', async () => {
+  const f = setup()
+  const missing = { ...candidate, admission: 'unresolved' as const, objectComparisons: comparisons.map(row => ({ ...row, status: 'reference_missing' as const, referenceValue: null })), snapshot: { ...candidate.snapshot!, features: [] } }
+  f.artifacts.get('match_search')!.payload = documentPayload({ ...search, candidates: [missing] })
+  const view = projectMatchCandidate(missing, null)
+  expect(view.admission).toBe('passed')
+  expect(view.eligible).toBe(true)
+  expect(canAssessCandidate(view)).toBe(true)
+  const result = await f.service.adoptReference(f.tx.actor, f.input)
+  expect(result.blockers).toContain('reference_key_feature_review_required:drive')
+  expect(f.artifacts.has('plan')).toBe(true)
+  expect(f.artifacts.has('bom')).toBe(false)
 })

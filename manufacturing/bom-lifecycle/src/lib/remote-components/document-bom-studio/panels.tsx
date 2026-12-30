@@ -55,6 +55,7 @@ export function ProductLinesPanel({ snapshot, product, i18n, onProduct, onInspec
           <Button variant="ghost" className="h-auto w-full min-w-0 justify-start p-0 text-left" title={`${item.lineNo} · ${i18n.localize(item.name)}`} onClick={() => { onProduct(item.id); onInspect(`product:${item.id}`) }}>
             <span className="block min-w-0 truncate">{item.lineNo} · {i18n.localize(item.name)}</span>
           </Button>
+          {item.model && i18n.localize(item.name).trim() === item.model.trim() && <span className="block text-xs text-muted-foreground">{i18n.t('productModelName')}</span>}
         </TableCell>
         <TableCell className="whitespace-nowrap font-mono text-xs">{item.model}</TableCell>
         <TableCell className="whitespace-nowrap font-mono text-xs" title={item.equipmentTag ?? i18n.t('equipmentTagMissing')}>{item.equipmentTag ?? '—'}</TableCell>

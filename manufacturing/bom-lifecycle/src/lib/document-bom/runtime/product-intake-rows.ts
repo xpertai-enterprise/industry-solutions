@@ -5,7 +5,7 @@ import type { EntityManager } from 'typeorm'
 import type { DocumentActor, DocumentMutation } from './contracts'
 import type { ProductIntakeRowState, ProductIntakeTaskState } from './product-identification-contracts'
 import type { ProductRow } from './product-row-contracts'
-import { ProductIntakeTaskEntity } from './document-bom.entities'
+import { DocumentBomSourceReadEntity, ProductIntakeTaskEntity } from './document-bom.entities'
 import type { DocumentBomStore } from './document-bom.store'
 import { loadProductIdentification } from './product-identification-store'
 import { productIntakeBatch } from './product-row-intake'
@@ -87,15 +87,21 @@ export async function claimIntakeBatch(store: DocumentBomStore, actor: DocumentA
   })
 }
 
-export async function handoffProductRow(store: DocumentBomStore, scope: LifecycleScope, caseId: string, executionOperationId: string, rowId: string, reason: string) {
+export async function handoffProductRow(store: DocumentBomStore, scope: LifecycleScope, caseId: string, executionOperationId: string,
+  source: ProductRow, decision: { reason: string } | 'product_raw_snapshot_invalid') {
   return store.dataSource.transaction(async manager => {
     await store.requireCase(manager, caseId, scope, true)
     const repo = manager.getRepository(ProductIntakeTaskEntity)
     const task = await repo.findOneBy(scopedWhere<ProductIntakeTaskEntity>(scope, { caseId }))
-    const row = task?.state.rows?.[rowId]
-    if (!task || task.status !== 'running' || task.state.executionOperationId !== executionOperationId || !row) return false
-    if (!handoffIntakeRow(row, executionOperationId, reason)) return false
+    const row = task?.state.rows?.[source.rowId]
+    if (!task || task.status !== 'running' || task.state.executionOperationId !== executionOperationId ||
+      !row || row.sourceRevision !== source.sourceRevision || row.status !== 'automatic' || row.executionOperationId !== executionOperationId) return 'not_owned'
+    // A field ambiguity requires a source check. A server-detected snapshot mismatch is unsafe to retry.
+    if (typeof decision !== 'string' && !await manager.getRepository(DocumentBomSourceReadEntity).existsBy(
+      scopedWhere<DocumentBomSourceReadEntity>(scope, { caseId, productScope: 'case', operationId: executionOperationId,
+        sourceId: source.sourceId, sourceRevision: source.sourceRevision, chunkId: source.chunkId }))) return 'source_unread'
+    handoffIntakeRow(row, executionOperationId, typeof decision === 'string' ? decision : decision.reason)
     await repo.save(task)
-    return true
+    return 'review'
   })
 }

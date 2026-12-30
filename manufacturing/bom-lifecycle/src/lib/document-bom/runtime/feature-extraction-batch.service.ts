@@ -34,15 +34,14 @@ export class FeatureExtractionBatchService {
   async status(actor: DocumentActor, caseId: string, page = 1) {
     assertDocumentAuthority(actor, 'confirm_features')
     const { documentCase } = await this.store.requireCase(this.store.dataSource.manager, caseId, actor.scope)
+    const batch = await this.store.dataSource.getRepository(FeatureExtractionBatchEntity).findOneBy(scopedWhere<FeatureExtractionBatchEntity>(actor.scope, { caseId }))
+    if (!batch) return featureExtractionBatchView(null, 0, page)
     const products = this.store.dataSource.getRepository(LifecycleCaseProductEntity)
-    const [eligible, batch] = await Promise.all([
-      documentCase.productsConfirmed ? products.createQueryBuilder('product')
+    const eligible = documentCase.productsConfirmed ? await products.createQueryBuilder('product')
         .where(scopedWhere<LifecycleCaseProductEntity>(actor.scope, { caseId, phase: 'features_draft', extractionComplete: false }))
         .andWhere(`NULLIF(product.artifacts->>'context', '') IS NOT NULL`)
         .andWhere(`NOT EXISTS (SELECT 1 FROM jsonb_array_elements(product.observations) observation WHERE observation->'humanReview' IS NOT NULL AND observation->'humanReview' <> 'null'::jsonb)`)
-        .getCount() : Promise.resolve(0),
-      this.store.dataSource.getRepository(FeatureExtractionBatchEntity).findOneBy(scopedWhere<FeatureExtractionBatchEntity>(actor.scope, { caseId }))
-    ])
+        .getCount() : 0
     const view = featureExtractionBatchView(batch, eligible, page)
     const labels = view.items.length ? await products.createQueryBuilder('product')
       .select('product.id', 'id').addSelect('product.lineNo', 'lineNo').addSelect(`product.input->>'name'`, 'name')
@@ -50,10 +49,19 @@ export class FeatureExtractionBatchService {
       .andWhere('product.id IN (:...ids)', { ids: view.items.map(item => item.productLineId) })
       .getRawMany<{ id: string; lineNo: string; name: string | null }>() : []
     const labelsById = new Map(labels.map(label => [label.id, label]))
-    return { ...view, items: view.items.map(item => ({ ...item, lineNo: labelsById.get(item.productLineId)?.lineNo, name: labelsById.get(item.productLineId)?.name ?? undefined })) }
+    return { ...view, ...(batch.status === 'paused' && batch.state.userId === actor.scope.userId ? { resumeOperationId: batch.state.operationId } : {}),
+      items: view.items.map(item => ({ ...item, lineNo: labelsById.get(item.productLineId)?.lineNo, name: labelsById.get(item.productLineId)?.name ?? undefined })) }
   }
 
-  async start(actor: DocumentActor, raw: unknown) {
+  start(actor: DocumentActor, raw: unknown) {
+    return this.submit(actor, raw, 'start')
+  }
+
+  resume(actor: DocumentActor, raw: unknown) {
+    return this.submit(actor, raw, 'resume')
+  }
+
+  private async submit(actor: DocumentActor, raw: unknown, mode: 'start' | 'resume') {
     assertDocumentAuthority(actor, 'confirm_features')
     const input = featureExtractionBatchStartSchema.parse(raw)
     if (!actor.scope.xpertId) throw new DomainRuleViolation('view_execution_required', 'Open the BOM workbench to start extraction')
@@ -62,6 +70,10 @@ export class FeatureExtractionBatchService {
       const { documentCase } = await this.store.requireCase(manager, input.caseId, actor.scope, true)
       const repository = manager.getRepository(FeatureExtractionBatchEntity)
       const previous = await repository.findOneBy(scopedWhere<FeatureExtractionBatchEntity>(actor.scope, { caseId: input.caseId }))
+      if (mode === 'resume' && (!previous || previous.state.operationId !== input.operationId ||
+        previous.state.userId !== actor.scope.userId || !['paused', 'running'].includes(previous.status))) {
+        throw new DomainRuleViolation('feature_batch_resume_only', '只能恢复本人已暂停的批量任务。新提取请打开对应产品。')
+      }
       if (previous?.status === 'paused' && previous.state.userId === actor.scope.userId) {
         previous.status = 'running'; previous.reason = null
         return repository.save(previous)

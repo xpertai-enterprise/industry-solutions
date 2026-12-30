@@ -143,6 +143,50 @@ describe('product intake continuation ids', () => {
     expect(f.task.state.attempt).toBe(201)
     expect(f.task.status).toBe('running')
   })
+  it('retries four unresolved rows and pauses without assigning unchecked rows to a human', async () => {
+    const f = pipelineContinuation({ ...pipelineInput, pipelineSource: undefined })
+    const rows = [1, 2, 3, 4].map(() => ({ sourceRevision: 'r1', status: 'automatic', revision: 2, executionOperationId: 'root-1' }))
+    const protectedRows = {
+      saved: { status: 'resolved', productLineId: 'saved-product', revision: 2 },
+      manual: { status: 'review', reason: '已交人工', revision: 3 }
+    }
+    const initial = structuredClone(protectedRows)
+    Object.assign(f.task.state, { rows: { ...rows, ...protectedRows }, lastAssigned: 1, lastProgress: 2 })
+    const summary = { fingerprint: 'fingerprint-1', nextAction: 'read_next_batch', assignedRows: 1, reviewRows: 1, canConfirm: false }
+    jest.mocked(loadProductIdentification).mockResolvedValueOnce({ summary } as never)
+    const decision = await f.service.reconcile(scope, watch)
+    expect(rows.map(row => row.status)).toEqual(['automatic', 'automatic', 'automatic', 'automatic'])
+    if (!decision?.input) throw new Error('Expected another automatic pass')
+    const next = decision.input.operationId
+    await f.service.prepare(f.manager as never, actor, { caseId } as never, next, 'bom-extract-contract-products', summary as never)
+    for (const row of rows) {
+      expect(row.status).toBe('pending')
+      Object.assign(row, { status: 'automatic', executionOperationId: next })
+    }
+    f.execution.operationId = next
+    jest.mocked(loadProductIdentification).mockResolvedValueOnce({ summary } as never)
+    expect(await f.service.reconcile(scope, watch)).toBeNull()
+    expect(f.task).toMatchObject({ status: 'paused', reason: 'product_intake_no_progress' })
+    const resumed = await f.service.prepare(f.manager as never, actor, { caseId } as never, 'resume-1', 'bom-extract-contract-products', summary as never)
+    expect(resumed).toMatchObject({ status: 'running', state: { noProgress: 0 } })
+    for (const row of rows) {
+      expect(row.status).toBe('pending')
+      expect(row).not.toHaveProperty('executionOperationId')
+    }
+    expect(protectedRows).toEqual(initial)
+  })
+  it('does not turn a host failure into a manual interpretation of an owned source row', async () => {
+    const f = pipelineContinuation({ ...pipelineInput, pipelineSource: undefined })
+    f.execution.status = 'failed'
+    const row = { sourceRevision: 'r1', status: 'automatic', revision: 2, executionOperationId: 'root-1' }
+    Object.assign(f.task.state, { rows: { only: row }, lastAssigned: 0, lastProgress: 0, noProgress: 1 })
+    jest.mocked(loadProductIdentification).mockResolvedValueOnce({ summary: {
+      fingerprint: 'fingerprint-1', nextAction: 'read_next_batch', assignedRows: 0, reviewRows: 0, canConfirm: false
+    } } as never)
+    expect(await f.service.reconcile(scope, watch)).toBeNull()
+    expect(f.task).toMatchObject({ status: 'paused', reason: 'product_intake_no_progress' })
+    expect(row).toMatchObject({ status: 'automatic', revision: 2 })
+  })
   it('pauses after two completed executions without newly resolved or handed-off rows', async () => {
     const f = pipelineContinuation({ ...pipelineInput, pipelineSource: undefined })
     Object.assign(f.task.state, { lastAssigned: 40, lastProgress: 40, noProgress: 0 })
@@ -198,6 +242,22 @@ describe('product intake continuation ids', () => {
     await f.service.pauseAfterFailure(scope, watch, 'root-1')
     expect(f.task.status).toBe('running')
     expect(f.task.save).not.toHaveBeenCalled()
+  })
+  it('returns the running intake on a second Continue without submitting or scheduling another task', async () => {
+    const f = pipelineContinuation(pipelineInput, 'running')
+    const schedule = jest.spyOn(f.service, 'schedule')
+    const executions = new DocumentExecutionService({} as never, {} as never, {} as never, {} as never, {} as never, f.service)
+    const prepare = jest.spyOn(executions, 'prepareWorkbenchStart')
+    const input = { caseId, expectedRevision: 5, operationId: 'second-click', nodeKey: 'document-products', workflowKey: 'bom-extract-contract-products' }
+    await expect(executions.startFromWorkbench(actor, input, 'round')).resolves.toEqual({ intakeTask: { caseId, status: 'running' } })
+    await expect(executions.startFromWorkbench(actor, input, 'old-round')).rejects.toMatchObject({ code: 'pipeline_round_changed' })
+    await expect(executions.startFromWorkbench(actor, { ...input, expectedRevision: 4 }, 'round')).rejects.toMatchObject({ code: 'document_revision_conflict' })
+    await expect(executions.startFromWorkbench(actor, { ...input, workflowKey: 'another' }, 'round')).rejects.toMatchObject({ code: 'document_task_running' })
+    await expect(executions.startFromWorkbench({ ...actor, scope: { ...actor.scope, userId: 'other' } }, input, 'round'))
+      .rejects.toMatchObject({ code: 'product_intake_actor_mismatch' })
+    expect(prepare).not.toHaveBeenCalled()
+    expect(f.task.save).not.toHaveBeenCalled()
+    expect(schedule).not.toHaveBeenCalled()
   })
   it('resumes a paused request from the workbench without preparing another native action', async () => {
     const f = pipelineContinuation()

@@ -137,6 +137,7 @@ import {
   BomEvolutionRuntimeService
 } from './evolution'
 import { SalesInquiryModule } from './sales-inquiry/sales-inquiry.module'
+import { SalesInquiryMiddleware } from './sales-inquiry/agent/sales-inquiry.middleware'
 import { OPERATIONS_PROVIDERS } from './operations/operations.providers'
 import { TechnicalNoticeModule } from './technical-notice/technical-notice.module'
 import { BomSopPipelineModule, BOM_SOP_RUNTIME_PROVIDERS } from './sop-pipeline'
@@ -228,6 +229,7 @@ const BOM_LIFECYCLE_PROVIDERS = [
   RetryFlowNodeService,
   ...OPERATIONS_PROVIDERS,
   CaseCoordinationMiddleware,
+  SalesInquiryMiddleware,
   PbomConfigurationMiddleware,
   EngineeringLifecycleMiddleware,
   CommercialLifecycleMiddleware,

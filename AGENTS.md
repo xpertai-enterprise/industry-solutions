@@ -3,10 +3,19 @@
 ## Unified product principles
 
 - Every ERP module must be delivered as an independent App that is useful on its own and can participate in complete business processes.
-- Every App must use the shared ERP icon series and have a stable primary color.
+- Every App must use the shared ERP icon series and define its own stable primary color.
 - The App icon, primary color, name, description, installation scope, capabilities, and workspace configuration must remain consistent.
 - Every module must have a clear business boundary, domain facts, and ownership.
 - Modules must collaborate through standard contracts. They must not read another module's database tables or internal entities directly.
+
+## Shared icons and UI components
+
+- All App icons must use icons from `@hugeicons/core-free-icons`.
+- Every App must have its own primary color that identifies the module across its App metadata, Workbench Views, and shared UI surfaces.
+- Reusable components and reusable capabilities must be implemented in the appropriate package under `packages/`.
+- Primitive UI components belong in `packages/shadcn-ui` so they can be shared by every App.
+- App packages must reuse shared icons, components, and capabilities instead of creating duplicate implementations.
+- New shared components must preserve the established Workbench layout, theme, accessibility, and interaction conventions.
 
 ## Roles and Assistants
 

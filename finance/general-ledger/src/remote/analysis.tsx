@@ -1,3 +1,4 @@
+import { remoteText } from './remote.locale'
 import { aggregateRange, dimensions } from '../domain/page-data.js'
 import type { FinanceProjection } from '../lib/session'
 import { useMemo, useState, type ReactNode } from 'react'
@@ -44,31 +45,31 @@ export function Analysis(p: FinanceProps) {
     [book, period, range, data]
   )
   const axes: Record<Axis, string> = {
-    project: t('项目', 'Project'),
-    projectDept: t('项目 × 部门', 'Project × department'),
-    account: t('会计科目', 'Account'),
-    auxiliary: t('辅助核算', 'Auxiliary'),
-    accountAux: t('科目 × 辅助', 'Account × auxiliary'),
-    department: t('部门', 'Department'),
-    voucher: t('凭证汇总', 'Voucher totals')
+    project: t(...remoteText.analysis.project),
+    projectDept: t(...remoteText.analysis.projectDepartment),
+    account: t(...remoteText.analysis.account),
+    auxiliary: t(...remoteText.analysis.auxiliaryAccounting),
+    accountAux: t(...remoteText.analysis.accountAuxiliary),
+    department: t(...remoteText.analysis.department),
+    voucher: t(...remoteText.analysis.voucherTotals)
   }
   const metrics: Record<Metric, string> = {
-    profit: t('利润贡献', 'Profit'),
-    expense: t('成本费用', 'Expenses'),
-    debit: t('借方发生', 'Debit'),
-    credit: t('贷方发生', 'Credit'),
-    movement: t('借减贷', 'Net debit')
+    profit: t(...remoteText.analysis.profitContribution),
+    expense: t(...remoteText.analysis.expenses),
+    debit: t(...remoteText.analysis.debitMovement),
+    credit: t(...remoteText.analysis.creditMovement),
+    movement: t(...remoteText.analysis.netDebit)
   }
   const views: Record<View, string> = {
-    monthly: t('分月经营', 'Monthly performance'),
-    pivot: t('多栏透视', 'Pivot table'),
-    journal: t('序时簿', 'Chronological journal'),
-    equity: t('权益与税费', 'Equity and taxes')
+    monthly: t(...remoteText.analysis.monthlyPerformance),
+    pivot: t(...remoteText.analysis.pivotTable),
+    journal: t(...remoteText.analysis.chronologicalJournal),
+    equity: t(...remoteText.analysis.equityAndTaxes)
   }
   const ranges: Record<ManagementRange, string> = {
-    month: t('本月', 'Month'),
-    quarter: t('本季累计', 'Quarter to date'),
-    year: t('本年累计', 'Year to date')
+    month: t(...remoteText.analysis.month),
+    quarter: t(...remoteText.analysis.quarterToDate),
+    year: t(...remoteText.analysis.yearToDate)
   }
   const pick = (v: View) => {
     setFilter(undefined)
@@ -84,18 +85,18 @@ export function Analysis(p: FinanceProps) {
   const dim = (r: ManagementLine) =>
     r.account.aux && r.entry.aux?.trim() && (axis !== 'department' || r.account.aux === 'department')
       ? [
-          { customer: t('客户', 'Customer'), supplier: t('供应商', 'Supplier'), department: t('部门', 'Department') }[
+          { customer: t(...remoteText.analysis.customer), supplier: t(...remoteText.analysis.supplier), department: t(...remoteText.analysis.department) }[
             r.account.aux
           ],
           r.entry.aux.trim()
         ].join(' · ')
-      : t('未分配', 'Unallocated')
+      : t(...remoteText.analysis.unallocated)
   const account = (r: ManagementLine) => r.account.code + ' ' + r.account.name
   const name = (r: ManagementLine) =>
     axis === 'project' || axis === 'projectDept'
-      ? (r.project ?? t('未分配', 'Unallocated')) +
+      ? (r.project ?? t(...remoteText.analysis.unallocated)) +
         (axis === 'projectDept'
-          ? ' · ' + (r.account.aux === 'department' ? r.entry.aux : t('未分配', 'Unallocated'))
+          ? ' · ' + (r.account.aux === 'department' ? r.entry.aux : t(...remoteText.analysis.unallocated))
           : '')
       : axis === 'voucher'
         ? [r.voucher.date, r.voucher.number, r.voucher.summary].join(' · ')
@@ -104,11 +105,11 @@ export function Analysis(p: FinanceProps) {
           : axis === 'accountAux'
             ? [account(r), dim(r)].join(' · ')
             : dim(r)
-  const month = t('期间', 'Period'),
-    income = t('收入', 'Income'),
-    expense = t('成本费用', 'Expenses'),
-    profit = t('利润', 'Profit'),
-    cash = t('现金净变动', 'Cash change')
+  const month = t(...remoteText.analysis.period),
+    income = t(...remoteText.analysis.income),
+    expense = t(...remoteText.analysis.expenses),
+    profit = t(...remoteText.analysis.profit),
+    cash = t(...remoteText.analysis.cashChange)
   const selected = report.lines.filter(
     (r) =>
       (!filter || filter.keys.has(key(r))) &&
@@ -119,7 +120,7 @@ export function Analysis(p: FinanceProps) {
   )
   let headings: string[], rows: Line[]
   if (view === 'monthly') {
-    headings = [month, income, expense, profit, cash, t('期末权益', 'Closing equity'), t('依据', 'Basis')]
+    headings = [month, income, expense, profit, cash, t(...remoteText.analysis.closingEquity), t(...remoteText.analysis.basis)]
     rows = report.months.map((m) => ({
       values: [
         m.id,
@@ -129,27 +130,27 @@ export function Analysis(p: FinanceProps) {
         m.cash,
         m.equity,
         m.signed
-          ? t('已签发', 'Signed') +
+          ? t(...remoteText.analysis.signed) +
             ' V' +
             (m.version ?? 1) +
-            (m.definition ? t(' · 公式 V', ' · Formula V') + m.definition : '')
+            (m.definition ? t(...remoteText.analysis.formulaV) + m.definition : '')
           : m.closed
-            ? t('已结账', 'Closed')
-            : t('已记账草表', 'Provisional')
+            ? t(...remoteText.app.closed)
+            : t(...remoteText.analysis.provisional)
       ],
       action: data ? undefined : () => drill(m.id, m.lines)
     }))
   } else if (view === 'equity') {
     headings = [
       month,
-      t('期初权益', 'Opening equity'),
+      t(...remoteText.analysis.openingEquity),
       profit,
-      t('其他权益变动', 'Other changes'),
-      t('期末权益', 'Closing equity'),
-      t('税费期初', 'Tax opening'),
-      t('税费借方', 'Tax Dr'),
-      t('税费贷方', 'Tax Cr'),
-      t('税费期末', 'Tax closing')
+      t(...remoteText.analysis.otherChanges),
+      t(...remoteText.analysis.closingEquity),
+      t(...remoteText.analysis.taxOpening),
+      t(...remoteText.analysis.taxDr),
+      t(...remoteText.analysis.taxCr),
+      t(...remoteText.analysis.taxClosing)
     ]
     rows = report.months.map((m) => ({
       values: [
@@ -178,12 +179,12 @@ export function Analysis(p: FinanceProps) {
       axes[axis],
       ...report.months.map((m) => m.id),
       metrics[metric],
-      t('借方合计', 'Debits'),
-      t('贷方合计', 'Credits')
+      t(...remoteText.analysis.debits),
+      t(...remoteText.analysis.credits)
     ]
     if (data) {
       const totals = new Map<string, number[]>()
-      const empty = t('未分配', 'Unallocated')
+      const empty = t(...remoteText.analysis.unallocated)
       report.months.forEach((m, i) => {
         for (const group of data[m.id].analysis?.groups ?? []) {
           if (group.axis !== axis) continue
@@ -215,14 +216,14 @@ export function Analysis(p: FinanceProps) {
       }))
   } else {
     headings = [
-      t('凭证号', 'Voucher'),
-      t('日期', 'Date'),
-      t('摘要', 'Summary'),
-      t('科目', 'Account'),
-      t('辅助', 'Auxiliary'),
-      t('借方', 'Debit'),
-      t('贷方', 'Credit'),
-      t('行摘要', 'Line memo')
+      t(...remoteText.analysis.voucher),
+      t(...remoteText.analysis.date),
+      t(...remoteText.analysis.summary),
+      t(...remoteText.analysis.accountLabel),
+      t(...remoteText.analysis.auxiliary),
+      t(...remoteText.analysis.debit),
+      t(...remoteText.analysis.credit),
+      t(...remoteText.analysis.lineMemo)
     ]
     rows = selected.map((r) => ({
       values: [
@@ -255,8 +256,7 @@ export function Analysis(p: FinanceProps) {
     )
   )
   const basis = t(
-    '已记账口径，利润排除损益结转，借贷发生额和序时簿含结转。',
-    'Posted activity. Profit excludes closing entries. Turnover and journal include closing entries.'
+    ...remoteText.analysis.postedActivityProfitExcludesClosingEntriesTurnoverAndJournalIncludeClosingEntries
   )
   const span = [report.start, report.end].join(' — ')
   const exportView = () =>
@@ -274,7 +274,7 @@ export function Analysis(p: FinanceProps) {
   if (!report.months.length)
     return (
       <p className="text-sm">
-        {t('请先启用账簿，并选择开放或已结账的期间。', 'Activate the book and select an open or closed period.')}
+        {t(...remoteText.analysis.activateTheBookAndSelectAnOpenOrClosedPeriod)}
       </p>
     )
   return (
@@ -296,11 +296,11 @@ export function Analysis(p: FinanceProps) {
         ))}
         <span className="gl-caption">
           {span}
-          {report.partial ? t(' · 按可用账期', ' · Available periods only') : ''}
+          {report.partial ? t(...remoteText.analysis.availablePeriodsOnly) : ''}
         </span>
         {p.canExport !== false && (
           <Button size="sm" variant="outline" className="ml-auto" disabled={!rows.length} onClick={exportView}>
-            {t('导出 CSV', 'Export CSV')}
+            {t(...remoteText.analysis.exportCsv)}
           </Button>
         )}
       </div>
@@ -325,15 +325,15 @@ export function Analysis(p: FinanceProps) {
                 <div className="flex justify-between">
                   <strong>{m.id}</strong>
                   <span>
-                    {t('应收 ', 'AR ')}
-                    {money(item.ar)} · {t('应付 ', 'AP ')}
+                    {t(...remoteText.analysis.ar)}
+                    {money(item.ar)} · {t(...remoteText.analysis.ap)}
                     {money(item.ap)}
                   </span>
                 </div>
                 {(
                   [
                     [profit, m.profit],
-                    [t('经营现金流', 'Operating cash'), item.operating]
+                    [t(...remoteText.analysis.operatingCash), item.operating]
                   ] as const
                 ).map(([label, value]) => (
                   <div key={label} className="fi-bar">
@@ -370,7 +370,7 @@ export function Analysis(p: FinanceProps) {
             {view === 'pivot' && (
               <>
                 <Choose
-                  label={t('分组维度', 'Group by')}
+                  label={t(...remoteText.analysis.groupBy)}
                   choices={Object.entries(axes).filter(([key]) => !data || dimensions.some((dim) => dim === key))}
                   value={axis}
                   change={(v) => {
@@ -379,7 +379,7 @@ export function Analysis(p: FinanceProps) {
                   }}
                 />
                 <Choose
-                  label={t('透视指标', 'Metric')}
+                  label={t(...remoteText.analysis.metric)}
                   choices={Object.entries(metrics)}
                   value={metric}
                   change={(v) => setMetric(v as Metric)}
@@ -392,12 +392,12 @@ export function Analysis(p: FinanceProps) {
               </Button>
             )}
             <Input
-              aria-label={t('搜索分录', 'Find lines')}
+              aria-label={t(...remoteText.analysis.findLines)}
               className="h-9 min-w-36 flex-1"
               placeholder={
                 data
-                  ? t('搜索汇总项', 'Filter groups')
-                  : t('凭证号、摘要、科目、辅助项', 'Voucher, summary, account, auxiliary')
+                  ? t(...remoteText.analysis.filterGroups)
+                  : t(...remoteText.analysis.voucherSummaryAccountAuxiliary)
               }
               value={query}
               onChange={(e) => {
@@ -407,13 +407,13 @@ export function Analysis(p: FinanceProps) {
             />
           </div>
         )}
-        <Grid labels={headings} rows={cells} empty={t('没有匹配的已记账分录', 'No matching postings')} />
+        <Grid labels={headings} rows={cells} empty={t(...remoteText.analysis.noMatchingPostings)} />
         <div className="gl-toolbar">
-          <span className="gl-caption">{t('共 ', 'Total ') + rows.length + t(' 行', ' rows')}</span>
+          <span className="gl-caption">{t(...remoteText.analysis.total) + rows.length + t(...remoteText.analysis.rows)}</span>
           {rows.length > size && (
             <>
               <Button size="sm" variant="outline" disabled={!page} onClick={() => setPage(page - 1)}>
-                {t('上一页', 'Previous')}
+                {t(...remoteText.analysis.previous)}
               </Button>
               <span>
                 {page + 1} / {Math.ceil(rows.length / size)}
@@ -424,7 +424,7 @@ export function Analysis(p: FinanceProps) {
                 disabled={offset + size >= rows.length}
                 onClick={() => setPage(page + 1)}
               >
-                {t('下一页', 'Next')}
+                {t(...remoteText.analysis.next)}
               </Button>
             </>
           )}
@@ -433,17 +433,15 @@ export function Analysis(p: FinanceProps) {
           {basis}
           {view === 'equity'
             ? t(
-                ' 税费仅列 2221，余额贷方为正，借方发生不直接代表缴税。',
-                ' Account 2221 only. Credits are positive balances. Debits need not be payments.'
+                ...remoteText.analysis.account2221OnlyCreditsArePositiveBalancesDebitsNeedNotBePayments
               )
             : view === 'pivot'
               ? t(
-                  ' 按分录辅助项归集，未标部门归入未分配。可在核算与项目中标注项目。',
-                  ' Lines without a department remain unallocated. Assign projects in Projects & policies.'
+                  ...remoteText.analysis.linesWithoutADepartmentRemainUnallocatedAssignProjectsInProjectsPolicies
                 )
               : data
-                ? t(' 当前岗位显示汇总口径。', ' Aggregate access only.')
-                : t(' 选择首列可追溯来源。', ' Select the first column to trace sources.')}
+                ? t(...remoteText.analysis.aggregateAccessOnly)
+                : t(...remoteText.analysis.selectTheFirstColumnToTraceSources)}
         </p>
       </section>
     </div>

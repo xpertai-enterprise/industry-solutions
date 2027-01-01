@@ -495,6 +495,36 @@ describe('Governed monthly close', () => {
     })
   })
 
+  it('returns readable Finance Projects as binding candidates without exposing project contents', async () => {
+    const h = await harness(false, true)
+    Object.assign(h.access, { name: '当前月结项目' })
+    const options = await h.project.readableOptions(h.actor, h.director)
+    expect(options).toEqual([
+      {
+        id: h.scope.projectId,
+        name: '当前月结项目',
+        role: 'owner',
+        canManage: true,
+        assistantBound: true,
+        applicationReady: true
+      }
+    ])
+    expect(JSON.stringify(options)).not.toContain('applicationBindings')
+    expect(JSON.stringify(options)).not.toContain('assistantIds')
+  })
+
+  it('marks a readable Finance Project as unavailable for binding when its application is not ready', async () => {
+    const h = await harness(false, true)
+    Object.assign(h.access, { applicationBindings: undefined })
+    const options = await h.project.readableOptions(h.actor, h.director)
+    expect(options[0]).toMatchObject({
+      id: h.scope.projectId,
+      canManage: true,
+      assistantBound: true,
+      applicationReady: false
+    })
+  })
+
   it('registers one Solo Assistant lane, one owner lane and a live adapter for each descriptor', () => {
     const defs = projectPipelineContributionSchema.parse(new MonthCloseContribution())
     expect(

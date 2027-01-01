@@ -1,3 +1,4 @@
+import { remoteText } from './remote.locale'
 import { useState } from 'react'
 import { Badge, Button, Checkbox, Input, Label } from '@xpert-ai/shadcn-ui'
 import { bankingDraftSources } from '../domain/banking.js'
@@ -63,22 +64,22 @@ export function BankDrafts({ p, writable }: { p: FinanceProps; writable: boolean
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
         <div>
-          {t('未核对且未制证的流水，按人民币制证', 'Unmatched movements · amounts in CNY')} · {sources.length}
+          {t(...remoteText.documents.bank.unmatchedMovementsAmountsInCny)} · {sources.length}
         </div>
         <Button variant="outline" size="sm" onClick={() => p.go('banking')}>
-          {t('管理银行流水', 'Bank feeds')}
+          {t(...remoteText.documents.bank.bankFeeds)}
         </Button>
       </div>
       {writable && sources.length > 0 && (
         <>
           <div className="flex flex-wrap items-center gap-2">
             <Choice
-              label={t('制证方式', 'Draft method')}
+              label={t(...remoteText.documents.bank.draftMethod)}
               value={mode}
               options={[
-                ['single', t('逐笔制证', 'One per movement')],
-                ['merge', t('合并制证', 'Merge movements')],
-                ['split', t('拆分制证', 'Split a movement')]
+                ['single', t(...remoteText.documents.bank.onePerMovement)],
+                ['merge', t(...remoteText.documents.bank.mergeMovements)],
+                ['split', t(...remoteText.documents.bank.splitAMovement)]
               ]}
               change={(v) => {
                 if (v === 'single' || v === 'merge' || v === 'split') {
@@ -89,13 +90,12 @@ export function BankDrafts({ p, writable }: { p: FinanceProps; writable: boolean
             />
             <span className="text-xs text-muted-foreground">
               {mode === 'split'
-                ? t('选择一笔，再填写各张的净收支。', 'Allocate one movement across multiple vouchers.')
+                ? t(...remoteText.documents.bank.allocateOneMovementAcrossMultipleVouchers)
                 : mode === 'merge'
                   ? t(
-                      '同账户、同方向合并，取最晚交易日期。',
-                      'One account and direction. Uses the last transaction date.'
+                      ...remoteText.documents.bank.oneAccountAndDirectionUsesTheLastTransactionDate
                     )
-                  : t('每批限同一账户，最多 100 笔。', 'One account per batch, up to 100 movements.')}
+                  : t(...remoteText.documents.bank.oneAccountPerBatchUpTo100Movements)}
             </span>
           </div>
           <div className="max-h-56 divide-y overflow-auto rounded-lg border">
@@ -131,8 +131,7 @@ export function BankDrafts({ p, writable }: { p: FinanceProps; writable: boolean
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs leading-5 text-muted-foreground">
                   {t(
-                    '收款按净额加手续费核销，付款按实际支出减手续费核销，手续费记入 5603。',
-                    'Receipt settlement adds fees to net cash. Payment settlement subtracts fees. Fees debit 5603.'
+                    ...remoteText.documents.bank.receiptSettlementAddsFeesToNetCashPaymentSettlementSubtractsFeesFeesDebit5603
                   )}
                 </span>
                 {mode === 'split' && (
@@ -142,7 +141,7 @@ export function BankDrafts({ p, writable }: { p: FinanceProps; writable: boolean
                     disabled={rows.length >= 100}
                     onClick={() => set([...rows, { ...rows[0], amount: '', fee: '' }])}
                   >
-                    {t('增加分配', 'Add split')}
+                    {t(...remoteText.documents.bank.addSplit)}
                   </Button>
                 )}
               </div>
@@ -159,15 +158,15 @@ export function BankDrafts({ p, writable }: { p: FinanceProps; writable: boolean
                       </span>
                       {mode === 'split' && rows.length > 2 && (
                         <Button size="xs" variant="ghost" onClick={() => set(rows.filter((_, idx) => i !== idx))}>
-                          {t('移除', 'Remove')}
+                          {t(...remoteText.documents.bank.remove)}
                         </Button>
                       )}
                     </div>
                     <div className="doc-draft-row">
                       <Label className="fn-label">
-                        {t('净收支（元）', 'Net (CNY)')}
+                        {t(...remoteText.documents.bank.netCny)}
                         <Input
-                          aria-label={t('净收支', 'Net') + num}
+                          aria-label={t(...remoteText.documents.bank.net) + num}
                           inputMode="decimal"
                           disabled={mode !== 'split'}
                           value={r.amount}
@@ -175,9 +174,9 @@ export function BankDrafts({ p, writable }: { p: FinanceProps; writable: boolean
                         />
                       </Label>
                       <Label className="fn-label">
-                        {t('手续费（元）', 'Fee (CNY)')}
+                        {t(...remoteText.documents.bank.feeCny)}
                         <Input
-                          aria-label={t('手续费', 'Fee') + num}
+                          aria-label={t(...remoteText.banking.fee) + num}
                           inputMode="decimal"
                           placeholder="0.00"
                           value={r.fee}
@@ -185,22 +184,22 @@ export function BankDrafts({ p, writable }: { p: FinanceProps; writable: boolean
                         />
                       </Label>
                       <div className="fn-label">
-                        {t('对方科目', 'Counter account')}
+                        {t(...remoteText.cashbook.forms.counterAccount)}
                         <AccountPicker
-                          label={t('对方科目', 'Counter account') + num}
+                          label={t(...remoteText.cashbook.forms.counterAccount) + num}
                           value={r.counter}
                           options={accounts}
-                          prompt={t('选择科目', 'Choose account')}
+                          prompt={t(...remoteText.cashbook.forms.chooseAccount)}
                           change={(code) => update(i, { counter: code, aux: '' })}
-                          empty={t('暂无科目', 'No account')}
+                          empty={t(...remoteText.documents.bank.noAccount)}
                         />
                       </div>
                       <div className="fn-label">
-                        {t('现金流项目', 'Cash flow')}
+                        {t(...remoteText.documents.bank.cashFlow)}
                         <Choice
                           className="w-full"
                           value={r.flow}
-                          label={t('现金流项目', 'Cash flow') + num}
+                          label={t(...remoteText.documents.bank.cashFlow) + num}
                           options={options(item.amount > 0).map((f) => [f, t(...flowNames[f])])}
                           change={(s) => {
                             const flow = options(item.amount > 0).find((a) => a === s)
@@ -210,9 +209,9 @@ export function BankDrafts({ p, writable }: { p: FinanceProps; writable: boolean
                       </div>
                       {counter?.aux && (
                         <Label className="fn-label">
-                          {t('辅助核算', 'Dimension')}
+                          {t(...remoteText.books.auxiliaryDimension)}
                           <Input
-                            aria-label={t('辅助核算', 'Dimension') + num}
+                            aria-label={t(...remoteText.books.auxiliaryDimension) + num}
                             maxLength={240}
                             value={r.aux ?? ''}
                             onChange={(e) => update(i, { aux: e.target.value })}
@@ -237,7 +236,7 @@ export function BankDrafts({ p, writable }: { p: FinanceProps; writable: boolean
               ) : (
                 <p role="status" className="text-sm text-destructive">
                   {bad
-                    ? t('核对净收支和手续费金额。', 'Check amount and fee.')
+                    ? t(...remoteText.documents.bank.checkAmountAndFee)
                     : result && !result.ok
                       ? result.message
                       : ''}
@@ -245,10 +244,10 @@ export function BankDrafts({ p, writable }: { p: FinanceProps; writable: boolean
               )}
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" size="sm" onClick={() => set([])}>
-                  {t('清空选择', 'Clear selection')}
+                  {t(...remoteText.documents.bank.clearSelection)}
                 </Button>
                 <Button size="sm" disabled={!plans.length} onClick={submit}>
-                  {t('生成流水草稿', 'Create bank drafts')} ({plans.length})
+                  {t(...remoteText.documents.bank.createBankDrafts)} ({plans.length})
                 </Button>
               </div>
             </>
@@ -256,14 +255,14 @@ export function BankDrafts({ p, writable }: { p: FinanceProps; writable: boolean
         </>
       )}
       <div className="flex items-center justify-between gap-2 border-t pt-3">
-        <b>{t('逐笔制证回执', 'Voucher receipts')}</b>
+        <b>{t(...remoteText.documents.bank.voucherReceipts)}</b>
         <Button size="sm" variant="link" onClick={() => p.go('journal')}>
-          {t('前往凭证序时簿', 'Journal')}
+          {t(...remoteText.documents.bank.journal)}
         </Button>
       </div>
       {!history.length && (
         <p className="text-xs text-muted-foreground">
-          {t('暂无制证回执。请先导入银行流水。', 'No receipts yet. Import bank transactions first.')}
+          {t(...remoteText.documents.bank.noReceiptsYetImportBankTransactionsFirst)}
         </p>
       )}
       {history.map((run) => {
@@ -275,14 +274,14 @@ export function BankDrafts({ p, writable }: { p: FinanceProps; writable: boolean
                 {run.id} · {run.actor}
               </strong>
               {run.cancelled ? (
-                <Badge variant="secondary">{t('已撤销', 'Withdrawn')}</Badge>
+                <Badge variant="secondary">{t(...remoteText.documents.bank.withdrawn)}</Badge>
               ) : (
                 writable &&
                 vouchers.every(
                   (v, i) => run.items[i].cancelled || (v && (v.status === 'draft' || v.status === 'returned'))
                 ) && (
                   <Button variant="outline" size="xs" onClick={() => ask({ batch: run.id })}>
-                    {t('撤销批次', 'Withdraw batch')}
+                    {t(...remoteText.documents.bank.withdrawBatch)}
                   </Button>
                 )
               )}
@@ -294,14 +293,14 @@ export function BankDrafts({ p, writable }: { p: FinanceProps; writable: boolean
                   <span>{item.source}</span>
                   <span className="tabular-nums">
                     {money(item.amount)}
-                    {item.fee > 0 && ' · ' + t('手续费 ', 'Fee ') + money(item.fee)}
+                    {item.fee > 0 && ' · ' + t(...remoteText.documents.bank.feePrefix) + money(item.fee)}
                   </span>
                   {v && (
                     <Button variant="link" size="xs" className="ml-auto px-0" onClick={() => p.go('journal', v.id)}>
                       {voucherLabel(v, period.id, voucherText[locale])} · {voucherText[locale][v.status]}
                     </Button>
                   )}
-                  {!run.cancelled && item.cancelled && <Badge variant="secondary">{t('已撤销', 'Withdrawn')}</Badge>}
+                  {!run.cancelled && item.cancelled && <Badge variant="secondary">{t(...remoteText.documents.bank.withdrawn)}</Badge>}
                   {writable &&
                     run.mode === 'single' &&
                     run.items.length > 1 &&
@@ -309,7 +308,7 @@ export function BankDrafts({ p, writable }: { p: FinanceProps; writable: boolean
                     v &&
                     (v.status === 'draft' || v.status === 'returned') && (
                       <Button variant="outline" size="xs" onClick={() => ask({ batch: run.id, voucher: v.id })}>
-                        {t('撤销本笔', 'Withdraw draft')}
+                        {t(...remoteText.documents.bank.withdrawDraft)}
                       </Button>
                     )}
                 </div>
@@ -321,8 +320,8 @@ export function BankDrafts({ p, writable }: { p: FinanceProps; writable: boolean
       {batch && confirm && (
         <Confirm
           locale={locale}
-          heading={target ? t('撤销本笔草稿？', 'Withdraw this draft?') : t('撤销整批草稿？', 'Withdraw all drafts?')}
-          approve={target ? t('确认撤销本笔', 'Withdraw draft') : t('确认撤销批次', 'Withdraw batch')}
+          heading={target ? t(...remoteText.documents.bank.withdrawThisDraft) : t(...remoteText.documents.bank.withdrawAllDrafts)}
+          approve={target ? t(...remoteText.documents.bank.confirmWithdrawDraft) : t(...remoteText.documents.bank.confirmWithdrawBatch)}
           close={() => ask(undefined)}
           action={() => p.run({ type: 'documents', op: { type: 'release', ...confirm } })}
         >
@@ -332,13 +331,11 @@ export function BankDrafts({ p, writable }: { p: FinanceProps; writable: boolean
                 target.source,
                 money(target.amount),
                 t(
-                  '仅撤销本笔草稿及后续编辑，保留流水、回执和其他凭证。',
-                  'Withdraw this draft and its edits only. Keep the movement, receipts and other vouchers.'
+                  ...remoteText.documents.bank.withdrawThisDraftAndItsEditsOnlyKeepTheMovementReceiptsAndOtherVouchers
                 )
               ].join(' · ')
             : t(
-                '撤销本批次草稿及后续编辑，保留交易流水和回执。',
-                'Remove all drafts in this batch, including edits. Movements and receipts remain on file.'
+                ...remoteText.documents.bank.removeAllDraftsInThisBatchIncludingEditsMovementsAndReceiptsRemainOnFile
               )}
         </Confirm>
       )}

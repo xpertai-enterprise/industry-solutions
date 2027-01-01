@@ -1,3 +1,4 @@
+import { remoteText } from './remote.locale'
 import { useState } from 'react'
 import { Icon, Button, Table, TableRow, TableBody, TableHeader, TableHead, TableCell } from '@xpert-ai/shadcn-ui'
 import {
@@ -22,81 +23,81 @@ export function Close(p: FinanceProps & { next: () => void }) {
   const closed = period.status === 'closed'
   const s = p.data?.snapshot ?? statement(book, period)
   const checkRows: [string, boolean, Page, string][] = [
-    [t('期初审核', 'Opening'), state.checks.active, 'opening', t('启用日 ', 'Enabled ') + book.periods[0].id + '-01'],
+    [t(...remoteText.close.opening), state.checks.active, 'opening', t(...remoteText.close.enabled) + book.periods[0].id + '-01'],
     [
-      t('银行对账', 'Bank matching'),
+      t(...remoteText.close.bankMatching),
       state.checks.banking,
       'banking',
       state.checks.banking
-        ? t('无待处理的银行核对', 'No blocking discrepancies')
-        : t('核实未达项并确认余额调节表', 'Review outstanding items and sign off')
+        ? t(...remoteText.close.noBlockingDiscrepancies)
+        : t(...remoteText.close.reviewOutstandingItemsAndSignOff)
     ],
     [
-      t('业务子账', 'Subledgers'),
+      t(...remoteText.close.subledgers),
       state.checks.subledger,
       'subledger',
       state.checks.subledger
-        ? t('未发现待处理业务', 'No outstanding items')
-        : t('请核对未处理的业务和凭证', 'Check entries and vouchers')
+        ? t(...remoteText.close.noOutstandingItems)
+        : t(...remoteText.close.checkEntriesAndVouchers)
     ],
     [
-      t('外币与核销', 'FX and allocations'),
+      t(...remoteText.close.fxAndAllocations),
       state.checks.operations,
       'fx',
       state.checks.operations
-        ? t('未发现失效关联', 'No broken links')
-        : t('请检查期末调汇和核销依据', 'Check FX and allocations')
+        ? t(...remoteText.close.noBrokenLinks)
+        : t(...remoteText.close.checkFxAndAllocations)
     ],
     [
-      t('日记账与凭证核对', 'Cashbook reconciliation'),
+      t(...remoteText.close.cashbookReconciliation),
       state.checks.cashbook,
       'cashbook',
       state.checks.cashbook
-        ? t('已登记收支均已核对', 'All recorded movements reconciled')
-        : t('检查未关联、未记账或不匹配的收支', 'Check unlinked, unposted or unmatched entries')
+        ? t(...remoteText.close.allRecordedMovementsReconciled)
+        : t(...remoteText.close.checkUnlinkedUnpostedOrUnmatchedEntries)
     ],
     [
-      t('业务原件已制证', 'Evidence covered'),
+      t(...remoteText.close.evidenceCovered),
       state.checks.sources,
       'journal',
-      (typeof state.missing === 'number' ? state.missing : state.missing.length) + t(' 笔待制证', ' remaining')
+      (typeof state.missing === 'number' ? state.missing : state.missing.length) + t(...remoteText.close.remaining)
     ],
     [
-      t('有效凭证全部记账', 'All vouchers posted'),
+      t(...remoteText.close.allVouchersPosted),
       state.checks.posted,
       'review',
       (preview?.posted ?? posted(period).length) + ' / ' + (preview?.total ?? period.vouchers.length)
     ],
     [
-      t('冲回与重制完整', 'Correction integrity'),
+      t(...remoteText.close.correctionIntegrity),
       state.checks.corrections,
       'journal',
-      (preview?.reversals ?? period.vouchers.filter((v) => v.kind === 'reversal').length) + t(' 组', ' sets')
+      (preview?.reversals ?? period.vouchers.filter((v) => v.kind === 'reversal').length) + t(...remoteText.close.sets)
     ],
     [
-      t('资产与负债权益勾稽', 'Balance sheet'),
+      t(...remoteText.close.balanceSheet),
       state.checks.balance,
       'reports',
-      t('差额 ', 'Gap ') + money(s.assets - s.liabilities - s.equity)
+      t(...remoteText.close.gap) + money(s.assets - s.liabilities - s.equity)
     ],
     [
-      t('现金净增加与账面一致', 'Cash roll-forward'),
+      t(...remoteText.close.cashRollForward),
       state.checks.cash,
       'balance',
-      t('差额 ', 'Gap ') + money(s.bank - s.bankOpening - s.cashChange)
+      t(...remoteText.close.gap) + money(s.bank - s.bankOpening - s.cashChange)
     ],
     [
-      t('本年利润变动与本期利润一致', 'Earnings roll-forward'),
+      t(...remoteText.close.earningsRollForward),
       state.checks.profit,
       'journal',
-      state.reservedUsed ? closingOnlyMessage(locale) : t('差额 ', 'Gap ') + money(state.profitGap)
+      state.reservedUsed ? closingOnlyMessage(locale) : t(...remoteText.close.gap) + money(state.profitGap)
     ],
     [
-      t('损益结转', 'Close profit and loss'),
+      t(...remoteText.close.closeProfitAndLoss),
       !(typeof state.remaining === 'number' ? state.remaining : state.remaining.length) && state.ready,
       'journal',
       (typeof state.remaining === 'number' ? state.remaining : state.remaining.length) / 2 +
-        t(' 个待结转余额', ' pending balances')
+        t(...remoteText.close.pendingBalances)
     ]
   ]
   const transfer = period.vouchers.find((v) => v.kind === 'closing')
@@ -111,7 +112,7 @@ export function Close(p: FinanceProps & { next: () => void }) {
       )}
       <div className="flex flex-wrap justify-between items-center gap-2">
         <h2 className="text-base font-semibold flex items-center gap-2">
-          {t('月结检查', 'Period checks')}
+          {t(...remoteText.close.periodChecks)}
           <span className="text-xs text-muted-foreground">
             {checkRows.filter((r) => r[1]).length} / {checkRows.length}
           </span>
@@ -119,17 +120,17 @@ export function Close(p: FinanceProps & { next: () => void }) {
         <div className="flex flex-wrap items-center gap-2">
           {p.client ? (
             <Button variant="outline" onClick={() => go('reports')}>
-              {t('查看财务报表', 'View statements')}
+              {t(...remoteText.close.viewStatements)}
             </Button>
           ) : closed ? (
             <>
               {!!book.periods[book.periods.indexOf(period) + 1] && (
                 <Button variant="outline" onClick={p.next}>
-                  {period.id === '2026-10' ? t('继续十一月', 'Continue in November') : t('进入下期', 'Next period')}
+                  {period.id === '2026-10' ? t(...remoteText.app.continueInNovember) : t(...remoteText.app.nextPeriod)}
                 </Button>
               )}
               <Button onClick={() => go('reports')}>
-                {t('查看财务报表', 'View statements')}
+                {t(...remoteText.close.viewStatements)}
                 <Icon icon={ArrowRightIcon} />
               </Button>
             </>
@@ -141,12 +142,12 @@ export function Close(p: FinanceProps & { next: () => void }) {
           ) : state.canClose ? (
             <Button onClick={() => set('close')}>
               <Icon icon={LockKeyholeIcon} />
-              {t('确认结账', 'Close period')}
+              {t(...remoteText.close.closePeriod)}
             </Button>
           ) : (
             <Button disabled={state.locked} onClick={() => set('closing')}>
               <Icon icon={RefreshIcon} />
-              {t('生成结转凭证', 'Create closing voucher')}
+              {t(...remoteText.close.createClosingVoucher)}
             </Button>
           )}
         </div>
@@ -174,11 +175,11 @@ export function Close(p: FinanceProps & { next: () => void }) {
         <section className="fn-card overflow-hidden self-start">
           <div className="p-4 flex flex-wrap gap-2 justify-between">
             <h3 className="font-semibold">
-              {transfer || preview?.transfer ? t('结转凭证', 'Closing voucher') : t('损益结转预览', 'Closing preview')}
+              {transfer || preview?.transfer ? t(...remoteText.close.closingVoucher) : t(...remoteText.close.closingPreview)}
             </h3>
             {transfer && (
               <Button variant="link" className="p-0 h-auto" onClick={() => go('journal', transfer.id)}>
-                {transfer.number ?? t('查看凭证', 'Open voucher')}
+                {transfer.number ?? t(...remoteText.close.openVoucher)}
                 <Icon icon={ArrowRightIcon} />
               </Button>
             )}
@@ -186,9 +187,9 @@ export function Close(p: FinanceProps & { next: () => void }) {
           <Table className="text-[13px]">
             <TableHeader className="bg-muted/60">
               <TableRow>
-                <TableHead>{t('科目', 'Account')}</TableHead>
-                <TableHead className="text-right">{t('借方', 'Debit')}</TableHead>
-                <TableHead className="text-right">{t('贷方', 'Credit')}</TableHead>
+                <TableHead>{t(...remoteText.analysis.accountLabel)}</TableHead>
+                <TableHead className="text-right">{t(...remoteText.analysis.debit)}</TableHead>
+                <TableHead className="text-right">{t(...remoteText.analysis.credit)}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -208,13 +209,12 @@ export function Close(p: FinanceProps & { next: () => void }) {
           </Table>
           <div className="p-4 space-y-3">
             <div className="flex justify-between gap-2 font-semibold">
-              <span>{t('本月利润', 'Monthly profit')}</span>
+              <span>{t(...remoteText.close.monthlyProfit)}</span>
               <span>{money(s.profit)}</span>
             </div>
             <p className="text-xs leading-5 text-muted-foreground">
               {t(
-                '按已记账发生额取数。结转凭证进入账簿，不重复计入利润表。未发生损益的月份无需生成结转凭证。',
-                'Based on posted entries. Closing entries are excluded from profit. Skip transfer if there is no activity.'
+                ...remoteText.close.basedOnPostedEntriesClosingEntriesAreExcludedFromProfitSkipTransferIfThereIsNoActivity
               )}
             </p>
           </div>
@@ -224,8 +224,8 @@ export function Close(p: FinanceProps & { next: () => void }) {
         <Confirm
           locale={locale}
           close={() => set(null)}
-          heading={confirm === 'closing' ? t('确认结转损益', 'Transfer earnings') : t('确认结账', 'Close period')}
-          approve={confirm === 'closing' ? t('生成并送审', 'Create & submit') : t('锁定本期', 'Lock period')}
+          heading={confirm === 'closing' ? t(...remoteText.close.transferEarnings) : t(...remoteText.close.closePeriod)}
+          approve={confirm === 'closing' ? t(...remoteText.close.createSubmit) : t(...remoteText.close.lockPeriod)}
           action={async () => {
             if ((await run({ type: confirm })) && confirm === 'closing') go('review')
           }}
@@ -233,17 +233,14 @@ export function Close(p: FinanceProps & { next: () => void }) {
           {book.company} · {period.id} ·{' '}
           {confirm === 'closing'
             ? t(
-                '生成一张损益结转凭证并交给复核人。之后停止本月普通制证，请先确认业务已完整。',
-                'Create a closing voucher and submit for review. This stops ordinary posting.'
+                ...remoteText.close.createAClosingVoucherAndSubmitForReviewThisStopsOrdinaryPosting
               )
             : book.team
               ? t(
-                  '由本账管理员签署并锁定本期，余额自动结转。',
-                  'The administrator will lock this period and carry balances forward.'
+                  ...remoteText.close.theAdministratorWillLockThisPeriodAndCarryBalancesForward
                 )
               : t(
-                  '模拟主管陈岚签署。本期凭证将锁定，余额自动承接至后续期间。',
-                  'Simulate approval by Chen Lan. Entries will be locked and balances carried forward.'
+                  ...remoteText.close.simulateApprovalByChenLanEntriesWillBeLockedAndBalancesCarriedForward
                 )}
         </Confirm>
       )}

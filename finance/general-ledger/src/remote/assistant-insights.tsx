@@ -1,5 +1,15 @@
+import { remoteText } from './remote.locale'
 import { useEffect, useState } from 'react'
-import { Button, Sheet, SheetContent, SheetTitle, SheetDescription } from '@xpert-ai/shadcn-ui'
+import {
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetDescription
+} from '@xpert-ai/shadcn-ui'
 import { Face, name, pageTitle, title, tr } from './shared'
 import type { FinanceProps, Page } from './view-types'
 import type { FinanceProjection } from '../lib/session'
@@ -40,10 +50,10 @@ export function AssistantInsights({ p, platform, role, book }: Props) {
   const old = latest && latest.revision !== book.revision
   const todos = current.filter((i) => i.status === 'accepted').length
   const status = {
-    open: t('待查看', 'New'),
-    accepted: t('待办', 'To do'),
-    resolved: t('已完成', 'Done'),
-    dismissed: t('已忽略', 'Dismissed')
+    open: t(...remoteText.assistantInsights.new),
+    accepted: t(...remoteText.assistantInsights.toDo),
+    resolved: t(...remoteText.assistantInsights.done),
+    dismissed: t(...remoteText.assistantInsights.dismissed)
   }
   const label = pageTitle(p.page, locale)
   useEffect(() => {
@@ -54,7 +64,7 @@ export function AssistantInsights({ p, platform, role, book }: Props) {
       if (!live || running) return
       if (Date.now() - pending > 120000) {
         track(undefined)
-        wait(t('尚未收到新结论，请在对话中核实。', 'No new insight yet. Check the conversation.'))
+        wait(t(...remoteText.assistantInsights.noNewInsightYetCheckTheConversation))
         return
       }
       running = true
@@ -63,7 +73,7 @@ export function AssistantInsights({ p, platform, role, book }: Props) {
         if (!live) return
         if (!data) {
           track(undefined)
-          wait(t('请刷新账簿，核对版本与访问权限。', 'Refresh to verify access and revision.'))
+          wait(t(...remoteText.assistantInsights.refreshToVerifyAccessAndRevision))
           update([])
           return
         }
@@ -88,13 +98,13 @@ export function AssistantInsights({ p, platform, role, book }: Props) {
     const time = Date.now()
     try {
       const ok = await platform.analyze(book, period.id, label, discuss)
-      if (!ok) wait(t('未确认对话请求，请先查看当前对话。', 'Request unconfirmed. Check chat first.'))
+      if (!ok) wait(t(...remoteText.assistantInsights.requestUnconfirmedCheckChatFirst))
       else if (!discuss) {
         track(time)
-        wait(t('已请求查账，等待助手提交依据与建议。', 'Requested a review. Waiting for evidence and recommendations.'))
+        wait(t(...remoteText.assistantInsights.requestedAReviewWaitingForEvidenceAndRecommendations))
       } else {
         show(false)
-        p.notify(t('已放入对话输入框。', 'Added to the composer.'))
+        p.notify(t(...remoteText.assistantInsights.addedToTheComposer))
       }
     } finally {
       lock(false)
@@ -107,14 +117,14 @@ export function AssistantInsights({ p, platform, role, book }: Props) {
       const ok = await platform.decideInsight(book, i.id, decision, i.observed)
       const fresh = await platform.readInsights(book)
       update(fresh ?? [])
-      if (!ok || !fresh) wait(t('处理结果待核实，请刷新。', 'Refresh to check the result.'))
+      if (!ok || !fresh) wait(t(...remoteText.assistantInsights.refreshToCheckTheResult))
       else wait('')
     } finally {
       lock(false)
     }
   }
   return (
-    <section className="fi-insight" aria-label={t('岗位分析', 'Role insights')}>
+    <section className="fi-insight" aria-label={t(...remoteText.assistantInsights.roleInsights)}>
       <div className="fi-intro">
         <Face role={role} size={42} />
         <div className="min-w-0 flex-1">
@@ -126,32 +136,32 @@ export function AssistantInsights({ p, platform, role, book }: Props) {
             <small>
               {latest
                 ? new Date(latest.observed).toLocaleString(locale) + ' · v' + latest.revision
-                : period.id + '  ·  ' + t('已记账口径', 'Posted entries') + '  ·  v' + book.revision}
+                : period.id + '  ·  ' + t(...remoteText.assistantInsights.postedEntries) + '  ·  v' + book.revision}
             </small>
           )}
         </div>
         <div className="fi-actions">
           <Button variant="outline" size="sm" onClick={() => show(true)}>
-            {t('建议与待办', 'Actions')} {todos ? ' · ' + todos : all.length ? ' · ' + all.length : ''}
+            {t(...remoteText.assistantInsights.actions)} {todos ? ' · ' + todos : all.length ? ' · ' + all.length : ''}
           </Button>
           <Button size="sm" disabled={busy || !!pending} onClick={() => void analyze()}>
             {pending
-              ? t('等待分析', 'Pending')
+              ? t(...remoteText.assistantInsights.pending)
               : latest
-                ? t('重新分析', 'Refresh analysis')
-                : t('请助手分析', 'Request analysis')}
+                ? t(...remoteText.assistantInsights.refreshAnalysis)
+                : t(...remoteText.assistantInsights.requestAnalysis)}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => fold(!collapsed)} aria-expanded={!collapsed}>
-            {collapsed ? t('展开', 'Expand') : t('收起', 'Hide')}
+            {collapsed ? t(...remoteText.assistantInsights.expand) : t(...remoteText.assistantInsights.hide)}
           </Button>
         </div>
       </div>
       {!collapsed && latest && (
         <div className="fi-note">
-          <b>{old ? t('账簿已更新，结论待复核', 'Ledger changed. Review required.') : latest.title}</b>
+          <b>{old ? t(...remoteText.assistantInsights.ledgerChangedReviewRequired) : latest.title}</b>
           {!old && <p>{latest.finding}</p>}
           <Button size="sm" variant="link" onClick={() => show(true)}>
-            {t('查看依据与建议', 'Evidence and recommendations')} →
+            {t(...remoteText.assistantInsights.evidenceAndRecommendations)} →
           </Button>
         </div>
       )}
@@ -163,23 +173,21 @@ export function AssistantInsights({ p, platform, role, book }: Props) {
       <Sheet open={drawer} onOpenChange={show}>
         <SheetContent className="overflow-y-auto p-6 data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
           <SheetTitle className="pr-8">
-            {name(role, locale)} · {t('建议与待办', 'Recommendations and tasks')}
+            {name(role, locale)} · {t(...remoteText.assistantInsights.recommendationsAndTasks)}
           </SheetTitle>
           <SheetDescription>
             {book.company} · {book.name} · {period.id} · v{book.revision}
           </SheetDescription>
           <p className="text-sm text-muted-foreground">
             {t(
-              '采纳后进入本人的财务待办，不会更改凭证或代签月结。',
-              'Accepting adds a personal finance task without changing entries or signing decisions.'
+              ...remoteText.assistantInsights.acceptingAddsAPersonalFinanceTaskWithoutChangingEntriesOrSigningDecisions
             )}
           </p>
           {progress && <p role="status">{progress}</p>}
           {!all.length && (
             <p className="fi-empty">
               {t(
-                '本月还没有分析成果。可请助手查账，或在事件订阅中开启主动跟进。',
-                'No insights this month. Request a review or enable event follow-up.'
+                ...remoteText.assistantInsights.noInsightsThisMonthRequestAReviewOrEnableEventFollowUp
               )}
             </p>
           )}
@@ -190,7 +198,7 @@ export function AssistantInsights({ p, platform, role, book }: Props) {
               <article className="fi-result" key={i.id}>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <b>
-                    {status[i.status]} {i.priority === 'high' && t(' · 重点', ' · Priority')}
+                    {status[i.status]} {i.priority === 'high' && t(...remoteText.assistantInsights.priority)}
                   </b>
                   <span>
                     {new Date(i.observed).toLocaleString(locale)} · v{i.revision}
@@ -199,20 +207,23 @@ export function AssistantInsights({ p, platform, role, book }: Props) {
                 <h3>{i.title}</h3>
                 {stale && (
                   <p className="text-amber-600">
-                    {t('历史结论，账簿已更新，请重新分析。', 'Historical result. Recheck the current version.')}
+                    {t(...remoteText.assistantInsights.historicalResultRecheckTheCurrentVersion)}
                   </p>
                 )}
                 <p>{i.finding}</p>
                 {i.recommendation && <p>{i.recommendation}</p>}
                 {i.proposedTask && (
                   <p>
-                    <b>{t('跟进事项', 'Next step')}</b>　{i.proposedTask}
+                    <b>{t(...remoteText.assistantInsights.nextStep)}</b>　{i.proposedTask}
                   </p>
                 )}
-                <details>
-                  <summary>
-                    {t('查账依据', 'Evidence')} · {i.evidence.length}
-                  </summary>
+                <Collapsible>
+                  <CollapsibleTrigger asChild>
+                    <Button type="button" variant="ghost" size="sm" className="h-auto justify-start px-0 text-left">
+                      {t(...remoteText.assistantInsights.evidence)} · {i.evidence.length}
+                    </Button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
                   {i.evidence.map((e, n) => (
                     <section className="py-2" key={n}>
                       <b>
@@ -226,21 +237,22 @@ export function AssistantInsights({ p, platform, role, book }: Props) {
                       ))}
                     </section>
                   ))}
-                </details>
+                  </CollapsibleContent>
+                </Collapsible>
                 <div className="fi-actions">
                   {i.status === 'open' && !stale && i.proposedTask && (
                     <Button size="sm" disabled={busy} onClick={() => void decide(i, 'accepted')}>
-                      {t('采纳为待办', 'Add task')}
+                      {t(...remoteText.assistantInsights.addTask)}
                     </Button>
                   )}
                   {i.status === 'accepted' && !stale && (
                     <Button size="sm" disabled={busy} onClick={() => void decide(i, 'resolved')}>
-                      {t('标记完成', 'Mark done')}
+                      {t(...remoteText.assistantInsights.markDone)}
                     </Button>
                   )}
                   {i.status === 'open' && (
                     <Button size="sm" variant="outline" disabled={busy} onClick={() => void decide(i, 'dismissed')}>
-                      {t('暂不处理', 'Dismiss')}
+                      {t(...remoteText.assistantInsights.dismiss)}
                     </Button>
                   )}
                   {target && target !== p.page && p.canVisit?.(target) && (
@@ -258,9 +270,9 @@ export function AssistantInsights({ p, platform, role, book }: Props) {
                   <Button
                     variant="link"
                     size="sm"
-                    onClick={() => void analyze(t('请继续核实', 'Recheck') + ' ' + i.title)}
+                    onClick={() => void analyze(t(...remoteText.assistantInsights.recheck) + ' ' + i.title)}
                   >
-                    {t('继续讨论', 'Discuss')}
+                    {t(...remoteText.assistantInsights.discuss)}
                   </Button>
                 </div>
               </article>

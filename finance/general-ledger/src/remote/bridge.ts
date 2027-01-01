@@ -97,7 +97,11 @@ export interface PlatformClient {
   followUp: (book: Book, periodId: string, ticket?: Ticket & { operation: 'claim' | 'retry' }) => Promise<number>
   readInsights: (book: Book) => Promise<import('../lib/insight-model').InsightView[] | null>
   openPipeline: (projectId: string) => Promise<boolean>
+  openProject: (projectId: string) => Promise<boolean>
   openProjectCreate: (book: Book) => Promise<boolean>
+  currentProject?: PlatformSession['currentProject']
+  closeProjects?: PlatformSession['closeProjects']
+  closeProjectAccess?: PlatformSession['closeProjectAccess']
   analyze: (book: Book, month: string, label: string, discuss?: string) => Promise<boolean>
   decideInsight: (
     book: Book,
@@ -354,10 +358,18 @@ export function startSession(render: (state: SessionRender) => void) {
     })
   }
 
-  function connect(scope: Scope, books: Book[], refs: PlatformSession['bookRefs']): PlatformClient {
+  function connect(
+    scope: Scope,
+    books: Book[],
+    refs: PlatformSession['bookRefs'],
+    session?: PlatformSession
+  ): PlatformClient {
     const selectors = new Map(Object.entries(refs ?? {}))
     return {
       books,
+      currentProject: session?.currentProject ?? null,
+      closeProjects: session?.closeProjects ?? [],
+      closeProjectAccess: session?.closeProjectAccess,
       async briefRecovery(book, periodId) {
         const response = await request(scope, {
           type: 'executeAction',
@@ -409,7 +421,24 @@ export function startSession(render: (state: SessionRender) => void) {
         const reply = await request(scope, {
           type: 'invokeClientCommand',
           commandKey: 'workbench.navigation.open',
-          payload: { target: 'project.pipelines', projectId }
+          // Keep the user in the current Assistant Workbench. The Project
+          // Tasks view owns the pipeline tab and preserves the current
+          // Assistant context; opening `project.pipelines` leaves that
+          // context and jumps to the standalone Project page.
+          payload: {
+            target: 'assistant.project',
+            projectId,
+            viewKey: 'platform.project-tasks__timeline',
+            parameters: { initialTab: 'pipeline' }
+          }
+        })
+        return reply?.result?.success === true
+      },
+      async openProject(projectId) {
+        const reply = await request(scope, {
+          type: 'invokeClientCommand',
+          commandKey: 'workbench.navigation.open',
+          payload: { target: 'assistant.project', projectId }
         })
         return reply?.result?.success === true
       },
@@ -477,6 +506,9 @@ export function startSession(render: (state: SessionRender) => void) {
         this.pageKey = pageKey
         this.pageKeys = item.pageKeys
         this.books = item.books
+        this.currentProject = item.currentProject ?? null
+        this.closeProjects = item.closeProjects ?? []
+        this.closeProjectAccess = item.closeProjectAccess
         for (const [id, ref] of Object.entries(item.bookRefs ?? {})) selectors.set(id, ref)
         return item.books
       },
@@ -634,7 +666,7 @@ export function startSession(render: (state: SessionRender) => void) {
       render({ locale, scope: key, status: response?.message || labels[locale].error, retry: () => void read(scope) })
       return
     }
-    platform = connect(scope, item.books, item.bookRefs)
+    platform = connect(scope, item.books, item.bookRefs, item)
     platform.selection = item.selection
     platform.collaborationCode = item.collaborationCode
     platform.member = item.member

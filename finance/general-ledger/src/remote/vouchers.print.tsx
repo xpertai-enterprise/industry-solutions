@@ -7,7 +7,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Icon
+  Icon,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
 } from '@xpert-ai/shadcn-ui'
 import { Download01Icon, PrinterIcon } from '@hugeicons/core-free-icons'
 import type { Draft, Voucher } from '../domain/types'
@@ -68,24 +74,24 @@ export function VoucherPaper({ context, draft, voucher: v, unsaved }: PrintDetai
       <p>
         {t.memo}　{draft.summary || '—'}
       </p>
-      <table>
-        <thead>
-          <tr>
-            <th style={{ width: '7%' }}>{t.sequence}</th>
-            <th style={{ width: '22%' }}>{t.entryNote}</th>
-            <th>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead style={{ width: '7%' }}>{t.sequence}</TableHead>
+            <TableHead style={{ width: '22%' }}>{t.entryNote}</TableHead>
+            <TableHead>
               {t.account} / {t.aux}
-            </th>
-            <th style={{ width: '18%' }}>{t.debit}</th>
-            <th style={{ width: '18%' }}>{t.credit}</th>
-          </tr>
-        </thead>
-        <tbody>
+            </TableHead>
+            <TableHead style={{ width: '18%' }}>{t.debit}</TableHead>
+            <TableHead style={{ width: '18%' }}>{t.credit}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {draft.entries.map((line, index) => (
-            <tr key={index}>
-              <td>{index + 1}</td>
-              <td>{line.memo || draft.summary}</td>
-              <td>
+            <TableRow key={index}>
+              <TableCell>{index + 1}</TableCell>
+              <TableCell>{line.memo || draft.summary}</TableCell>
+              <TableCell>
                 {[
                   line.code,
                   book.accounts.find((a) => a.code === line.code)?.name,
@@ -94,20 +100,20 @@ export function VoucherPaper({ context, draft, voucher: v, unsaved }: PrintDetai
                 ]
                   .filter(Boolean)
                   .join(' · ')}
-              </td>
-              <td>{line.debit ? money(line.debit) : ''}</td>
-              <td>{line.credit ? money(line.credit) : ''}</td>
-            </tr>
+              </TableCell>
+              <TableCell>{line.debit ? money(line.debit) : ''}</TableCell>
+              <TableCell>{line.credit ? money(line.credit) : ''}</TableCell>
+            </TableRow>
           ))}
-          <tr>
-            <td colSpan={3}>
+          <TableRow>
+            <TableCell colSpan={3}>
               {t.total}　{debit === credit ? uppercaseCny(debit) : t.unbalanced}
-            </td>
-            <td>{money(debit)}</td>
-            <td>{money(credit)}</td>
-          </tr>
-        </tbody>
-      </table>
+            </TableCell>
+            <TableCell>{money(debit)}</TableCell>
+            <TableCell>{money(credit)}</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
       <p>
         {t.evidence}　{draft.evidence || '—'}
       </p>

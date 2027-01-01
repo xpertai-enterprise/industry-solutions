@@ -1,3 +1,4 @@
+import { remoteText } from './remote.locale'
 import { useState } from 'react'
 import { Button } from '@xpert-ai/shadcn-ui'
 import { Choose, Confirm, tr } from './shared'
@@ -62,34 +63,33 @@ export function Controls(props: FinanceProps) {
     </Button>
   )
   const current = formulas.find((f) => f.name === formula) ?? formulas[0]
-  const empty = t('暂无匹配记录', 'No records')
-  const col = (a: string, b: string) => t(a, b)
+  const empty = t(...remoteText.common.controls.noRecords)
   const label = [
-    t('科目', 'Account'),
-    t('启用前借方', 'Prior debits'),
-    t('启用前贷方', 'Prior credits'),
-    t('本年借方', 'YTD debit'),
-    t('本年贷方', 'YTD credit')
+    t(...remoteText.analysis.accountLabel),
+    t(...remoteText.common.controls.priorDebits),
+    t(...remoteText.common.controls.priorCredits),
+    t(...remoteText.common.controls.ytdDebit),
+    t(...remoteText.common.controls.ytdCredit)
   ]
   return (
     <div className="gl-work">
       <Stats
         data={[
-          [t('本年累计利润', 'YTD profit'), money(yearly)],
+          [t(...remoteText.common.controls.ytdProfit), money(yearly)],
           [
-            t('已分配项目', 'Projects'),
+            t(...remoteText.common.controls.allocatedProjects),
             new Set(list.map((r) => projectOf(book, r.voucher, r.index)).filter(Boolean)).size
           ],
-          [t('有效管理公式', 'Active definitions'), formulas.length],
-          [t('启用月', 'First month'), book.periods[0].id]
+          [t(...remoteText.common.controls.activeDefinitions), formulas.length],
+          [t(...remoteText.common.controls.firstMonth), book.periods[0].id]
         ]}
       />
       <div className="gl-toolbar">
         {[
-          ['projects', t('分录与项目', 'Projects')],
-          ['ytd', t('年内累计', 'YTD movements')],
-          ['formula', t('报表公式', 'Reporting rules')],
-          ['adjust', t('跨期调整', 'Prior adjustments')]
+          ['projects', t(...remoteText.common.controls.entriesAndProjects)],
+          ['ytd', t(...remoteText.common.controls.ytdMovements)],
+          ['formula', t(...remoteText.common.controls.reportingRules)],
+          ['adjust', t(...remoteText.common.controls.priorAdjustments)]
         ].map(([id, label]) => (
           <Button key={id} size="sm" variant={view === id ? 'default' : 'outline'} onClick={() => tab(id)}>
             {label}
@@ -98,17 +98,16 @@ export function Controls(props: FinanceProps) {
       </div>
       {view === 'projects' && (
         <section className="gl-panel">
-          <h2>{t('给已记账分录分配项目', 'Assign projects to posted lines')}</h2>
+          <h2>{t(...remoteText.common.controls.assignProjectsToPostedLines)}</h2>
           <p>
             {t(
-              '项目仅影响管理分析，不改凭证内容和签署。结转后锁定，未分配项单列。',
-              'Analysis only. Signed vouchers stay unchanged. Unassigned lines stay visible.'
+              ...remoteText.common.controls.analysisOnlySignedVouchersStayUnchangedUnassignedLinesStayVisible
             )}
           </p>
           {selected && (
             <div className="gl-toolbar">
               <Choose
-                label={t('分录行', 'Entry')}
+                label={t(...remoteText.common.controls.entry)}
                 value={rowKey(selected)}
                 choices={list.map((r) => [
                   rowKey(r),
@@ -126,7 +125,7 @@ export function Controls(props: FinanceProps) {
                   setProject(r ? (projectOf(book, r.voucher, r.index) ?? '') : '')
                 }}
               />
-              <Field label={t('项目名称', 'Project')} value={project} set={setProject} />
+              <Field label={t(...remoteText.common.controls.projectName)} value={project} set={setProject} />
               <Button
                 disabled={inactive || !project.trim() || (!canManage && book.team?.as !== 'prepare')}
                 onClick={() =>
@@ -136,21 +135,21 @@ export function Controls(props: FinanceProps) {
                   })
                 }
               >
-                {t('分配项目', 'Assign project')}
+                {t(...remoteText.common.controls.assignProject)}
               </Button>
               <Button variant="outline" onClick={() => go('analysis')}>
-                {t('前往管理报表', 'Open analysis')}
+                {t(...remoteText.common.controls.openAnalysis)}
               </Button>
             </div>
           )}
           <Grid
             labels={[
-              t('凭证', 'Journal'),
-              t('摘要', 'Summary'),
+              t(...remoteText.common.controls.journal),
+              t(...remoteText.analysis.summary),
               label[0],
-              t('辅助项', 'Dimension'),
-              t('借减贷', 'Net debit'),
-              t('项目', 'Project')
+              t(...remoteText.books.dimension),
+              t(...remoteText.analysis.netDebit),
+              t(...remoteText.analysis.project)
             ]}
             rows={list.map((r) => {
               const tag = projectOf(book, r.voucher, r.index)
@@ -174,12 +173,12 @@ export function Controls(props: FinanceProps) {
                           })
                         }
                       >
-                        {t('移除', 'Clear')}
+                        {t(...remoteText.common.controls.clear)}
                       </Button>
                     )}
                   </div>
                 ) : (
-                  t('未分配', 'Unassigned')
+                  t(...remoteText.common.controls.unassigned)
                 )
               ]
             })}
@@ -189,25 +188,24 @@ export function Controls(props: FinanceProps) {
       )}
       {view === 'ytd' && (
         <section className="gl-panel">
-          <h2>{t('年内累计发生额 · 剔除系统结转', 'Year-to-date movements · Excludes closing')}</h2>
+          <h2>{t(...remoteText.common.controls.yearToDateMovementsExcludesClosing)}</h2>
           <p>
             {t(
-              '年中启用前，按科目登记本年此前各月累计借贷发生额。金额只计入本页累计分析，不改启用期初余额。',
-              'Enter prior movements before midyear activation. These YTD comparatives never change opening balances.'
+              ...remoteText.common.controls.enterPriorMovementsBeforeMidyearActivationTheseYtdComparativesNeverChangeOpeningBalances
             )}
           </p>
           <div className="gl-toolbar">
             {priorOpen ? (
               <>
-                <Field label={t('来源报表', 'Source report')} value={basis} set={note} />
+                <Field label={t(...remoteText.common.controls.sourceReport)} value={basis} set={note} />
                 <span>
-                  {t('借贷差额', 'Gap')} {money(dr - cr)}
+                  {t(...remoteText.common.controls.gap)} {money(dr - cr)}
                 </span>
                 <Button
                   disabled={dr !== cr || !basis.trim() || rows.some((r) => r.debit < 0 || r.credit < 0)}
                   onClick={() => void run({ type: 'controls', op: { kind: 'prior', basis, rows } })}
                 >
-                  {t('保存累计发生额', 'Save prior movements')}
+                  {t(...remoteText.common.controls.savePriorMovements)}
                 </Button>
               </>
             ) : (
@@ -230,7 +228,7 @@ export function Controls(props: FinanceProps) {
                 )
               }
             >
-              {t('导出累计表', 'Download YTD')}
+              {t(...remoteText.common.controls.downloadYtd)}
             </Button>
           </div>
           <Grid
@@ -266,34 +264,33 @@ export function Controls(props: FinanceProps) {
       )}
       {view === 'formula' && (
         <section className="gl-panel">
-          <h2>{t('管理报表行 · 按生效期间保留版本', 'Management rows · Effective versions')}</h2>
+          <h2>{t(...remoteText.common.controls.managementRowsEffectiveVersions)}</h2>
           <p>
             {t(
-              '输入科目编码与加减号，借方为正，贷方为负。例如 -5001-5401 表示主营收入减成本。只取本期已过账业务行，不改变法定报表。',
-              'Combine account codes with + or −. Debits are positive. Posted activity only, excluding closing.'
+              ...remoteText.common.controls.combineAccountCodesWithOrDebitsArePositivePostedActivityOnlyExcludingClosing
             )}
           </p>
           {canManage && !inactive && (
             <div className="gl-toolbar">
-              <Field label={t('行名称', 'Row name')} value={name} set={enter} />
-              <Field label={t('计算式', 'Expression')} value={expression} set={setExpr} />
-              <Field label={t('制度与依据', 'Policy reference')} value={basis} set={note} />
+              <Field label={t(...remoteText.common.controls.rowName)} value={name} set={enter} />
+              <Field label={t(...remoteText.common.controls.expression)} value={expression} set={setExpr} />
+              <Field label={t(...remoteText.common.controls.policyReference)} value={basis} set={note} />
               <Button
                 disabled={!valid || !name.trim() || !basis.trim()}
                 onClick={() => void run({ type: 'controls', op: { kind: 'formula', terms, name, basis } })}
               >
-                {t('保存新版本', 'Save version')}
+                {t(...remoteText.common.controls.saveVersion)}
               </Button>
             </div>
           )}
           <Grid
             labels={[
-              t('报表行', 'Row'),
-              t('版本', 'Version'),
-              t('生效月', 'Applies from'),
-              t('依据', 'Basis'),
-              t('计算式', 'Expression'),
-              t('当期金额', 'Amount')
+              t(...remoteText.common.controls.row),
+              t(...remoteText.common.controls.version),
+              t(...remoteText.common.controls.appliesFrom),
+              t(...remoteText.analysis.basis),
+              t(...remoteText.common.controls.expression),
+              t(...remoteText.common.controls.amount)
             ]}
             rows={formulas.map((f) => [
               <Button variant="link" onClick={() => show(f.name)}>
@@ -310,10 +307,10 @@ export function Controls(props: FinanceProps) {
           {current && (
             <>
               <h2>
-                {current.name} · {t('取数明细', 'Sources')}
+                {current.name} · {t(...remoteText.common.controls.sources)}
               </h2>
               <Grid
-                labels={[t('凭证', 'Voucher'), label[0], t('贡献金额', 'Contribution')]}
+                labels={[t(...remoteText.banking.reports.voucher), label[0], t(...remoteText.common.controls.contribution)]}
                 rows={current.lines.map((r) => [link(r.voucher.id, r.voucher.number), code(r.code), money(r.amount)])}
                 empty={empty}
               />
@@ -323,51 +320,49 @@ export function Controls(props: FinanceProps) {
       )}
       {view === 'adjust' && (
         <section className="gl-panel">
-          <h2>{t('跨期调整草稿', 'Prior-period adjustment draft')}</h2>
+          <h2>{t(...remoteText.common.controls.priorPeriodAdjustmentDraft)}</h2>
           <p>
             {t(
-              '保留原签发报告，在当前月生成反向草稿。仅支持无资金、往来和子账关联的普通业务。确认前请核对适用期间与制度。',
-              'Reverse an eligible prior journal in the current period. Check the applicable policy. No cash, settlement or subledger links.'
+              ...remoteText.common.controls.reverseAnEligiblePriorJournalInTheCurrentPeriodCheckTheApplicablePolicyNoCashSettlementOrSubledgerLinks
             )}
           </p>
           {!prior.length && (
             <p>
               {t(
-                '暂无可调整的历史凭证。已调整及关联资金、往来或子账的业务不重复列出。',
-                'No eligible prior entries. Already adjusted journals and linked business transactions are excluded.'
+                ...remoteText.common.controls.noEligiblePriorEntriesAlreadyAdjustedJournalsAndLinkedBusinessTransactionsAreExcluded
               )}
             </p>
           )}
           {prior.length > 0 && !inactive && canManage && (
             <div className="gl-toolbar">
               <Choose
-                label={t('历史凭证', 'Prior journal')}
+                label={t(...remoteText.common.controls.priorJournal)}
                 value={legacy}
                 choices={prior.map((v) => [v.id, v.date + ' · ' + v.number + ' · ' + v.summary])}
                 change={choose}
               />
-              <Field label={t('调整依据', 'Adjustment basis')} value={reason} set={explain} />
+              <Field label={t(...remoteText.common.controls.adjustmentBasis)} value={reason} set={explain} />
               <Button disabled={!prior.some((v) => v.id === legacy) || !reason.trim()} onClick={() => confirm(true)}>
-                {t('生成调整草稿', 'Draft adjustment')}
+                {t(...remoteText.common.controls.draftAdjustment)}
               </Button>
             </div>
           )}
           <Grid
-            labels={[col('原凭证', 'Original'), t('依据', 'Basis'), t('调整凭证', 'Adjustment')]}
+            labels={[t(...remoteText.common.controls.original), t(...remoteText.analysis.basis), t(...remoteText.common.controls.adjustment)]}
             rows={(book.controls?.adjustments ?? []).map((a) => [
               link(a.source),
               a.reason,
               book.periods.some((m) => m.vouchers.some((v) => v.id === a.draft))
                 ? link(a.draft)
-                : t('已撤下', 'Removed')
+                : t(...remoteText.common.controls.removed)
             ])}
             empty={empty}
           />
           {ask && (
             <Confirm
               locale={locale}
-              heading={t('在本期生成反向草稿？', 'Reverse in this month?')}
-              approve={t('确认生成', 'Confirm')}
+              heading={t(...remoteText.common.controls.reverseInThisMonth)}
+              approve={t(...remoteText.common.controls.confirm)}
               close={() => confirm(false)}
               action={() =>
                 void run({

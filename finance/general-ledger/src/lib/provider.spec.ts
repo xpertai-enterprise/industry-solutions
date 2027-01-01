@@ -444,6 +444,75 @@ describe('Xpert Finance contribution', () => {
     expect(soloItem.pageKeys).toContain('review')
     expect(soloItem.pageKeys).toContain('audit')
   })
+
+  it('returns current Project and safe binding diagnostics for the close View', async () => {
+    const currentProjectId = 'bdb4b4e2-9df8-4e91-9690-cf50045e31e4'
+    const otherProjectId = 'd2dd4c14-3d7f-48e9-8d8a-1d6eb4cf66c1'
+    const close = Object.assign(Object.create(MonthCloseService.prototype), {
+      readableProjectOptions: vi.fn(async () => [
+        {
+          id: currentProjectId,
+          name: '当前 Finance 项目',
+          role: 'owner',
+          canManage: true,
+          assistantBound: true,
+          applicationReady: true
+        },
+        {
+          id: otherProjectId,
+          name: '另一个 Finance 项目',
+          role: 'manager',
+          canManage: true,
+          assistantBound: true,
+          applicationReady: true
+        }
+      ])
+    })
+    const view = new FinanceViewProvider(store, undefined, undefined, close)
+    const item = (await view.getViewData(
+      {
+        ...context,
+        runtimeScope: {
+          projectId: currentProjectId,
+          conversationId: null,
+          dataScopeKey: 'project:' + currentProjectId,
+          project: { id: currentProjectId, name: '当前 Finance 项目', status: 'active' },
+          projectAccess: null,
+          workspaceFiles: { catalog: 'projects', scopeId: currentProjectId, projectId: currentProjectId }
+        }
+      },
+      VIEW
+    )).item!
+    expect(item.currentProject).toEqual({
+      id: currentProjectId,
+      name: '当前 Finance 项目',
+      status: 'active'
+    })
+    expect(item.closeProjects).toEqual([
+      {
+        id: currentProjectId,
+        name: '当前 Finance 项目',
+        role: 'owner',
+        canManage: true,
+        assistantBound: true,
+        applicationReady: true
+      },
+      {
+        id: otherProjectId,
+        name: '另一个 Finance 项目',
+        role: 'manager',
+        canManage: true,
+        assistantBound: true,
+        applicationReady: true
+      }
+    ])
+    expect(item.closeProjectAccess).toBe(true)
+    expect(close.readableProjectOptions).toHaveBeenCalledWith(
+      { tenantId: context.tenantId, organizationId: context.organizationId, userId: context.userId },
+      context.hostId
+    )
+  })
+
   it('exposes an authenticated personal ledger and the declared action surface', async () => {
     expect(plugin.meta).toMatchObject({ name: PLUGIN, level: 'tenant', artifactNamespace: PROVIDER })
     const manifests = provider.getViewManifests(context, SLOT)

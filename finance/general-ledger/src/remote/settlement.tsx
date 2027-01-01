@@ -1,3 +1,4 @@
+import { remoteText } from './remote.locale'
 import { useState } from 'react'
 import { Button } from '@xpert-ai/shadcn-ui'
 import { Choose, Partner, tr, Confirm } from './shared'
@@ -55,7 +56,7 @@ export function Settlement(p: FinanceProps) {
   const history = (book.operations?.allocations ?? []).filter(
     (a) => a.period <= period.id && entries.some((e) => e.id === a.payment)
   )
-  const empty = t('本期没有相关记录', 'No items in this period')
+  const empty = t(...remoteText.settlement.noItemsInThisPeriod)
   const reset = () => {
     show('')
     update({})
@@ -72,13 +73,12 @@ export function Settlement(p: FinanceProps) {
     <div className="gl-work">
       <Partner locale={locale} role="accountant">
         {t(
-          '我会按原始分录核对每笔清偿。已记账的收付款已经影响总账，分配只用来说明清了哪笔款。',
-          'I trace settlements to their posted lines. Allocating a receipt does not post it again.'
+          ...remoteText.settlement.iTraceSettlementsToTheirPostedLinesAllocatingAReceiptDoesNotPostItAgain
         )}
       </Partner>
       <div className="gl-toolbar">
         <Choose
-          label={t('往来科目', 'Account')}
+          label={t(...remoteText.settlement.account)}
           choices={settlementCodes.map((code) => [
             code,
             code + ' ' + (book.accounts.find((a) => a.code === code)?.name ?? '')
@@ -92,7 +92,7 @@ export function Settlement(p: FinanceProps) {
         />
         {!!chosen && (
           <Choose
-            label={t('往来单位', 'Counterparty')}
+            label={t(...remoteText.cashbook.batch.counterparty)}
             value={chosen}
             choices={names.map((n) => [n, n])}
             change={(v) => {
@@ -102,19 +102,19 @@ export function Settlement(p: FinanceProps) {
           />
         )}
         <span className="gl-caption">
-          {t('截至', 'As of')} {period.id} · {book.currency}
+          {t(...remoteText.settlement.asOf)} {period.id} · {book.currency}
         </span>
         <Button size="sm" variant="outline" onClick={() => show('register')}>
-          {t('客商档案', 'Counterparties')}
+          {t(...remoteText.operations.counterparties)}
         </Button>
         {chosen && (
           <Button size="sm" variant="outline" onClick={() => show('aging')}>
-            {t('账龄表', 'Aging')}
+            {t(...remoteText.operations.aging)}
           </Button>
         )}
         {writable && entries.some((d) => d.opening) && (
           <Button size="sm" variant="outline" onClick={() => show('opening')}>
-            {t('拆分期初', 'Split opening')}
+            {t(...remoteText.migration.splitOpening)}
           </Button>
         )}
       </div>
@@ -123,23 +123,23 @@ export function Settlement(p: FinanceProps) {
       {panel === 'opening' && <OpeningSplit {...props} />}
       <Stats
         data={[
-          [t('未核销原单', 'Open charges'), money(outstanding)],
-          [t('未分配清偿', 'Unallocated payments'), money(unassigned)],
-          [t('账面净额', 'Net balance'), money(outstanding - unassigned)],
-          [t('缺到期日或有冲突', 'Unknown or disputed dates'), documents.filter((d) => d.remaining && !d.due).length]
+          [t(...remoteText.settlement.openCharges), money(outstanding)],
+          [t(...remoteText.settlement.unallocatedPayments), money(unassigned)],
+          [t(...remoteText.settlement.netBalance), money(outstanding - unassigned)],
+          [t(...remoteText.settlement.unknownOrDisputedDates), documents.filter((d) => d.remaining && !d.due).length]
         ]}
       />
       <div className="gl-grid">
         <section className="gl-panel">
-          <h2>{t('未清项与账龄', 'Open items & aging')}</h2>
+          <h2>{t(...remoteText.settlement.openItemsAging)}</h2>
           <Grid
             labels={[
-              t('单据', 'Document'),
-              t('发生日', 'Date'),
-              t('账龄天数', 'Age (days)'),
-              t('未清金额', 'Outstanding'),
-              t('付款约定', 'Due date'),
-              t('逾期天数', 'Days late')
+              t(...remoteText.operations.document),
+              t(...remoteText.operations.date),
+              t(...remoteText.settlement.ageDays),
+              t(...remoteText.settlement.outstanding),
+              t(...remoteText.settlement.paymentTerms),
+              t(...remoteText.settlement.daysLate)
             ]}
             empty={empty}
             rows={documents.map((d) => [
@@ -164,10 +164,10 @@ export function Settlement(p: FinanceProps) {
                     note('')
                   }}
                 >
-                  {d.conflict ? t('约定冲突', 'Conflict') : (d.due ?? t('待确认', 'Unknown'))}
+                  {d.conflict ? t(...remoteText.settlement.conflict) : (d.due ?? t(...remoteText.settlement.unknown))}
                 </Button>
               ) : (
-                t('已结清', 'Settled')
+                t(...remoteText.settlement.settled)
               ),
               d.remaining && d.late !== undefined && !unassigned ? d.late : '—'
             ])}
@@ -175,7 +175,7 @@ export function Settlement(p: FinanceProps) {
           {item && (
             <div className="space-y-2 rounded-lg bg-muted/50 p-3">
               <b>
-                {item.label} · {t('合同与到期日', 'Contract and due date')}
+                {item.label} · {t(...remoteText.settlement.contractAndDueDate)}
               </b>
               {item.contracts.map((c) => (
                 <p key={c.id}>
@@ -184,7 +184,7 @@ export function Settlement(p: FinanceProps) {
               ))}
               {item.conflict && (
                 <p className="gl-neg">
-                  {t('日期不一致，请先核实合同版本。', 'Conflicting dates. Check the contract versions.')}
+                  {t(...remoteText.settlement.conflictingDatesCheckTheContractVersions)}
                 </p>
               )}
               {writable && !item.locked && (
@@ -198,13 +198,13 @@ export function Settlement(p: FinanceProps) {
                         date(afterDays(item.date, profile.days))
                       }}
                     >
-                      {t('按档案试算', 'Apply profile terms')} · {profile.reference} · {profile.days}
-                      {t(' 天', ' d')}
+                      {t(...remoteText.settlement.applyProfileTerms)} · {profile.reference} · {profile.days}
+                      {t(...remoteText.settlement.d)}
                     </Button>
                   )}
-                  <Field label={t('合同依据', 'Contract reference')} value={contract} set={sign} />
-                  <Field type="date" label={t('约定付款日', 'Due date')} value={due} set={date} />
-                  {item.conflict && <Field label={t('核实说明', 'Resolution evidence')} value={explain} set={note} />}
+                  <Field label={t(...remoteText.settlement.contractReference)} value={contract} set={sign} />
+                  <Field type="date" label={t(...remoteText.settlement.agreedDueDate)} value={due} set={date} />
+                  {item.conflict && <Field label={t(...remoteText.settlement.resolutionEvidence)} value={explain} set={note} />}
                   <Button
                     disabled={!contract.trim() || !due || (item.conflict && !explain.trim())}
                     onClick={async () => {
@@ -219,7 +219,7 @@ export function Settlement(p: FinanceProps) {
                         edit('')
                     }}
                   >
-                    {item.conflict ? t('确认有效约定', 'Resolve dates') : t('登记约定', 'Record terms')}
+                    {item.conflict ? t(...remoteText.settlement.resolveDates) : t(...remoteText.settlement.recordTerms)}
                   </Button>
                 </>
               )}
@@ -227,22 +227,21 @@ export function Settlement(p: FinanceProps) {
           )}
           <p>
             {t(
-              '缺少约定或约定冲突的项目不判逾期。已收未分配时，先核实款项归属再联系客户。',
-              'Do not infer overdue status without clear terms. Allocate receipts before following up.'
+              ...remoteText.settlement.doNotInferOverdueStatusWithoutClearTermsAllocateReceiptsBeforeFollowingUp
             )}
           </p>
         </section>
         <section className="gl-panel">
-          <h2>{t('清偿分配', 'Allocate a payment')}</h2>
+          <h2>{t(...remoteText.settlement.allocateAPayment)}</h2>
           {documents.some((r) => r.fx || r.locked) && (
             <Button variant="outline" onClick={() => go('fx', documents.find((r) => r.fx && r.remaining)?.id)}>
-              {t('查看外币及结汇核销', 'Review foreign settlements')}
+              {t(...remoteText.settlement.reviewForeignSettlements)}
             </Button>
           )}
           {paid && writable && ordinary.length ? (
             <>
               <Choose
-                label={t('清偿单据', 'Payment')}
+                label={t(...remoteText.settlement.payment)}
                 choices={available.map((d) => [d.id, d.date + ' · ' + d.label + ' · ' + money(d.remaining)])}
                 value={paid.id}
                 change={(v) => {
@@ -265,10 +264,10 @@ export function Settlement(p: FinanceProps) {
                     update(next)
                   }}
                 >
-                  {t('按日期试分配', 'Preview oldest first')}
+                  {t(...remoteText.settlement.previewOldestFirst)}
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => update({})}>
-                  {t('清空金额', 'Clear')}
+                  {t(...remoteText.settlement.clear)}
                 </Button>
               </div>
               {ordinary
@@ -276,18 +275,18 @@ export function Settlement(p: FinanceProps) {
                 .map((d) => (
                   <Field
                     key={d.id}
-                    label={d.label + ' · ' + t('本次核销', 'Allocate')}
+                    label={d.label + ' · ' + t(...remoteText.settlement.allocate)}
                     type="money"
                     value={parts[d.id] ?? ''}
                     set={(v) => update({ ...parts, [d.id]: v })}
                     hint={money(d.remaining)}
                   />
                 ))}
-              <Field label={t('核销依据', 'Allocation basis')} value={reason} set={basis} />
+              <Field label={t(...remoteText.settlement.allocationBasis)} value={reason} set={basis} />
               <strong className={invalid || amount > paid.remaining ? 'gl-neg' : ''}>
                 {invalid
-                  ? t('请核对金额及单笔余额', 'Check amounts and balances')
-                  : t('分配后剩余 ', 'Remainder ') + money(paid.remaining - amount)}
+                  ? t(...remoteText.settlement.checkAmountsAndBalances)
+                  : t(...remoteText.settlement.remainder) + money(paid.remaining - amount)}
               </strong>
               <Button
                 disabled={invalid || amount <= 0 || amount > paid.remaining || !reason.trim()}
@@ -301,20 +300,20 @@ export function Settlement(p: FinanceProps) {
                     reset()
                 }}
               >
-                {t('确认核销', 'Confirm allocation')}
+                {t(...remoteText.settlement.confirmAllocation)}
               </Button>
             </>
           ) : (
             <p>
               {writable
-                ? t('暂无可直接匹配的人民币原单和清偿。', 'No available CNY payments and charges to match.')
-                : t('本期只读', 'Read only')}
+                ? t(...remoteText.settlement.noAvailableCnyPaymentsAndChargesToMatch)
+                : t(...remoteText.cashbook.readOnly)}
             </p>
           )}
         </section>
       </div>
       <div className="gl-panel">
-        <h2>{t('核销记录', 'Allocation history')}</h2>
+        <h2>{t(...remoteText.settlement.allocationHistory)}</h2>
         {!history.length && <p>{empty}</p>}
         {history.map((a) => (
           <div className="gl-row" key={a.id}>
@@ -327,7 +326,7 @@ export function Settlement(p: FinanceProps) {
             </div>
             {a.reversal && a.reversal.period <= period.id ? (
               <p>
-                {t('已撤销', 'Reversed')} · {a.reversal.reason}
+                {t(...remoteText.settlement.reversed)} · {a.reversal.reason}
               </p>
             ) : (
               writable && (
@@ -340,7 +339,7 @@ export function Settlement(p: FinanceProps) {
                     note('')
                   }}
                 >
-                  {t('撤销核销', 'Reverse allocation')}
+                  {t(...remoteText.settlement.reverseAllocation)}
                 </Button>
               )
             )}
@@ -348,17 +347,17 @@ export function Settlement(p: FinanceProps) {
         ))}
         {!!reverse && (
           <>
-            <Field label={t('撤销原因', 'Reason')} value={explain} set={note} />
+            <Field label={t(...remoteText.settlement.reason)} value={explain} set={note} />
             <Button disabled={!explain.trim()} variant="outline" onClick={() => undo('!' + reverse)}>
-              {t('核对撤销', 'Review reversal')}
+              {t(...remoteText.settlement.reviewReversal)}
             </Button>
           </>
         )}
         {reverse.startsWith('!') && (
           <Confirm
             locale={locale}
-            heading={t('撤销这次分配？', 'Reverse allocation?')}
-            approve={t('确认撤销', 'Confirm reversal')}
+            heading={t(...remoteText.settlement.confirmReverseAllocation)}
+            approve={t(...remoteText.settlement.confirmReversal)}
             close={() => undo('')}
             action={() =>
               void run({ type: 'operations', op: { kind: 'reverse', id: reverse.slice(1), reason: explain } })

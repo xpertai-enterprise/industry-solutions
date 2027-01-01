@@ -1,3 +1,4 @@
+import { remoteText } from './remote.locale'
 import { useState } from 'react'
 import { Button } from '@xpert-ai/shadcn-ui'
 import { Choose, Partner, tr, Confirm } from './shared'
@@ -41,18 +42,17 @@ export function Fx(p: FinanceProps) {
     <div className="gl-work">
       <Partner role="reviewer" locale={locale}>
         {t(
-          '我会核对原币余额与汇差。先确认原单与汇率依据，再用已记账的收付款结汇。仅汇差进入新凭证。',
-          'I check units and translation differences. Match posted payments to the foreign item. Only exchange differences need new entries.'
+          ...remoteText.fx.iCheckUnitsAndTranslationDifferencesMatchPostedPaymentsToTheForeignItemOnlyExchangeDifferencesNeedNewEntries
         )}
       </Partner>
       <section className="gl-panel">
         <h2>
-          {t('期末折算', 'Period-end translation')} · {date}
+          {t(...remoteText.fx.periodEndTranslation)} · {date}
         </h2>
         {selected ? (
           <>
             <Choose
-              label={t('往来项目', 'Open item')}
+              label={t(...remoteText.fx.openItem)}
               value={selected.id}
               change={(v) => {
                 choose(v)
@@ -64,9 +64,9 @@ export function Fx(p: FinanceProps) {
             />
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <div className="gl-field">
-                {t('原币', 'Currency')}
+                {t(...remoteText.fx.currency)}
                 <Choose
-                  label={t('原币', 'Currency')}
+                  label={t(...remoteText.fx.currency)}
                   disabled={!!prior}
                   choices={currencies.map((k) => [k, k])}
                   value={prior?.currency ?? currency}
@@ -80,47 +80,46 @@ export function Fx(p: FinanceProps) {
                 />
               </div>
               <Field
-                label={t('原币金额', 'Foreign amount')}
+                label={t(...remoteText.fx.foreignAmount)}
                 type="money"
                 disabled={!!prior}
                 value={prior ? decimal(units) : foreign}
                 set={setAmount}
               />
-              <Field label={t('期末汇率', 'Closing rate')} type="money" value={rate} set={price} hint="CNY / 1" />
-              <Field label={t('汇率依据', 'Rate source')} value={source} set={setSource} />
+              <Field label={t(...remoteText.fx.closingRate)} type="money" value={rate} set={price} hint="CNY / 1" />
+              <Field label={t(...remoteText.fx.rateSource)} value={source} set={setSource} />
             </div>
             <Stats
               data={[
-                [t('账面本位币', 'Carrying value'), money(base)],
-                [t('期末折算', 'Translated'), result ? money(result) : '—'],
-                [t('汇兑收益 / 损失', 'FX gain / loss'), result ? money(change) : '—']
+                [t(...remoteText.fx.carryingValue), money(base)],
+                [t(...remoteText.fx.translated), result ? money(result) : '—'],
+                [t(...remoteText.fx.fxGainLoss), result ? money(change) : '—']
               ]}
             />
             <p>
               {t(
-                '汇率最多八位小数，人民币按分四舍五入。调汇后按剩余原币折算。零差额只登记折算依据。',
-                'Rates use up to eight decimals. Round to CNY cents. Revalue remaining units only. Zero differences record the rate without posting.'
+                ...remoteText.fx.ratesUseUpToEightDecimalsRoundToCnyCentsRevalueRemainingUnitsOnlyZeroDifferencesRecordTheRateWithoutPosting
               )}
             </p>
             <div className="gl-toolbar">
               <Button disabled={!enabled || !result || !source.trim()} onClick={() => confirm(true)}>
-                {result && !change ? t('登记等值折算', 'Register conversion') : t('生成调汇草稿', 'Draft revaluation')}
+                {result && !change ? t(...remoteText.fx.registerConversion) : t(...remoteText.fx.draftRevaluation)}
               </Button>
-              {prior?.period === period.id && <span className="gl-pill">{t('本期已处理', 'Already recorded')}</span>}
+              {prior?.period === period.id && <span className="gl-pill">{t(...remoteText.fx.alreadyRecorded)}</span>}
             </div>
             {prior?.period === period.id &&
               period.status === 'open' &&
               period.vouchers.some((v) => v.id === prior.voucherId && ['draft', 'returned'].includes(v.status)) && (
                 <>
-                  <Field label={t('撤销原因', 'Withdrawal reason')} value={reason} set={explain} />
+                  <Field label={t(...remoteText.fx.withdrawalReason)} value={reason} set={explain} />
                   <Button variant="outline" disabled={!reason.trim()} onClick={() => cancel(true)}>
-                    {t('撤销调汇草稿', 'Withdraw FX draft')}
+                    {t(...remoteText.fx.withdrawFxDraft)}
                   </Button>
                   {withdraw && (
                     <Confirm
                       locale={locale}
-                      heading={t('撤销调汇并释放原单？', 'Withdraw revaluation?')}
-                      approve={t('确认撤销', 'Confirm withdrawal')}
+                      heading={t(...remoteText.fx.withdrawRevaluation)}
+                      approve={t(...remoteText.fx.confirmWithdrawal)}
                       close={() => cancel(false)}
                       action={() => void run({ type: 'operations', op: { kind: 'withdrawFx', id: prior.id, reason } })}
                     >
@@ -134,10 +133,10 @@ export function Fx(p: FinanceProps) {
                 locale={locale}
                 heading={
                   change
-                    ? t('确认折算并制证？', 'Create revaluation draft?')
-                    : t('仅登记等值折算？', 'Record a zero-difference conversion?')
+                    ? t(...remoteText.fx.createRevaluationDraft)
+                    : t(...remoteText.fx.recordAZeroDifferenceConversion)
                 }
-                approve={t('确认生成', 'Confirm draft')}
+                approve={t(...remoteText.fx.confirmDraft)}
                 close={() => confirm(false)}
                 action={() =>
                   void run({
@@ -159,30 +158,30 @@ export function Fx(p: FinanceProps) {
             )}
           </>
         ) : (
-          <p>{t('没有全额未清的应收或应付。', 'No fully open items.')}</p>
+          <p>{t(...remoteText.fx.noFullyOpenItems)}</p>
         )}
       </section>
       {selected?.fx && (
         <FxPayment key={selected.id + '-' + book.revision} p={p} selected={selected} rows={rows} writable={writable} />
       )}
       <section className="gl-panel">
-        <h2>{t('调汇与结汇记录', 'Revaluation and settlement')}</h2>
+        <h2>{t(...remoteText.fx.revaluationAndSettlement)}</h2>
         <Grid
           labels={[
-            t('日期', 'Date'),
-            t('处理', 'Action'),
-            t('项目', 'Item'),
-            t('原币', 'Units'),
-            t('账面 / 实收付', 'Carrying / Payment'),
-            t('汇率', 'Rate'),
-            t('依据', 'Basis'),
-            t('差额', 'Change'),
-            t('凭证', 'Voucher'),
-            t('更正', 'Correction')
+            t(...remoteText.analysis.date),
+            t(...remoteText.fx.action),
+            t(...remoteText.fx.item),
+            t(...remoteText.fx.units),
+            t(...remoteText.fx.carryingPayment),
+            t(...remoteText.banking.reports.rate),
+            t(...remoteText.analysis.basis),
+            t(...remoteText.fx.change),
+            t(...remoteText.banking.reports.voucher),
+            t(...remoteText.fx.correction)
           ]}
           rows={revisions.map((f) => [
             f.date,
-            f.reverses ? t('冲销', 'Reversal') : f.payment ? t('结汇', 'Settlement') : t('调汇', 'Revaluation'),
+            f.reverses ? t(...remoteText.fx.reversal) : f.payment ? t(...remoteText.fx.settlement) : t(...remoteText.fx.revaluation),
             rows.find((x) => x.id === f.item)?.label ?? f.item,
             f.currency + ' ' + decimal(f.units),
             f.payment ? money(f.carrying ?? 0) + ' / ' + money(f.actual ?? 0) : money(f.base) + ' → ' + money(f.target),
@@ -190,15 +189,15 @@ export function Fx(p: FinanceProps) {
             f.source,
             money(f.adjustment),
             !f.voucherId ? (
-              t('无差额', 'No difference')
+              t(...remoteText.fx.noDifference)
             ) : (
               <Button size="sm" variant="link" onClick={() => go('journal', f.voucherId)}>
                 {book.periods.find((p) => p.id === f.period)?.vouchers.find((v) => v.id === f.voucherId)?.number ??
-                  t('未记账', 'Unposted')}
+                  t(...remoteText.fx.unposted)}
               </Button>
             ),
             history.cancelled.has(f.id) ? (
-              t('已冲销', 'Reversed')
+              t(...remoteText.fx.reversed)
             ) : writable &&
               ((history.active.filter((r) => r.item === f.item).at(-1)?.id === f.id &&
                 !history.pending.some((r) => r.item === f.item)) ||
@@ -209,7 +208,7 @@ export function Fx(p: FinanceProps) {
               '—'
             )
           ])}
-          empty={t('尚未产生调汇', 'No revaluations')}
+          empty={t(...remoteText.fx.noRevaluations)}
         />
       </section>
     </div>
@@ -255,73 +254,71 @@ function FxPayment({
   return (
     <section className="gl-panel">
       <div className="gl-toolbar">
-        <h2>{t('原币结汇核销', 'Foreign settlement')}</h2>
+        <h2>{t(...remoteText.fx.foreignSettlement)}</h2>
         <span className="gl-pill">
           {selected.party} · {selected.label} · {fx.currency} {decimal(fx.units)}
         </span>
       </div>
       {selected.locked ? (
-        <p>{t('请先处理本项待记账的调汇或结汇凭证。', 'Post or withdraw the pending FX entry first.')}</p>
+        <p>{t(...remoteText.fx.postOrWithdrawThePendingFxEntryFirst)}</p>
       ) : paid && writable ? (
         <>
           <Choose
-            label={t('已记账收付款', 'Posted payment')}
+            label={t(...remoteText.fx.postedPayment)}
             value={paid.id}
             choices={choices.map((r) => [r.id, [r.date, r.label, money(r.remaining)].join(' · ')])}
             change={pick}
           />
           <div className="op-fields">
             <Field
-              label={t('本次原币', 'Units settled')}
+              label={t(...remoteText.fx.unitsSettled)}
               type="money"
               value={amount}
               hint={decimal(fx.units)}
               set={change}
             />
-            <Field label={t('实际结汇汇率', 'Settlement rate')} type="money" value={rate} set={price} />
-            <Field label={t('结汇生效日', 'Settlement date')} type="date" value={date} set={day} />
-            <Field label={t('结汇依据', 'Settlement reference')} value={source} set={note} />
+            <Field label={t(...remoteText.fx.settlementRate)} type="money" value={rate} set={price} />
+            <Field label={t(...remoteText.fx.settlementDate)} type="date" value={date} set={day} />
+            <Field label={t(...remoteText.fx.settlementReference)} value={source} set={note} />
           </div>
           <Stats
             data={[
-              [t('本次转出账面额', 'Carrying portion'), carrying ? money(carrying) : '—'],
-              [t('实际清偿人民币', 'Actual CNY'), actual ? money(actual) : '—'],
-              [t('汇兑收益 / 损失', 'FX gain / loss'), difference === null ? '—' : money(difference)],
-              [t('剩余原币', 'Remaining units'), carrying ? decimal(fx.units - units) : '—']
+              [t(...remoteText.fx.carryingPortion), carrying ? money(carrying) : '—'],
+              [t(...remoteText.fx.actualCny), actual ? money(actual) : '—'],
+              [t(...remoteText.fx.fxGainLoss), difference === null ? '—' : money(difference)],
+              [t(...remoteText.fx.remainingUnits), carrying ? decimal(fx.units - units) : '—']
             ]}
           />
           {actual && actual > paid.remaining ? (
             <p className="gl-neg">
-              {t('换算金额超出该收付款已记账人民币余额。', 'Converted amount exceeds the available CNY payment.')}
+              {t(...remoteText.fx.convertedAmountExceedsTheAvailableCnyPayment)}
             </p>
           ) : invalidDate ? (
             <p className="gl-neg">
               {t(
-                '生效日须在本期且不早于收付款或最近折算日。',
-                'Use this period and a date on or after the payment and last conversion.'
+                ...remoteText.fx.useThisPeriodAndADateOnOrAfterThePaymentAndLastConversion
               )}
             </p>
           ) : units && !carrying ? (
             <p className="gl-neg">
-              {t('请核对原币金额和剩余人民币分位。', 'Check foreign units and the smallest CNY settlement amount.')}
+              {t(...remoteText.fx.checkForeignUnitsAndTheSmallestCnySettlementAmount)}
             </p>
           ) : (
             <p>
               {t(
-                '按原币比例转出账面额，尾差归最后一笔。实际人民币金额须与结汇依据相符。',
-                'Allocate carrying value proportionally. The final settlement absorbs rounding. Verify actual CNY against the payment evidence.'
+                ...remoteText.fx.allocateCarryingValueProportionallyTheFinalSettlementAbsorbsRoundingVerifyActualCnyAgainstThePaymentEvidence
               )}
             </p>
           )}
           <div className="gl-toolbar">
             <Button variant="outline" onClick={() => change(decimal(fx.units))}>
-              {t('填入全部原币', 'Use all units')}
+              {t(...remoteText.fx.useAllUnits)}
             </Button>
             <Button
               disabled={!actual || actual > paid.remaining || !carrying || !source.trim() || invalidDate}
               onClick={() => confirm(true)}
             >
-              {difference === 0 ? t('等值核销', 'Settle at par') : t('生成结汇差额草稿', 'Draft settlement difference')}
+              {difference === 0 ? t(...remoteText.fx.settleAtPar) : t(...remoteText.fx.draftSettlementDifference)}
             </Button>
           </div>
           {ask && (
@@ -329,10 +326,10 @@ function FxPayment({
               locale={p.locale}
               heading={
                 difference
-                  ? t('差额记账后生效', 'Takes effect when posted')
-                  : t('等值核销立即生效', 'Settle immediately')
+                  ? t(...remoteText.fx.takesEffectWhenPosted)
+                  : t(...remoteText.fx.settleImmediately)
               }
-              approve={t('确认结汇', 'Confirm settlement')}
+              approve={t(...remoteText.fx.confirmSettlement)}
               close={() => confirm(false)}
               action={() =>
                 p.run({
@@ -357,8 +354,8 @@ function FxPayment({
       ) : (
         <p>
           {writable
-            ? t('暂无同客商、同科目的已记账清偿。', 'No posted payments for this party and account.')
-            : t('本期只读', 'Read only')}
+            ? t(...remoteText.fx.noPostedPaymentsForThisPartyAndAccount)
+            : t(...remoteText.cashbook.readOnly)}
         </p>
       )}
     </section>
@@ -369,10 +366,10 @@ function FxCorrection({ p, row, pending }: { p: FinanceProps; row: Revaluation; 
   const t = tr(p.locale)
   const [reason, note] = useState(''),
     [ask, confirm] = useState(false)
-  const title = pending ? t('撤销草稿', 'Withdraw draft') : t('冲销', 'Reverse')
+  const title = pending ? t(...remoteText.fx.withdrawDraft) : t(...remoteText.fx.reverse)
   return (
     <div className="flex gap-1">
-      <Field label={t('更正原因 ', 'Reason ') + row.id} value={reason} set={note} />
+      <Field label={t(...remoteText.fx.reason) + row.id} value={reason} set={note} />
       <Button size="sm" variant="outline" className="self-end" disabled={!reason.trim()} onClick={() => confirm(true)}>
         {title}
       </Button>
@@ -380,7 +377,7 @@ function FxCorrection({ p, row, pending }: { p: FinanceProps; row: Revaluation; 
         <Confirm
           locale={p.locale}
           heading={title + ' · ' + row.id}
-          approve={t('确认更正', 'Confirm correction')}
+          approve={t(...remoteText.fx.confirmCorrection)}
           close={() => confirm(false)}
           action={() =>
             p.run({
@@ -390,13 +387,12 @@ function FxCorrection({ p, row, pending }: { p: FinanceProps; row: Revaluation; 
           }
         >
           {pending
-            ? t('撤销未记账记录及草稿。', 'Withdraw this unposted transaction and draft.')
+            ? t(...remoteText.fx.withdrawThisUnpostedTransactionAndDraft)
             : row.adjustment
               ? t(
-                  '生成相反差额凭证，记账后恢复可用余额。',
-                  'Generate the opposite adjustment and restore balances once posted.'
+                  ...remoteText.fx.generateTheOppositeAdjustmentAndRestoreBalancesOncePosted
                 )
-              : t('无差额，直接恢复余额。', 'No difference. Restore balances immediately.')}{' '}
+              : t(...remoteText.fx.noDifferenceRestoreBalancesImmediately)}{' '}
           · {reason}
         </Confirm>
       )}

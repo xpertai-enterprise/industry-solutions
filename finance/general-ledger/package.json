@@ -1,6 +1,6 @@
 {
   "name": "@xpert-ai/plugin-finance",
-  "version": "0.13.4",
+  "version": "0.13.7",
   "description": "Xpert Finance · Persistent general ledger practice with a four-role Assistant team",
   "author": {
     "name": "XpertAI",
@@ -43,6 +43,7 @@
   "scripts": {
     "build:ui": "pnpm --filter @xpert-ai/shadcn-ui build",
     "build": "pnpm run build:ui && tsc -p tsconfig.lib.json && node scripts/build-remote-components.mjs",
+    "pack:archive": "node scripts/pack-vendored-archive.mjs",
     "typecheck": "pnpm run build:ui && tsc -p tsconfig.lib.json --noEmit && tsc -p tsconfig.remote.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
     "test": "vitest run",
     "test:erp-adapter": "vitest run src/lib/erp-adapter.spec.ts src/lib/erp-adapter.failure-matrix.spec.ts src/lib/erp-tools.spec.ts",
@@ -60,45 +61,45 @@
     }
   },
   "dependencies": {
+    "@langchain/core": "0.3.72",
     "@xpert-ai/erp-core": "workspace:*",
     "@xpert-ai/erp-xpert-runtime": "workspace:*",
+    "reflect-metadata": "^0.2.2",
     "tslib": "^2.3.0",
-    "@langchain/core": "0.3.72",
-    "zod": "3.25.67",
-    "reflect-metadata": "^0.2.2"
+    "zod": "3.25.67"
   },
   "peerDependencies": {
     "@nestjs/common": "^11.1.6",
     "@nestjs/core": "^11.1.6",
+    "@nestjs/typeorm": "^11.0.0",
     "@xpert-ai/contracts": ">=3.44.2 <4",
     "@xpert-ai/plugin-sdk": ">=3.44.2 <4",
     "react": ">=18",
     "react-dom": ">=18",
-    "@nestjs/typeorm": "^11.0.0",
     "typeorm": "^0.3.28"
   },
   "devDependencies": {
+    "@hugeicons/core-free-icons": "^4.5.0",
     "@nestjs/common": "^11.1.6",
     "@nestjs/core": "^11.1.6",
+    "@nestjs/typeorm": "^11.0.0",
     "@tailwindcss/cli": "^4.1.18",
     "@types/node": "^22.20.8",
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
-    "@xpert-ai/contracts": "3.44.2",
-    "@xpert-ai/plugin-sdk": "3.44.2",
+    "@xpert-ai/contracts": "3.44.5",
+    "@xpert-ai/plugin-sdk": "3.44.5",
     "@xpert-ai/shadcn-ui": "workspace:*",
     "esbuild": "^0.27.0",
-    "@hugeicons/core-free-icons": "^4.5.0",
     "playwright": "1.58.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "sql.js": "^1.13.0",
     "tailwindcss": "^4.1.18",
+    "typeorm": "^0.3.28",
     "typescript": "^5.9.2",
     "vitest": "^3.2.7",
-    "yaml": "^2.6.1",
-    "@nestjs/typeorm": "^11.0.0",
-    "typeorm": "^0.3.28",
-    "sql.js": "^1.13.0"
+    "yaml": "^2.6.1"
   },
   "publishConfig": {
     "access": "public"

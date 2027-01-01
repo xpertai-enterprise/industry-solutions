@@ -1,3 +1,4 @@
+import { remoteText } from './remote.locale'
 import { useState } from 'react'
 import { Button } from '@xpert-ai/shadcn-ui'
 import { tr, Choose, Confirm } from './shared'
@@ -51,17 +52,17 @@ export function Payroll(p: FinanceProps) {
     period.vouchers.some((v) => v.kind === 'closing') ||
     (!!book.team?.as && !(book.team.as === 'prepare' && book.team.rights?.payroll === 'all'))
   const spec: Record<keyof typeof initial, string> = {
-    days: t('应出勤日', 'Workdays'),
-    absent: t('缺勤日', 'Unpaid days'),
-    bonus: t('奖金', 'Bonus'),
-    insurance: t('个人社保', 'Insurance'),
-    housing: t('个人公积金', 'Housing'),
-    allowance: t('当期减除额', 'Allowance'),
-    otherDeduction: t('专项等扣除', 'Other deductions'),
-    rate: t('累计适用税率 %', 'Tax rate %'),
-    quick: t('速算扣除数', 'Quick deduction'),
-    priorTaxable: t('此前累计计税基数', 'Previous tax base'),
-    priorTax: t('此前累计已扣税', 'Tax withheld to date')
+    days: t(...remoteText.payroll.workdays),
+    absent: t(...remoteText.payroll.unpaidDays),
+    bonus: t(...remoteText.payroll.bonus),
+    insurance: t(...remoteText.payroll.insurance),
+    housing: t(...remoteText.payroll.housing),
+    allowance: t(...remoteText.payroll.allowance),
+    otherDeduction: t(...remoteText.payroll.otherDeductions),
+    rate: t(...remoteText.payroll.taxRate),
+    quick: t(...remoteText.payroll.quickDeduction),
+    priorTaxable: t(...remoteText.payroll.previousTaxBase),
+    priorTax: t(...remoteText.payroll.taxWithheldToDate)
   }
   const pick = (code: string) => {
     select(code)
@@ -91,18 +92,18 @@ export function Payroll(p: FinanceProps) {
   }
   const preview = employee && line.days > 0 ? paySlip(employee, line) : undefined
   const labels = [
-    t('工号', 'Code'),
-    t('姓名', 'Name'),
-    t('部门', 'Department'),
-    t('基本工资', 'Salary'),
+    t(...remoteText.payroll.code),
+    t(...remoteText.payroll.name),
+    t(...remoteText.analysis.department),
+    t(...remoteText.payroll.salary),
     spec.bonus,
-    t('缺勤扣款', 'Absence'),
-    t('应发', 'Gross'),
+    t(...remoteText.payroll.absence),
+    t(...remoteText.payroll.gross),
     spec.insurance,
     spec.housing,
-    t('累计计税基数', 'Taxable YTD'),
-    t('本月个税', 'Withheld'),
-    t('实发', 'Net')
+    t(...remoteText.payroll.taxableYtd),
+    t(...remoteText.payroll.monthlyTaxWithheld),
+    t(...remoteText.payroll.net)
   ]
   const slips = rows.map((l) => {
     const s = paySlip(l.employee, l.input)
@@ -128,16 +129,16 @@ export function Payroll(p: FinanceProps) {
     <div className="gl-work">
       <Stats
         data={[
-          [t('已核算 / 在职', 'Prepared / Active'), rows.length + ' / ' + employees.length],
-          [t('应发合计', 'Gross'), money(totals.gross)],
-          [t('代扣个税', 'Tax'), money(totals.withheld)],
-          [t('实发合计', 'Net'), money(totals.net)]
+          [t(...remoteText.payroll.preparedActive), rows.length + ' / ' + employees.length],
+          [t(...remoteText.payroll.grossTotal), money(totals.gross)],
+          [t(...remoteText.payroll.tax), money(totals.withheld)],
+          [t(...remoteText.payroll.netTotal), money(totals.net)]
         ]}
       />
       <section className="gl-panel">
         <div className="gl-toolbar">
           <h2>
-            {t('工资条与个税底稿', 'Payslips & tax worksheet')} · {month}
+            {t(...remoteText.payroll.payslipsTaxWorksheet)} · {month}
           </h2>
           <Button
             variant="outline"
@@ -145,17 +146,16 @@ export function Payroll(p: FinanceProps) {
             disabled={p.canExport === false || !rows.length}
             onClick={() => download(p, csv([labels, ...slips]), 'pay-' + month)}
           >
-            {t('导出工资条', 'Export payslips')}
+            {t(...remoteText.payroll.exportPayslips)}
           </Button>
         </div>
         <p>
           {t(
-            '仅用虚构人员。由经办人提供适用税率和扣除参数，系统计算累计差额，不提交申报。人员明细不进入助手工具。',
-            'Use fictitious staff. Supply tax parameters for an internal estimate. No filings or employee details in agent tools.'
+            ...remoteText.payroll.useFictitiousStaffSupplyTaxParametersForAnInternalEstimateNoFilingsOrEmployeeDetailsInAgentTools
           )}
         </p>
         <Grid
-          labels={[...labels, ...(locked ? [] : [t('操作', 'Actions')])]}
+          labels={[...labels, ...(locked ? [] : [t(...remoteText.cashbook.actions)])]}
           rows={slips.map((s) => [
             ...s,
             ...(locked
@@ -163,19 +163,19 @@ export function Payroll(p: FinanceProps) {
               : [
                   <div className="flex gap-2" key={s[0]}>
                     <Button variant="link" size="sm" onClick={() => pick(s[0])}>
-                      {t('编辑', 'Edit')}
+                      {t(...remoteText.payroll.edit)}
                     </Button>
                     <Button
                       size="sm"
                       variant="outline"
                       onClick={() => void run({ type: 'payroll', op: { kind: 'remove', code: s[0] } })}
                     >
-                      {t('撤下', 'Remove')}
+                      {t(...remoteText.payroll.remove)}
                     </Button>
                   </div>
                 ])
           ])}
-          empty={t('暂未保存本期明细。请先建档。', 'No payslips. Add staff first.')}
+          empty={t(...remoteText.payroll.noPayslipsAddStaffFirst)}
         />
         {source && (
           <div className="gl-toolbar">
@@ -183,13 +183,13 @@ export function Payroll(p: FinanceProps) {
               {source.ref} · {ref?.basis}
             </span>
             <Button variant="outline" onClick={() => go('subledger', 'payroll')}>
-              {t('工资计提与发放', 'Accrual & payment')}
+              {t(...remoteText.payroll.accrualPayment)}
             </Button>
             {source.voucherId && (
-              <Button onClick={() => go('journal', source.voucherId)}>{t('查看计提凭证', 'Accrual voucher')}</Button>
+              <Button onClick={() => go('journal', source.voucherId)}>{t(...remoteText.payroll.accrualVoucher)}</Button>
             )}
             {payment?.voucherId && (
-              <Button onClick={() => go('journal', payment.voucherId)}>{t('查看发放凭证', 'Payment voucher')}</Button>
+              <Button onClick={() => go('journal', payment.voucherId)}>{t(...remoteText.payroll.paymentVoucher)}</Button>
             )}
           </div>
         )}
@@ -198,31 +198,31 @@ export function Payroll(p: FinanceProps) {
         <>
           <section className="gl-panel">
             <div className="gl-toolbar">
-              <h2>{t('员工档案', 'Staff profiles')}</h2>
+              <h2>{t(...remoteText.payroll.staffProfiles)}</h2>
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => {
                   setForm({
                     code: 'E001',
-                    name: t('许宁（模拟）', 'Alex (example)'),
-                    department: t('管理部', 'Administration'),
+                    name: t(...remoteText.payroll.alexExample),
+                    department: t(...remoteText.payroll.administration),
                     salary: '8000',
                     start: month + '-01',
                     end: ''
                   })
                   change({ ...initial, bonus: '500', insurance: '600', housing: '400', allowance: '5000', rate: '3' })
-                  setBasis(t('虚构薪资试算单', 'Example worksheet'))
+                  setBasis(t(...remoteText.payroll.exampleWorksheet))
                 }}
               >
-                {t('填入虚构示例', 'Fill example')}
+                {t(...remoteText.payroll.fillExample)}
               </Button>
             </div>
             <div className="grid grid-cols-2 @2xl:grid-cols-3 gap-3">
               {(Object.keys(empty) as (keyof typeof empty)[]).map((k, i) => (
                 <Field
                   key={k}
-                  label={i < 4 ? labels[i] : i === 4 ? t('入职日', 'Start') : t('离职日（选填）', 'End (optional)')}
+                  label={i < 4 ? labels[i] : i === 4 ? t(...remoteText.payroll.start) : t(...remoteText.payroll.endOptional)}
                   type={i >= 4 ? 'date' : i === 3 ? 'money' : 'text'}
                   value={form[k]}
                   set={(v) => setForm({ ...form, [k]: v })}
@@ -247,7 +247,7 @@ export function Payroll(p: FinanceProps) {
                   }
                 }}
               >
-                {t('按工号保存档案', 'Save profile by code')}
+                {t(...remoteText.payroll.saveProfileByCode)}
               </Button>
               {state.employees.map((e) => (
                 <Button key={e.code} size="sm" variant="outline" onClick={() => edit(e)}>
@@ -258,9 +258,9 @@ export function Payroll(p: FinanceProps) {
           </section>
           {employee && (
             <section className="gl-panel">
-              <h2>{t('考勤与个税试算', 'Attendance & withholding')}</h2>
+              <h2>{t(...remoteText.payroll.attendanceWithholding)}</h2>
               <Choose
-                label={t('选择员工', 'Employee')}
+                label={t(...remoteText.payroll.employee)}
                 value={employee.code}
                 choices={employees.map((e) => [e.code, e.code + ' · ' + e.name + ' · ' + money(e.salary)])}
                 change={pick}
@@ -282,26 +282,26 @@ export function Payroll(p: FinanceProps) {
               </div>
               {preview && (
                 <p>
-                  {t('按月薪与应出勤日折算缺勤。应发', 'Prorated leave. Gross')} {money(preview.gross)} ·{' '}
-                  {t('本月代扣', 'Withheld')} {money(preview.withheld)} · {t('实发', 'Net')} {money(preview.net)}
+                  {t(...remoteText.payroll.proratedLeaveGross)} {money(preview.gross)} ·{' '}
+                  {t(...remoteText.payroll.monthlyWithheld)} {money(preview.withheld)} · {t(...remoteText.payroll.net)} {money(preview.net)}
                 </p>
               )}
               <Button
                 disabled={!preview || preview.net <= 0}
                 onClick={() => void run({ type: 'payroll', op: { kind: 'entry', input: line } })}
               >
-                {t('保存本月工资条', 'Save payslip')}
+                {t(...remoteText.payroll.savePayslip)}
               </Button>
             </section>
           )}
           {!!rows.length && (
             <section className="gl-panel">
-              <h2>{t('生成管理人员薪酬计提', 'Accrue administrative payroll')}</h2>
+              <h2>{t(...remoteText.payroll.accrueAdministrativePayroll)}</h2>
               <div className="gl-toolbar">
-                <Field label={t('计提日期', 'Accrual date')} type="date" value={date} set={setDate} />
-                <Field label={t('计薪与税率依据', 'Calculation basis')} value={basis} set={setBasis} />
+                <Field label={t(...remoteText.payroll.accrualDate)} type="date" value={date} set={setDate} />
+                <Field label={t(...remoteText.payroll.calculationBasis)} value={basis} set={setBasis} />
                 <Button disabled={!basis.trim() || rows.length !== employees.length} onClick={() => ask(true)}>
-                  {t('核对计提', 'Review accrual')}
+                  {t(...remoteText.payroll.reviewAccrual)}
                 </Button>
               </div>
             </section>
@@ -311,14 +311,13 @@ export function Payroll(p: FinanceProps) {
       {confirm && (
         <Confirm
           locale={locale}
-          heading={t('确认本月工资明细？', 'Confirm payroll?')}
+          heading={t(...remoteText.payroll.confirmPayroll)}
           close={() => ask(false)}
-          approve={t('汇总并制证', 'Accrue & draft')}
+          approve={t(...remoteText.payroll.accrueDraft)}
           action={() => void run({ type: 'payroll', op: { kind: 'accrue', date, basis } })}
         >
           {t(
-            '将按管理费用汇总。已有符合条件的计提会直接关联，未匹配时不重复生成。',
-            'Administration only. An eligible accrual is linked without reposting.'
+            ...remoteText.payroll.administrationOnlyAnEligibleAccrualIsLinkedWithoutReposting
           )}{' '}
           {money(totals.gross)} · {basis}
         </Confirm>

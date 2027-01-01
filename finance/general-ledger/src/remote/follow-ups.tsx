@@ -1,3 +1,4 @@
+import { remoteFormat, remoteText } from './remote.locale'
 import { useEffect, useRef, useState } from 'react'
 import { Button, Icon, Sheet, SheetContent, SheetDescription, SheetTitle, cn } from '@xpert-ai/shadcn-ui'
 import { ArrowRightIcon, TaskDone01Icon, HistoryIcon } from '@hugeicons/core-free-icons'
@@ -51,58 +52,53 @@ function localTime(iso: string) {
 }
 
 function instruction(item: FollowUpCard, t: T) {
-  if (item.paused) return t('已暂停跟进，恢复后请重新核对状态。', 'Paused. Check the current status after resuming.')
+  if (item.paused) return t(...remoteText.followUps.pausedCheckTheCurrentStatusAfterResuming)
   if (archived(item))
     return item.stage === 'done'
-      ? t('复验已确认此项解除。', 'Recheck confirmed this issue is resolved.')
-      : t('已停止跟进。', 'No further action.')
+      ? t(...remoteText.followUps.recheckConfirmedThisIssueIsResolved)
+      : t(...remoteText.followUps.noFurtherAction)
   if (item.claim === 'self')
     return t(
-      '等待其他有权复核的真人认领或办理，你是制单人，不能审核或退回这张凭证。',
-      'An authorized human reviewer must claim or process this task. You prepared this voucher and cannot approve or return it.'
+      ...remoteText.followUps.anAuthorizedHumanReviewerMustClaimOrProcessThisTaskYouPreparedThisVoucherAndCannotApproveOrReturnIt
     )
   if (item.claim === 'unavailable')
-    return t('暂无合资格经办人，请由负责人核对授权。', 'No eligible handler. Ask the finance lead to check access.')
+    return t(...remoteText.followUps.noEligibleHandlerAskTheFinanceLeadToCheckAccess)
   if (item.stage === 'verify')
     return item.canResume
-      ? t('本期待核事项已处理，请由有权负责人续办月结。', 'Items handled. An authorized lead can resume the close.')
+      ? t(...remoteText.followUps.itemsHandledAnAuthorizedLeadCanResumeTheClose)
       : t(
-          '本项已处理，等待本期其他事项处理完毕及新一轮复验。',
-          'This item was handled. Awaiting the next period recheck.'
+          ...remoteText.followUps.thisItemWasHandledAwaitingTheNextPeriodRecheck
         )
-  if (item.stage === 'blocked') return t('请由负责人核查当前阻塞原因。', 'The finance lead needs to check the blocker.')
+  if (item.stage === 'blocked') return t(...remoteText.followUps.theFinanceLeadNeedsToCheckTheBlocker)
   if (item.stage === 'correct')
     return t(
-      '原制单人核对退回原因，补正后重新送审。',
-      'The preparer should check the return reason, correct and resubmit.'
+      ...remoteText.followUps.thePreparerShouldCheckTheReturnReasonCorrectAndResubmit
     )
   const review = item.stage === 'review'
   if (item.claim === 'eligible')
     return review
-      ? t('请先认领，再核对分录和原始依据。', 'Claim this item before checking the entries and evidence.')
-      : t('请先认领，再核对复核签署和凭证版本。', 'Claim this item before checking the signature and voucher version.')
+      ? t(...remoteText.followUps.claimThisItemBeforeCheckingTheEntriesAndEvidence)
+      : t(...remoteText.followUps.claimThisItemBeforeCheckingTheSignatureAndVoucherVersion)
   if (item.claim === 'mine')
     return review
       ? t(
-          '由你复核。请核对分录和原始依据，再决定通过或退回。',
-          'Assigned to you. Check entries and evidence before approving or returning.'
+          ...remoteText.followUps.assignedToYouCheckEntriesAndEvidenceBeforeApprovingOrReturning
         )
       : t(
-          '由你记账。请核对复核签署和凭证版本。',
-          'Assigned to you. Verify the signature and voucher version before posting.'
+          ...remoteText.followUps.assignedToYouVerifyTheSignatureAndVoucherVersionBeforePosting
         )
-  if (item.claim === 'taken') return t('其他经办人已接手。', 'Another handler has this task.')
+  if (item.claim === 'taken') return t(...remoteText.followUps.anotherHandlerHasThisTask)
   return review
-    ? t('等待合资格复核人办理。', 'Awaiting an eligible reviewer.')
-    : t('等待有记账权限的经办人办理。', 'Awaiting an authorized poster.')
+    ? t(...remoteText.followUps.awaitingAnEligibleReviewer)
+    : t(...remoteText.followUps.awaitingAnAuthorizedPoster)
 }
 
 function Advice({ text, t, compact }: { text: string; t: T; compact?: boolean }) {
   return (
     <div className="space-y-1 rounded-md bg-muted/50 px-3 py-2">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-        <b className="font-medium">{t('助手建议', 'Assistant advice')}</b>
-        <span className="text-muted-foreground">{t('办理权限以系统校验为准', 'The system verifies who can act.')}</span>
+        <b className="font-medium">{t(...remoteText.followUps.assistantAdvice)}</b>
+        <span className="text-muted-foreground">{t(...remoteText.followUps.theSystemVerifiesWhoCanAct)}</span>
       </div>
       <p className={compact ? 'line-clamp-2 text-[13px]' : 'whitespace-pre-wrap leading-6'}>{text}</p>
     </div>
@@ -120,7 +116,7 @@ function Detail({ context: p, item, close }: { context: FinanceProps; item: Foll
     >
       <SheetContent className="gap-5 overflow-y-auto p-5 text-sm sm:max-w-lg [overflow-wrap:anywhere]">
         <div className="space-y-1 pr-6">
-          <SheetTitle>{t('整改记录', 'Follow-up history')}</SheetTitle>
+          <SheetTitle>{t(...remoteText.followUps.followUpHistory)}</SheetTitle>
           <SheetDescription>
             {p.book.company} · {p.book.name} · {item.period}
           </SheetDescription>
@@ -137,20 +133,23 @@ function Detail({ context: p, item, close }: { context: FinanceProps; item: Foll
         </div>
         <div>
           <h3 className="mb-2 font-semibold">
-            {t('流转记录', 'Activity')}
-            <span className="ml-2 text-xs font-normal text-muted-foreground">{t('北京时间', 'China time')}</span>
+            {t(...remoteText.followUps.flowHistory)}
+            <span className="ml-2 text-xs font-normal text-muted-foreground">{t(...remoteText.followUps.chinaTime)}</span>
           </h3>
           <ol className="divide-y">
             {item.history.map((entry, index) => (
               <li key={index} className="flex flex-wrap items-center justify-between gap-1 py-3">
                 <span>
-                  {t(...(events.get(entry.event) ?? ['状态记录', 'Activity']))} · {t(...stages[entry.stage])}
+                  {events.has(entry.event)
+                    ? t(...events.get(entry.event)!)
+                    : t(...remoteText.followUps.statusHistory)}{' '}
+                  · {t(...stages[entry.stage])}
                 </span>
                 <time className="text-xs tabular-nums text-muted-foreground">{localTime(entry.at)}</time>
               </li>
             ))}
           </ol>
-          {!item.history.length && <p className="text-muted-foreground">{t('暂无流转记录', 'No activity yet')}</p>}
+          {!item.history.length && <p className="text-muted-foreground">{t(...remoteText.followUps.noActivityYet)}</p>}
         </div>
         {p.book.monthCloseProjectId && p.client && (
           <Button
@@ -159,11 +158,11 @@ function Detail({ context: p, item, close }: { context: FinanceProps; item: Foll
               const id = p.book.monthCloseProjectId
               if (!id || !(await p.client?.openPipeline(id)))
                 p.notify(
-                  t('请从项目中查看对应轮次的证据。', 'Open the project to view evidence from the relevant round.')
+                  t(...remoteText.followUps.openTheProjectToViewEvidenceFromTheRelevantRound)
                 )
             }}
           >
-            {t('查看流水线证据', 'View pipeline evidence')}
+            {t(...remoteText.followUps.viewPipelineEvidence)}
             <Icon icon={ArrowRightIcon} />
           </Button>
         )}
@@ -247,17 +246,17 @@ export function FollowUps({
       if (!mounted.current) return
       p.notify(
         operation === 'retry'
-          ? t('已重新请求助手跟进', 'Assistant follow-up requested again')
+          ? t(...remoteText.followUps.assistantFollowUpRequestedAgain)
           : item
-            ? t('已认领整改任务', 'Task claimed')
+            ? t(...remoteText.followUps.taskClaimed)
             : count
-              ? t('已核查 ' + count + ' 项整改任务', 'Checked ' + count + ' follow-up(s)')
-              : t('当前没有可新增的整改任务', 'No new follow-ups to create')
+              ? remoteFormat.checkedFollowUps(locale, count)
+              : t(...remoteText.followUps.noNewFollowUpsToCreate)
       )
     } catch (err) {
       if (mounted.current)
         warn(
-          err instanceof Error ? err.message : t('请刷新后核对任务状态。', 'Please refresh and check the task status.')
+          err instanceof Error ? err.message : t(...remoteText.followUps.pleaseRefreshAndCheckTheTaskStatus)
         )
     } finally {
       if (mounted.current) await p.refresh?.()
@@ -267,33 +266,32 @@ export function FollowUps({
   return (
     <section
       className="mb-4 min-w-0 rounded-xl border bg-card text-sm text-card-foreground [overflow-wrap:anywhere]"
-      aria-label={t('月结整改', 'Close follow-ups')}
+      aria-label={t(...remoteText.followUps.closeFollowUps)}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
           <Icon icon={TaskDone01Icon} className="size-[18px] text-primary" />
-          <h2 className="font-semibold">{t('月结整改', 'Close follow-ups')}</h2>
+          <h2 className="font-semibold">{t(...remoteText.followUps.closeFollowUps)}</h2>
           <span className="text-xs tabular-nums text-muted-foreground">
             {period.id}
-            {current.length > 0 && ' · ' + t(active.length + ' 项跟进中', active.length + ' open')}
+            {current.length > 0 && ' · ' + remoteFormat.openFollowUps(locale, active.length)}
           </span>
         </div>
         {canCheck && (
           <Button disabled={busy} size="sm" onClick={() => void perform()}>
-            {busy ? t('核查中…', 'Checking…') : t('核查并生成整改任务', 'Check and create tasks')}
+            {busy ? t(...remoteText.followUps.checking) : t(...remoteText.followUps.checkAndCreateTasks)}
           </Button>
         )}
         {current.length > Math.min(active.length, 2) && (
           <Button size="sm" variant="outline" onClick={() => expand(!all)}>
-            {all ? t('收起', 'Collapse') : t('查看全部', 'View all') + ' (' + current.length + ')'}
+            {all ? t(...remoteText.followUps.collapse) : t(...remoteText.followUps.viewAll) + ' (' + current.length + ')'}
           </Button>
         )}
       </div>
       {canCheck && (
         <p className="px-4 pb-3 text-[13px] text-muted-foreground">
           {t(
-            '有未记账凭证。核查本轮后，符合条件的事项将交给相应岗位跟进。',
-            'Unposted vouchers remain. Check this round to assign eligible items to the appropriate roles.'
+            ...remoteText.followUps.unpostedVouchersRemainCheckThisRoundToAssignEligibleItemsToTheAppropriateRoles
           )}
         </p>
       )}
@@ -324,20 +322,20 @@ export function FollowUps({
         const issue = item.stage === 'blocked' || item.claim === 'unavailable' || item.notice === 'escalate'
         const action =
           mine && item.stage === 'review' && onReviewPage
-            ? t('去复核', 'Review voucher')
+            ? t(...remoteText.followUps.reviewVoucher)
             : mine && item.stage === 'post' && onReviewPage
-              ? t('去记账', 'Open for posting')
+              ? t(...remoteText.followUps.openForPosting)
               : journal && page === 'journal' && p.allows?.('save')
-                ? t('去补正', 'Correct voucher')
-                : t('查看凭证', 'View voucher')
+                ? t(...remoteText.followUps.correctVoucher)
+                : t(...remoteText.followUps.viewVoucher)
         const actor =
           item.role === 'director'
-            ? t('负责人', 'Finance lead')
+            ? t(...remoteText.followUps.financeLead)
             : item.stage === 'post'
-              ? t('记账岗', 'Posting')
+              ? t(...remoteText.followUps.posting)
               : item.stage === 'correct'
-                ? t('原制单人', 'Preparer')
-                : t('复核岗', 'Reviewer')
+                ? t(...remoteText.followUps.preparer)
+                : t(...remoteText.followUps.reviewer)
         return (
           <div key={item.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-t px-4 py-3">
             <div className="min-w-0 flex-1 basis-64 space-y-2">
@@ -348,25 +346,25 @@ export function FollowUps({
                     issue ? 'text-destructive' : 'text-primary'
                   )}
                 >
-                  {item.paused ? t('暂停跟进', 'Paused') : t(...stages[item.stage])}
+                  {item.paused ? t(...remoteText.followUps.paused) : t(...stages[item.stage])}
                 </span>
                 <span className="text-xs text-muted-foreground">{item.date}</span>
                 {item.summary && <b className="font-medium">{item.summary}</b>}
                 {item.amount !== undefined && <b className="font-semibold tabular-nums">{money(item.amount)}</b>}
                 {item.notice === 'escalate' && (
-                  <span className="text-xs text-destructive">{t('已升级', 'Escalated')}</span>
+                  <span className="text-xs text-destructive">{t(...remoteText.followUps.escalated)}</span>
                 )}
                 {item.notice === 'remind' && (
-                  <span className="text-xs text-muted-foreground">{t('已提醒', 'Reminder sent')}</span>
+                  <span className="text-xs text-muted-foreground">{t(...remoteText.followUps.reminderSent)}</span>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                 <Face role={item.role} size={23} />
-                <span>{t(roleName + ' 跟进', roleName + ' follows up')}</span>
-                <span>· {t('第 ' + item.round + ' 轮', 'Round ' + item.round)}</span>
+                <span>{remoteFormat.roleFollowUp(locale, roleName)}</span>
+                <span>· {remoteFormat.round(locale, item.round)}</span>
                 {!archived(item) && (
                   <span>
-                    · {t('经办', 'Handler')} {actor}
+                    · {t(...remoteText.followUps.handler)} {actor}
                   </span>
                 )}
                 <time className="tabular-nums">{localTime(item.since)}</time>
@@ -376,17 +374,17 @@ export function FollowUps({
               {!item.paused && !archived(item) && item.assistant !== 'submitted' && (
                 <p className="text-xs text-muted-foreground">
                   {item.assistant === 'unavailable'
-                    ? t('助手跟进待恢复，授权人员仍可办理。', 'Assistant unavailable. Authorized staff may continue.')
+                    ? t(...remoteText.followUps.assistantUnavailableAuthorizedStaffMayContinue)
                     : item.assistant === 'running'
-                      ? t('助手正在核对…', 'Assistant checking…')
-                      : t('等待助手核对', 'Awaiting assistant review')}
+                      ? t(...remoteText.followUps.assistantChecking)
+                      : t(...remoteText.followUps.awaitingAssistantReview)}
                 </p>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="ghost" size="sm" onClick={() => inspect(item.id)}>
                 <Icon icon={HistoryIcon} />
-                {t('记录', 'History')}
+                {t(...remoteText.followUps.history)}
               </Button>
               {canOpen && (
                 <Button
@@ -396,7 +394,7 @@ export function FollowUps({
                     if (!item.voucherId) return
                     if (view) {
                       if (period.vouchers.some((v) => v.id === item.voucherId)) view(item.voucherId)
-                      else p.notify(t('凭证已变化，请刷新账簿。', 'Voucher changed. Refresh the book.'))
+                      else p.notify(t(...remoteText.followUps.voucherChangedRefreshTheBook))
                     } else p.go(dest, item.voucherId)
                   }}
                 >
@@ -406,17 +404,17 @@ export function FollowUps({
               )}
               {canRetry && (
                 <Button disabled={busy} size="sm" onClick={() => void perform(item, 'retry')}>
-                  {t('重新请助手跟进', 'Ask assistant again')}
+                  {t(...remoteText.followUps.askAssistantAgain)}
                 </Button>
               )}
               {canClaim && (
                 <Button disabled={busy} size="sm" onClick={() => void perform(item)}>
-                  {t('认领任务', 'Claim task')}
+                  {t(...remoteText.followUps.claimTask)}
                 </Button>
               )}
               {page === 'overview' && item.canResume && p.canVisit?.('close') && (
                 <Button size="sm" onClick={() => p.go('close')}>
-                  {t('前往复验', 'Open recheck')}
+                  {t(...remoteText.followUps.openRecheck)}
                 </Button>
               )}
             </div>

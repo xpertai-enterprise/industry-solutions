@@ -26,11 +26,16 @@ assert.deepEqual(
     'assistant.chat.send_message',
     'assistant.composer.insert',
     'workbench.navigation.open',
+    'project.create.open',
     'event-subscription.open',
     'assistant.composer.append_references'
   ]
 )
 const sample = demoBook('zh-CN')
+const boundProjectId = '2e0b6f2c-9a3d-4c08-bd9e-3fd0ce37bd4a'
+const currentProjectId = '3a3f1e16-e61d-4f33-9be2-6fb0e39e171d'
+const closeSample = structuredClone(sample)
+closeSample.monthCloseProjectId = boundProjectId
 const fullPages = [
   'overview',
   'team',
@@ -57,18 +62,21 @@ const fullPages = [
   'audit'
 ]
 const selector = (book) => ledgerReference(book.entityId, book.id)
-const data = (books, pageKey = 'overview') => ({
+const data = (books, pageKey = 'overview', session = {}) => ({
   type: 'data',
   data: {
     item: {
       mode: 'platform',
       persistence: 'database',
       version: 1,
-      books: books.map((b) => (['overview', 'reports'].includes(pageKey) ? projectBook(b, 'director', pageKey) : b)),
+      books: books.map((b) =>
+        ['overview', 'reports', 'close'].includes(pageKey) ? projectBook(b, 'director', pageKey) : b
+      ),
       bookRefs: Object.fromEntries(books.map((book) => [book.id, selector(book)])),
       assistantRole: 'director',
       pageKey,
-      pageKeys: fullPages
+      pageKeys: fullPages,
+      ...session
     }
   }
 })
@@ -204,6 +212,63 @@ try {
   }
   assert.ok(!(await page.evaluate(() => window.commands.some((x) => x.commandKey === 'assistant.chat.send_message'))))
 
+  await button('期末结账', navigation).click()
+  const close = await next('requestData')
+  await respond(
+    close,
+    data([closeSample], 'close', {
+      currentProject: { id: currentProjectId, name: '当前打开的 Finance 项目', status: 'active' },
+      closeProjects: [
+        {
+          id: boundProjectId,
+          name: '原月结项目',
+          role: 'owner',
+          canManage: true,
+          assistantBound: true,
+          applicationReady: true
+        },
+        {
+          id: currentProjectId,
+          name: '当前打开的 Finance 项目',
+          role: 'owner',
+          canManage: true,
+          assistantBound: true,
+          applicationReady: true
+        }
+      ],
+      closeProjectAccess: true
+    })
+  )
+  await heading('期末结账').waitFor()
+  await frame.getByText('账簿绑定的是另一个项目', { exact: true }).waitFor()
+  await button('新建/绑定月结项目').click()
+  await button('绑定当前打开的项目').click()
+  const confirm = frame.getByRole('alertdialog')
+  await confirm.getByRole('button', { name: '绑定已有项目', exact: true }).click()
+  const bind = await next('executeAction', 'bindCloseProject')
+  assert.equal(bind.input.projectId, currentProjectId)
+  closeSample.monthCloseProjectId = currentProjectId
+  await respond(bind, action({ projectId: currentProjectId }))
+  const refreshedClose = await next('requestData')
+  assert.deepEqual(refreshedClose.query?.parameters, { pageKey: 'close' })
+  await respond(
+    refreshedClose,
+    data([closeSample], 'close', {
+      currentProject: { id: currentProjectId, name: '当前打开的 Finance 项目', status: 'active' },
+      closeProjects: [
+        {
+          id: currentProjectId,
+          name: '当前打开的 Finance 项目',
+          role: 'owner',
+          canManage: true,
+          assistantBound: true,
+          applicationReady: true
+        }
+      ],
+      closeProjectAccess: true
+    })
+  )
+  await frame.getByText('已有月结项目已绑定。请刷新后继续。', { exact: true }).waitFor()
 
   await button('账簿管理', navigation).click()
   const setup = await next('requestData')

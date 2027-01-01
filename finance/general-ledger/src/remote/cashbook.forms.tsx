@@ -1,3 +1,4 @@
+import { remoteFormat, remoteText } from './remote.locale'
 import { useMemo, useRef, useState } from 'react'
 import {
   Button,
@@ -38,7 +39,7 @@ export async function download(p: FinanceProps, content: string, name: string, k
     a.click()
     window.setTimeout(() => URL.revokeObjectURL(url), 10000)
   } catch {
-    p.notify(tr(p.locale)('无法下载，请检查浏览器下载权限。', 'Check browser download permissions.'))
+    p.notify(tr(p.locale)(...remoteText.cashbook.forms.checkBrowserDownloadPermissions))
   }
 }
 const choicesByDirection: Record<string, Flow[]> = {
@@ -85,25 +86,25 @@ export function Editor({ p, account, close, submit, record }: { record?: CashRec
   }
   const error =
     value === null || !value
-      ? t('请输入正数，金额最多两位小数。', 'Enter a positive amount with at most two decimals.')
+      ? t(...remoteText.cashbook.forms.enterAPositiveAmountWithAtMostTwoDecimals)
       : duplicateCashDocument(period, input, record?.id)
-        ? t('该账户本期单据号已存在。', 'Duplicate document on this account.')
+        ? t(...remoteText.cashbook.forms.duplicateDocumentOnThisAccount)
         : validateCashInput(book, period, input, locale)
   const originName = book.accounts.find((a) => a.code === origin)?.name
   return (
     <ActionDialog
       wide
-      title={record ? t('修改日记账', 'Edit entry') : t('新增日记账', 'New cashbook entry')}
+      title={record ? t(...remoteText.cashbook.forms.editEntry) : t(...remoteText.cashbook.forms.newCashbookEntry)}
       detail={[
         book.company,
         origin + ' ' + originName,
         period.id,
-        t('仅登记账务，不发起支付。', 'Ledger entry only. No payment will be sent.')
+        t(...remoteText.cashbook.forms.ledgerEntryOnlyNoPaymentWillBeSent)
       ].join(' · ')}
-      cancel={t('取消', 'Cancel')}
+      cancel={t(...remoteText.app.cancel)}
       close={close}
       disabled={!!error}
-      action={record ? t('保存修改', 'Save changes') : t('保存日记账', 'Save entry')}
+      action={record ? t(...remoteText.cashbook.forms.saveChanges) : t(...remoteText.cashbook.forms.saveEntry)}
       submit={() => {
         if (!error)
           submit(
@@ -115,9 +116,9 @@ export function Editor({ p, account, close, submit, record }: { record?: CashRec
     >
       <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
         {[
-          ['income', t('收入', 'Receipt')],
-          ['expense', t('支出', 'Payment')],
-          ['transfer', t('转账', 'Transfer')]
+          ['income', t(...remoteText.cashbook.forms.receipt)],
+          ['expense', t(...remoteText.cashbook.forms.payment)],
+          ['transfer', t(...remoteText.cashbook.forms.transfer)]
         ].map(([key, name]) => (
           <Button
             key={key}
@@ -140,37 +141,37 @@ export function Editor({ p, account, close, submit, record }: { record?: CashRec
       </div>
       <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
         <Label className="fn-label">
-          {t('日期', 'Date')}
+          {t(...remoteText.analysis.date)}
           <Input type="date" min={dates.from} max={dates.to} value={date} onChange={(e) => setDate(e.target.value)} />
         </Label>
         <Label className="fn-label">
-          {t('金额（元）', 'Amount (CNY)')}
+          {t(...remoteText.cashbook.forms.amountCny)}
           <Input inputMode="decimal" value={amount} placeholder="0.00" onChange={(e) => changeAmount(e.target.value)} />
         </Label>
         <Label className="fn-label sm:col-span-2">
-          {t('摘要', 'Summary')}
+          {t(...remoteText.analysis.summary)}
           <Input maxLength={1000} value={summary} onChange={(e) => setSummary(e.target.value)} />
         </Label>
         {transfer ? (
           <div className="fn-label">
-            {t('转账方向', 'Transfer direction')}
+            {t(...remoteText.cashbook.forms.transferDirection)}
             <Choice
               className="w-full"
-              label={t('转账方向', 'Transfer direction')}
+              label={t(...remoteText.cashbook.forms.transferDirection)}
               value={inbound ? 'in' : 'out'}
               options={[
-                ['out', t('本账户转出', 'Out of this account')],
-                ['in', t('转入本账户', 'Into this account')]
+                ['out', t(...remoteText.cashbook.forms.outOfThisAccount)],
+                ['in', t(...remoteText.cashbook.forms.intoThisAccount)]
               ]}
               change={(s) => setInbound(s === 'in')}
             />
           </div>
         ) : (
           <div className="fn-label">
-            {t('现金流项目', 'Cash flow item')}
+            {t(...remoteText.cashbook.forms.cashFlowItem)}
             <Choice
               className="w-full"
-              label={t('现金流项目', 'Cash flow item')}
+              label={t(...remoteText.cashbook.forms.cashFlowItem)}
               value={flow}
               options={choicesByDirection[direction].map((f) => [f, flowLabel(f, locale)])}
               change={(s) => {
@@ -181,7 +182,7 @@ export function Editor({ p, account, close, submit, record }: { record?: CashRec
           </div>
         )}
         <div className="fn-label">
-          {transfer ? t('对方资金账户', 'Other cash account') : t('对方科目', 'Counter account')}
+          {transfer ? t(...remoteText.cashbook.forms.otherCashAccount) : t(...remoteText.cashbook.forms.counterAccount)}
           <AccountPicker
             value={counter}
             options={counters}
@@ -189,13 +190,13 @@ export function Editor({ p, account, close, submit, record }: { record?: CashRec
               setCounter(s)
               setAux('')
             }}
-            label={t('对方科目', 'Counter account')}
-            prompt={t('选择科目', 'Choose account')}
-            empty={t('无可用科目', 'No available accounts')}
+            label={t(...remoteText.cashbook.forms.counterAccount)}
+            prompt={t(...remoteText.cashbook.forms.chooseAccount)}
+            empty={t(...remoteText.cashbook.forms.noAvailableAccounts)}
           />
         </div>
         <Label className="fn-label">
-          {t('收支类别', 'Category')}
+          {t(...remoteText.banking.category)}
           <Input
             value={category}
             maxLength={120}
@@ -204,20 +205,20 @@ export function Editor({ p, account, close, submit, record }: { record?: CashRec
           />
         </Label>
         <Label className="fn-label">
-          {t('单据号', 'Document number')}
+          {t(...remoteText.cashbook.forms.documentNumber)}
           <Input value={document} maxLength={120} onChange={(e) => setDocument(e.target.value)} />
         </Label>
         <Label className="fn-label">
-          {t('往来单位', 'Counterparty')}
+          {t(...remoteText.cashbook.batch.counterparty)}
           <Input maxLength={240} value={party} onChange={(e) => setParty(e.target.value)} />
         </Label>
         {dimension && (
           <Label className="fn-label">
             {dimension === 'department'
-              ? t('辅助核算 · 部门', 'Department')
+              ? t(...remoteText.cashbook.forms.department)
               : dimension === 'supplier'
-                ? t('辅助核算 · 供应商', 'Supplier')
-                : t('辅助核算 · 客户', 'Customer')}
+                ? t(...remoteText.cashbook.forms.supplier)
+                : t(...remoteText.cashbook.forms.customer)}
             <Input
               maxLength={240}
               value={aux}
@@ -230,8 +231,7 @@ export function Editor({ p, account, close, submit, record }: { record?: CashRec
       {transfer && (
         <p className="text-xs text-muted-foreground">
           {t(
-            '一次登记同步显示在两个资金账户，内部划转不计入现金净流量。',
-            'A transfer appears on both accounts and has zero net cash flow.'
+            ...remoteText.cashbook.forms.aTransferAppearsOnBothAccountsAndHasZeroNetCashFlow
           )}
         </p>
       )}
@@ -242,7 +242,7 @@ export function Editor({ p, account, close, submit, record }: { record?: CashRec
       ) : (
         <div className="rounded-lg bg-muted/50 p-3">
           <b className="mb-1 block text-xs">
-            {t('分录预览 · 保存后可勾选制证', 'Preview · select the saved entry to draft a voucher')}
+            {t(...remoteText.cashbook.forms.previewSelectTheSavedEntryToDraftAVoucher)}
           </b>
           <Preview context={p} entries={cashEntries(input)} />
         </div>
@@ -270,13 +270,13 @@ export function ImportCsv({ p, account, close, submit }: FormProps) {
     edit('')
     show('')
     setBusy(false)
-    if (file.size > csvLimit) return show(t('文件超过 1 MB。', 'File exceeds 1 MB.'))
+    if (file.size > csvLimit) return show(t(...remoteText.cashbook.forms.fileExceeds1Mb))
     setBusy(true)
     try {
       const value = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
       if (token.current === rev) edit(value)
     } catch {
-      if (token.current === rev) show(t('读取失败，请选择 UTF-8 编码的 CSV。', 'Choose a UTF-8 CSV file.'))
+      if (token.current === rev) show(t(...remoteText.cashbook.forms.chooseAUtf8CsvFile))
     } finally {
       if (token.current === rev) setBusy(false)
     }
@@ -289,9 +289,9 @@ export function ImportCsv({ p, account, close, submit }: FormProps) {
   const blocked = !!(busy || issue || error || bad || !lines.length)
   const example = template(locale, [
     period.id + '-01',
-    t('示例服务收入', 'Sample service fee'),
-    t('服务费', 'Services'),
-    t('示例客户', 'Example client'),
+    t(...remoteText.cashbook.forms.sampleServiceFee),
+    t(...remoteText.cashbook.forms.services),
+    t(...remoteText.cashbook.forms.exampleClient),
     '100.00',
     '',
     '5001',
@@ -302,24 +302,24 @@ export function ImportCsv({ p, account, close, submit }: FormProps) {
   return (
     <ActionDialog
       wide
-      title={t('导入日记账', 'Import cashbook')}
+      title={t(...remoteText.cashbook.forms.importCashbook)}
       detail={[
         book.company,
         account,
         period.id,
-        t('一次导入 1–500 笔。全部通过后才可保存。', '1–500 entries per batch. Resolve all errors first.')
+        t(...remoteText.cashbook.forms.entriesPerBatch)
       ].join(' · ')}
       close={close}
-      cancel={t('取消', 'Cancel')}
+      cancel={t(...remoteText.app.cancel)}
       disabled={blocked}
-      action={t('确认导入', 'Import') + ' (' + lines.length + ')'}
+      action={t(...remoteText.banking.forms.confirmImport) + ' (' + lines.length + ')'}
       submit={() => {
         if (!blocked) submit({ type: 'cashAdd', records: lines.map((r) => r.input) })
       }}
     >
       <div className="flex flex-wrap items-center gap-2">
         <Input
-          aria-label={t('选择 CSV 文件', 'Choose CSV file')}
+          aria-label={t(...remoteText.cashbook.forms.chooseCsvFile)}
           className="min-w-40 flex-1"
           type="file"
           accept=".csv,text/csv"
@@ -331,16 +331,16 @@ export function ImportCsv({ p, account, close, submit }: FormProps) {
         <Button
           size="sm"
           variant="outline"
-          onClick={() => download(p, template(locale), t('日记账导入模板', 'Cashbook template'))}
+          onClick={() => download(p, template(locale), t(...remoteText.cashbook.forms.cashbookTemplate))}
         >
-          {t('下载模板', 'Template')}
+          {t(...remoteText.cashbook.forms.template)}
         </Button>
         <Button size="sm" variant="outline" disabled={!!text || busy} onClick={() => change(example)}>
-          {t('填入示例', 'Use example')}
+          {t(...remoteText.cashbook.forms.useExample)}
         </Button>
       </div>
       <Label className="fn-label">
-        {t('粘贴或修正 CSV（含表头）', 'Paste or edit CSV with headers')}
+        {t(...remoteText.cashbook.forms.pasteOrEditCsvWithHeaders)}
         <Textarea
           rows={4}
           spellCheck={false}
@@ -352,8 +352,7 @@ export function ImportCsv({ p, account, close, submit }: FormProps) {
       </Label>
       <p className="text-xs leading-5 text-muted-foreground">
         {t(
-          '对方科目填编码。收入和支出只填一项，转账只录一端。现金流项目可填',
-          'Use account codes and enter one amount per row. Record transfers once. Cash flow options: '
+          ...remoteText.cashbook.forms.useAccountCodesAndEnterOneAmountPerRowRecordTransfersOnceCashFlowOptions
         )}
         {cashFlows.map((f) => flowLabel(f, locale)).join(' · ')}
       </p>
@@ -366,12 +365,12 @@ export function ImportCsv({ p, account, close, submit }: FormProps) {
         <>
           <div className="flex flex-wrap gap-2 text-xs tabular-nums">
             <span className={bad ? 'text-destructive' : 'text-primary'}>
-              {bad ? t(bad + ' 笔有误', bad + ' invalid') : t('全部通过', 'All valid')}
+              {bad ? remoteFormat.invalidCashRows(locale, bad) : t(...remoteText.cashbook.forms.allValid)}
             </span>
             {!bad &&
               (['income', 'expense'] as const).map((key) => (
                 <span key={key}>
-                  {key === 'income' ? t('收入 ', 'Receipts ') : t('支出 ', 'Payments ')}
+                  {key === 'income' ? t(...remoteText.cashbook.forms.receiptsPrefix) : t(...remoteText.cashbook.forms.paymentsPrefix)}
                   {money(lines.reduce((a, r) => a + r.input[key], 0))}
                 </span>
               ))}
@@ -381,11 +380,11 @@ export function ImportCsv({ p, account, close, submit }: FormProps) {
               <TableHeader>
                 <TableRow>
                   {[
-                    t('行', 'Row'),
-                    t('日期 / 单据号', 'Date / Ref.'),
-                    t('摘要 / 对方科目', 'Summary / Account'),
-                    t('收支', 'Amount'),
-                    t('校验', 'Check')
+                    t(...remoteText.cashbook.forms.row),
+                    t(...remoteText.cashbook.forms.dateRef),
+                    t(...remoteText.cashbook.forms.summaryAccount),
+                    t(...remoteText.cashbook.forms.amount),
+                    t(...remoteText.cashbook.forms.check)
                   ].map((s) => (
                     <TableHead key={s}>{s}</TableHead>
                   ))}
@@ -397,17 +396,15 @@ export function ImportCsv({ p, account, close, submit }: FormProps) {
                     <TableCell>{line}</TableCell>
                     <TableCell>
                       {r.date}
-                      <br />
-                      {r.document}
+                      <span className="block">{r.document}</span>
                     </TableCell>
                     <TableCell className="max-w-44 break-words">
                       {r.summary}
-                      <br />
-                      {r.counter} {r.aux}
+                      <span className="block">{r.counter} {r.aux}</span>
                     </TableCell>
                     <TableCell className="whitespace-nowrap">{money(r.income - r.expense)}</TableCell>
                     <TableCell className={error ? 'min-w-28 text-destructive' : 'text-primary'}>
-                      {error || t('通过', 'Valid')}
+                      {error || t(...remoteText.cashbook.forms.valid)}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -427,32 +424,29 @@ export function LinkVoucher({ p, record, submit, close }: Omit<FormProps, 'accou
   const [selected, set] = useState('')
   return (
     <ActionDialog
-      title={t('关联已有凭证', 'Link an existing voucher')}
+      title={t(...remoteText.cashbook.forms.linkAnExistingVoucher)}
       detail={[record.number, record.date, record.summary, money(record.income || record.expense)].join(' · ')}
-      cancel={t('取消', 'Cancel')}
+      cancel={t(...remoteText.app.cancel)}
       close={close}
       disabled={!selected}
-      action={t('确认关联', 'Link voucher')}
+      action={t(...remoteText.cashbook.forms.linkVoucher)}
       submit={() => {
         if (selected) submit({ type: 'cashLink', id: record.id, voucherId: selected })
       }}
     >
       <p className="text-xs leading-5 text-muted-foreground">
         {t(
-          '仅列出日期、科目、借贷、辅助项及现金流一致的可关联凭证。关联已记账凭证时，自动列示的记录会合并，避免重复统计。',
-          'Matches require the same date, accounts, amounts, dimensions and cash flow. Linking a posted voucher merges its automatic row.'
+          ...remoteText.cashbook.forms.matchesRequireTheSameDateAccountsAmountsDimensionsAndCashFlowLinkingAPostedVoucherMergesItsAutomaticRow
         )}
       </p>
       {!choices.length && (
         <p className="rounded-lg bg-muted/60 p-4 text-sm">
           {reservedCashSource(book, period, record)
             ? t(
-                '单据号已用于业务单据或子账。请核对原凭证的期间、日期、科目、金额与辅助项。已自动列示的收付无需重复登记。',
-                'Document already used. Check the original period, date, accounts, amounts and dimensions. Do not register an automatic cash row twice.'
+                ...remoteText.cashbook.forms.documentAlreadyUsedCheckTheOriginalPeriodDateAccountsAmountsAndDimensionsDoNotRegisterAnAutomaticCashRowTwice
               )
             : t(
-                '没有匹配凭证。可核对登记内容，或返回清单勾选生成凭证。',
-                'No match. Check entry details or select it on the list to create a draft.'
+                ...remoteText.cashbook.forms.noMatchCheckEntryDetailsOrSelectItOnTheListToCreateADraft
               )}
         </p>
       )}
@@ -463,7 +457,7 @@ export function LinkVoucher({ p, record, submit, close }: Omit<FormProps, 'accou
         >
           <div className="flex flex-wrap items-center justify-between gap-1">
             <b className="text-sm">
-              {v.number ?? t('未编号', 'Unnumbered')} · {voucherText[locale][v.status]}
+              {v.number ?? t(...remoteText.cashbook.forms.unnumbered)} · {voucherText[locale][v.status]}
             </b>
             <Button
               size="sm"
@@ -471,7 +465,7 @@ export function LinkVoucher({ p, record, submit, close }: Omit<FormProps, 'accou
               aria-pressed={selected === v.id}
               onClick={() => set(v.id)}
             >
-              {selected === v.id ? t('已选', 'Selected') : t('选择', 'Select')}
+              {selected === v.id ? t(...remoteText.cashbook.forms.selected) : t(...remoteText.banking.select)}
             </Button>
           </div>
           <p className="break-words text-sm">{v.summary}</p>

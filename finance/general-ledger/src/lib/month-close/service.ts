@@ -68,6 +68,9 @@ export class MonthCloseService {
   bind(actor: FinanceScope, xpertId: string, raw: unknown) {
     return this.project.bind(actor, xpertId, raw)
   }
+  readableProjectOptions(actor: FinanceScope, xpertId: string) {
+    return this.project.readableOptions(actor, xpertId)
+  }
   start(actor: FinanceScope, xpertId: string, raw: unknown) {
     return this.project.start(actor, xpertId, raw)
   }

@@ -1,3 +1,4 @@
+import { remoteText } from './remote.locale'
 import { useState, type ReactNode } from 'react'
 import { Button, Input, Label } from '@xpert-ai/shadcn-ui'
 import { roles, type MemberRole } from '../domain/access'
@@ -22,13 +23,13 @@ export function CollaborationCode({ locale, code }: { locale: Locale; code: stri
   return (
     <div className="flex flex-wrap gap-2 items-center">
       <Button variant="outline" size="sm" onClick={() => show(!visible)}>
-        {t('我的协作码', 'My member code')}
+        {t(...remoteText.handover.myMemberCode)}
       </Button>
       {visible && (
         <Input
           className="max-w-[310px] font-mono text-xs"
           readOnly
-          aria-label={t('本组织协作码', 'Member code')}
+          aria-label={t(...remoteText.handover.organizationMemberCode)}
           value={code}
           onFocus={(e) => e.target.select()}
         />
@@ -53,33 +54,33 @@ export function Viewer({
         <div className="gl-toolbar">
           <strong className="text-lg">Xpert Finance</strong>
           <Choose
-            label={t('切换账簿', 'Books')}
+            label={t(...remoteText.handover.books)}
             value={book.id}
             change={select}
             choices={books.map((b) => [b.id, b.company + ' · ' + b.name])}
           />
           {collaborationCode && <CollaborationCode locale={locale} code={collaborationCode} />}
           <Button variant="outline" onClick={add}>
-            {t('新建账簿', 'New book')}
+            {t(...remoteText.app.newBook)}
           </Button>
         </div>
         <section className="gl-panel">
-          <h2>{t('经营者视图 · 仅限已签发报表', 'Owner view · Signed summaries')}</h2>
+          <h2>{t(...remoteText.handover.ownerViewSignedSummaries)}</h2>
           <Grid
             labels={[
-              t('期间', 'Period'),
-              t('收入', 'Revenue'),
-              t('利润', 'Profit'),
-              t('资金', 'Funds'),
-              t('资产', 'Assets'),
-              t('负债', 'Liabilities'),
-              t('所有者权益', 'Equity')
+              t(...remoteText.analysis.period),
+              t(...remoteText.handover.revenue),
+              t(...remoteText.analysis.profit),
+              t(...remoteText.handover.funds),
+              t(...remoteText.books.assets),
+              t(...remoteText.books.liabilities),
+              t(...remoteText.handover.equity)
             ]}
             rows={published.map(({ month, statement: s }) => [
               month,
               ...[s.revenue, s.profit, s.bank, s.assets, s.liabilities, s.equity].map(money)
             ])}
-            empty={t('还没有已签发的报表', 'No signed statements')}
+            empty={t(...remoteText.handover.noSignedStatements)}
           />
         </section>
         {children}
@@ -103,30 +104,28 @@ function TeamAccess({ locale, collaborationCode, book, run }: FinanceProps) {
   if (!collaborationCode) return null
   return (
     <section className="gl-panel">
-      <h2>{t('成员与授权', 'Members & access')}</h2>
+      <h2>{t(...remoteText.handover.membersAccess)}</h2>
       <CollaborationCode code={collaborationCode} locale={locale} />
       {!book.team ? (
         <p>
           {t(
-            '个人账保持私有。多人演练请新建空白账，勾选协作演练账。',
-            'Personal books remain private. Choose shared practice when creating an empty book.'
+            ...remoteText.handover.personalBooksRemainPrivateChooseSharedPracticeWhenCreatingAnEmptyBook
           )}
         </p>
       ) : book.team.as ? (
         <p>
-          {t('当前岗位', 'Your role')} · {t(...memberLabels[book.team.as])}
+          {t(...remoteText.handover.yourRole)} · {t(...memberLabels[book.team.as])}
         </p>
       ) : (
         <>
           <p>
             {t(
-              '成员在同一组织打开本页查看自己的协作码。除老板外，获授权岗位可查阅完整分录、银行流水和业务子账，含交易号及工资相关总账金额。原件、人员工资与导出均需单独授权。有效期按北京时间计算。',
-              'Use the member code from the same organization. Staff roles see full journals, bank lines, transaction references and subledgers including payroll journal totals. Grant separate access for files, payslips and exports. Expiry uses Beijing time.'
+              ...remoteText.handover.useTheMemberCodeFromTheSameOrganizationStaffRolesSeeFullJournalsBankLinesTransactionReferencesAndSubledgersIncludingPayrollJournalTotalsGrantSeparateAccessForFilesPayslipsAndExportsExpiryUsesBeijingTime
             )}
           </p>
-          <Field label={t('成员协作码', 'Member code')} value={code} set={(v) => enter(v.trim())} />
+          <Field label={t(...remoteText.handover.memberCode)} value={code} set={(v) => enter(v.trim())} />
           <Choose
-            label={t('授权岗位', 'Grant role')}
+            label={t(...remoteText.handover.grantRole)}
             value={role}
             choices={roles.map((r) => [r, t(...memberLabels[r])])}
             change={(v) => {
@@ -137,30 +136,30 @@ function TeamAccess({ locale, collaborationCode, book, run }: FinanceProps) {
           {role !== 'viewer' && (
             <>
               <Choose
-                label={t('凭证原件', 'Originals')}
+                label={t(...remoteText.handover.voucherOriginals)}
                 value={rights.originals ? 'yes' : 'no'}
                 choices={[
-                  ['no', t('不可见', 'Hidden')],
-                  ['yes', t('允许查看', 'Read')]
+                  ['no', t(...remoteText.handover.hidden)],
+                  ['yes', t(...remoteText.handover.read)]
                 ]}
                 change={(v) => setRights({ ...rights, originals: v === 'yes' })}
               />
               <Choose
-                label={t('下载和导出', 'Downloads & exports')}
+                label={t(...remoteText.handover.downloadsExports)}
                 value={rights.export ? 'yes' : 'no'}
                 choices={[
-                  ['no', t('禁用', 'Disabled')],
-                  ['yes', t('允许', 'Allow')]
+                  ['no', t(...remoteText.handover.disabled)],
+                  ['yes', t(...remoteText.handover.allow)]
                 ]}
                 change={(v) => setRights({ ...rights, export: v === 'yes' })}
               />
               <Choose
-                label={t('工资条范围', 'Payslip access')}
+                label={t(...remoteText.handover.payslipAccess)}
                 value={rights.payroll}
                 choices={[
-                  ['none', t('不含个人明细', 'No details')],
-                  ['all', t('全员明细', 'All employees')],
-                  ['employee', t('指定员工', 'One employee')]
+                  ['none', t(...remoteText.handover.noDetails)],
+                  ['all', t(...remoteText.handover.allEmployees)],
+                  ['employee', t(...remoteText.handover.oneEmployee)]
                 ]}
                 change={(v) =>
                   setRights({
@@ -172,7 +171,7 @@ function TeamAccess({ locale, collaborationCode, book, run }: FinanceProps) {
               />
               {rights.payroll === 'employee' && (
                 <Choose
-                  label={t('授权工号', 'Employee')}
+                  label={t(...remoteText.handover.employee)}
                   value={rights.employee}
                   choices={(book.payroll?.employees ?? []).map((e) => [e.code, e.code + ' · ' + e.name])}
                   change={(v) => setRights({ ...rights, employee: v })}
@@ -180,7 +179,7 @@ function TeamAccess({ locale, collaborationCode, book, run }: FinanceProps) {
               )}
             </>
           )}
-          <Field type="date" label={t('有效至', 'Expires')} value={expires} set={setDate} />
+          <Field type="date" label={t(...remoteText.handover.expires)} value={expires} set={setDate} />
           <Button
             disabled={
               !/^[a-f0-9]{32}$/.test(code) ||
@@ -190,16 +189,16 @@ function TeamAccess({ locale, collaborationCode, book, run }: FinanceProps) {
             }
             onClick={() => ask('grant')}
           >
-            {t('核对授权', 'Review grant')}
+            {t(...remoteText.handover.reviewGrant)}
           </Button>
           {book.team.members.map((m) => (
             <div className="gl-row" key={m.code}>
               …{m.code.slice(-6)} · {t(...memberLabels[m.role])} · {m.expires}
-              {m.rights?.export && t(' · 导出', ' · Export')}
-              {m.rights?.originals && t(' · 原件', ' · Files')}
-              {m.rights && m.rights.payroll !== 'none' && (m.rights.employee || t(' · 全员工资', ' · All payslips'))}
+              {m.rights?.export && t(...remoteText.handover.exportHint)}
+              {m.rights?.originals && t(...remoteText.handover.originals)}
+              {m.rights && m.rights.payroll !== 'none' && (m.rights.employee || t(...remoteText.handover.allPayslips))}
               <Button variant="outline" size="sm" onClick={() => ask(m.code)}>
-                {t('撤权', 'Revoke')}
+                {t(...remoteText.handover.revoke)}
               </Button>
             </div>
           ))}
@@ -208,10 +207,10 @@ function TeamAccess({ locale, collaborationCode, book, run }: FinanceProps) {
               locale={locale}
               heading={
                 pending === 'grant'
-                  ? t('授予或更新岗位？', 'Grant or replace access?')
-                  : t('撤销成员权限？', 'Revoke access?')
+                  ? t(...remoteText.handover.grantOrReplaceAccess)
+                  : t(...remoteText.handover.revokeAccess)
               }
-              approve={t('确认操作', 'Confirm')}
+              approve={t(...remoteText.handover.confirm)}
               close={() => ask('')}
               action={() =>
                 void run({
@@ -232,13 +231,13 @@ function TeamAccess({ locale, collaborationCode, book, run }: FinanceProps) {
                   expires +
                   (role === 'viewer'
                     ? ''
-                    : (rights.export ? t(' · 允许导出', ' · Export') : '') +
-                      (rights.originals ? t(' · 原件可见', ' · Files') : '') +
+                    : (rights.export ? t(...remoteText.handover.exportAllowed) : '') +
+                      (rights.originals ? t(...remoteText.handover.originalsVisible) : '') +
                       (rights.payroll === 'none'
                         ? ''
                         : rights.employee
                           ? ' · ' + rights.employee
-                          : t(' · 全员工资', ' · All payslips')))
+                          : t(...remoteText.handover.allPayslips)))
                 : pending.slice(-6)}
             </Confirm>
           )}
@@ -267,27 +266,26 @@ export function Handover(p: FinanceProps) {
       link.click()
       setTimeout(() => URL.revokeObjectURL(url), 10000)
     } catch {
-      notify(t('导出失败，请核对签发状态及分录数量', 'Check publication status and entry count.'))
+      notify(t(...remoteText.handover.checkPublicationStatusAndEntryCount))
     }
   }
   return (
     <div className="gl-work">
       <Stats
         data={[
-          [t('启用月份', 'Start month'), book.periods[0].id],
-          [t('最后期间', 'Last month'), last.id],
-          [t('账簿版本', 'Book revision'), 'v' + book.revision],
-          [t('试算差额', 'Trial difference'), money(report.total)]
+          [t(...remoteText.books.startMonth), book.periods[0].id],
+          [t(...remoteText.handover.lastMonth), last.id],
+          [t(...remoteText.handover.bookRevision), 'v' + book.revision],
+          [t(...remoteText.handover.trialDifference), money(report.total)]
         ]}
       />
       <div className="gl-grid">
         <div className="space-y-4 min-w-0">
           <section className="gl-panel">
-            <h2>{t('会计日历', 'Accounting calendar')}</h2>
+            <h2>{t(...remoteText.handover.accountingCalendar)}</h2>
             <p>
               {t(
-                '续建从最后一个月向后排列。上期结账后自动开放下一期，不改动历史报告。',
-                'New months follow the last period. Closing a period opens its successor without changing published results.'
+                ...remoteText.handover.newMonthsFollowTheLastPeriodClosingAPeriodOpensItsSuccessorWithoutChangingPublishedResults
               )}
             </p>
             <div className="gl-toolbar">
@@ -300,8 +298,8 @@ export function Handover(p: FinanceProps) {
             {owner && (
               <div className="gl-toolbar">
                 <Choose
-                  label={t('续建期间数', 'Add periods')}
-                  choices={['1', '3', '6', '12'].map((n) => [n, n + t(' 个月', ' months')])}
+                  label={t(...remoteText.handover.addPeriods)}
+                  choices={['1', '3', '6', '12'].map((n) => [n, n + t(...remoteText.handover.months)])}
                   value={count}
                   change={select}
                 />
@@ -309,15 +307,15 @@ export function Handover(p: FinanceProps) {
                   disabled={!book.active || book.periods.length + Number(count) > 120}
                   onClick={() => confirm(true)}
                 >
-                  {t('续建期间', 'Extend calendar')}
+                  {t(...remoteText.handover.extendCalendar)}
                 </Button>
               </div>
             )}
             {show && (
               <Confirm
                 locale={locale}
-                heading={t('确认续建会计期间？', 'Extend the calendar?')}
-                approve={t('确认续建', 'Extend')}
+                heading={t(...remoteText.handover.extendTheCalendar)}
+                approve={t(...remoteText.handover.extend)}
                 close={() => confirm(false)}
                 action={() => void run({ type: 'operations', op: { kind: 'extend', months: Number(count) } })}
               >
@@ -326,47 +324,46 @@ export function Handover(p: FinanceProps) {
             )}
           </section>
           <section className="gl-panel">
-            <h2>{t('交接核对', 'Handover checks')}</h2>
+            <h2>{t(...remoteText.handover.handoverChecks)}</h2>
             <Grid
-              labels={[t('项目', 'Check'), t('待核数量', 'Count'), t('查看', 'View')]}
+              labels={[t(...remoteText.handover.check), t(...remoteText.handover.count), t(...remoteText.handover.view)]}
               empty=""
               rows={[
                 [
-                  t('往来未清行', 'Open items'),
+                  t(...remoteText.handover.openItems),
                   report.open,
                   <Button size="sm" variant="link" onClick={() => go('settlement')}>
-                    {t('查看核销', 'Settlements')}
+                    {t(...remoteText.handover.settlements)}
                   </Button>
                 ],
                 [
-                  t('银行未达与账内未达', 'Unmatched lines'),
+                  t(...remoteText.handover.unmatchedLines),
                   report.bank.unmatchedBank + report.bank.unmatchedLedger,
                   <Button size="sm" variant="link" onClick={() => go('banking')}>
-                    {t('查看对账', 'Reconciliation')}
+                    {t(...remoteText.handover.reconciliation)}
                   </Button>
                 ],
                 [
-                  t('原件待核', 'Originals to check'),
+                  t(...remoteText.handover.originalsToCheck),
                   owner ? report.documents.pending : '—',
                   owner && (
                     <Button size="sm" variant="link" onClick={() => go('documents')}>
-                      {t('查看原件', 'Originals')}
+                      {t(...remoteText.handover.viewOriginals)}
                     </Button>
                   )
                 ],
                 [
-                  t('业务待处理', 'Pending transactions'),
+                  t(...remoteText.handover.pendingTransactions),
                   report.subledger.pending,
                   <Button size="sm" variant="link" onClick={() => go('subledger')}>
-                    {t('查看子账', 'Subledgers')}
+                    {t(...remoteText.handover.subledgers)}
                   </Button>
                 ]
               ]}
             />
             <p>
               {t(
-                '交接文件仅含已签发期间的科目及辅助余额，含往来名称。只用于相邻期间迁移，不含未清单据、权限或附件。导出前请核实范围。',
-                'The file contains signed account and dimension balances, including party names. It excludes open documents, grants and files. Use only for the next month.'
+                ...remoteText.handover.theFileContainsSignedAccountAndDimensionBalancesIncludingPartyNamesItExcludesOpenDocumentsGrantsAndFilesUseOnlyForTheNextMonth
               )}
             </p>
             {owner && book.active && (
@@ -375,13 +372,13 @@ export function Handover(p: FinanceProps) {
                 disabled={!period.published || !!report.total || report.unclosed}
                 onClick={download}
               >
-                {t('导出期末余额', 'Export closing balances')}
+                {t(...remoteText.handover.exportClosingBalances)}
               </Button>
             )}
             {owner && !book.active && (
               <>
                 <Label className="gl-field">
-                  {t('导入交接文件预检', 'Preview transfer file')}
+                  {t(...remoteText.handover.previewTransferFile)}
                   <Input
                     type="file"
                     accept=".json"
@@ -392,9 +389,9 @@ export function Handover(p: FinanceProps) {
                         try {
                           read(await file.text())
                         } catch {
-                          notify(t('无法读取文件', 'Cannot read file'))
+                          notify(t(...remoteText.handover.cannotReadFile))
                         }
-                      } else if (file) notify(t('文件超过 700 KB', 'File exceeds 700 KB'))
+                      } else if (file) notify(t(...remoteText.handover.fileExceeds700Kb))
                     }}
                   />
                 </Label>
@@ -402,13 +399,13 @@ export function Handover(p: FinanceProps) {
                 {preview?.body && (
                   <>
                     <p>
-                      {preview.body.month} · {preview.body.entries.length} {t('行', 'lines')} ·{' '}
+                      {preview.body.month} · {preview.body.entries.length} {t(...remoteText.handover.lines)} ·{' '}
                       {money(preview.body.debit)} · SHA-256 {preview.digest.slice(0, 12)}…
                     </p>
                     <Grid
-                      labels={[t('科目', 'Account'), t('辅助项', 'Dimension'), t('借方', 'Debit'), t('贷方', 'Credit')]}
+                      labels={[t(...remoteText.analysis.accountLabel), t(...remoteText.books.dimension), t(...remoteText.analysis.debit), t(...remoteText.analysis.credit)]}
                       rows={preview.body.entries.map((e) => [e.code, e.aux, money(e.debit), money(e.credit)])}
-                      empty={t('空白余额', 'No balances')}
+                      empty={t(...remoteText.handover.noBalances)}
                     />
                     <Button
                       onClick={async () => {
@@ -419,7 +416,7 @@ export function Handover(p: FinanceProps) {
                           go('opening')
                       }}
                     >
-                      {t('暂存期初待审核', 'Save opening for review')}
+                      {t(...remoteText.handover.saveOpeningForReview)}
                     </Button>
                   </>
                 )}

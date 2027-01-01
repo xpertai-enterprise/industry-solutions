@@ -1,3 +1,4 @@
+import { remoteText } from './remote.locale'
 import { useMemo, useRef, useState } from 'react'
 import {
   Icon,
@@ -62,12 +63,12 @@ export function Cashbook(p: FinanceProps) {
       <div className="space-y-3 py-8 text-center text-sm">
         <p>
           {!account
-            ? t('账簿没有可用的资金科目。', 'There are no cash accounts.')
+            ? t(...remoteText.cashbook.thereAreNoCashAccounts)
             : p.book.active
-              ? t('请先结清上一期间。', 'Close the previous period first.')
-              : t('启用账簿后即可登记收支。', 'Activate the ledger before recording cash movements.')}
+              ? t(...remoteText.cashbook.closeThePreviousPeriodFirst)
+              : t(...remoteText.cashbook.activateTheLedgerBeforeRecordingCashMovements)}
         </p>
-        {!p.book.active && <Button onClick={() => p.go('opening')}>{t('录入期初', 'Enter opening balances')}</Button>}
+        {!p.book.active && <Button onClick={() => p.go('opening')}>{t(...remoteText.cashbook.enterOpeningBalances)}</Button>}
       </div>
     )
   return (
@@ -104,19 +105,19 @@ function AccountJournal({
   const chosen = eligible.filter((r) => selected.includes(r.id))
   const all = eligible.length > 0 && chosen.length === eligible.length
   const filtered = view.filtered || view.from !== dates.from || view.to !== dates.to
-  const title = [book.company, book.name, accountName, t('日记账', 'Cashbook')].join(' · ')
+  const title = [book.company, book.name, accountName, t(...remoteText.cashbook.cashbook)].join(' · ')
   const statuses: [string, string][] = [
-    ['all', t('全部状态', 'All statuses')],
-    ['unlinked', t('未关联', 'Unlinked')],
-    ['pending', t('已关联未记账', 'Linked, unposted')],
-    ['posted', t('已记账', 'Posted')]
+    ['all', t(...remoteText.cashbook.allStatuses)],
+    ['unlinked', t(...remoteText.cashbook.model.unlinked)],
+    ['pending', t(...remoteText.cashbook.linkedUnposted)],
+    ['posted', t(...remoteText.cashbook.posted)]
   ]
   const detail = [
     view.from + ' — ' + view.to,
     statuses.find(([key]) => key === filters.status)?.[1],
     filters.search.trim(),
-    t('人民币元', 'CNY'),
-    view.filtered && t('收支按筛选合计，余额含全部收支', 'Filtered totals, unfiltered balances')
+    t(...remoteText.cashbook.cny),
+    view.filtered && t(...remoteText.cashbook.filteredTotalsUnfilteredBalances)
   ]
     .filter(Boolean)
     .join(' · ')
@@ -150,12 +151,12 @@ function AccountJournal({
   const amount = actual.trim() ? parseAmount(actual) : undefined
   const variance = amount == null ? undefined : amount - sheet.closing
   const balanceCaption =
-    view.from === dates.from ? t('期初余额', 'Opening balance') : t('区间期初', 'Balance brought forward')
-  const totalCaption = view.filtered ? t('所列合计', 'Shown totals') : t('合计', 'Total')
-  const inc = t('收入（借）', 'Receipts (Dr)'),
-    out = t('支出（贷）', 'Payments (Cr)'),
-    balance = t('余额', 'Balance')
-  const selectionLabel = t('全选未关联记录', 'Select all unlinked entries')
+    view.from === dates.from ? t(...remoteText.cashbook.openingBalance) : t(...remoteText.cashbook.balanceBroughtForward)
+  const totalCaption = view.filtered ? t(...remoteText.cashbook.shownTotals) : t(...remoteText.books.total)
+  const inc = t(...remoteText.cashbook.receiptsDr),
+    out = t(...remoteText.cashbook.paymentsCr),
+    balance = t(...remoteText.cashbook.model.balance)
+  const selectionLabel = t(...remoteText.cashbook.selectAllUnlinkedEntries)
   const selectAll = (
     <Checkbox
       aria-label={selectionLabel}
@@ -165,18 +166,18 @@ function AccountJournal({
     />
   )
   const metrics = [
-    [t('月初余额', 'Opening'), sheet.opening],
-    [t('本月收入', 'Receipts'), sheet.income],
-    [t('本月支出', 'Payments'), sheet.expense],
-    [t('日记账余额', 'Cashbook'), sheet.closing],
-    [t('总账已记账', 'Posted GL'), sheet.postedClosing],
-    [t('账簿差额', 'Book − GL'), sheet.difference]
+    [t(...remoteText.cashbook.monthOpening), sheet.opening],
+    [t(...remoteText.cashbook.monthReceipts), sheet.income],
+    [t(...remoteText.cashbook.monthPayments), sheet.expense],
+    [t(...remoteText.cashbook.cashbookBalance), sheet.closing],
+    [t(...remoteText.cashbook.postedGl), sheet.postedClosing],
+    [t(...remoteText.cashbook.bookGl), sheet.difference]
   ] as const
   return (
     <section className="cb-page min-w-0 space-y-3">
       <div className="cb-tools flex flex-wrap items-center gap-2">
         <Choose
-          label={t('资金账户', 'Cash account')}
+          label={t(...remoteText.cashbook.cashAccount)}
           icon={<Icon icon={BankIcon} />}
           cls="max-w-full font-medium"
           choices={accounts.map((a) => [a.code, a.code + ' ' + a.name])}
@@ -188,7 +189,7 @@ function AccountJournal({
           {writable && (
             <Button variant="outline" size="sm" onClick={() => open({ kind: 'import' })}>
               <Icon icon={FileInputIcon} />
-              {t('导入', 'Import')}
+              {t(...remoteText.cashbook.import)}
             </Button>
           )}
           <Button
@@ -198,7 +199,7 @@ function AccountJournal({
             onClick={() => saveFile('csv')}
           >
             <Icon icon={Download01Icon} />
-            {t('导出 CSV', 'Export CSV')}
+            {t(...remoteText.analysis.exportCsv)}
           </Button>
           <Button
             variant="outline"
@@ -207,12 +208,12 @@ function AccountJournal({
             onClick={() => open({ kind: 'print' })}
           >
             <Icon icon={PrinterIcon} />
-            {t('打印', 'Print')}
+            {t(...remoteText.cashbook.print)}
           </Button>
           {writable && (
             <Button size="sm" onClick={() => open({ kind: 'add' })}>
               <Icon icon={Add01Icon} />
-              {t('新增', 'New entry')}
+              {t(...remoteText.cashbook.newEntry)}
             </Button>
           )}
         </div>
@@ -240,32 +241,32 @@ function AccountJournal({
         </dl>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t bg-card px-3 py-2 text-xs">
           <Badge variant={sheet.reconciled ? 'success' : 'warning'}>
-            {sheet.reconciled ? t('总账相符', 'GL balanced') : t('待核对', 'Review needed')}
+            {sheet.reconciled ? t(...remoteText.cashbook.glBalanced) : t(...remoteText.cashbook.reviewNeeded)}
           </Badge>
           <span className="text-muted-foreground">
-            {t('未关联 ', 'Unlinked ')}
-            {sheet.unlinked} · {t('已关联未记账 ', 'Linked, unposted ')}
+            {t(...remoteText.cashbook.unlinkedPrefix)}
+            {sheet.unlinked} · {t(...remoteText.cashbook.linkedUnpostedPrefix)}
             {sheet.pending}
           </span>
           <Button variant="link" size="xs" className="px-0" onClick={() => go('ledger', code)}>
-            {t('查明细账', 'View ledger')}
+            {t(...remoteText.cashbook.viewLedger)}
           </Button>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <Label className="text-xs">
-              {t('实际余额', 'Actual balance')}
+              {t(...remoteText.banking.reports.actualBalance)}
               <Input
                 className="h-7 w-28 text-right text-xs tabular-nums"
                 inputMode="decimal"
                 value={actual}
-                placeholder={t('临时核对', 'Check only')}
+                placeholder={t(...remoteText.cashbook.checkOnly)}
                 onChange={(e) => enter(e.target.value)}
               />
             </Label>
             {amount === null ? (
-              <span className="text-destructive">{t('请核对金额', 'Check amount')}</span>
+              <span className="text-destructive">{t(...remoteText.cashbook.checkAmount)}</span>
             ) : (
               <span className={cn('tabular-nums', variance ? 'text-destructive' : 'text-muted-foreground')}>
-                {t('账实差额 ', 'Actual − book ')}
+                {t(...remoteText.cashbook.actualBook)}
                 {variance == null ? '—' : money(variance)}
               </span>
             )}
@@ -277,7 +278,7 @@ function AccountJournal({
           <Input
             className="cb-date"
             type="date"
-            aria-label={t('开始日期', 'From date')}
+            aria-label={t(...remoteText.cashbook.fromDate)}
             min={dates.from}
             max={dates.to}
             value={filters.from}
@@ -287,7 +288,7 @@ function AccountJournal({
           <Input
             className="cb-date"
             type="date"
-            aria-label={t('结束日期', 'To date')}
+            aria-label={t(...remoteText.cashbook.toDate)}
             min={dates.from}
             max={dates.to}
             value={filters.to}
@@ -295,7 +296,7 @@ function AccountJournal({
           />
         </div>
         <Choose
-          label={t('凭证状态', 'Voucher status')}
+          label={t(...remoteText.cashbook.voucherStatus)}
           cls="h-8 text-[13px]"
           value={filters.status}
           choices={statuses}
@@ -306,8 +307,8 @@ function AccountJournal({
           <Input
             className="h-8 pl-8 text-[13px]"
             value={filters.search}
-            placeholder={t('摘要、往来单位、单据号', 'Summary, party, ref.')}
-            aria-label={t('搜索日记账', 'Search entries')}
+            placeholder={t(...remoteText.cashbook.summaryPartyRef)}
+            aria-label={t(...remoteText.cashbook.searchEntries)}
             onChange={(e) => filter({ search: e.target.value })}
           />
         </div>
@@ -317,14 +318,13 @@ function AccountJournal({
           disabled={!filtered && !view.invalid}
           onClick={() => filter(defaultFilters(period.id))}
         >
-          {t('显示全部', 'Show all')}
+          {t(...remoteText.cashbook.showAll)}
         </Button>
       </div>
       {view.invalid ? (
         <p role="alert" className="rounded-lg bg-destructive/5 p-4 text-sm text-destructive">
           {t(
-            '起止日期应在本期内，开始日期不能晚于结束日期。',
-            'Choose an ordered date range within the current period.'
+            ...remoteText.cashbook.chooseAnOrderedDateRangeWithinTheCurrentPeriod
           )}
         </p>
       ) : (
@@ -333,7 +333,7 @@ function AccountJournal({
             <div className="flex flex-wrap items-center gap-2">
               {writable && <span className="cb-small-only">{selectAll}</span>}
               <span className="tabular-nums text-muted-foreground">
-                {view.rows.length} / {sheet.rows.length} {t('笔', 'entries')}
+                {view.rows.length} / {sheet.rows.length} {t(...remoteText.cashbook.entries)}
               </span>
               {writable && (
                 <Button
@@ -343,7 +343,7 @@ function AccountJournal({
                   onClick={() => open({ kind: 'generate' })}
                 >
                   <Icon icon={BookOpenCheckIcon} />
-                  {t('生成凭证', 'Draft vouchers')} ({chosen.length})
+                  {t(...remoteText.cashbook.createVouchers)} ({chosen.length})
                 </Button>
               )}
               {writable && (
@@ -353,22 +353,22 @@ function AccountJournal({
                   disabled={!chosen.length || chosen.length > 500}
                   onClick={() => open({ kind: 'batch', rows: chosen })}
                 >
-                  {t('批量操作', 'Batch actions')}
+                  {t(...remoteText.cashbook.batch.batchActions)}
                 </Button>
               )}
               {!!chosen.length && (
                 <span>
                   {chosen.length > 500
-                    ? t('每批最多 500 笔', 'Up to 500 per batch')
-                    : t('已选收支净额 ', 'Net selected ') + money(chosen.reduce((n, r) => n + r.income - r.expense, 0))}
+                    ? t(...remoteText.cashbook.upTo500PerBatch)
+                    : t(...remoteText.cashbook.netSelected) + money(chosen.reduce((n, r) => n + r.income - r.expense, 0))}
                 </span>
               )}
-              {!writable && <Badge variant="secondary">{t('本期只读', 'Read only')}</Badge>}
+              {!writable && <Badge variant="secondary">{t(...remoteText.cashbook.readOnly)}</Badge>}
             </div>
             <span className="text-muted-foreground">
               {view.filtered
-                ? t('合计按筛选，余额包含未显示的收支。', 'Totals reflect the filter. Balances include hidden entries.')
-                : t('逐笔余额含未记账收支 · 单位 元', 'Running balances include unposted entries · CNY')}
+                ? t(...remoteText.cashbook.totalsReflectTheFilterBalancesIncludeHiddenEntries)
+                : t(...remoteText.cashbook.runningBalancesIncludeUnpostedEntriesCny)}
             </span>
           </div>
           <div className="cb-grid rounded-lg border">
@@ -376,16 +376,16 @@ function AccountJournal({
               <TableHeader>
                 <TableRow className="bg-muted/55">
                   <TableHead className="cb-tools w-8">{writable && selectAll}</TableHead>
-                  <TableHead>{t('日期 / 序号', 'Date / No.')}</TableHead>
-                  <TableHead>{t('摘要 / 类别', 'Summary / Category')}</TableHead>
-                  <TableHead>{t('往来单位', 'Counterparty')}</TableHead>
+                  <TableHead>{t(...remoteText.cashbook.dateNo)}</TableHead>
+                  <TableHead>{t(...remoteText.cashbook.summaryCategory)}</TableHead>
+                  <TableHead>{t(...remoteText.cashbook.batch.counterparty)}</TableHead>
                   {[inc, out, balance].map((s) => (
                     <TableHead key={s} className="text-right">
                       {s}
                     </TableHead>
                   ))}
-                  <TableHead>{t('关联凭证', 'Voucher')}</TableHead>
-                  <TableHead className="cb-tools text-right">{t('操作', 'Actions')}</TableHead>
+                  <TableHead>{t(...remoteText.cashbook.model.voucher)}</TableHead>
+                  <TableHead className="cb-tools text-right">{t(...remoteText.cashbook.actions)}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -401,13 +401,12 @@ function AccountJournal({
                     <TableCell colSpan={9} className="text-center text-muted-foreground">
                       <div className="py-6">
                         {filtered
-                          ? t('没有符合筛选条件的记录。', 'No entries match your filters.')
+                          ? t(...remoteText.cashbook.noEntriesMatchYourFilters)
                           : writable
                             ? t(
-                                '暂无收支。可新增、导入，或通过已记账凭证自动列示。',
-                                'Add or import an entry. Posted vouchers also appear automatically.'
+                                ...remoteText.cashbook.addOrImportAnEntryPostedVouchersAlsoAppearAutomatically
                               )
-                            : t('本期暂无收支。', 'No cash movements this period.')}
+                            : t(...remoteText.cashbook.noCashMovementsThisPeriod)}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -423,7 +422,7 @@ function AccountJournal({
                         {editable && (
                           <Checkbox
                             checked={marked}
-                            aria-label={t('选择 ', 'Select ') + r.number}
+                            aria-label={t(...remoteText.cashbook.selectPrefix) + r.number}
                             onCheckedChange={(v) =>
                               choose(v ? [...selected, r.id] : selected.filter((id) => id !== r.id))
                             }
@@ -441,7 +440,7 @@ function AccountJournal({
                       <TableCell className="cb-party">
                         {r.party || r.aux || '—'}
                         <span className="cb-sub">
-                          {r.counter || t('多科目', 'Split')} · {flowLabel(r.flow, locale)}
+                          {r.counter || t(...remoteText.cashbook.split)} · {flowLabel(r.flow, locale)}
                         </span>
                       </TableCell>
                       <TableCell data-caption={inc} className="cb-amount text-right tabular-nums">
@@ -463,7 +462,7 @@ function AccountJournal({
                               onClick={() => go('journal', voucher.id)}
                             >
                               {voucher.number ??
-                                (voucher.status === 'draft' ? t('查看草稿', 'View draft') : statusLabel(r, locale))}
+                                (voucher.status === 'draft' ? t(...remoteText.cashbook.viewDraft) : statusLabel(r, locale))}
                             </Button>
                             <span className={cn('cb-sub', voucher.status === 'posted' && 'text-primary')}>
                               {voucher.number ? statusLabel(r, locale) : voucherNumber(r, locale)}
@@ -482,13 +481,13 @@ function AccountJournal({
                               className="px-1"
                               onClick={() => open({ kind: 'link', record })}
                             >
-                              {t('关联', 'Link')}
+                              {t(...remoteText.cashbook.link)}
                             </Button>
                             <Button
                               variant="ghost"
                               size="icon-xs"
-                              title={t('修改', 'Edit')}
-                              aria-label={t('修改 ', 'Edit ') + r.number}
+                              title={t(...remoteText.cashbook.edit)}
+                              aria-label={t(...remoteText.cashbook.editPrefix) + r.number}
                               onClick={() => open({ kind: 'edit', record })}
                             >
                               <Icon icon={NoteEditIcon} />
@@ -496,8 +495,8 @@ function AccountJournal({
                             <Button
                               variant="ghost"
                               size="icon-xs"
-                              title={t('删除', 'Delete')}
-                              aria-label={t('删除 ', 'Delete ') + r.number}
+                              title={t(...remoteText.cashbook.delete)}
+                              aria-label={t(...remoteText.cashbook.deletePrefix) + r.number}
                               onClick={() => open({ kind: 'delete', record })}
                             >
                               <Icon icon={Delete02Icon} />
@@ -505,11 +504,11 @@ function AccountJournal({
                           </div>
                         ) : record && canUnlink(period, record) ? (
                           <Button variant="ghost" size="xs" onClick={() => open({ kind: 'unlink', record })}>
-                            {t('解除关联', 'Unlink')}
+                            {t(...remoteText.cashbook.unlink)}
                           </Button>
                         ) : (
                           <span className="text-xs text-muted-foreground">
-                            {record ? t('已锁定', 'Locked') : t('凭证带入', 'From GL')}
+                            {record ? t(...remoteText.cashbook.locked) : t(...remoteText.cashbook.fromGl)}
                           </span>
                         )}
                       </TableCell>
@@ -540,8 +539,7 @@ function AccountJournal({
       )}
       <p className="cb-tools text-xs leading-5 text-muted-foreground">
         {t(
-          '凭证带入行来自已记账分录，关联同笔登记后合并。账簿差额为日记账减已记账总账，实际余额仅在当前页面核对，不保存。',
-          'Posted entries appear automatically and merge when linked. Book variance compares this register with the posted GL. Actual balance is a temporary check only.'
+          ...remoteText.cashbook.postedEntriesAppearAutomaticallyAndMergeWhenLinkedBookVarianceComparesThisRegisterWithThePostedGlActualBalanceIsATemporaryCheckOnly
         )}
       </p>
       {modal?.kind === 'add' && <Editor {...forms} />}
@@ -552,11 +550,11 @@ function AccountJournal({
       {modal?.kind === 'batch' && <BatchEditor {...forms} rows={modal.rows} />}
       {modal?.kind === 'print' && (
         <ActionDialog
-          title={t('打印日记账', 'Print cashbook')}
+          title={t(...remoteText.cashbook.printCashbook)}
           detail={title}
-          cancel={t('取消', 'Cancel')}
+          cancel={t(...remoteText.app.cancel)}
           close={close}
-          action={t('打开打印窗口', 'Print now')}
+          action={t(...remoteText.cashbook.printNow)}
           submit={async () => {
             if (p.authorizeExport && !(await p.authorizeExport())) return
             close()
@@ -564,16 +562,15 @@ function AccountJournal({
           }}
         >
           <p className="text-sm">
-            {detail} · {view.rows.length} {t('笔', 'entries')}
+            {detail} · {view.rows.length} {t(...remoteText.cashbook.entries)}
           </p>
           <p className="text-xs leading-5 text-muted-foreground">
             {t(
-              '打印当前筛选结果。若宿主限制打印，请下载打印稿后用浏览器打开。',
-              'Prints the current view. If printing is blocked, download the print copy and open it in your browser.'
+              ...remoteText.cashbook.printsTheCurrentViewIfPrintingIsBlockedDownloadThePrintCopyAndOpenItInYourBrowser
             )}
           </p>
           <Button variant="outline" onClick={() => saveFile('html')}>
-            {t('下载打印稿', 'Download print copy')}
+            {t(...remoteText.cashbook.downloadPrintCopy)}
           </Button>
         </ActionDialog>
       )}
@@ -581,15 +578,15 @@ function AccountJournal({
         <Confirm
           locale={locale}
           close={close}
-          heading={t('删除未关联记录？', 'Delete unlinked entry?')}
-          approve={t('确认删除', 'Delete entry')}
+          heading={t(...remoteText.cashbook.deleteUnlinkedEntry)}
+          approve={t(...remoteText.cashbook.deleteEntry)}
           action={() => submit({ type: 'cashDelete', id: modal.record.id, revision: modal.record.revision })}
         >
           {[
             modal.record.number,
             modal.record.summary,
             money(modal.record.income || modal.record.expense),
-            modal.record.flow === 'transfer' && t('转账双方记录都会移除。', 'Both sides will be removed.')
+            modal.record.flow === 'transfer' && t(...remoteText.cashbook.bothSidesWillBeRemoved)
           ]
             .filter(Boolean)
             .join(' · ')}
@@ -599,17 +596,16 @@ function AccountJournal({
         <Confirm
           locale={locale}
           close={close}
-          heading={t('解除凭证关联？', 'Unlink voucher?')}
-          approve={t('确认解除', 'Unlink')}
+          heading={t(...remoteText.cashbook.unlinkVoucher)}
+          approve={t(...remoteText.cashbook.confirmUnlink)}
           action={() => submit({ type: 'cashUnlink', id: modal.record.id })}
         >
           {modal.record.number} · {modal.record.summary} ·{' '}
           {willDiscardOnUnlink(period, modal.record)
             ? t(
-                '保留日记账记录，同时撤销由它生成的凭证草稿，含后续编辑。此操作不可撤回。',
-                'Keep this entry and discard its generated voucher draft, including later edits. This cannot be undone.'
+                ...remoteText.cashbook.keepThisEntryAndDiscardItsGeneratedVoucherDraftIncludingLaterEditsThisCannotBeUndone
               )
-            : t('保留原凭证和日记账记录。请勿重复制证。', 'The voucher and entry remain. Avoid drafting duplicates.')}
+            : t(...remoteText.cashbook.theVoucherAndEntryRemainAvoidDraftingDuplicates)}
         </Confirm>
       )}
     </section>
@@ -632,31 +628,30 @@ function Generate({
   const reserved = rows.find((row) => row.record && reservedCashSource(p.book, p.period, row.record))
   return (
     <ActionDialog
-      title={t('生成凭证草稿', 'Draft vouchers')}
+      title={t(...remoteText.cashbook.draftVouchers)}
       detail={[
         p.book.company,
         p.book.name,
         p.period.id,
-        t('每笔一张，需另行送审和记账。', 'One draft per entry. Review and posting are separate.')
+        t(...remoteText.cashbook.oneDraftPerEntryReviewAndPostingAreSeparate)
       ].join(' · ')}
-      cancel={t('取消', 'Cancel')}
+      cancel={t(...remoteText.app.cancel)}
       close={close}
       disabled={!!matches || !!reserved || !rows.length}
-      action={t('确认生成', 'Create drafts') + ' (' + rows.length + ')'}
+      action={t(...remoteText.cashbook.createDrafts) + ' (' + rows.length + ')'}
       submit={() => submit({ type: 'cashGenerate', recordIds: rows.map((r) => r.id) })}
     >
       {!matches && reserved && (
         <p role="alert" className="text-sm text-destructive">
           {reserved.number} ·{' '}
           {t(
-            '单据号已用于业务单据或子账。请核对期间、科目、日期和金额，勿重复制证。',
-            'This document already exists. Check the period, accounts, date and amount before linking.'
+            ...remoteText.cashbook.thisDocumentAlreadyExistsCheckThePeriodAccountsDateAndAmountBeforeLinking
           )}
         </p>
       )}
       {matches && (
         <p role="alert" className="text-sm text-destructive">
-          {matches.number} · {t('已有匹配凭证，请返回清单关联。', 'Matching voucher found. Link it from the list.')}
+          {matches.number} · {t(...remoteText.cashbook.matchingVoucherFoundLinkItFromTheList)}
         </p>
       )}
       <div className="max-h-[45vh] divide-y overflow-auto text-[13px]">
@@ -667,8 +662,8 @@ function Generate({
             </p>
             <div className="mt-1 flex flex-wrap justify-between gap-1 text-muted-foreground">
               <span>
-                {t('借 ', 'Dr ')}
-                {r.income ? r.account : r.counter} · {t('贷 ', 'Cr ')}
+                {t(...remoteText.cashbook.dr)}
+                {r.income ? r.account : r.counter} · {t(...remoteText.cashbook.cr)}
                 {r.income ? r.counter : r.account} · {r.aux}
               </span>
               <span className="tabular-nums">{money(r.income || r.expense)}</span>

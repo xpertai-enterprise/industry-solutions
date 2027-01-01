@@ -50,7 +50,7 @@ import { z } from 'zod'
 import { roles, type FinanceRole } from './roles.js'
 import { bindings, roleKeys } from './capabilities.js'
 import { calculators } from './calculators.js'
-import type { PlatformSession } from './session.js'
+import type { CloseProjectOption, CurrentProject, PlatformSession } from './session.js'
 import { FinanceLedgerEntity, FinanceStore, type FinanceScope, type FinanceResult } from './platform/index.js'
 import { ledgerReference, ledgerTool, ledgerToolName } from './ledger-tools.js'
 import { ENTRY, FEATURE, ICON, PROVIDER, VIEW, workbenchManifests } from './workbench.js'
@@ -516,6 +516,31 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
       role: access.role,
       project: context.runtimeScope?.projectId ?? ''
     }
+    let closeProjects: CloseProjectOption[] = []
+    let closeProjectAccess: boolean | undefined
+    if (this.close && (access.role === 'director' || access.role === 'solo')) {
+      try {
+        closeProjects = await this.close.readableProjectOptions(owner, context.hostId)
+        closeProjectAccess = true
+      } catch {
+        // Binding diagnostics must not make the accounting View unavailable if
+        // the host cannot enumerate Project access for this request.
+        closeProjects = []
+        closeProjectAccess = false
+      }
+    }
+    const currentProjectId = context.runtimeScope?.projectId ?? null
+    const currentProjectOption = currentProjectId
+      ? closeProjects.find((project) => project.id === currentProjectId)
+      : undefined
+    const currentProject: CurrentProject | null =
+      (access.role === 'director' || access.role === 'solo') && currentProjectId
+      ? {
+          id: currentProjectId,
+          name: context.runtimeScope?.project?.name?.trim() || currentProjectOption?.name || currentProjectId,
+          status: context.runtimeScope?.project?.status ?? null
+        }
+      : null
     // A card conveys a locator only. Restrict it to this app role's authorized journal projection.
     const requested = query.selectionId
     const located =
@@ -544,6 +569,9 @@ export class FinanceViewProvider implements IXpertViewExtensionProvider {
           insights: insights?.get(book.id) ?? []
         })),
         bookRefs,
+        currentProject,
+        closeProjects,
+        closeProjectAccess,
         collaborationCode: memberCode(owner)
       }
     }

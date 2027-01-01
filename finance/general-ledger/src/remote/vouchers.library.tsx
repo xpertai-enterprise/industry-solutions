@@ -1,3 +1,4 @@
+import { remoteText } from './remote.locale'
 import { useState } from 'react'
 import { Button, Input, Checkbox, Label } from '@xpert-ai/shadcn-ui'
 import { money } from '../domain/ledger.js'
@@ -19,11 +20,11 @@ export function FileLinks({ p, voucher, disabled }: Props) {
   return (
     <>
       <Button variant="outline" size="sm" disabled={disabled} onClick={() => p.go('documents', voucher.id)}>
-        {t('凭证原件', 'Documents')} ({count})
+        {t(...remoteText.vouchers.library.documents)} ({count})
       </Button>
       {!p.book.team?.as && voucher.bankOrigins && (
         <Button variant="outline" size="sm" disabled={disabled} onClick={() => p.go('documents', 'bank')}>
-          {t('流水回执', 'Bank receipt')} ({voucher.bankOrigins.length})
+          {t(...remoteText.vouchers.library.bankReceipt)} ({voucher.bankOrigins.length})
         </Button>
       )}
     </>
@@ -53,34 +54,33 @@ export function SaveTemplate({ p, voucher: v, disabled }: Props) {
         size="sm"
         variant="outline"
         disabled={disabled}
-        title={t('请先保存可通过校验的分录。', 'Save valid entries before creating a template.')}
+        title={t(...remoteText.vouchers.library.saveValidEntriesBeforeCreatingATemplate)}
         onClick={() => {
           set(v.summary.slice(0, 60))
           toggle(true)
         }}
       >
-        {t('另存为模板', 'Save template')}
+        {t(...remoteText.vouchers.library.saveAsTemplate)}
       </Button>
       {open && (
         <ActionDialog
-          title={t('保存凭证模板', 'Save voucher template')}
+          title={t(...remoteText.vouchers.library.saveVoucherTemplate)}
           detail={t(
-            '仅保存摘要和分录。套用时默认只填科目与现金流，需重新填写原件依据。',
-            'Only the summary and lines are stored. Templates default to account layouts and require fresh evidence.'
+            ...remoteText.vouchers.library.onlyTheSummaryAndLinesAreStoredTemplatesDefaultToAccountLayoutsAndRequireFreshEvidence
           )}
-          cancel={t('取消', 'Cancel')}
+          cancel={t(...remoteText.app.cancel)}
           close={close}
           disabled={!name.trim()}
-          action={prior ? t('保存新版本', 'Save new version') : t('保存模板', 'Save template')}
+          action={prior ? t(...remoteText.vouchers.library.saveNewVersion) : t(...remoteText.vouchers.library.saveTemplate)}
           submit={submit}
         >
           <Label className="fn-label">
-            {t('模板名称', 'Template name')}
+            {t(...remoteText.vouchers.library.templateName)}
             <Input value={name} maxLength={60} onChange={(e) => set(e.target.value)} />
           </Label>
           {prior && (
             <p className="text-xs text-muted-foreground">
-              {t('原版本保留，将创建 ', 'Prior versions retained. New version ')}v{prior.version + 1}
+              {t(...remoteText.vouchers.library.priorVersionsRetainedNewVersion)}v{prior.version + 1}
             </p>
           )}
           <Preview context={p} entries={v.entries} />
@@ -104,20 +104,19 @@ function NumberSettings({ p, close }: { p: FinanceProps; close: () => void }) {
   const numbering = { prefix: prefix.trim(), first: Number(first), width: Number(width) }
   return (
     <ActionDialog
-      title={t('凭证字与编号', 'Voucher numbering')}
+      title={t(...remoteText.vouchers.library.voucherNumbering)}
       detail={
         book.name +
         ' · ' +
         period.id +
         ' · ' +
         t(
-          '过账时按本期流水号分配。已有送审或已记账凭证后不能更改。',
-          'Numbers are assigned on posting. Locked after submission or posting.'
+          ...remoteText.vouchers.library.numbersAreAssignedOnPostingLockedAfterSubmissionOrPosting
         )
       }
       close={close}
-      cancel={t('关闭', 'Close')}
-      action={blocked ? undefined : t('保存编号规则', 'Save numbering rule')}
+      cancel={t(...remoteText.vouchers.library.close)}
+      action={blocked ? undefined : t(...remoteText.vouchers.library.saveNumberingRule)}
       disabled={!valid}
       submit={async () => {
         if (!blocked && valid && (await p.run({ type: 'documents', op: { type: 'numbering', ...numbering } }))) close()
@@ -125,11 +124,11 @@ function NumberSettings({ p, close }: { p: FinanceProps; close: () => void }) {
     >
       <div className="grid grid-cols-2 gap-3">
         <Label className="fn-label">
-          {t('凭证字', 'Prefix')}
+          {t(...remoteText.vouchers.library.prefix)}
           <Input value={prefix} disabled={blocked} maxLength={4} onChange={(e) => change(e.target.value)} />
         </Label>
         <Label className="fn-label">
-          {t('起始号', 'First number')}
+          {t(...remoteText.vouchers.library.firstNumber)}
           <Input
             value={first}
             inputMode="numeric"
@@ -139,12 +138,12 @@ function NumberSettings({ p, close }: { p: FinanceProps; close: () => void }) {
           />
         </Label>
         <div className="fn-label">
-          {t('最少位数', 'Minimum digits')}
+          {t(...remoteText.vouchers.library.minimumDigits)}
           {blocked ? (
             width
           ) : (
             <Choice
-              label={t('最少位数', 'Minimum digits')}
+              label={t(...remoteText.vouchers.library.minimumDigits)}
               value={width}
               options={['3', '4', '5', '6', '7', '8'].map((n) => [n, n])}
               change={setWidth}
@@ -152,7 +151,7 @@ function NumberSettings({ p, close }: { p: FinanceProps; close: () => void }) {
           )}
         </div>
         <div className="fn-label">
-          {t('本期首号', 'First voucher')}
+          {t(...remoteText.vouchers.library.firstVoucher)}
           <span className="text-base tabular-nums">
             {valid ? officialNumber({ ...numbering, period: period.id }, Number(first)) : '—'}
           </span>
@@ -161,8 +160,7 @@ function NumberSettings({ p, close }: { p: FinanceProps; close: () => void }) {
       {!valid && (
         <p className="text-xs text-destructive">
           {t(
-            '凭证字限 1–4 个汉字或字母，起始号应为正整数且不超过所选位数。',
-            'Use 1–4 letters or Chinese characters and a positive start within the chosen width.'
+            ...remoteText.vouchers.library.use14LettersOrChineseCharactersAndAPositiveStartWithinTheChosenWidth
           )}
         </p>
       )}
@@ -220,30 +218,29 @@ function History({ p, close }: { p: FinanceProps; close: () => void }) {
   }
   return (
     <ActionDialog
-      title={t('跨期检索与打印', 'Search and print across periods')}
+      title={t(...remoteText.vouchers.library.searchAndPrintAcrossPeriods)}
       detail={
         book.company +
         ' · ' +
         book.name +
         ' · ' +
         t(
-          '勾选需要打印的凭证，每张单独起页，保留当前审签状态。',
-          'Each selected voucher starts a new page and retains its current approval status.'
+          ...remoteText.vouchers.library.eachSelectedVoucherStartsANewPageAndRetainsItsCurrentApprovalStatus
         )
       }
       close={close}
-      cancel={t('关闭', 'Close')}
+      cancel={t(...remoteText.vouchers.library.close)}
       wide
       disabled={!chosen.length || p.canExport === false}
-      action={t('批量打印', 'Print selected') + ' (' + chosen.length + ')'}
+      action={t(...remoteText.vouchers.library.printSelected) + ' (' + chosen.length + ')'}
       submit={async () => {
         if (p.canExport !== false && (!p.authorizeExport || (await p.authorizeExport()))) print(true)
       }}
     >
       <Input
         value={query}
-        placeholder={t('凭证号、摘要、科目、辅助对象', 'Number, summary, account or dimension')}
-        aria-label={t('跨期搜索', 'Search all periods')}
+        placeholder={t(...remoteText.vouchers.library.numberSummaryAccountOrDimension)}
+        aria-label={t(...remoteText.vouchers.library.searchAllPeriods)}
         onChange={(e) => {
           search(e.target.value)
           reset()
@@ -253,7 +250,7 @@ function History({ p, close }: { p: FinanceProps; close: () => void }) {
         <Input
           type="date"
           className="min-w-36 flex-1"
-          aria-label={t('起始日期', 'From date')}
+          aria-label={t(...remoteText.vouchers.library.fromDate)}
           value={from}
           onChange={(e) => {
             setFrom(e.target.value)
@@ -263,7 +260,7 @@ function History({ p, close }: { p: FinanceProps; close: () => void }) {
         <Input
           type="date"
           className="min-w-36 flex-1"
-          aria-label={t('截止日期', 'Through date')}
+          aria-label={t(...remoteText.vouchers.library.throughDate)}
           value={to}
           onChange={(e) => {
             setTo(e.target.value)
@@ -271,14 +268,14 @@ function History({ p, close }: { p: FinanceProps; close: () => void }) {
           }}
         />
         <Choice
-          label={t('跨期凭证状态', 'Voucher status')}
+          label={t(...remoteText.vouchers.library.voucherStatus)}
           value={status}
           change={(s) => {
             select(s)
             reset()
           }}
           options={[
-            ['all', t('全部状态', 'All statuses')],
+            ['all', t(...remoteText.cashbook.allStatuses)],
             ['draft', labels.draft],
             ['returned', labels.returned],
             ['pending', labels.pending],
@@ -293,14 +290,14 @@ function History({ p, close }: { p: FinanceProps; close: () => void }) {
           disabled={!rows.length}
           onCheckedChange={(v) => mark(v ? rows.map((r) => r.voucher.id) : [])}
         />
-        {t('全选检索结果', 'Select all results')} · {rows.length}
+        {t(...remoteText.vouchers.library.selectAllResults)} · {rows.length}
       </Label>
       <div className="max-h-[44vh] divide-y overflow-auto border-y">
         {!rows.length && (
           <p className="py-4 text-sm text-muted-foreground">
             {from && to && from > to
-              ? t('日期范围无效', 'Invalid date range')
-              : t('未找到凭证', 'No matching vouchers')}
+              ? t(...remoteText.vouchers.library.invalidDateRange)
+              : t(...remoteText.vouchers.library.noMatchingVouchers)}
           </p>
         )}
         {rows.map(({ period, voucher: v }) => (
@@ -342,15 +339,15 @@ export function JournalLibrary({ p }: { p: FinanceProps }) {
   return (
     <>
       <Button variant="outline" size="sm" onClick={() => set('history')}>
-        {t('跨期检索', 'All periods')}
+        {t(...remoteText.vouchers.library.allPeriods)}
       </Button>
       {!p.book.team?.as && (
         <>
           <Button variant="outline" size="sm" onClick={() => set('numbering')}>
-            {t('编号规则', 'Numbering')}
+            {t(...remoteText.vouchers.library.numbering)}
           </Button>
           <Button variant="outline" size="sm" onClick={() => p.go('documents', 'bank')}>
-            {t('流水制证', 'Bank drafts')}
+            {t(...remoteText.banking.bankDrafts)}
           </Button>
         </>
       )}

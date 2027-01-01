@@ -1,3 +1,4 @@
+import { remoteFormat, remoteText } from './remote.locale'
 import { monthEnd } from '../domain/book'
 import { useState } from 'react'
 import {
@@ -52,7 +53,7 @@ function Trend({ p }: { p: FinanceProps }) {
   return (
     <div className="fn-card fn-trend">
       <div className="flex flex-wrap gap-2 justify-between items-center">
-        <h2 className="font-semibold text-[15px]">{t('资金走势', 'Cash movements')}</h2>
+        <h2 className="font-semibold text-[15px]">{t(...remoteText.overview.cashMovements)}</h2>
         <div className="flex gap-1 bg-muted/80 p-0.5 rounded-lg">
           {(['bank', 'net'] as const).map((k) => (
             <Button
@@ -65,17 +66,17 @@ function Trend({ p }: { p: FinanceProps }) {
                 focus(undefined)
               }}
             >
-              {k === 'bank' ? t('资金余额', 'Balance') : t('累计净流量', 'Net flows')}
+              {k === 'bank' ? t(...remoteText.overview.balance) : t(...remoteText.overview.netFlows)}
             </Button>
           ))}
         </div>
       </div>
       <div className="flex gap-x-5 gap-y-1 flex-wrap text-xs text-muted-foreground mt-3">
         <span>
-          {t('流入', 'In')} <b className="text-foreground font-medium">{money(s.cashIn)}</b>
+          {t(...remoteText.overview.in)} <b className="text-foreground font-medium">{money(s.cashIn)}</b>
         </span>
         <span>
-          {t('流出', 'Out')} <b className="text-foreground font-medium">{money(s.cashOut)}</b>
+          {t(...remoteText.overview.out)} <b className="text-foreground font-medium">{money(s.cashOut)}</b>
         </span>
         <span className="ml-auto text-primary tabular-nums">
           {p.period.id.slice(-2)}/{String(i + 1).padStart(2, '0')}　{money(vals[i])}
@@ -84,7 +85,7 @@ function Trend({ p }: { p: FinanceProps }) {
       <div
         className="fn-plot"
         role="img"
-        aria-label={t('按日资金变动，期末 ', 'Daily cash trend, ending at ') + money(vals[n - 1])}
+        aria-label={t(...remoteText.overview.dailyCashTrendEndingAt) + money(vals[n - 1])}
         onPointerLeave={() => focus(undefined)}
         onPointerMove={(e) => {
           const b = e.currentTarget.getBoundingClientRect()
@@ -147,16 +148,16 @@ export function Overview(p: FinanceProps) {
         : statement(book, prev)
       : undefined
   const metrics: [string, number, number | undefined, Page, string, IconSvgElement, string][] = [
-    [t('货币资金', 'Cash'), s.bank, s.bankOpening, 'reports', 'assets', BankIcon, 'mint'],
-    [t('本月利润', 'Profit'), s.profit, before?.profit, 'reports', 'income', ChartLineDataIcon, 'blue'],
-    [t('应收账款', 'Receivables'), s.ar, before?.ar, 'ledger', 'aux:1122', ArrowDownLeftIcon, 'sand'],
-    [t('应付账款', 'Payables'), s.ap, before?.ap, 'ledger', 'aux:2202', ArrowUpRightIcon, 'lilac']
+    [t(...remoteText.overview.cashAndCashEquivalents), s.bank, s.bankOpening, 'reports', 'assets', BankIcon, 'mint'],
+    [t(...remoteText.overview.profit), s.profit, before?.profit, 'reports', 'income', ChartLineDataIcon, 'blue'],
+    [t(...remoteText.overview.receivables), s.ar, before?.ar, 'ledger', 'aux:1122', ArrowDownLeftIcon, 'sand'],
+    [t(...remoteText.overview.payables), s.ap, before?.ap, 'ledger', 'aux:2202', ArrowUpRightIcon, 'lilac']
   ]
   if (p.client)
     metrics.push(
-      [t('本月收入', 'Revenue'), s.revenue, before?.revenue, 'reports', 'income', ChartIncreaseIcon, 'mint'],
+      [t(...remoteText.overview.monthlyRevenue), s.revenue, before?.revenue, 'reports', 'income', ChartIncreaseIcon, 'mint'],
       [
-        t('现金净变动', 'Net cash change'),
+        t(...remoteText.overview.netCashChange),
         s.cashChange,
         before?.cashChange,
         'reports',
@@ -167,11 +168,11 @@ export function Overview(p: FinanceProps) {
     )
   const recent = [...period.vouchers].reverse().slice(0, 5)
   const labels = {
-    draft: t('草稿', 'Draft'),
-    returned: t('退回', 'Returned'),
-    pending: t('待复核', 'Pending'),
-    approved: t('待记账', 'Approved'),
-    posted: t('已记账', 'Posted')
+    draft: t(...remoteText.migration.draft),
+    returned: t(...remoteText.overview.returned),
+    pending: t(...remoteText.migration.pendingReview),
+    approved: t(...remoteText.migration.approved),
+    posted: t(...remoteText.cashbook.posted)
   }
   return (
     <div className="fn-overview">
@@ -182,7 +183,7 @@ export function Overview(p: FinanceProps) {
             <div className="flex gap-2 items-baseline">
               <strong>{name(note.role, locale)}</strong>
               <span className="text-muted-foreground text-xs">
-                {title(note.role, locale)} · {t('本期安排', 'Next step')}
+                {title(note.role, locale)} · {t(...remoteText.overview.nextStep)}
               </span>
             </div>
             <p className="mt-1 text-[13px] leading-5">{note.message}</p>
@@ -213,8 +214,8 @@ export function Overview(p: FinanceProps) {
               <strong>{money(amount)}</strong>
               <span className="text-xs font-normal text-muted-foreground">
                 {delta === undefined
-                  ? t('本期已记账口径', 'Posted only')
-                  : t('较' + (page === 'reports' && focus !== 'assets' ? '上月' : '期初') + ' ', 'Change ')}
+                  ? t(...remoteText.overview.postedOnly)
+                  : remoteFormat.changeSince(locale, page === 'reports' && focus !== 'assets' ? '上月' : '期初')}
                 {delta !== undefined && (
                   <span className={cn('tabular-nums font-medium', delta !== 0 && 'text-foreground')}>
                     {delta > 0 ? '+' : ''}
@@ -230,10 +231,10 @@ export function Overview(p: FinanceProps) {
         <Trend p={p} />
         <div className="fn-card fn-people">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-semibold text-[15px]">{t('财务团队', 'Finance team')}</h2>
+            <h2 className="font-semibold text-[15px]">{t(...remoteText.overview.financeTeam)}</h2>
             {p.canVisit?.('team') !== false && (
               <Button className="text-xs px-0" size="sm" variant="link" onClick={() => go('team')}>
-                {t('经营协作', 'Decisions')}
+                {t(...remoteText.overview.decisions)}
                 <Icon icon={ArrowRight01Icon} />
               </Button>
             )}
@@ -251,23 +252,23 @@ export function Overview(p: FinanceProps) {
                     {work
                       ? {
                           director: work.ready
-                            ? t('已具备结转条件', 'Ready for transfer')
-                            : t('跟进月结检查', 'Review close checks'),
+                            ? t(...remoteText.overview.readyForTransfer)
+                            : t(...remoteText.overview.reviewCloseChecks),
                           accountant:
-                            t('待整理 ', 'Drafts ') + work.drafts + t(' · 待制证 ', ' · Unlinked ') + work.unlinked,
+                            t(...remoteText.overview.drafts) + work.drafts + t(...remoteText.overview.unlinked) + work.unlinked,
                           reviewer:
-                            t('待审核 ', 'Pending ') +
+                            t(...remoteText.overview.pendingReviewPrefix) +
                             work.pending +
-                            t(' · 已记账 ', ' · Posted ') +
+                            t(...remoteText.overview.postedPrefix) +
                             work.posted +
                             ' / ' +
                             work.total,
                           analyst:
-                            t('收入 ', 'Revenue ') +
+                            t(...remoteText.overview.revenuePrefix) +
                             money(s.revenue) +
-                            t(' · 现金净变动 ', ' · Cash Δ ') +
+                            t(...remoteText.overview.cashChangePrefix) +
                             money(s.cashChange),
-                          solo: t('全流程自查与确认', 'Self-check and confirm each step')
+                          solo: t(...remoteText.overview.selfCheckAndConfirmEachStep)
                         }[r]
                       : signal(p, r)}
                   </span>
@@ -282,9 +283,9 @@ export function Overview(p: FinanceProps) {
       ) : (
         <div className="fn-card overflow-hidden">
           <div className="flex gap-2 px-5 pt-4 pb-3 items-center justify-between">
-            <h2 className="text-[15px] font-semibold">{t('最近凭证', 'Recent vouchers')}</h2>
+            <h2 className="text-[15px] font-semibold">{t(...remoteText.overview.recentVouchers)}</h2>
             <Button variant="link" className="px-0 text-xs" size="sm" onClick={() => go('journal')}>
-              {t('查看全部', 'View all')}
+              {t(...remoteText.followUps.viewAll)}
               <Icon icon={ArrowRightIcon} />
             </Button>
           </div>
@@ -292,11 +293,11 @@ export function Overview(p: FinanceProps) {
             <TableHeader className="bg-muted/60">
               <TableRow>
                 {[
-                  t('日期', 'Date'),
-                  t('凭证号', 'Number'),
-                  t('业务摘要', 'Summary'),
-                  t('借贷各方金额', 'Amount per side'),
-                  t('状态', 'Status')
+                  t(...remoteText.analysis.date),
+                  t(...remoteText.overview.number),
+                  t(...remoteText.overview.summary),
+                  t(...remoteText.overview.amountPerSide),
+                  t(...remoteText.banking.forms.status)
                 ].map((label, i) => (
                   <TableHead className={cn('px-5', i === 3 && 'text-right')} key={label}>
                     {label}
@@ -311,7 +312,7 @@ export function Overview(p: FinanceProps) {
                   <TableCell className="px-5">{v.number ?? '—'}</TableCell>
                   <TableCell className="px-5">
                     <Button size="sm" variant="link" className="px-0" onClick={() => go('journal', v.id)}>
-                      <span className="max-w-60 truncate">{v.summary || t('未命名草稿', 'Untitled')}</span>
+                      <span className="max-w-60 truncate">{v.summary || t(...remoteText.overview.untitled)}</span>
                     </Button>
                   </TableCell>
                   <TableCell className="px-5 text-right tabular-nums">
@@ -326,7 +327,7 @@ export function Overview(p: FinanceProps) {
           </Table>
           {!recent.length && (
             <div className="text-sm text-muted-foreground text-center py-6">
-              {t('本期还没有凭证', 'No entries yet')}
+              {t(...remoteText.overview.noEntriesYet)}
             </div>
           )}
         </div>

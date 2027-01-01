@@ -1,3 +1,4 @@
+import { remoteText } from './remote.locale'
 import { useState } from 'react'
 import {
   Badge,
@@ -58,35 +59,35 @@ function Metrics({ p, group, rows }: { p: FinanceProps; group: Group; rows: Reco
   const billAmount = held.reduce((s, r) => s + r.held, 0)
   const info: Record<Group, [string, string][]> = {
     invoice: [
-      [t('销项票面税额', 'Output VAT'), money(estimate.sale)],
-      [t('进项票面税额', 'Input VAT'), money(estimate.purchase)],
-      [t('票面税差测算', 'Net on invoices'), money(estimate.difference)]
+      [t(...remoteText.subledger.outputVat), money(estimate.sale)],
+      [t(...remoteText.subledger.inputVat), money(estimate.purchase)],
+      [t(...remoteText.subledger.netOnInvoices), money(estimate.difference)]
     ],
     payroll: [
-      [t('本期应发', 'Gross'), money(wage?.amount ?? 0)],
-      [t('本期实发过账', 'Payments posted'), money(paid)],
-      [t('总账应付薪酬', 'GL payroll payable'), money(-gl('2211'))]
+      [t(...remoteText.subledger.currentGross), money(wage?.amount ?? 0)],
+      [t(...remoteText.subledger.paymentsPosted), money(paid)],
+      [t(...remoteText.subledger.glPayrollPayable), money(-gl('2211'))]
     ],
     asset: [
-      [t('在用卡片', 'Active cards'), String(cards.length)],
-      [t('卡片净值', 'Net book value'), money(cards.reduce((s, x) => s + x.net, 0))],
-      [t('总账资产净值', 'Net GL assets'), money(gl('1601') + gl('1602') + gl('1701') + gl('1702'))]
+      [t(...remoteText.subledger.activeCards), String(cards.length)],
+      [t(...remoteText.subledger.netBookValue), money(cards.reduce((s, x) => s + x.net, 0))],
+      [t(...remoteText.subledger.netGlAssets), money(gl('1601') + gl('1602') + gl('1701') + gl('1702'))]
     ],
     stock: [
-      [t('库存数量', 'Units on hand'), String(done.reduce((a, b) => a + (b.stock?.quantity ?? 0), 0))],
-      [t('库存成本', 'Inventory cost'), money(inventory)],
-      [t('与 1405 差额', 'Difference vs 1405'), money(gl('1405') - inventory)]
+      [t(...remoteText.subledger.unitsOnHand), String(done.reduce((a, b) => a + (b.stock?.quantity ?? 0), 0))],
+      [t(...remoteText.subledger.inventoryCost), money(inventory)],
+      [t(...remoteText.subledger.differenceVs1405), money(gl('1405') - inventory)]
     ],
     bill: [
-      [t('持有张数', 'Bills held'), String(held.length)],
-      [t('持有面额', 'Held face value'), money(billAmount)],
-      [t('与 1121 差额', 'Difference vs 1121'), money(gl('1121') - billAmount)]
+      [t(...remoteText.subledger.billsHeld), String(held.length)],
+      [t(...remoteText.subledger.heldFaceValue), money(billAmount)],
+      [t(...remoteText.subledger.differenceVs1121), money(gl('1121') - billAmount)]
     ]
   }
   const pending = rows.filter((x) => x.period === p.period.id && !effective(p, x)).length
   return (
     <div className="sl-metrics">
-      {[...info[group], [t('本期待办', 'Open this month'), String(pending)]].map(([k, v], i) => (
+      {[...info[group], [t(...remoteText.subledger.openThisMonth), String(pending)]].map(([k, v], i) => (
         <div key={k}>
           <p className="text-muted-foreground text-xs mb-1">{k}</p>
           <b className={cn('tabular-nums font-semibold', i === 3 && pending && 'text-amber-700')}>{v}</b>
@@ -103,93 +104,93 @@ function Facts({ p, row, rows }: { p: FinanceProps; row: RecordType; rows: Recor
   const facts: [string, string][] = []
   const add = (name: string, val: string | number) => facts.push([name, String(val)])
   const price = (name: string, val: number) => add(name, money(val))
-  if ('party' in e) add(t('往来单位', 'Party'), e.party)
-  if ('parent' in e) add(t('来源单据', 'Source'), rows.find((r) => r.id === e.parent)?.ref ?? '—')
+  if ('party' in e) add(t(...remoteText.subledger.party), e.party)
+  if ('parent' in e) add(t(...remoteText.subledger.sourceDocument), rows.find((r) => r.id === e.parent)?.ref ?? '—')
   if (e.kind === 'settle' && e.also) {
     for (const part of [{ parent: e.parent, amount: e.amount }, ...e.also])
       price(rows.find((x) => x.id === part.parent)?.ref ?? part.parent, part.amount)
   }
-  if (e.kind === 'credit') price(t('红字税额', 'Tax credit'), e.tax)
+  if (e.kind === 'credit') price(t(...remoteText.subledger.model.taxCredit), e.tax)
   if (e.kind === 'invoice' || e.kind === 'supplement') {
     add(
-      t('方向', 'Direction'),
+      t(...remoteText.subledger.direction),
       (
         e.kind === 'invoice'
           ? e.route === 'sale'
           : row.invoiceSide === 'sale' ||
             (!row.invoiceSide && voucherOf(p.book, row)?.entries.some((x) => x.code === '1122' && x.debit))
       )
-        ? t('销项', 'Output')
-        : t('进项', 'Input')
+        ? t(...remoteText.subledger.output)
+        : t(...remoteText.subledger.input)
     )
     const proof = invoiceEvidence(p.book, row)
     const status = {
-      missing: t('未留存', 'No original'),
-      pending: t('待核验', 'Pending review'),
-      approved: t('内部核验通过', 'Reviewed'),
-      amount: t('金额不符', 'Amount mismatch'),
-      rejected: t('已退回', 'Returned'),
-      restricted: t('限所有者查看', 'Restricted')
+      missing: t(...remoteText.subledger.noOriginal),
+      pending: t(...remoteText.subledger.pendingReview),
+      approved: t(...remoteText.subledger.reviewed),
+      amount: t(...remoteText.subledger.amountMismatch),
+      rejected: t(...remoteText.migration.returned),
+      restricted: t(...remoteText.subledger.restricted)
     }
     add(
-      t('同号原件', 'Matching original'),
+      t(...remoteText.subledger.matchingOriginal),
       p.book.team?.as ? status.restricted : [proof.current?.id, status[proof.status]].filter(Boolean).join(' · ')
     )
     if (e.kind === 'supplement')
-      price(t('补票净额', 'Net attached'), row.amount - related(posted, row.id).reduce((s, x) => s + x.amount, 0))
-    price(t('不含税金额', 'Before tax'), e.amount - e.tax)
-    price(t('票面税额', 'Tax'), e.tax)
-    add(t('来源', 'Source'), e.format === 'manual' ? t('手工录入', 'Manual') : e.format.toUpperCase())
-    add(t('内部校验', 'Internal check'), t('已核金额与重号', 'Amount and number checked'))
-    add(t('外部查验', 'External check'), t('未查验', 'Not verified'))
-    add(t('用途确认', 'Tax purpose'), t('未确认', 'Unconfirmed'))
+      price(t(...remoteText.subledger.netAttached), row.amount - related(posted, row.id).reduce((s, x) => s + x.amount, 0))
+    price(t(...remoteText.subledger.beforeTax), e.amount - e.tax)
+    price(t(...remoteText.subledger.model.tax), e.tax)
+    add(t(...remoteText.banking.forms.source), e.format === 'manual' ? t(...remoteText.subledger.manual) : e.format.toUpperCase())
+    add(t(...remoteText.subledger.internalCheck), t(...remoteText.subledger.amountAndNumberChecked))
+    add(t(...remoteText.subledger.externalCheck), t(...remoteText.subledger.notVerified))
+    add(t(...remoteText.subledger.taxPurpose), t(...remoteText.subledger.unconfirmed))
   }
   if (e.kind === 'payroll') {
     const { gross, net } = payrollBasis(e)
-    add(t('人数', 'Headcount'), e.people)
-    price(t('基本工资', 'Base pay'), e.base)
-    price(t('奖金津贴', 'Bonus'), e.bonus)
-    price(t('考勤扣减', 'Absence'), e.leave)
-    price(t('应发', 'Gross pay'), gross)
-    price(t('社保及公积金', 'Insurance and fund'), e.insurance + e.housing)
-    price(t('代扣个税', 'Tax withheld'), e.withheld)
-    price(t('应实发', 'Net pay'), net)
+    add(t(...remoteText.subledger.model.headcount), e.people)
+    price(t(...remoteText.subledger.model.basePay), e.base)
+    price(t(...remoteText.subledger.model.bonus), e.bonus)
+    price(t(...remoteText.subledger.model.absence), e.leave)
+    price(t(...remoteText.subledger.grossPay), gross)
+    price(t(...remoteText.subledger.insuranceAndFund), e.insurance + e.housing)
+    price(t(...remoteText.subledger.taxWithheld), e.withheld)
+    price(t(...remoteText.subledger.netPay), net)
     price(
-      t('银行已发放', 'Bank payment posted'),
+      t(...remoteText.subledger.bankPaymentPosted),
       related(posted, row.id).reduce((s, x) => s + x.amount, 0)
     )
   }
   if (e.kind === 'asset') {
     const card = assetCard(posted, row)
-    add(t('资产名称', 'Asset'), e.name)
-    add(t('使用部门', 'Assigned to'), card.department)
-    add(t('类别', 'Asset class'), card.intangible ? t('无形资产', 'Intangible') : t('固定资产', 'Fixed asset'))
-    add(t('本计划计提月数', 'Current plan months'), card.months + ' / ' + card.term)
-    price(t('预计净残值', 'Residual'), card.residual)
-    price(card.intangible ? t('累计摊销', 'Amortized') : t('累计折旧', 'Depreciated'), card.charged)
-    if (!card.retired && effective(p, row)) price(t('本期待计提', 'Due this month'), card.charge(p.period.id))
-    price(card.retired ? t('报废时净值', 'Value at retirement') : t('卡片净值', 'Net book value'), card.net)
+    add(t(...remoteText.subledger.asset), e.name)
+    add(t(...remoteText.subledger.assignedTo), card.department)
+    add(t(...remoteText.subledger.category), card.intangible ? t(...remoteText.subledger.intangible) : t(...remoteText.subledger.editor.fixedAsset))
+    add(t(...remoteText.subledger.currentPlanMonths), card.months + ' / ' + card.term)
+    price(t(...remoteText.subledger.model.residual), card.residual)
+    price(card.intangible ? t(...remoteText.subledger.amortized) : t(...remoteText.subledger.depreciated), card.charged)
+    if (!card.retired && effective(p, row)) price(t(...remoteText.subledger.dueThisMonth), card.charge(p.period.id))
+    price(card.retired ? t(...remoteText.subledger.valueAtRetirement) : t(...remoteText.subledger.netBookValue), card.net)
   }
-  if ('reason' in e) add(t('依据', 'Basis'), e.reason)
+  if ('reason' in e) add(t(...remoteText.analysis.basis), e.reason)
   if (e.kind === 'change') {
-    add(t('变更后剩余月数', 'Revised months'), e.months)
-    price(t('修订净残值', 'New residual'), e.residual)
+    add(t(...remoteText.subledger.revisedMonths), e.months)
+    price(t(...remoteText.subledger.model.newResidual), e.residual)
   }
   if (e.kind === 'count') {
-    add(t('盘前数量', 'Before count'), e.counted - (row.stock?.quantity ?? 0))
-    add(t('实盘数量', 'Counted'), e.counted)
+    add(t(...remoteText.subledger.beforeCount), e.counted - (row.stock?.quantity ?? 0))
+    add(t(...remoteText.subledger.counted), e.counted)
   }
   if (e.kind === 'sale' || e.kind === 'receipt') {
     const all = activeRows(p.book, p.period).filter((x) => effective(p, x))
     const attached = row.voucherId ? supplementalValue(all, row.voucherId) : 0
     const returned = related(posted, row.id).filter((x) => x.event.kind === 'return')
     add(
-      t('累计退货', 'Returned units'),
+      t(...remoteText.subledger.returnedUnits),
       returned.reduce((s, r) => s + (r.event.kind === 'return' ? r.event.qty : 0), 0)
     )
-    price(t('已补票净额', 'Net invoiced'), attached)
+    price(t(...remoteText.subledger.netInvoiced), attached)
     if (effective(p, row))
-      price(t('尚可补票', 'Available for invoice'), row.amount - returned.reduce((s, r) => s + r.amount, 0) - attached)
+      price(t(...remoteText.subledger.availableForInvoice), row.amount - returned.reduce((s, r) => s + r.amount, 0) - attached)
   }
   if (e.kind === 'receipt') {
     const qty = posted.reduce(
@@ -202,44 +203,44 @@ function Facts({ p, row, rows }: { p: FinanceProps; row: RecordType; rows: Recor
           : 0),
       0
     )
-    add(t('采购单号', 'Purchase order'), e.order)
-    add(t('已收 / 订购', 'Received / ordered'), qty + ' / ' + e.ordered)
+    add(t(...remoteText.subledger.model.purchaseOrder), e.order)
+    add(t(...remoteText.subledger.receivedOrdered), qty + ' / ' + e.ordered)
   }
   if (row.stock) {
     const b = stockBalance(posted, row.stock.sku, row.stock.warehouse)
-    add(t('商品与仓库', 'SKU and warehouse'), row.stock.sku + ' · ' + row.stock.warehouse)
-    add(t('变动数量', 'Units moved'), row.stock.quantity)
-    price(t('成本变动', 'Cost movement'), row.stock.value)
-    add(t('已入账结存', 'Posted inventory'), b.quantity + ' · ' + money(b.value))
+    add(t(...remoteText.subledger.skuAndWarehouse), row.stock.sku + ' · ' + row.stock.warehouse)
+    add(t(...remoteText.subledger.unitsMoved), row.stock.quantity)
+    price(t(...remoteText.subledger.costMovement), row.stock.value)
+    add(t(...remoteText.subledger.postedInventory), b.quantity + ' · ' + money(b.value))
   }
   if (e.kind === 'bill') {
-    add(t('到期日', 'Maturity'), e.due)
+    add(t(...remoteText.subledger.model.maturity), e.due)
     const state = billState(posted, row)
     const next = related(posted, row.id).at(-1)
     if (effective(p, row)) {
-      price(t('持有余款', 'Remaining face'), state.held)
-      price(t('累计兑付', 'Collected'), state.redeemed)
-      price(t('待追索', 'Claim outstanding'), state.claim)
-      price(t('已追回', 'Recovered'), state.recovered)
+      price(t(...remoteText.subledger.remainingFace), state.held)
+      price(t(...remoteText.subledger.collected), state.redeemed)
+      price(t(...remoteText.subledger.claimOutstanding), state.claim)
+      price(t(...remoteText.subledger.recovered), state.recovered)
     }
     add(
-      t('票据状态', 'Disposition'),
+      t(...remoteText.subledger.disposition),
       next
         ? state.held
-          ? t('部分兑付', 'Partially collected')
+          ? t(...remoteText.subledger.partiallyCollected)
           : state.claim
-            ? t('追索中', 'Claim pending')
+            ? t(...remoteText.subledger.claimPending)
             : action[actionOf(next.event)]
         : effective(p, row)
-          ? t('持有，未收现', 'Held, no cash')
-          : t('待入账', 'Awaiting posting')
+          ? t(...remoteText.subledger.heldNoCash)
+          : t(...remoteText.subledger.awaitingPosting)
     )
   }
-  if (e.kind === 'discount') price(t('贴现息', 'Discount fee'), e.fee)
-  if (e.kind === 'endorse') add(t('背书对象', 'Endorsee'), e.supplier)
-  if (e.kind === 'transfer') add(t('调入部门', 'New department'), e.department)
+  if (e.kind === 'discount') price(t(...remoteText.subledger.discountFee), e.fee)
+  if (e.kind === 'endorse') add(t(...remoteText.subledger.endorsee), e.supplier)
+  if (e.kind === 'transfer') add(t(...remoteText.subledger.newDepartment), e.department)
   if (effective(p, row) && ['asset', 'invoice', 'receipt', 'sale'].includes(e.kind))
-    price(t('按本单核对未结', 'Open on this document'), settlementLimit(p.book, p.period, posted, row))
+    price(t(...remoteText.subledger.openOnThisDocument), settlementLimit(p.book, p.period, posted, row))
   return (
     <dl className="sl-facts">
       {facts.map(([k, v]) => (
@@ -315,24 +316,19 @@ export function Subledger(p: FinanceProps) {
   }
   const hints: Record<Group, string> = {
     invoice: t(
-      '按本期票面汇总销项减进项，含补票、扣除红冲。未核实进项抵扣条件，仅供情景测算，不代表应纳税额。',
-      'Includes linked invoices and credits. Input eligibility is unverified. This estimate is not tax due.'
+      ...remoteText.subledger.includesLinkedInvoicesAndCreditsInputEligibilityIsUnverifiedThisEstimateIsNotTaxDue
     ),
     payroll: t(
-      '只登记月度模拟汇总，不录姓名、证件或工资明细。个税按已核定的汇总数登记。',
-      'Practice totals only. No personal data. Enter aggregate withholding already calculated.'
+      ...remoteText.subledger.practiceTotalsOnlyNoPersonalDataEnterAggregateWithholdingAlreadyCalculated
     ),
     asset: t(
-      '固定资产次月折旧，无形资产当月摊销。估计变更次月生效，报废后停止。',
-      'Depreciate next month or amortize on acquisition. Changes apply from next month.'
+      ...remoteText.subledger.depreciateNextMonthOrAmortizeOnAcquisitionChangesApplyFromNextMonth
     ),
     stock: t(
-      '按仓库和商品移动加权计价。采购和销售均录不含税总额，已记账出入库计入结存。',
-      'Moving weighted average by warehouse and SKU. Use pre-tax totals. Stock includes posted movements only.'
+      ...remoteText.subledger.movingWeightedAverageByWarehouseAndSkuUsePreTaxTotalsStockIncludesPostedMovementsOnly
     ),
     bill: t(
-      '收票只转应收，不增加现金。兑付和无追索权贴现按实际回单登记。',
-      'A bill reclassifies receivables. Record bank proceeds only on collection or non-recourse discount.'
+      ...remoteText.subledger.aBillReclassifiesReceivablesRecordBankProceedsOnlyOnCollectionOrNonRecourseDiscount
     )
   }
   const act = async () => {
@@ -348,7 +344,7 @@ export function Subledger(p: FinanceProps) {
   return (
     <div className="sl-page space-y-3">
       <div className="sl-top rounded-xl border bg-card">
-        <div className="sl-tabs" role="group" aria-label={t('业务子账分类', 'Subledger categories')}>
+        <div className="sl-tabs" role="group" aria-label={t(...remoteText.subledger.subledgerCategories)}>
           {available.map((g) => (
             <Button
               key={g}
@@ -377,66 +373,63 @@ export function Subledger(p: FinanceProps) {
               setScope(scope === 'risk' ? 'all' : 'risk')
             }}
           >
-            {t('原件风险', 'Original risks') + ' (' + risks.length + ')'}
+            {t(...remoteText.subledger.originalRisks) + ' (' + risks.length + ')'}
           </Button>
           <span>
             {t(
-              '未留存、待核验、已退回或同号金额冲突。请逐单核对。',
-              'Check missing, pending, rejected or mismatched originals.'
+              ...remoteText.subledger.checkMissingPendingRejectedOrMismatchedOriginals
             )}
           </span>
           <Button variant="link" size="sm" onClick={() => go('documents')}>
-            {t('查看原件库', 'Documents')}
+            {t(...remoteText.subledger.documents)}
           </Button>
         </div>
       )}
       {group === 'asset' && ['1701', '1702'].some((code) => !book.accounts.some((x) => x.code === code)) && (
         <p className="text-xs text-muted-foreground">
           {t(
-            '无形资产需增设 1701 无形资产和 1702 累计摊销两个资产科目。',
-            'Intangibles require accounts 1701 and 1702.'
+            ...remoteText.subledger.intangiblesRequireAccounts1701And1702
           )}
           <Button size="sm" variant="link" onClick={() => go('accounts')}>
-            {t('前往会计科目', 'Open accounts')}
+            {t(...remoteText.subledger.openAccounts)}
           </Button>
         </p>
       )}
       {!open && (
         <div className="bg-muted border rounded-md px-3 py-2 text-sm">
           {t(
-            '仅供查询。须启用账簿，并在开放期间结转前登记。',
-            'Read only. Register in an active period before closing.'
+            ...remoteText.subledger.readOnlyRegisterInAnActivePeriodBeforeClosing
           )}
         </div>
       )}
       {missingBill && (
         <div className="flex flex-wrap items-center gap-3 rounded-md border bg-card p-3 text-sm">
-          {t('使用票据前，请先添加资产科目 1121 应收票据。', 'Add asset account 1121 Notes receivable first.')}
+          {t(...remoteText.subledger.addAssetAccount1121NotesReceivableFirst)}
           <Button variant="outline" size="sm" onClick={() => go('accounts')}>
-            {t('前往会计科目', 'Open accounts')}
+            {t(...remoteText.subledger.openAccounts)}
           </Button>
         </div>
       )}
       <div className="sl-actions">
         <Input
-          aria-label={t('搜索业务记录', 'Search records')}
+          aria-label={t(...remoteText.subledger.searchRecords)}
           className="h-9 min-w-0 flex-1"
           value={query}
-          placeholder={t('单据号、往来、商品…', 'Document, party, SKU…')}
+          placeholder={t(...remoteText.subledger.documentPartySku)}
           onChange={(e) => setQuery(e.target.value)}
         />
         <Choose
-          label={t('显示范围', 'View')}
+          label={t(...remoteText.subledger.view)}
           value={scope}
           change={setScope}
           choices={[
-            ['all', t('截至本期', 'Through period')],
-            ['current', t('仅本期', 'This period')],
-            ['open', t('待处理', 'Open')],
+            ['all', t(...remoteText.subledger.throughPeriod)],
+            ['current', t(...remoteText.subledger.thisPeriod)],
+            ['open', t(...remoteText.subledger.open)],
             ...(group === 'invoice' && !book.team?.as
-              ? [['risk', t('原件风险', 'Original risks')] as [string, string]]
+              ? [['risk', t(...remoteText.subledger.originalRisks)] as [string, string]]
               : []),
-            ['void', t('已撤销', 'Voided')]
+            ['void', t(...remoteText.subledger.model.voided)]
           ]}
         />
         <div className="flex gap-2 flex-wrap">
@@ -454,10 +447,10 @@ export function Subledger(p: FinanceProps) {
           <Table aria-label={text.group[group]} className="sl-records text-[13px] tabular-nums">
             <TableHeader>
               <TableRow>
-                <TableHead>{t('业务日期', 'Date')}</TableHead>
-                <TableHead>{t('单据 / 类型', 'Reference / action')}</TableHead>
-                <TableHead className="text-right">{t('金额', 'Amount')}</TableHead>
-                <TableHead>{t('进度', 'Status')}</TableHead>
+                <TableHead>{t(...remoteText.subledger.date)}</TableHead>
+                <TableHead>{t(...remoteText.subledger.referenceAction)}</TableHead>
+                <TableHead className="text-right">{t(...remoteText.banking.forms.amount)}</TableHead>
+                <TableHead>{t(...remoteText.subledger.status)}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -498,29 +491,28 @@ export function Subledger(p: FinanceProps) {
           {!list.length && (
             <p className="px-3 py-12 text-center text-sm text-muted-foreground">
               {query || scope !== 'all'
-                ? t('没有匹配的记录', 'No matching records')
+                ? t(...remoteText.subledger.noMatchingRecords)
                 : open && !missingBill
-                  ? t('尚无记录，可从上方登记第一笔业务。', 'Register the first transaction above.')
-                  : t('尚无记录', 'No records')}
+                  ? t(...remoteText.subledger.registerTheFirstTransactionAbove)
+                  : t(...remoteText.subledger.noRecords)}
             </p>
           )}
           <div className="border-t px-4 py-2 text-muted-foreground text-xs">
-            {t('记录数 ', 'Records ') +
+            {t(...remoteText.subledger.records) +
               list.length +
               ' · ' +
-              t('仅已记账或已关联计入上方金额', 'Totals use only posted and linked records')}
+              t(...remoteText.subledger.totalsUseOnlyPostedAndLinkedRecords)}
           </div>
         </section>
         <aside className="min-w-0 rounded-xl border bg-card px-4 py-3 space-y-3">
           <div className="flex gap-2 items-center justify-between">
-            <h2 className="text-sm font-semibold">{t('逐笔核对', 'Reconciliation')}</h2>
+            <h2 className="text-sm font-semibold">{t(...remoteText.subledger.reconciliation)}</h2>
             {row && <span className="text-muted-foreground text-xs">{row.id}</span>}
           </div>
           {!row ? (
             <p className="text-[13px] text-muted-foreground leading-6">
               {t(
-                '登记后可查看核对依据并生成凭证草稿，送审和记账沿用总账流程。',
-                'Review each record and generate a draft here. Submit and post via the journal.'
+                ...remoteText.subledger.reviewEachRecordAndGenerateADraftHereSubmitAndPostViaTheJournal
               )}
             </p>
           ) : (
@@ -538,7 +530,7 @@ export function Subledger(p: FinanceProps) {
               )}
               {voucher && !row.voidedBy && (
                 <Button variant="outline" size="sm" className="w-full" onClick={() => go('journal', voucher.id)}>
-                  {[t('查看凭证', 'Open voucher'), voucher.number].filter(Boolean).join(' · ')}
+                  {[t(...remoteText.close.openVoucher), voucher.number].filter(Boolean).join(' · ')}
                 </Button>
               )}
               {!row.voidedBy &&
@@ -550,30 +542,30 @@ export function Subledger(p: FinanceProps) {
                     className="h-auto whitespace-normal p-0 text-left"
                     onClick={() => go('settlement')}
                   >
-                    {t('往来分配请到核销页核对', 'Review allocations in Settlements')}
+                    {t(...remoteText.subledger.reviewAllocationsInSettlements)}
                   </Button>
                 )}
               {row.voidedBy ? (
-                <p className="text-xs text-muted-foreground">{t('撤销人 ', 'Voided by ') + row.voidedBy}</p>
+                <p className="text-xs text-muted-foreground">{t(...remoteText.subledger.voidedBy) + row.voidedBy}</p>
               ) : (
                 <>
                   {open && (
                     <div className="flex flex-wrap gap-2">
                       {status === 'registered' && (
                         <Button size="sm" onClick={() => setConfirm({ kind: 'draft', id: row.id })}>
-                          {t('生成凭证草稿', 'Create draft')}
+                          {t(...remoteText.subledger.createDraft)}
                         </Button>
                       )}
                       {nextActions(p, row).map((kind) => (
                         <Button key={kind} size="sm" variant="outline" onClick={() => setEdit({ kind, root: row })}>
                           {kind === 'depreciate' && row.event.kind === 'asset' && row.event.category === 'intangible'
-                            ? t('计提摊销', 'Amortize')
+                            ? t(...remoteText.subledger.editor.amortize)
                             : text.action[kind]}
                         </Button>
                       ))}
                       {mayVoid && (
                         <Button size="sm" variant="ghost" onClick={() => setConfirm({ kind: 'void', id: row.id })}>
-                          {t('撤销登记', 'Void entry')}
+                          {t(...remoteText.subledger.voidEntry)}
                         </Button>
                       )}
                     </div>
@@ -614,16 +606,15 @@ export function Subledger(p: FinanceProps) {
           locale={locale}
           close={() => setConfirm(undefined)}
           action={act}
-          heading={confirm.kind === 'draft' ? t('生成凭证草稿', 'Create draft') : t('撤销登记', 'Void record')}
-          approve={confirm.kind === 'draft' ? t('确认生成', 'Create') : t('确认撤销', 'Void')}
+          heading={confirm.kind === 'draft' ? t(...remoteText.subledger.createDraft) : t(...remoteText.subledger.voidRecord)}
+          approve={confirm.kind === 'draft' ? t(...remoteText.subledger.create) : t(...remoteText.subledger.void)}
         >
           {row?.ref +
             ' · ' +
             (confirm.kind === 'draft'
-              ? t('仅生成普通草稿，不会复核或记账。', 'Only a draft will be created.')
+              ? t(...remoteText.subledger.onlyADraftWillBeCreated)
               : t(
-                  '一并撤销该记录生成的未送审草稿。已关联的原凭证保留。',
-                  'Remove the unsubmitted generated draft. Existing linked originals remain.'
+                  ...remoteText.subledger.removeTheUnsubmittedGeneratedDraftExistingLinkedOriginalsRemain
                 ))}
         </Confirm>
       )}

@@ -1,3 +1,4 @@
+import { remoteText, translateRemote } from './remote.locale'
 import type { Book, CashCommand, CashInput, Flow, Locale, Period } from '../domain/types.js'
 import { decimal, flowNames, parseAmount } from '../domain/ledger.js'
 import { cashbook, duplicateCashDocument, validateCashInput } from '../domain/cashbook.js'
@@ -6,7 +7,6 @@ import { voucherText } from './vouchers.locale.js'
 
 export type CashSheet = ReturnType<typeof cashbook>
 export type Row = CashSheet['rows'][number]
-export const translate = (locale: Locale) => (zh: string, en: string) => (locale === 'zh-CN' ? zh : en)
 export const cashFlows: Flow[] = [
   'sales',
   'vendor',
@@ -21,9 +21,9 @@ export const cashFlows: Flow[] = [
 ]
 export const flowLabel = (flow: Flow, locale: Locale) => flowNames[flow][locale === 'zh-CN' ? 0 : 1]
 export const statusLabel = (row: Row, locale: Locale) =>
-  row.voucher ? voucherText[locale][row.voucher.status] : translate(locale)('未关联', 'Unlinked')
+  row.voucher ? voucherText[locale][row.voucher.status] : translateRemote(locale, remoteText.cashbook.model.unlinked)
 export const voucherNumber = (row: Row, locale: Locale) =>
-  row.voucher ? (row.voucher.number ?? translate(locale)('未编号', 'Unnumbered')) : ''
+  row.voucher ? (row.voucher.number ?? translateRemote(locale, remoteText.cashbook.forms.unnumbered)) : ''
 
 type CashBatch = Extract<CashCommand, { type: 'cashBatch' }>
 export type BatchField = CashBatch['change']['type']
@@ -153,12 +153,12 @@ function readRows(text: string): string[][] | null {
 
 export const csvLimit = 1024 * 1024
 export function previewCsv(text: string, book: Book, period: Period, account: string, locale: Locale): Preview {
-  const t = translate(locale)
+  const t = (zh: string, en: string) => translateRemote(locale, [zh, en])
   const error = (error: string): Preview => ({ error, lines: [] })
   if (!text.trim()) return error('')
-  if (text.length > csvLimit) return error(t('内容超过 1 MB，请分批导入。', 'Split files larger than 1 MB.'))
+  if (text.length > csvLimit) return error(t(...remoteText.cashbook.model.splitFilesLargerThan1Mb))
   const rows = readRows(text.replace(/^\uFEFF/, ''))
-  if (!rows) return error(t('引号格式有误，请核对 CSV。', 'Invalid CSV quoting.'))
+  if (!rows) return error(t(...remoteText.cashbook.model.invalidCsvQuoting))
   const [header, ...data] = rows
   if (
     !header ||
@@ -167,8 +167,8 @@ export function previewCsv(text: string, book: Book, period: Period, account: st
         expected.length === header.length && expected.every((v, i) => normalized(v) === normalized(header[i]))
     )
   )
-    return error(t('请按模板列名与顺序填写，保留表头。', 'Keep the template header and column order.'))
-  if (!data.length || data.length > 500) return error(t('每批可导入 1 至 500 笔。', 'Import 1–500 records per batch.'))
+    return error(t(...remoteText.cashbook.model.keepTheTemplateHeaderAndColumnOrder))
+  if (!data.length || data.length > 500) return error(t(...remoteText.cashbook.model.import1500RecordsPerBatch))
   const lines: PreviewLine[] = []
   const checked: Period = { ...period, cashRecords: [...(period.cashRecords ?? [])] }
   data.forEach((cells, i) => {
@@ -191,13 +191,13 @@ export function previewCsv(text: string, book: Book, period: Period, account: st
     }
     const problem =
       cells.length !== header.length
-        ? t('列数有误', 'Wrong number of columns')
+        ? t(...remoteText.cashbook.model.wrongNumberOfColumns)
         : income === null || expense === null
-          ? t('金额格式有误', 'Invalid amount')
+          ? t(...remoteText.cashbook.model.invalidAmount)
           : !flow
-            ? t('现金流项目无法识别', 'Unknown cash flow item')
+            ? t(...remoteText.cashbook.model.unknownCashFlowItem)
             : validateCashInput(book, period, input, locale) ||
-              (duplicateCashDocument(checked, input) ? t('单据号重复', 'Duplicate document') : '')
+              (duplicateCashDocument(checked, input) ? t(...remoteText.cashbook.model.duplicateDocument) : '')
     lines.push({ line: i + 2, input, error: problem })
     if (!problem) checked.cashRecords?.push({ ...input, id: 'preview-' + i, number: '', revision: 1 })
   })
@@ -211,14 +211,14 @@ export function cashExport(
   locale: Locale,
   kind: 'csv' | 'html'
 ) {
-  const t = translate(locale)
+  const t = (zh: string, en: string) => translateRemote(locale, [zh, en])
   const head = [
-    t('序号', 'No.'),
+    t(...remoteText.cashbook.model.no),
     ...columns[locale].slice(0, 6),
-    t('余额', 'Balance'),
+    t(...remoteText.cashbook.model.balance),
     ...columns[locale].slice(6),
-    t('关联凭证', 'Voucher'),
-    t('状态', 'Status')
+    t(...remoteText.cashbook.model.voucher),
+    t(...remoteText.banking.forms.status)
   ]
   const total = (name: string, balance: number, income: number | string = '', expense: number | string = '') => [
     '',
@@ -237,7 +237,7 @@ export function cashExport(
     ''
   ]
   const rows = [
-    total(t('区间期初', 'Opening'), view.opening),
+    total(t(...remoteText.cashbook.model.rangeOpening), view.opening),
     ...view.rows.map((r) => [
       r.number,
       r.date,
@@ -254,7 +254,7 @@ export function cashExport(
       voucherNumber(r, locale),
       statusLabel(r, locale)
     ]),
-    total(t('所列合计 / 区间余额', 'Shown totals / Ending balance'), view.closing, view.income, view.expense)
+    total(t(...remoteText.cashbook.model.shownTotalsEndingBalance), view.closing, view.income, view.expense)
   ]
   if (kind === 'csv') return csv([[title], [detail], head, ...rows])
   const safe = (value: string | number) =>

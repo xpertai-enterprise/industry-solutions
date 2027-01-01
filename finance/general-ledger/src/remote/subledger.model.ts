@@ -1,3 +1,4 @@
+import { remoteText } from './remote.locale'
 import { decimal, parseAmount } from '../domain/ledger.js'
 import { monthEnd } from '../domain/book.js'
 import {
@@ -30,47 +31,47 @@ export const actionOf = (e: SubledgerEvent): Action =>
 export function labels(p: FinanceProps) {
   const t = label(p.locale)
   const group: Record<Group, string> = {
-    invoice: t('发票与费用', 'Invoices & expenses'),
-    payroll: t('工资与个税', 'Payroll'),
-    asset: t('固定资产', 'Fixed assets'),
-    stock: t('进销存', 'Inventory'),
-    bill: t('资金票据', 'Bills receivable')
+    invoice: t(...remoteText.subledger.model.invoicesExpenses),
+    payroll: t(...remoteText.subledger.model.payroll),
+    asset: t(...remoteText.subledger.model.fixedAssets),
+    stock: t(...remoteText.subledger.model.inventory),
+    bill: t(...remoteText.subledger.model.billsReceivable)
   }
   const action: Record<Action, string> = {
-    credit: t('补票红冲', 'Credit late invoice'),
-    change: t('变更估计', 'Revise estimate'),
-    count: t('库存盘点', 'Count stock'),
-    recover: t('追索回款', 'Recover funds'),
-    expense: t('费用报销', 'Expense claim'),
-    issue: t('销项开票', 'Invoiced sale'),
-    supplement: t('关联补票', 'Attach invoice'),
-    red: t('全额红冲', 'Full credit'),
-    settle: t('登记收付', 'Settlement'),
-    payroll: t('工资汇总', 'Payroll accrual'),
-    pay: t('工资发放', 'Pay wages'),
-    asset: t('购置建卡', 'New asset'),
-    depreciate: t('计提折旧', 'Depreciation'),
-    transfer: t('部门调拨', 'Transfer'),
-    retire: t('资产报废', 'Retirement'),
-    receipt: t('采购入库', 'Receive goods'),
-    sale: t('销售出库', 'Sell goods'),
-    return: t('退货', 'Return'),
-    bill: t('收票登记', 'Receive bill'),
-    discount: t('无追索权贴现', 'Discount without recourse'),
-    endorse: t('背书支付', 'Endorse'),
-    redeem: t('到期兑付', 'Collect bill'),
-    recourse: t('拒付追索', 'Dishonor')
+    credit: t(...remoteText.subledger.model.creditLateInvoice),
+    change: t(...remoteText.subledger.model.reviseEstimate),
+    count: t(...remoteText.subledger.model.countStock),
+    recover: t(...remoteText.subledger.model.recoverFunds),
+    expense: t(...remoteText.subledger.model.expenseClaim),
+    issue: t(...remoteText.subledger.model.invoicedSale),
+    supplement: t(...remoteText.subledger.model.attachInvoice),
+    red: t(...remoteText.subledger.model.fullCredit),
+    settle: t(...remoteText.subledger.model.settlement),
+    payroll: t(...remoteText.subledger.model.payrollAccrual),
+    pay: t(...remoteText.subledger.model.payWages),
+    asset: t(...remoteText.subledger.model.newAsset),
+    depreciate: t(...remoteText.subledger.model.depreciation),
+    transfer: t(...remoteText.subledger.model.transfer),
+    retire: t(...remoteText.subledger.model.retirement),
+    receipt: t(...remoteText.subledger.model.receiveGoods),
+    sale: t(...remoteText.subledger.model.sellGoods),
+    return: t(...remoteText.subledger.model.return),
+    bill: t(...remoteText.subledger.model.receiveBill),
+    discount: t(...remoteText.subledger.model.discountWithoutRecourse),
+    endorse: t(...remoteText.subledger.model.endorse),
+    redeem: t(...remoteText.subledger.model.collectBill),
+    recourse: t(...remoteText.subledger.model.dishonor)
   }
   const status: Record<ReturnType<typeof recordStatus>, string> = {
-    draft: t('凭证草稿', 'Voucher draft'),
-    pending: t('待复核', 'In review'),
-    approved: t('待记账', 'Approved'),
-    posted: t('已记账', 'Posted'),
-    returned: t('已退回', 'Returned'),
-    registered: t('待制证', 'Registered'),
-    linked: t('已关联', 'Linked'),
-    mismatch: t('待核对', 'Mismatch'),
-    void: t('已撤销', 'Voided')
+    draft: t(...remoteText.subledger.model.voucherDraft),
+    pending: t(...remoteText.subledger.model.inReview),
+    approved: t(...remoteText.migration.approved),
+    posted: t(...remoteText.cashbook.posted),
+    returned: t(...remoteText.migration.returned),
+    registered: t(...remoteText.subledger.model.registered),
+    linked: t(...remoteText.subledger.model.linked),
+    mismatch: t(...remoteText.subledger.model.mismatch),
+    void: t(...remoteText.subledger.model.voided)
   }
   return { t, action, group, status }
 }
@@ -124,20 +125,20 @@ export function fields(p: FinanceProps, kind: Action) {
   const t = label(p.locale)
   const list: Field[] = []
   const add = (key: string, name: string, type: Field['type'] = 'text') => list.push({ key, name, type })
-  const money = (key: string, name: string) => add(key, name + t('（元）', ' (CNY)'), 'money')
-  const party = (supplier = false) => add('party', supplier ? t('供应商', 'Vendor') : t('客户', 'Customer'))
-  const dept = () => add('department', t('部门', 'Department'))
-  add('date', t('业务日期', 'Business date'), 'date')
+  const money = (key: string, name: string) => add(key, name + t(...remoteText.subledger.model.cny), 'money')
+  const party = (supplier = false) => add('party', supplier ? t(...remoteText.subledger.model.vendor) : t(...remoteText.analysis.customer))
+  const dept = () => add('department', t(...remoteText.analysis.department))
+  add('date', t(...remoteText.subledger.model.businessDate), 'date')
   if (kind !== 'payroll' && kind !== 'pay')
     add(
       'ref',
       ['expense', 'issue', 'supplement', 'red', 'credit'].includes(kind)
-        ? t('发票号码', 'Invoice number')
+        ? t(...remoteText.subledger.model.invoiceNumber)
         : kind === 'bill'
-          ? t('票据号码', 'Bill number')
+          ? t(...remoteText.subledger.model.billNumber)
           : kind === 'asset'
-            ? t('资产卡片号', 'Asset ID')
-            : t('单据号', 'Document ID')
+            ? t(...remoteText.subledger.model.assetId)
+            : t(...remoteText.subledger.model.documentId)
     )
   switch (kind) {
     case 'supplement':
@@ -145,48 +146,48 @@ export function fields(p: FinanceProps, kind: Action) {
     case 'issue':
       if (kind !== 'supplement') party(kind === 'expense')
       if (kind === 'expense') dept()
-      money('amount', t('价税合计', 'Gross total'))
-      money('tax', t('票面税额', 'Tax'))
+      money('amount', t(...remoteText.subledger.model.grossTotal))
+      money('tax', t(...remoteText.subledger.model.tax))
       break
     case 'credit':
-      money('amount', t('红字价税合计', 'Gross credit'))
-      money('tax', t('红字税额', 'Tax credit'))
+      money('amount', t(...remoteText.subledger.model.grossCredit))
+      money('tax', t(...remoteText.subledger.model.taxCredit))
       break
     case 'change':
-      add('months', t('剩余月数', 'Remaining months'), 'qty')
-      money('residual', t('修订净残值', 'New residual'))
-      add('reason', t('变更依据', 'Reason'))
+      add('months', t(...remoteText.subledger.model.remainingMonths), 'qty')
+      money('residual', t(...remoteText.subledger.model.newResidual))
+      add('reason', t(...remoteText.subledger.model.reason))
       break
     case 'count':
-      add('sku', t('商品编码', 'SKU'))
-      add('warehouse', t('仓库', 'Warehouse'))
-      add('counted', t('实盘数量', 'Counted quantity'), 'qty')
+      add('sku', t(...remoteText.subledger.model.sku))
+      add('warehouse', t(...remoteText.subledger.model.warehouse))
+      add('counted', t(...remoteText.subledger.model.countedQuantity), 'qty')
       dept()
-      add('reason', t('盘点依据', 'Count reference'))
+      add('reason', t(...remoteText.subledger.model.countReference))
       break
     case 'settle':
-      money('amount', t('本次收付', 'Settlement amount'))
+      money('amount', t(...remoteText.subledger.model.settlementAmount))
       break
     case 'payroll':
-      add('people', t('人数', 'Headcount'), 'qty')
-      money('base', t('基本工资', 'Base pay'))
-      money('bonus', t('奖金津贴', 'Bonus'))
-      money('leave', t('考勤扣减', 'Absence'))
-      money('insurance', t('个人社保合计', 'Social insurance'))
-      money('housing', t('个人公积金合计', 'Housing fund'))
-      money('withheld', t('代扣个税合计', 'Tax withheld'))
+      add('people', t(...remoteText.subledger.model.headcount), 'qty')
+      money('base', t(...remoteText.subledger.model.basePay))
+      money('bonus', t(...remoteText.subledger.model.bonus))
+      money('leave', t(...remoteText.subledger.model.absence))
+      money('insurance', t(...remoteText.subledger.model.socialInsurance))
+      money('housing', t(...remoteText.subledger.model.housingFund))
+      money('withheld', t(...remoteText.subledger.model.totalTaxWithheld))
       break
     case 'pay':
-      add('receipt', t('模拟回单号', 'Practice reference'))
-      money('amount', t('实发回单金额', 'Bank payment'))
+      add('receipt', t(...remoteText.subledger.model.practiceReference))
+      money('amount', t(...remoteText.subledger.model.bankPayment))
       break
     case 'asset':
-      add('name', t('资产名称', 'Asset name'))
+      add('name', t(...remoteText.subledger.model.assetName))
       party(true)
       dept()
-      money('amount', t('原值', 'Cost'))
-      money('residual', t('预计净残值', 'Residual'))
-      add('months', t('使用月数', 'Useful life in months'), 'qty')
+      money('amount', t(...remoteText.subledger.model.cost))
+      money('residual', t(...remoteText.subledger.model.residual))
+      add('months', t(...remoteText.subledger.model.usefulLifeInMonths), 'qty')
       break
     case 'transfer':
       dept()
@@ -194,33 +195,33 @@ export function fields(p: FinanceProps, kind: Action) {
     case 'receipt':
     case 'sale':
       party(kind === 'receipt')
-      add('sku', t('商品编码', 'SKU'))
-      add('warehouse', t('仓库', 'Warehouse'))
+      add('sku', t(...remoteText.subledger.model.sku))
+      add('warehouse', t(...remoteText.subledger.model.warehouse))
       if (kind === 'receipt') {
-        add('order', t('采购单号', 'Purchase order'))
-        add('ordered', t('订购总数', 'Units ordered'), 'qty')
+        add('order', t(...remoteText.subledger.model.purchaseOrder))
+        add('ordered', t(...remoteText.subledger.model.unitsOrdered), 'qty')
       }
-      add('qty', t('本次数量', 'Units'), 'qty')
-      money('amount', kind === 'receipt' ? t('采购总成本', 'Purchase cost') : t('销售总价', 'Total sale'))
+      add('qty', t(...remoteText.subledger.model.units), 'qty')
+      money('amount', kind === 'receipt' ? t(...remoteText.subledger.model.purchaseCost) : t(...remoteText.subledger.model.totalSale))
       break
     case 'return':
-      add('qty', t('退货数量', 'Units returned'), 'qty')
+      add('qty', t(...remoteText.subledger.model.unitsReturned), 'qty')
       break
     case 'bill':
       party()
-      money('amount', t('票面金额', 'Face value'))
-      add('due', t('到期日', 'Maturity'), 'date')
+      money('amount', t(...remoteText.subledger.model.faceValue))
+      add('due', t(...remoteText.subledger.model.maturity), 'date')
       break
     case 'discount':
-      money('fee', t('贴现息', 'Fee'))
-      money('amount', t('银行净到账', 'Net proceeds'))
+      money('fee', t(...remoteText.subledger.model.fee))
+      money('amount', t(...remoteText.subledger.model.netProceeds))
       break
     case 'endorse':
-      add('supplier', t('供应商', 'Vendor'))
+      add('supplier', t(...remoteText.subledger.model.vendor))
       break
     case 'recover':
     case 'redeem':
-      money('amount', t('到账金额', 'Bank receipt'))
+      money('amount', t(...remoteText.subledger.model.bankReceipt))
       break
   }
   return list

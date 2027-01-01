@@ -1,3 +1,4 @@
+import { remoteText } from './remote.locale'
 import { useRef, useState, useLayoutEffect } from 'react'
 import { QuoteUpIcon } from '@hugeicons/core-free-icons'
 import { Icon, Button } from '@xpert-ai/shadcn-ui'
@@ -51,40 +52,35 @@ export function Quote({
         onAdded?.()
         p.notify(
           t(
-            '已加入对话草稿，可用 @ 指定负责人。尚未发送。',
-            'Added to the draft. Use @ to choose a colleague. Not sent.'
+            ...remoteText.app.addedToTheDraftUseToChooseAColleagueNotSent
           )
         )
       } else if (status === 'denied') {
         p.notify(
           t(
-            '当前账号或岗位无权引用这条记录。请核对账簿和页面授权。',
-            'Your account or role cannot quote this record. Check book and page permissions.'
+            ...remoteText.app.yourAccountOrRoleCannotQuoteThisRecordCheckBookAndPagePermissions
           )
         )
       } else if (status === 'failed') {
         p.notify(
           t(
-            '未能生成引用，聊天草稿未修改。请刷新工作台后重试。',
-            'Could not prepare the reference. The draft was not changed. Refresh and try again.'
+            ...remoteText.app.couldNotPrepareTheReferenceTheDraftWasNotChangedRefreshAndTryAgain
           )
         )
       } else if (status === 'unavailable') {
         p.notify(
           t(
-            '聊天输入框尚未就绪。请先打开当前助手的聊天，再返回工作台引用。',
-            'The composer is not ready. Open this assistant’s chat before quoting.'
+            ...remoteText.app.theComposerIsNotReadyOpenThisAssistantSChatBeforeQuoting
           )
         )
       } else if (status === 'stale') {
         p.notify(
-          t('账簿版本或选择已变化，请刷新后重新引用。', 'Selection or ledger version changed. Refresh before quoting.')
+          t(...remoteText.app.selectionOrLedgerVersionChangedRefreshBeforeQuoting)
         )
       } else {
         p.notify(
           t(
-            '未收到聊天草稿的写入确认。请先查看草稿，避免重复引用。',
-            'Check the chat draft. The reference could not be confirmed.'
+            ...remoteText.app.checkTheChatDraftTheReferenceCouldNotBeConfirmed
           )
         )
       }
@@ -102,15 +98,14 @@ export function Quote({
       onClick={add}
       title={
         disabled
-          ? t('请先保存凭证更改', 'Save changes before quoting')
+          ? t(...remoteText.app.saveChangesBeforeQuoting)
           : t(
-              '只引用已保存的账簿范围。群内消息对全群可见。',
-              'Quote the saved selection. Group messages are visible to all members.'
+              ...remoteText.app.quoteTheSavedSelectionGroupMessagesAreVisibleToAllMembers
             )
       }
     >
       <Icon icon={QuoteUpIcon} />
-      {busy ? t('核对中…', 'Checking…') : t('引用到对话', 'Quote in chat')}
+      {busy ? t(...remoteText.app.checking) : t(...remoteText.app.quoteInChat)}
     </Button>
   )
 }

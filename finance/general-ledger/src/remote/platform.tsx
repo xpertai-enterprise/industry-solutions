@@ -1,3 +1,4 @@
+import { remoteText } from './remote.locale'
 import { useRef, useState } from 'react'
 import {
   Icon,
@@ -50,7 +51,7 @@ export function usePlatformWrite(locale: Locale, platform?: PlatformClient) {
     } catch {
       blocked.current = {
         code: 'unknown',
-        message: t('未能确认写入结果，请重新读取账簿核对。', 'Write result unconfirmed. Reload and check the book.')
+        message: t(...remoteText.platform.writeResultUnconfirmedReloadAndCheckTheBook)
       }
       show(blocked.current)
     } finally {
@@ -65,10 +66,10 @@ export function usePlatformWrite(locale: Locale, platform?: PlatformClient) {
         <AlertDialogHeader>
           <AlertDialogTitle className="flex items-center gap-2">
             <Icon icon={Loading03Icon} className="size-4 animate-spin" />
-            {t('正在保存到 Xpert', 'Saving to Xpert')}
+            {t(...remoteText.platform.savingToXpert)}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {t('等待平台确认，请勿重复提交。', 'Waiting for confirmation. Please keep this view open.')}
+            {t(...remoteText.platform.waitingForConfirmationPleaseKeepThisViewOpen)}
           </AlertDialogDescription>
         </AlertDialogHeader>
       </AlertDialogContent>
@@ -79,16 +80,15 @@ export function usePlatformWrite(locale: Locale, platform?: PlatformClient) {
         <AlertDialogHeader>
           <AlertDialogTitle>
             {blocked.current
-              ? t('请先核对平台账簿', 'Check the stored book')
-              : t('未保存本次操作', 'Changes were not saved')}
+              ? t(...remoteText.platform.checkTheStoredBook)
+              : t(...remoteText.platform.changesWereNotSaved)}
           </AlertDialogTitle>
           <AlertDialogDescription className="break-words">{failure.message}</AlertDialogDescription>
         </AlertDialogHeader>
         {blocked.current && (
           <p className="text-sm leading-6">
             {t(
-              '请先复制需要保留的内容。重新读取将丢弃未保存的输入，不会重复提交。',
-              'Copy any unsaved input first. Reloading discards edits without resubmitting.'
+              ...remoteText.platform.copyAnyUnsavedInputFirstReloadingDiscardsEditsWithoutResubmitting
             )}
           </p>
         )}
@@ -105,32 +105,32 @@ export function usePlatformWrite(locale: Locale, platform?: PlatformClient) {
                 if (!failure.check) return
                 const d = await platform.inspect(failure.check)
                 if (!d) {
-                  report(t('未能读取当前账簿，请检查授权。', 'Cannot read current book. Check access.'))
+                  report(t(...remoteText.platform.cannotReadCurrentBookCheckAccess))
                   return
                 }
                 report(
                   [
                     'v' + failure.check.revision + ' → v' + d.revision,
                     d.saved
-                      ? t('已保存', 'Saved') +
+                      ? t(...remoteText.platform.saved) +
                         ' v' +
                         d.saved.revision +
                         ' ' +
                         d.saved.command +
                         ' ' +
                         d.saved.numbers.join(', ')
-                      : t('未查到本次成功回执，勿自动重试', 'No confirmed receipt. Do not replay.'),
+                      : t(...remoteText.platform.noConfirmedReceiptDoNotReplay),
                     ...d.changes.map((c) => c.period + ' ' + c.action)
                   ].join(' · ')
                 )
               }}
             >
-              {t('核对回执与变更', 'Check receipt and changes')}
+              {t(...remoteText.platform.checkReceiptAndChanges)}
             </Button>
           )}
-          <AlertDialogCancel>{t('返回核对', 'Go back')}</AlertDialogCancel>
+          <AlertDialogCancel>{t(...remoteText.platform.goBack)}</AlertDialogCancel>
           {blocked.current && (
-            <AlertDialogAction onClick={platform?.reload}>{t('重新读取账簿', 'Reload books')}</AlertDialogAction>
+            <AlertDialogAction onClick={platform?.reload}>{t(...remoteText.platform.reloadBooks)}</AlertDialogAction>
           )}
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -149,34 +149,32 @@ export function FirstBook({ locale, add, preset }: { locale: Locale; add: () => 
         </div>
         <div className="space-y-2">
           <h1 className="text-2xl font-semibold tracking-tight">
-            {t('创建第一个演练账簿', 'Create your first practice book')}
+            {t(...remoteText.platform.createYourFirstPracticeBook)}
           </h1>
           <p className="text-sm leading-6 text-muted-foreground">
             {t(
-              '账簿按当前用户保存在 Xpert，重新进入可继续操作。制单、复核和签发由你模拟不同岗位完成，请仅使用虚构资料。',
-              'Xpert saves books for your user so you can return later. You simulate preparation, review and approval. Use fictional data only.'
+              ...remoteText.platform.xpertSavesBooksForYourUserSoYouCanReturnLaterYouSimulatePreparationReviewAndApprovalUseFictionalDataOnly
             )}
           </p>
         </div>
         <section className="space-y-5 rounded-xl border bg-card p-5 shadow-sm sm:p-7">
           <div className="flex flex-wrap items-center gap-2">
             <Icon icon={BookOpenCheckIcon} className="size-5 text-primary" />
-            <h2 className="text-base font-semibold">{t('宁松设计有限公司', 'Ningsong Design')}</h2>
-            <span className="fn-state">{t('示例账簿', 'Sample book')}</span>
+            <h2 className="text-base font-semibold">{t(...remoteText.platform.ningsongDesign)}</h2>
+            <span className="fn-state">{t(...remoteText.platform.sampleBook)}</span>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {[
               [
                 '2026-10',
-                t('已结账并签发报表', 'Closed with issued statements'),
-                t('查看期初与 5 笔业务的账表勾稽。', 'Trace the opening and five transactions into statements.')
+                t(...remoteText.platform.closedWithIssuedStatements),
+                t(...remoteText.platform.traceTheOpeningAndFiveTransactionsIntoStatements)
               ],
               [
                 '2026-11',
-                t('已记账，待结账', 'Posted and ready to close'),
+                t(...remoteText.platform.postedAndReadyToClose),
                 t(
-                  '跟进回款、更正和 10 笔业务的月结。',
-                  'Explore collections, corrections and closing across ten events.'
+                  ...remoteText.platform.exploreCollectionsCorrectionsAndClosingAcrossTenEvents
                 )
               ]
             ].map(([month, title, info]) => (
@@ -189,20 +187,19 @@ export function FirstBook({ locale, add, preset }: { locale: Locale; add: () => 
           </div>
           <div className="flex flex-wrap gap-2">
             <Button onClick={preset}>
-              {t('创建宁松示例账簿', 'Create sample book')}
+              {t(...remoteText.platform.createSampleBook)}
               <Icon icon={ArrowRightIcon} />
             </Button>
             <Button variant="outline" onClick={add}>
               <Icon icon={Add01Icon} />
-              {t('新建账簿', 'New book')}
+              {t(...remoteText.app.newBook)}
             </Button>
           </div>
         </section>
         <p className="flex items-start gap-2 text-xs leading-5 text-muted-foreground">
           <Icon icon={ShieldCheckIcon} className="size-4 shrink-0 text-primary" />
           {t(
-            '已创建的演练账簿将保留。自建账簿可选导入两期业务原件，从期初开始练习。',
-            'Practice books are retained. A new custom book can include two periods of sample evidence for a full exercise.'
+            ...remoteText.platform.practiceBooksAreRetainedANewCustomBookCanIncludeTwoPeriodsOfSampleEvidenceForAFullExercise
           )}
         </p>
       </div>

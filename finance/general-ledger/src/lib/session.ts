@@ -13,6 +13,20 @@ export type FinanceProjection = Book & {
   operationsAllowed?: string[]
   insights?: import('./insight-model.js').InsightView[]
 }
+export type CloseProjectOption = {
+  id: string
+  name: string
+  role: 'owner' | 'manager' | 'editor' | 'member' | 'assistant'
+  canManage: boolean
+  assistantBound: boolean
+  /** Whether the installed Finance application can accept a binding for this project. */
+  applicationReady?: boolean
+}
+export type CurrentProject = {
+  id: string
+  name: string
+  status?: string | null
+}
 export type PlatformSession = {
   pageKeys?: string[]
   pageKey?: string
@@ -27,6 +41,12 @@ export type PlatformSession = {
   version: 1
   /** Public ledger selectors for the active frame. No grant of access. */
   bookRefs?: Record<string, string>
+  /** The host Project currently supplying this View, when one is selected. */
+  currentProject?: CurrentProject | null
+  /** Finance Projects readable by the current actor and eligible for binding inspection. */
+  closeProjects?: CloseProjectOption[]
+  /** Whether the host was able to resolve Project access for binding diagnostics. */
+  closeProjectAccess?: boolean
   books: FinanceProjection[]
 }
 /** Only the separate offline build accepts a session-local exercise. */

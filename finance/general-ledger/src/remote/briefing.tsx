@@ -1,3 +1,4 @@
+import { remoteFormat, remoteText } from './remote.locale'
 import { Quote } from './Quote'
 import { useState } from 'react'
 import { FileTextIcon, Link02Icon, TickDouble01Icon } from '@hugeicons/core-free-icons'
@@ -23,8 +24,7 @@ export function Briefing(p: FinanceProps) {
           <strong>{name('director', locale)}</strong>
           <p className="mt-1">
             {t(
-              '当前没有已确认的客户应收借方余额。出现未收款项后，我会发起对账建议。',
-              'No posted customer debit balances. I will suggest reconciliation when open items appear.'
+              ...remoteText.briefing.noPostedCustomerDebitBalancesIWillSuggestReconciliationWhenOpenItemsAppear
             )}
           </p>
         </div>
@@ -50,7 +50,7 @@ export function Briefing(p: FinanceProps) {
       {p.quote && <Quote p={p} selection={{ kind: 'receivables', customer: r.customer }} />}
       <Button size="xs" variant="outline" onClick={() => go('ledger', 'aux:1122')}>
         <Icon icon={Link02Icon} />
-        {t('辅助账', 'Subledger')}
+        {t(...remoteText.briefing.subledger)}
       </Button>
       {r.origins.map((v) => (
         <Button size="xs" key={v.id} title={v.summary} variant="outline" onClick={() => go('journal', v.id)}>
@@ -64,9 +64,9 @@ export function Briefing(p: FinanceProps) {
     return (
       <section className="fn-card p-4 space-y-3">
         <div className="flex items-center gap-3 flex-wrap">
-          <h2 className="font-semibold mr-auto">{t('客户应收核对', 'Receivables review')}</h2>
+          <h2 className="font-semibold mr-auto">{t(...remoteText.briefing.receivablesReview)}</h2>
           <Choose
-            label={t('核对客户', 'Customer')}
+            label={t(...remoteText.briefing.customer)}
             value={r.customer}
             choices={rows.map((a) => [a.customer, a.customer])}
             change={set}
@@ -75,10 +75,10 @@ export function Briefing(p: FinanceProps) {
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
-            [t('期初', 'Opening'), money(r.opening)],
-            [t('本期借方', 'Debits'), money(r.debit)],
-            [t('本期贷方', 'Credits'), money(r.credit)],
-            [t('期末未收', 'Outstanding'), money(r.balance)]
+            [t(...remoteText.briefing.opening), money(r.opening)],
+            [t(...remoteText.briefing.debits), money(r.debit)],
+            [t(...remoteText.briefing.credits), money(r.credit)],
+            [t(...remoteText.briefing.outstanding), money(r.balance)]
           ].map(([label, value]) => (
             <div key={label}>
               <div className="text-xs text-muted-foreground">{label}</div>
@@ -89,8 +89,7 @@ export function Briefing(p: FinanceProps) {
         {proof}
         <p className="text-xs text-muted-foreground">
           {t(
-            '在财务部群聊中引用客户后，@林溪核对往来，或打开凭证后引用给顾言。群成员都能看到回复。',
-            'In the Finance group, quote a customer for Lin Xi or a voucher for Gu Yan. All group members can see replies.'
+            ...remoteText.briefing.inTheFinanceGroupQuoteACustomerForLinXiOrAVoucherForGuYanAllGroupMembersCanSeeReplies
           )}
         </p>
       </section>
@@ -114,33 +113,33 @@ export function Briefing(p: FinanceProps) {
   const recorded = (kind: Step) =>
     period.decisions?.some((d) => d.customer === r.customer && d.basis === r.basis && d.step === kind)
   const action = {
-    assign: t('交办应收核对', 'Assign reconciliation'),
-    reconcile: t('归集应收明细', 'Reconcile movements'),
-    verify: t('复核账面依据', 'Review evidence'),
-    analyze: t('测算回款情景', 'Model collection'),
-    adopt: t('同意并拟对账函', 'Draft reconciliation letter'),
-    defer: t('暂缓跟进', 'Defer')
+    assign: t(...remoteText.briefing.assignReconciliation),
+    reconcile: t(...remoteText.briefing.reconcileMovements),
+    verify: t(...remoteText.briefing.reviewEvidence),
+    analyze: t(...remoteText.briefing.modelCollection),
+    adopt: t(...remoteText.briefing.draftReconciliationLetter),
+    defer: t(...remoteText.briefing.defer)
   }
   return (
     <section className="fn-card overflow-hidden">
       <div className="flex gap-3 items-center justify-between flex-wrap border-b bg-muted/40 px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="font-semibold text-[15px]">{t('经营议题 · 应收跟进', 'Decision · Receivables')}</h2>
+          <h2 className="font-semibold text-[15px]">{t(...remoteText.briefing.decisionReceivables)}</h2>
           <span className="fn-state">
             {done
               ? step === 'adopt'
-                ? t('已有草稿', 'Draft ready')
-                : t('已暂缓', 'Deferred')
+                ? t(...remoteText.briefing.draftReady)
+                : t(...remoteText.briefing.deferred)
               : step === 'analyze'
-                ? t('请主管决定', 'Awaiting decision')
+                ? t(...remoteText.briefing.awaitingDecision)
                 : step
-                  ? t('协作中', 'In progress')
-                  : t('待交办', 'Proposed')}
+                  ? t(...remoteText.briefing.inProgress)
+                  : t(...remoteText.briefing.proposed)}
           </span>
         </div>
         <div className="flex gap-2 items-center min-w-0 max-w-full">
           <Choose
-            label={t('核对客户', 'Customer')}
+            label={t(...remoteText.briefing.customer)}
             value={r.customer}
             choices={rows.map((a) => [a.customer, a.customer])}
             change={(v) => {
@@ -156,48 +155,23 @@ export function Briefing(p: FinanceProps) {
         {r.stale && (
           <p className="text-sm text-destructive">
             {t(
-              '应收或资金记录已变动，旧建议已失效。请依据最新记录重新交办。',
-              'The basis changed. Assign a fresh review.'
+              ...remoteText.briefing.theBasisChangedAssignAFreshReview
             )}
           </p>
         )}
         {note(
           'director',
-          t(
-            '我建议先和' +
-              r.customer +
-              '核对应收余额 ' +
-              money(r.balance) +
-              '。林溪查分录，顾言看证据，程澄评估回款对资金的影响。',
-            'Reconcile ' +
-              r.customer +
-              ' at ' +
-              money(r.balance) +
-              '. I propose a ledger check, independent evidence review and liquidity scenario.'
-          )
+          remoteFormat.receivableDirector(locale, r.customer, money(r.balance))
         )}
         {recorded('reconcile') &&
           note(
             'accountant',
-            t(
-              '我从 1122 科目按客户归集。期初 ' +
-                money(r.opening) +
-                '，本月借方 ' +
-                money(r.debit) +
-                '，贷方 ' +
-                money(r.credit) +
-                '，余额 ' +
-                money(r.balance) +
-                '。',
-              'Account 1122 opened at ' +
-                money(r.opening) +
-                '. Debits ' +
-                money(r.debit) +
-                ', credits ' +
-                money(r.credit) +
-                ', closing ' +
-                money(r.balance) +
-                '.'
+            remoteFormat.receivableLedger(
+              locale,
+              money(r.opening),
+              money(r.debit),
+              money(r.credit),
+              money(r.balance)
             ),
             proof
           )}
@@ -205,41 +179,28 @@ export function Briefing(p: FinanceProps) {
           note(
             'reviewer',
             t(
-              '我复算了期初和已记账分录，余额相符。当前没有合同约定的到期日，不能认定逾期。请先索取对账确认和付款安排。',
-              'The ledger reconciles. No contractual due date is on file. Confirm the balance and payment terms before claiming arrears.'
+              ...remoteText.briefing.theLedgerReconcilesNoContractualDueDateIsOnFileConfirmTheBalanceAndPaymentTermsBeforeClaimingArrears
             )
           )}
         {recorded('analyze') &&
           note(
             'analyst',
-            t(
-              '假设全额回款、其他收支不变，资金会从 ' +
-                money(cash) +
-                ' 增至 ' +
-                money(cash + r.balance) +
-                '，这笔回款不会再形成销售收入。该情景未入账。',
-              'If collected in full, cash would move from ' +
-                money(cash) +
-                ' to ' +
-                money(cash + r.balance) +
-                ' with no further sales income. This scenario is unposted.'
-            )
+            remoteFormat.receivableScenario(locale, money(cash), money(cash + r.balance))
           )}
         {(step === 'analyze' || done) && (
           <div className="rounded-lg bg-muted/60 p-3 text-[13px] leading-6">
             <strong>
-              {name('director', locale)} · {t('建议先对账，暂不催款', 'Reconcile first')}
+              {name('director', locale)} · {t(...remoteText.briefing.reconcileFirst)}
             </strong>
             <p>
               {t(
-                '建议由林溪起草对账函。若有未入账的银行回单，先让经办人核实。',
-                'Have Lin Xi prepare a statement request. Verify any unposted receipts first.'
+                ...remoteText.briefing.haveLinXiPrepareAStatementRequestVerifyAnyUnpostedReceiptsFirst
               )}
             </p>
             {done && (
               <p className="break-words mt-1">
                 <Icon icon={TickDouble01Icon} size={15} className="inline mr-2" />
-                {t('主管决定', 'Decision')} · {r.current?.note}
+                {t(...remoteText.briefing.decision)} · {r.current?.note}
               </p>
             )}
           </div>
@@ -248,35 +209,17 @@ export function Briefing(p: FinanceProps) {
           <div className="rounded-lg p-4 border leading-6 text-sm">
             <b>
               <Icon icon={FileTextIcon} size={16} className="inline mr-2" />
-              {name('accountant', locale)} · {t('对账函草稿，未发送', 'Draft only, not sent')}
+              {name('accountant', locale)} · {t(...remoteText.briefing.draftOnlyNotSent)}
             </b>
             <p className="mt-2 break-words">
-              {t(
-                r.customer +
-                  '，您好。我司 ' +
-                  book.company +
-                  ' 核对至 ' +
-                  period.id +
-                  ' 月末的账面应收余额为 ' +
-                  money(r.balance) +
-                  '。请协助核对余额及预计付款安排，若已支付，烦请提供回款凭据供我们查核。谢谢。',
-                'Dear ' +
-                  r.customer +
-                  ', our records at ' +
-                  book.company +
-                  ' show ' +
-                  money(r.balance) +
-                  ' outstanding at ' +
-                  period.id +
-                  ' month-end. Please confirm your balance and expected payment date, or provide remittance details if already paid.'
-              )}
+              {remoteFormat.receivableReminder(locale, r.customer, book.company, period.id, money(r.balance))}
             </p>
           </div>
         )}
         {step !== 'adopt' && (
           <Input
-            aria-label={t('决策依据', 'Rationale')}
-            placeholder={t('填写主管决策依据，例如先与业务负责人核实付款条件', 'Record why you approve or defer')}
+            aria-label={t(...remoteText.briefing.rationale)}
+            placeholder={t(...remoteText.briefing.recordWhyYouApproveOrDefer)}
             value={reason}
             onChange={(e) => edit(e.target.value)}
           />
@@ -296,10 +239,10 @@ export function Briefing(p: FinanceProps) {
               </Button>
             ))}
           <Button variant="link" size="sm" onClick={() => go('audit')}>
-            {t('查看协作记录', 'View activity')}
+            {t(...remoteText.briefing.viewActivity)}
           </Button>
           <span className="text-xs text-muted-foreground">
-            {t('模拟协作 · 不变更账簿，不对外发送', 'Simulation only. No posting or delivery.')}
+            {t(...remoteText.briefing.simulationOnlyNoPostingOrDelivery)}
           </span>
         </div>
       </div>

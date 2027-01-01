@@ -1,3 +1,4 @@
+import { remoteText } from './remote.locale'
 import { useState } from 'react'
 import { Button } from '@xpert-ai/shadcn-ui'
 import { Choose, tr } from './shared'
@@ -24,12 +25,12 @@ export function Register({ p, chosen, code, writable, close }: Props) {
   const [reference, ref] = useState(current?.reference ?? ''),
     [days, count] = useState(String(current?.days ?? 30)),
     [source, note] = useState(current?.source ?? '')
-  const labels = { supplier: t('供应商', 'Supplier'), customer: t('客户', 'Customer'), both: t('双向往来', 'Both') }
+  const labels = { supplier: t(...remoteText.analysis.supplier), customer: t(...remoteText.analysis.customer), both: t(...remoteText.operations.both) }
   return (
     <section className="gl-panel">
       <div className="gl-toolbar">
         <h2>
-          {t('客商档案', 'Counterparties')} · {profiles.length}
+          {t(...remoteText.operations.counterparties)} · {profiles.length}
         </h2>
         {writable && chosen && !creating && (
           <Button
@@ -43,22 +44,22 @@ export function Register({ p, chosen, code, writable, close }: Props) {
               note('')
             }}
           >
-            {t('新增客商', 'New counterparty')}
+            {t(...remoteText.operations.newCounterparty)}
           </Button>
         )}
         <Button size="sm" variant="ghost" onClick={close}>
-          {t('收起', 'Close')}
+          {t(...remoteText.operations.close)}
         </Button>
       </div>
       {writable && (
         <>
           <div className="op-fields">
-            <Field label={t('客商名称', 'Name')} disabled={!creating} value={party} set={set} />
-            <Field label={t('客商编码', 'Reference')} value={reference} set={ref} />
+            <Field label={t(...remoteText.operations.partyName)} disabled={!creating} value={party} set={set} />
+            <Field label={t(...remoteText.operations.partyCode)} value={reference} set={ref} />
             <div className="gl-field">
-              {t('身份', 'Role')}
+              {t(...remoteText.operations.role)}
               <Choose
-                label={t('客商身份', 'Counterparty role')}
+                label={t(...remoteText.operations.counterpartyRole)}
                 choices={roles.map((r) => [r, labels[r]])}
                 value={role}
                 change={(v) => {
@@ -67,8 +68,8 @@ export function Register({ p, chosen, code, writable, close }: Props) {
                 }}
               />
             </div>
-            <Field label={t('约定账期（天）', 'Payment terms (days)')} value={days} set={count} />
-            <Field label={t('合同或条件依据', 'Contract or terms')} value={source} set={note} />
+            <Field label={t(...remoteText.operations.paymentTermsDays)} value={days} set={count} />
+            <Field label={t(...remoteText.operations.contractOrTerms)} value={source} set={note} />
           </div>
           <div className="gl-toolbar">
             <Button
@@ -93,26 +94,25 @@ export function Register({ p, chosen, code, writable, close }: Props) {
                   close()
               }}
             >
-              {t('保存档案', 'Save profile')}
+              {t(...remoteText.operations.saveProfile)}
             </Button>
             <p>
               {t(
-                '以辅助核算名称匹配。账期用于试算单据到期日，需核对后逐笔确认。',
-                'Match by exact dimension name. Check each proposed due date before recording it.'
+                ...remoteText.operations.matchByExactDimensionNameCheckEachProposedDueDateBeforeRecordingIt
               )}
             </p>
           </div>
         </>
       )}
       <Grid
-        empty={t('暂无已登记客商', 'No saved counterparties')}
+        empty={t(...remoteText.operations.noSavedCounterparties)}
         labels={[
-          t('编码', 'Ref'),
-          t('客商', 'Name'),
-          t('身份', 'Role'),
-          t('账期天数', 'Days'),
-          t('依据', 'Basis'),
-          t('更新期间', 'Updated')
+          t(...remoteText.operations.ref),
+          t(...remoteText.operations.party),
+          t(...remoteText.operations.role),
+          t(...remoteText.operations.days),
+          t(...remoteText.analysis.basis),
+          t(...remoteText.operations.updated)
         ]}
         rows={profiles.map((r) => [r.reference, r.party, labels[r.role], r.days, r.source, r.period])}
       />
@@ -141,9 +141,9 @@ export function OpeningSplit({ p, entries, close }: Props) {
   return (
     <section className="gl-panel">
       <div className="gl-toolbar">
-        <h2>{t('期初原单明细', 'Opening documents')}</h2>
+        <h2>{t(...remoteText.operations.openingDocuments)}</h2>
         <Choose
-          label={t('期初行', 'Opening line')}
+          label={t(...remoteText.operations.openingLine)}
           value={idx}
           choices={roots.map((id) => [
             id,
@@ -156,21 +156,19 @@ export function OpeningSplit({ p, entries, close }: Props) {
           }}
         />
         <Button size="sm" variant="ghost" onClick={close}>
-          {t('收起', 'Close')}
+          {t(...remoteText.operations.close)}
         </Button>
       </div>
       <p>
         {t(
-          '按原始日期和业务单号拆分，不修改总账期初。重新保存会替换当前明细和约定，保留历史版本。发生日应早于 ',
-          'Split by source date and reference. This replaces details and terms, preserving prior versions and GL. Use dates before '
+          ...remoteText.operations.splitBySourceDateAndReferenceThisReplacesDetailsAndTermsPreservingPriorVersionsAndGlUseDatesBefore
         )}
         {book.periods[0].id}-01
       </p>
       {locked ? (
         <p>
           {t(
-            '已有核销或外币处理，请先核实并撤销相关记录。',
-            'Settle outstanding corrections and reverse linked operations first.'
+            ...remoteText.operations.settleOutstandingCorrectionsAndReverseLinkedOperationsFirst
           )}
         </p>
       ) : (
@@ -180,22 +178,22 @@ export function OpeningSplit({ p, entries, close }: Props) {
               set(lines.map((row, j) => (j === i ? { ...row, [k]: v } : row)))
             return (
               <div className="op-fields" key={i}>
-                <Field label={t('原单号 ', 'Reference ') + (i + 1)} value={l.ref} set={(v) => edit('ref', v)} />
+                <Field label={t(...remoteText.operations.originalReference) + (i + 1)} value={l.ref} set={(v) => edit('ref', v)} />
                 <Field
                   type="date"
-                  label={t('发生日 ', 'Date ') + (i + 1)}
+                  label={t(...remoteText.operations.datePrefix) + (i + 1)}
                   value={l.date}
                   set={(v) => edit('date', v)}
                 />
                 <Field
                   type="date"
-                  label={t('到期日（选填） ', 'Due (optional) ') + (i + 1)}
+                  label={t(...remoteText.operations.dueOptional) + (i + 1)}
                   value={l.due}
                   set={(v) => edit('due', v)}
                 />
                 <Field
                   type="money"
-                  label={t('明细金额 ', 'Amount ') + (i + 1)}
+                  label={t(...remoteText.operations.amount) + (i + 1)}
                   value={l.amount}
                   set={(v) => edit('amount', v)}
                 />
@@ -205,21 +203,21 @@ export function OpeningSplit({ p, entries, close }: Props) {
                   disabled={lines.length === 1}
                   onClick={() => set(lines.filter((_, j) => j !== i))}
                 >
-                  {t('移除', 'Remove')}
+                  {t(...remoteText.documents.bank.remove)}
                 </Button>
               </div>
             )
           })}
           <div className="gl-toolbar">
             <Button variant="outline" size="sm" disabled={lines.length >= 100} onClick={() => set([...lines, empty()])}>
-              {t('新增明细', 'Add line')}
+              {t(...remoteText.operations.addLine)}
             </Button>
             <strong className={delta ? 'gl-neg' : ''}>
-              {t('待分配差额 ', 'Difference ')}
+              {t(...remoteText.operations.difference)}
               {money(delta)}
             </strong>
           </div>
-          <Field label={t('拆分依据或更正原因', 'Evidence or correction reason')} value={basis} set={note} />
+          <Field label={t(...remoteText.operations.evidenceOrCorrectionReason)} value={basis} set={note} />
           <div className="gl-toolbar">
             <Button
               disabled={!!delta || !basis.trim() || parts.some((l) => !l.ref.trim() || !l.date || !l.amount)}
@@ -233,7 +231,7 @@ export function OpeningSplit({ p, entries, close }: Props) {
                   close()
               }}
             >
-              {t('保存期初明细', 'Save opening details')}
+              {t(...remoteText.operations.saveOpeningDetails)}
             </Button>
             {current?.kind === 'splitOpening' && (
               <Button
@@ -249,7 +247,7 @@ export function OpeningSplit({ p, entries, close }: Props) {
                     close()
                 }}
               >
-                {t('恢复期初汇总行', 'Restore original opening')}
+                {t(...remoteText.operations.restoreOriginalOpening)}
               </Button>
             )}
           </div>
@@ -262,24 +260,24 @@ export function Aging({ p, entries, chosen, close }: Props) {
   const t = tr(p.locale),
     date = monthEnd(p.period.id)
   const rows = entries.filter((r) => r.remaining > 0 && !r.receipt)
-  const unknown = t('未知', 'Unknown')
+  const unknown = t(...remoteText.operations.unknown)
   const bands = [unknown, '0–30', '31–60', '61–90', '91–180', '181–365', '366+']
   const unpaid = entries.some((r) => r.receipt && r.remaining)
   const labels = [
-    t('客商', 'Name'),
-    t('科目', 'Account'),
-    t('单据', 'Document'),
-    t('发生日', 'Date'),
-    t('账龄天数', 'Age'),
-    t('未清金额', 'Balance'),
-    t('到期日', 'Due'),
-    t('逾期天数', 'Overdue days')
+    t(...remoteText.operations.party),
+    t(...remoteText.analysis.accountLabel),
+    t(...remoteText.operations.document),
+    t(...remoteText.operations.date),
+    t(...remoteText.operations.age),
+    t(...remoteText.operations.balance),
+    t(...remoteText.operations.due),
+    t(...remoteText.operations.overdueDays)
   ]
   return (
     <section className="gl-panel">
       <div className="gl-toolbar">
         <h2>
-          {t('账龄表', 'Aging')} · {chosen} · {date}
+          {t(...remoteText.operations.aging)} · {chosen} · {date}
         </h2>
         {p.canExport !== false && (
           <Button
@@ -303,22 +301,21 @@ export function Aging({ p, entries, chosen, close }: Props) {
                     unpaid ? unknown : (r.late?.toString() ?? unknown)
                   ])
                 ]),
-                t('账龄表', 'Aging')
+                t(...remoteText.operations.aging)
               )
             }}
           >
-            {t('导出账龄表', 'Export aging')}
+            {t(...remoteText.operations.exportAging)}
           </Button>
         )}
         <Button size="sm" variant="ghost" onClick={close}>
-          {t('收起', 'Close')}
+          {t(...remoteText.operations.close)}
         </Button>
       </div>
       <Grid labels={bands} rows={[aging(rows).map((b) => money(b.amount) + ' · ' + b.count)]} empty="—" />
       <p>
         {t(
-          '按月末距发生日的天数分组，列示未核销原单金额和笔数。未拆分的期初账龄未知。存在未分配收付款时，暂不判逾期。',
-          'Open charges by days since issue, amount and count at month end. Undated openings have unknown age. Unallocated payments defer overdue conclusions.'
+          ...remoteText.operations.openChargesByDaysSinceIssueAmountAndCountAtMonthEndUndatedOpeningsHaveUnknownAgeUnallocatedPaymentsDeferOverdueConclusions
         )}
       </p>
     </section>

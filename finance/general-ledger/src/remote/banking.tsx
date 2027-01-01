@@ -1,5 +1,21 @@
+import { remoteText } from './remote.locale'
 import { useState, useMemo, useRef } from 'react'
-import { Button, Icon, Input } from '@xpert-ai/shadcn-ui'
+import {
+  Button,
+  Checkbox,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  Icon,
+  Input,
+  Label,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@xpert-ai/shadcn-ui'
 import { Add01Icon, BankIcon, FileInputIcon } from '@hugeicons/core-free-icons'
 import { accountEnd, bankingContext, bankReport, enabledOn } from '../domain/banking.js'
 import { money, decimal } from '../domain/ledger.js'
@@ -51,78 +67,77 @@ export function Banking(p: FinanceProps) {
   const view: AccountView = { ...base, account, writable: writable && !!account && ctx.active.includes(account) }
   const report = account && bankReport(ctx, account, accountEnd(account, p.period))
   const tabs: [Tab, string][] = [
-    ['accounts', t('资金账户', 'Accounts')],
-    ['statements', t('外部流水', 'Statements')],
-    ['match', t('逐笔勾对', 'Match items')],
-    ['daily', t('余额调节', 'Reconciliation')],
-    ['signs', t('签字记录', 'Signatures')]
+    ['accounts', t(...remoteText.banking.accounts)],
+    ['statements', t(...remoteText.banking.statements)],
+    ['match', t(...remoteText.banking.matchItems)],
+    ['daily', t(...remoteText.banking.reconciliation)],
+    ['signs', t(...remoteText.banking.signatures)]
   ]
   return (
     <section className="bn-page space-y-3">
       <div className="bn-bar">
         {account && (
           <Choose
-            label={t('切换资金账户', 'Select account')}
+            label={t(...remoteText.banking.selectAccount)}
             icon={<Icon icon={BankIcon} />}
             value={account.id}
             change={set}
             cls="max-w-full"
             choices={ctx.accounts.map((a) => [
               a.id,
-              a.name + ' · ' + a.code + (a.end ? t('（停用）', ' (inactive)') : '')
+              a.name + ' · ' + a.code + (a.end ? t(...remoteText.banking.inactiveSuffix) : '')
             ])}
           />
         )}
         {account && (
           <span className="bn-hint">
             {account.currency} ·{' '}
-            {account.type === 'bank' ? account.bank + ' ••' + account.tail : t('现金箱', 'Cash box')}
+            {account.type === 'bank' ? account.bank + ' ••' + account.tail : t(...remoteText.banking.forms.cashBox)}
           </span>
         )}
         <div className="ml-auto flex flex-wrap gap-2">
           {writable && (
             <Button size="sm" variant={account ? 'outline' : 'default'} onClick={() => open('open')}>
               <Icon icon={Add01Icon} />
-              {t('新增资金账户', 'New account')}
+              {t(...remoteText.banking.forms.newAccount)}
             </Button>
           )}
           {writable && account && !account.end && (
             <Button size="sm" onClick={() => open('import')}>
               <Icon icon={FileInputIcon} />
-              {t('导入外部流水', 'Import statement')}
+              {t(...remoteText.banking.forms.importStatement)}
             </Button>
           )}
         </div>
       </div>
       {!writable && (
         <p className="bn-hint">
-          {t('仅已启用且未结转的开放期间可以操作。', 'Changes require an active, open period before closing entries.')}
+          {t(...remoteText.banking.changesRequireAnActiveOpenPeriodBeforeClosingEntries)}
         </p>
       )}
       {!account ? (
         <div className="fn-surface bn-empty">
           <Icon icon={BankIcon} className="size-8 text-primary" />
-          <h2>{t('为资金科目建立对账账户', 'Set up a reconciliation account')}</h2>
+          <h2>{t(...remoteText.banking.setUpAReconciliationAccount)}</h2>
           <p className="bn-hint">
             {t(
-              '一个科目可以关联多个银行账户或现金箱。分配已有期初和已记账分录后，再导入对账单逐笔核对。',
-              'A GL code can cover several accounts. Assign opening balances and posted entries, then import a statement to reconcile.'
+              ...remoteText.banking.aGlCodeCanCoverSeveralAccountsAssignOpeningBalancesAndPostedEntriesThenImportAStatementToReconcile
             )}
           </p>
           <p className="bn-hint">
-            {t('本页仅使用模拟资料，不连接银行。', 'Use fictional data only. No bank connection.')}
+            {t(...remoteText.banking.useFictionalDataOnlyNoBankConnection)}
           </p>
         </div>
       ) : (
         <>
           <dl className="bn-stats fn-card">
             {[
-              [t('总账已分配', 'Allocated GL'), nativeMoney(account.currency, report.snapshot.ledger)],
-              [t('流水推算余额', 'Statement balance'), nativeMoney(account.currency, report.snapshot.balance)],
-              [t('流水未达', 'Open bank items'), report.bankOpen.length],
-              [t('账面未达', 'Open GL items'), report.ledgerOpen.length],
-              [t('科目待分配', 'Unassigned'), report.scope.unassigned.length],
-              [t('月末签字', 'Month-end sign-off'), report.signed ? t('已签字', 'Signed') : t('待签字', 'Pending')]
+              [t(...remoteText.banking.allocatedGl), nativeMoney(account.currency, report.snapshot.ledger)],
+              [t(...remoteText.banking.statementBalance), nativeMoney(account.currency, report.snapshot.balance)],
+              [t(...remoteText.banking.openBankItems), report.bankOpen.length],
+              [t(...remoteText.banking.openGlItems), report.ledgerOpen.length],
+              [t(...remoteText.banking.accountUnassigned), report.scope.unassigned.length],
+              [t(...remoteText.banking.monthEndSignOff), report.signed ? t(...remoteText.banking.reports.signed) : t(...remoteText.banking.reports.pending)]
             ].map(([label, value]) => (
               <div key={label}>
                 <dt>{label}</dt>
@@ -146,8 +161,7 @@ export function Banking(p: FinanceProps) {
           {!!report.stale.length && (
             <p role="alert" className="bn-warning">
               {t(
-                '原凭证已更正，请在逐笔勾对中撤销失效关联并重新分配。',
-                'A voucher was corrected. Undo stale matches and reassign its replacement.'
+                ...remoteText.banking.aVoucherWasCorrectedUndoStaleMatchesAndReassignItsReplacement
               )}
             </p>
           )}
@@ -193,73 +207,73 @@ function Accounts({ p, ctx, account, send, busy, writable, select }: AccountView
     <>
       <div className="fn-card">
         <div className="bn-title">
-          <h2>{t('账户档案', 'Account register')}</h2>
+          <h2>{t(...remoteText.banking.accountRegister)}</h2>
           <span>
-            {account.code} · {t('已分配', 'Allocated')} {money(scope.allocated)} / {t('科目余额', 'GL total')}{' '}
+            {account.code} · {t(...remoteText.banking.allocated)} {money(scope.allocated)} / {t(...remoteText.banking.glTotal)}{' '}
             {money(scope.closing)}
           </span>
         </div>
         <div className="bn-scroll">
-          <table>
-            <thead>
-              <tr>
+          <Table>
+            <TableHeader>
+              <TableRow>
                 {[
-                  t('资金账户', 'Account'),
-                  t('科目', 'GL code'),
-                  t('开户信息', 'Bank'),
-                  t('启用 / 停用', 'Start / end'),
-                  t('初始分配', 'Initial opening'),
-                  t('本期余额', 'Closing'),
-                  t('状态', 'Status')
+                  t(...remoteText.banking.account),
+                  t(...remoteText.banking.glCode),
+                  t(...remoteText.banking.bank),
+                  t(...remoteText.banking.startEnd),
+                  t(...remoteText.banking.initialOpening),
+                  t(...remoteText.banking.closing),
+                  t(...remoteText.banking.forms.status)
                 ].map((h) => (
-                  <th key={h}>{h}</th>
+                  <TableHead key={h}>{h}</TableHead>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {ctx.accounts.map((a) => {
                 const report = bankReport(ctx, a, accountEnd(a, p.period))
                 return (
-                  <tr key={a.id} data-selected={a.id === account.id}>
-                    <td>
-                      <button className="bn-link" onClick={() => select(a.id)}>
+                  <TableRow key={a.id} data-selected={a.id === account.id}>
+                    <TableCell>
+                      <Button type="button" variant="link" size="sm" className="bn-link h-auto p-0" onClick={() => select(a.id)}>
                         {a.name}
-                      </button>
-                    </td>
-                    <td>{a.code}</td>
-                    <td>{a.type === 'bank' ? a.bank + ' ••' + a.tail : t('现金箱', 'Cash box')}</td>
-                    <td>
+                      </Button>
+                    </TableCell>
+                    <TableCell>{a.code}</TableCell>
+                    <TableCell>{a.type === 'bank' ? a.bank + ' ••' + a.tail : t(...remoteText.banking.forms.cashBox)}</TableCell>
+                    <TableCell>
                       {a.start} / {a.end || '—'}
-                    </td>
-                    <td>{nativeMoney(a.currency, a.opening)}</td>
-                    <td>{nativeMoney(a.currency, report.snapshot.ledger)}</td>
-                    <td>
-                      {a.end ? t('已停用', 'Inactive') : report.signed ? t('已签字', 'Signed') : t('待核对', 'Review')}
-                    </td>
-                  </tr>
+                    </TableCell>
+                    <TableCell>{nativeMoney(a.currency, a.opening)}</TableCell>
+                    <TableCell>{nativeMoney(a.currency, report.snapshot.ledger)}</TableCell>
+                    <TableCell>
+                      {a.end ? t(...remoteText.banking.inactive) : report.signed ? t(...remoteText.banking.reports.signed) : t(...remoteText.banking.review)}
+                    </TableCell>
+                  </TableRow>
                 )
               })}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
         <div className="bn-bar p-3">
           <span className="bn-hint">
-            {account.name} · {t('科目期初待分配', 'Unallocated opening')} {money(scope.difference)}
+            {account.name} · {t(...remoteText.banking.unallocatedOpening)} {money(scope.difference)}
           </span>
           {writable && account.end && (
             <Button className="ml-auto" variant="outline" size="sm" onClick={() => setModal('resume')}>
-              {t('撤销本期停用', 'Cancel retirement')}
+              {t(...remoteText.banking.cancelRetirement)}
             </Button>
           )}
           {writable && !account.end && (
             <div className="ml-auto flex flex-wrap gap-2">
               {scope.first === p.period.id && account.start.endsWith('-01') && (
                 <Button size="sm" variant="outline" onClick={() => setModal('opening')}>
-                  {t('调整期初分配', 'Edit opening allocation')}
+                  {t(...remoteText.banking.editOpeningAllocation)}
                 </Button>
               )}
               <Button variant="outline" size="sm" onClick={() => setModal('retire')}>
-                {t('停用账户', 'Retire account')}
+                {t(...remoteText.banking.retireAccount)}
               </Button>
             </div>
           )}
@@ -267,9 +281,9 @@ function Accounts({ p, ctx, account, send, busy, writable, select }: AccountView
       </div>
       <div className="fn-card">
         <div className="bn-title">
-          <h2>{t('分配已记账分录', 'Assign posted lines')}</h2>
+          <h2>{t(...remoteText.banking.assignPostedLines)}</h2>
           <span>
-            {scope.unassigned.length} {t('笔待确认', 'unassigned')}
+            {scope.unassigned.length} {t(...remoteText.banking.entriesUnassigned)}
           </span>
         </div>
         <div className="bn-bar px-3 pb-3">
@@ -280,7 +294,7 @@ function Accounts({ p, ctx, account, send, busy, writable, select }: AccountView
           !p.period.vouchers.some((v) => v.kind === 'closing') ? (
             <>
               <Choose
-                label={t('分配到', 'Assign to')}
+                label={t(...remoteText.banking.assignTo)}
                 value={dest?.id ?? ''}
                 choices={eligible.map((a) => [a.id, a.name])}
                 change={(v) => {
@@ -294,7 +308,7 @@ function Accounts({ p, ctx, account, send, busy, writable, select }: AccountView
                 disabled={!unassigned.length}
                 onClick={() => choose(unassigned.slice(0, 500).map((l) => l.id))}
               >
-                {t('选择待分配', 'Select unassigned')}
+                {t(...remoteText.banking.selectUnassigned)}
               </Button>
               <Button
                 size="sm"
@@ -315,14 +329,14 @@ function Accounts({ p, ctx, account, send, busy, writable, select }: AccountView
                   })
                 }
               >
-                {t('确认分配', 'Assign selected')} ({picked.length})
+                {t(...remoteText.banking.assignSelected)} ({picked.length})
               </Button>
               {dest && dest.currency !== 'CNY' && (
                 <div className="bn-form w-full">
-                  <label className="fn-label">
-                    {t('仅选一笔，原币收正付负', 'Select one line, signed amount')} ({dest.currency})
+                  <Label className="fn-label">
+                    {t(...remoteText.banking.selectOneLineSignedAmount)} ({dest.currency})
                     <Input value={units} onChange={(e) => writeUnits(e.target.value)} />
-                  </label>
+                  </Label>
                   {fx.fields}
                 </div>
               )}
@@ -330,50 +344,48 @@ function Accounts({ p, ctx, account, send, busy, writable, select }: AccountView
           ) : null}
           <p className="bn-hint">
             {t(
-              '仅确定账户归属。改分配前先撤销勾对，流水制证分录按来源归户。',
-              'Assignments do not change postings. Undo matches before reassigning. Bank-generated vouchers retain their source account.'
+              ...remoteText.banking.assignmentsDoNotChangePostingsUndoMatchesBeforeReassigningBankGeneratedVouchersRetainTheirSourceAccount
             )}
           </p>
         </div>
         <div className="bn-scroll">
-          <table>
-            <thead>
-              <tr>
+          <Table>
+            <TableHeader>
+              <TableRow>
                 {[
-                  t('选择', 'Select'),
-                  t('日期', 'Date'),
-                  t('凭证', 'Voucher'),
-                  t('摘要', 'Summary'),
-                  t('金额', 'Amount'),
-                  t('归属账户', 'Assigned account')
+                  t(...remoteText.banking.select),
+                  t(...remoteText.analysis.date),
+                  t(...remoteText.banking.reports.voucher),
+                  t(...remoteText.analysis.summary),
+                  t(...remoteText.banking.forms.amount),
+                  t(...remoteText.banking.assignedAccount)
                 ].map((h) => (
-                  <th key={h}>{h}</th>
+                  <TableHead key={h}>{h}</TableHead>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {assigned.map((l) => (
-                <tr key={l.id}>
-                  <td>
+                <TableRow key={l.id}>
+                  <TableCell>
                     {writable && movable.includes(l) && (
-                      <input
-                        type="checkbox"
-                        aria-label={t('选择分录 ', 'Select line ') + l.id}
+                      <Checkbox
+                        aria-label={t(...remoteText.banking.selectLine) + l.id}
                         checked={picked.includes(l.id)}
-                        onChange={(e) =>
-                          choose(e.target.checked ? [...picked, l.id] : picked.filter((k) => k !== l.id))
+                        onCheckedChange={(checked) =>
+                          choose(checked === true ? [...picked, l.id] : picked.filter((k) => k !== l.id))
                         }
                       />
                     )}
-                  </td>
-                  <td>{l.date}</td>
-                  <td>
-                    <button className="bn-link" onClick={() => p.go('journal', l.voucherId)}>
+                  </TableCell>
+                  <TableCell>{l.date}</TableCell>
+                  <TableCell>
+                    <Button type="button" variant="link" size="sm" className="bn-link h-auto p-0" onClick={() => p.go('journal', l.voucherId)}>
                       {l.number}
-                    </button>
-                  </td>
-                  <td className="bn-wrap">{l.summary}</td>
-                  <td>
+                    </Button>
+                  </TableCell>
+                  <TableCell className="bn-wrap">{l.summary}</TableCell>
+                  <TableCell>
                     {money(l.base)}{' '}
                     {l.fx && (
                       <small>
@@ -381,62 +393,61 @@ function Accounts({ p, ctx, account, send, busy, writable, select }: AccountView
                         · {decimal(l.amount)} × {l.fx.rate}
                       </small>
                     )}
-                  </td>
-                  <td>{ctx.accounts.find((a) => a.id === l.accountId)?.name ?? t('待分配', 'Unassigned')}</td>
-                </tr>
+                  </TableCell>
+                  <TableCell>{ctx.accounts.find((a) => a.id === l.accountId)?.name ?? t(...remoteText.banking.unassigned)}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
         {!assigned.length && (
-          <p className="bn-hint p-3">{t('本期没有已记账的资金分录。', 'No posted cash lines this month.')}</p>
+          <p className="bn-hint p-3">{t(...remoteText.banking.noPostedCashLinesThisMonth)}</p>
         )}
       </div>
       {modal === 'opening' && (
         <ActionDialog
-          title={t('调整期初分配', 'Edit opening allocation')}
+          title={t(...remoteText.banking.editOpeningAllocation)}
           detail={account.name}
           close={() => setModal(undefined)}
-          cancel={t('取消', 'Cancel')}
-          action={t('保存分配', 'Save allocation')}
+          cancel={t(...remoteText.app.cancel)}
+          action={t(...remoteText.banking.saveAllocation)}
           disabled={busy || startFx.base === null}
           submit={() =>
             send({ kind: 'opening', accountId: account.id, opening: enteredAmount(opening) ?? 0, fx: startFx.fx })
           }
         >
-          <label className="fn-label">
-            {t('本户期初', 'Opening balance')}
+          <Label className="fn-label">
+            {t(...remoteText.banking.openingBalance)}
             <Input value={opening} onChange={(e) => adjust(e.target.value)} />
-          </label>
+          </Label>
           {startFx.fields}
         </ActionDialog>
       )}
       {modal === 'resume' && (
         <ActionDialog
-          title={t('撤销本期停用', 'Cancel retirement')}
+          title={t(...remoteText.banking.cancelRetirement)}
           detail={account.name + ' · ' + account.end}
           close={() => setModal(undefined)}
-          cancel={t('取消', 'Cancel')}
-          action={t('恢复使用', 'Reactivate')}
+          cancel={t(...remoteText.app.cancel)}
+          action={t(...remoteText.banking.reactivate)}
           disabled={busy}
           submit={() => send({ kind: 'resume', accountId: account.id })}
         />
       )}
       {modal === 'retire' && (
         <ActionDialog
-          title={t('停用账户', 'Retire account')}
+          title={t(...remoteText.banking.retireAccount)}
           detail={t(
-            '需已清零且无未达项。停用后不再导入，历史仍可查。',
-            'Zero balance and no outstanding items required. History is retained.'
+            ...remoteText.banking.zeroBalanceAndNoOutstandingItemsRequiredHistoryIsRetained
           )}
           close={() => setModal(undefined)}
-          cancel={t('取消', 'Cancel')}
-          action={t('确认停用', 'Confirm retirement')}
+          cancel={t(...remoteText.app.cancel)}
+          action={t(...remoteText.banking.confirmRetirement)}
           disabled={busy || !date}
           submit={() => send({ kind: 'retire', accountId: account.id, date })}
         >
-          <label className="fn-label">
-            {t('停用日', 'End date')}
+          <Label className="fn-label">
+            {t(...remoteText.banking.endDate)}
             <Input
               type="date"
               min={p.period.id + '-01'}
@@ -444,7 +455,7 @@ function Accounts({ p, ctx, account, send, busy, writable, select }: AccountView
               value={date}
               onChange={(e) => stop(e.target.value)}
             />
-          </label>
+          </Label>
         </ActionDialog>
       )}
     </>
@@ -458,28 +469,27 @@ function Statements({ ctx, p, account, send, writable, busy }: AccountView) {
     [reason, write] = useState('')
   const batches = ctx.batches.filter((b) => b.accountId === account.id && b.period === p.period.id)
   const types = {
-    normal: t('普通', 'Normal'),
-    fee: t('手续费', 'Fee'),
-    refund: t('退款', 'Refund'),
-    reversal: t('冲正', 'Reversal')
+    normal: t(...remoteText.banking.normal),
+    fee: t(...remoteText.banking.fee),
+    refund: t(...remoteText.banking.refund),
+    reversal: t(...remoteText.banking.reversal)
   }
   return (
     <>
       <div className="bn-bar">
         <p className="bn-hint">
           {t(
-            '保留原始批次。按账户原币核对，币种不符时请核实并排除。',
-            'Reconcile in account currency. Review and exclude rows with mismatched currencies.'
+            ...remoteText.banking.reconcileInAccountCurrencyReviewAndExcludeRowsWithMismatchedCurrencies
           )}
         </p>
         {writable && !p.book.team?.as && (
           <Button className="ml-auto" variant="outline" size="sm" onClick={() => p.go('documents', 'bank')}>
-            {t('流水制证', 'Bank drafts')}
+            {t(...remoteText.banking.bankDrafts)}
           </Button>
         )}
       </div>
       {batches.length === 0 && (
-        <p className="fn-surface bn-hint">{t('本期尚无流水，请导入对账单。', 'Import a statement to begin.')}</p>
+        <p className="fn-surface bn-hint">{t(...remoteText.banking.importAStatementToBegin)}</p>
       )}
       {batches
         .slice()
@@ -491,50 +501,56 @@ function Statements({ ctx, p, account, send, writable, busy }: AccountView) {
                 {b.id} · {b.file}
               </h2>
               <span>
-                {providerName(b.provider, p)} · {b.rows.length} {t('条记录', 'rows')}
+                {providerName(b.provider, p)} · {b.rows.length} {t(...remoteText.banking.rows)}
               </span>
             </div>
             {b.mapping && (
-              <details className="bn-details mx-3 mb-3">
-                <summary>{t('原列映射', 'Source mapping')}</summary>
+              <Collapsible className="bn-details mx-3 mb-3">
+                <CollapsibleTrigger asChild>
+                  <Button type="button" variant="ghost" className="h-auto w-full justify-start rounded-none p-0 text-left">
+                    {t(...remoteText.banking.sourceMapping)}
+                  </Button>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
                 {Object.entries(b.mapping)
                   .map(([k, v]) => k + ' ← ' + v)
                   .join(' · ')}
-              </details>
+                </CollapsibleContent>
+              </Collapsible>
             )}
             <div className="bn-scroll">
-              <table>
-                <thead>
-                  <tr>
+              <Table>
+                <TableHeader>
+                  <TableRow>
                     {[
-                      t('源行', 'Row'),
-                      t('日期', 'Date'),
-                      t('交易号', 'Reference'),
-                      t('交易类型', 'Type'),
-                      t('摘要 / 类别', 'Summary / category'),
-                      t('金额', 'Amount'),
-                      t('状态', 'Status'),
-                      t('处理', 'Actions')
+                      t(...remoteText.banking.forms.row),
+                      t(...remoteText.analysis.date),
+                      t(...remoteText.banking.forms.reference),
+                      t(...remoteText.banking.type),
+                      t(...remoteText.banking.summaryCategory),
+                      t(...remoteText.banking.forms.amount),
+                      t(...remoteText.banking.forms.status),
+                      t(...remoteText.banking.actions)
                     ].map((h) => (
-                      <th key={h}>{h}</th>
+                      <TableHead key={h}>{h}</TableHead>
                     ))}
-                  </tr>
-                </thead>
-                <tbody>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {b.rows.map((l) => {
                     const used = ctx.matches.filter((m) => m.bankId === l.id).reduce((s, m) => s + m.amount, 0)
                     const valid = ctx.byBank.get(l.id)
                     const canExclude = writable && !l.duplicateOf && !l.excluded && !used && !ctx.owned.has(l.id)
                     return (
-                      <tr key={l.id}>
-                        <td>{l.row}</td>
-                        <td>{l.date}</td>
-                        <td>{l.transaction}</td>
-                        <td>{types[l.kind]}</td>
-                        <td className="bn-wrap">
+                      <TableRow key={l.id}>
+                        <TableCell>{l.row}</TableCell>
+                        <TableCell>{l.date}</TableCell>
+                        <TableCell>{l.transaction}</TableCell>
+                        <TableCell>{types[l.kind]}</TableCell>
+                        <TableCell className="bn-wrap">
                           {[l.summary, valid?.category ?? l.category].filter(Boolean).join(' · ') || '—'}
-                        </td>
-                        <td>
+                        </TableCell>
+                        <TableCell>
                           {l.currency} {decimal(l.amount)}
                           {l.fx && valid && (
                             <small>
@@ -542,85 +558,87 @@ function Statements({ ctx, p, account, send, writable, busy }: AccountView) {
                               × {l.fx.rate} · {l.fx.source} · {money(valid.base)}
                             </small>
                           )}
-                        </td>
-                        <td className="bn-wrap">
+                        </TableCell>
+                        <TableCell className="bn-wrap">
                           {l.duplicateOf
-                            ? t('重复 ', 'Duplicate ') + l.duplicateOf
+                            ? t(...remoteText.banking.forms.duplicate) + l.duplicateOf
                             : l.excluded
-                              ? t('已排除 ', 'Excluded ') + l.excluded
+                              ? t(...remoteText.banking.excluded) + l.excluded
                               : l.currency !== account.currency
-                                ? t('外币待处理', 'Pending FX')
+                                ? t(...remoteText.banking.pendingFx)
                                 : used === Math.abs(l.amount)
-                                  ? t('已勾对', 'Matched')
+                                  ? t(...remoteText.banking.reports.matched)
                                   : used
-                                    ? t('部分勾对', 'Partial')
+                                    ? t(...remoteText.banking.partial)
                                     : ctx.owned.has(l.id)
-                                      ? t('已制证', 'Drafted')
-                                      : t('未勾对', 'Unmatched')}
-                        </td>
-                        <td>
+                                      ? t(...remoteText.banking.drafted)
+                                      : t(...remoteText.banking.unmatched)}
+                        </TableCell>
+                        <TableCell>
                           {writable && valid && (
-                            <button
-                              className="bn-link mr-2"
+                            <Button
+                              type="button"
+                              variant="link"
+                              size="sm"
+                              className="bn-link mr-2 h-auto p-0"
                               onClick={() => {
                                 edit(l.id)
                                 setCategory(valid.category ?? '')
                               }}
                             >
-                              {t('改类别', 'Edit category')}
-                            </button>
+                              {t(...remoteText.banking.changeCategory)}
+                            </Button>
                           )}
                           {canExclude && (
-                            <button className="bn-link" onClick={() => exclude(l.id)}>
-                              {t('排除', 'Exclude')}
-                            </button>
+                            <Button type="button" variant="link" size="sm" className="bn-link h-auto p-0" onClick={() => exclude(l.id)}>
+                              {t(...remoteText.banking.exclude)}
+                            </Button>
                           )}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     )
                   })}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
         ))}
       {item && (
         <ActionDialog
-          title={t('调整收支类别', 'Edit category')}
+          title={t(...remoteText.banking.editCashflowCategory)}
           detail={item}
-          action={t('保存类别', 'Save category')}
-          cancel={t('取消', 'Cancel')}
+          action={t(...remoteText.banking.saveCategory)}
+          cancel={t(...remoteText.app.cancel)}
           close={() => edit('')}
           disabled={busy || !category.trim()}
           submit={() => send({ kind: 'category', accountId: account.id, bankId: item, category })}
         >
-          <label className="fn-label">
-            {t('收支类别', 'Category')}
+          <Label className="fn-label">
+            {t(...remoteText.banking.category)}
             <Input maxLength={80} value={category} onChange={(e) => setCategory(e.target.value)} />
-          </label>
+          </Label>
         </ActionDialog>
       )}
       {row && (
         <ActionDialog
-          title={t('排除流水', 'Exclude row')}
+          title={t(...remoteText.banking.excludeRow)}
           detail={
             row +
             ' · ' +
             t(
-              '排除后保留源行和原因，不计入对账金额。',
-              'The source and reason are retained. Excluded rows have no impact on balances.'
+              ...remoteText.banking.theSourceAndReasonAreRetainedExcludedRowsHaveNoImpactOnBalances
             )
           }
-          cancel={t('取消', 'Cancel')}
+          cancel={t(...remoteText.app.cancel)}
           close={() => exclude('')}
-          action={t('确认排除', 'Confirm exclusion')}
+          action={t(...remoteText.banking.confirmExclusion)}
           disabled={busy || !reason.trim()}
           submit={() => send({ kind: 'exclude', accountId: account.id, bankId: row, reason })}
         >
-          <label className="fn-label">
-            {t('排除原因', 'Reason')}
+          <Label className="fn-label">
+            {t(...remoteText.banking.reason)}
             <Input value={reason} maxLength={240} onChange={(e) => write(e.target.value)} />
-          </label>
+          </Label>
         </ActionDialog>
       )}
     </>

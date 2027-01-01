@@ -23,6 +23,7 @@ import { roleIn } from '../platform/collaboration.js'
 import { scopeSchema } from '../platform/schemas.js'
 import { monthCloseStatus } from '../../domain/month-close.js'
 import { isSoloBook } from '../../domain/types.js'
+import type { CloseProjectOption } from '../session.js'
 import {
   configuration,
   nodeSpec,
@@ -179,6 +180,56 @@ export class CloseProject {
     const matches = (await this.store.list(actor, true)).filter((b) => b.monthCloseProjectId === projectId)
     if (matches.length !== 1) throw forbidden()
     return matches[0]
+  }
+
+  /**
+   * Return the actor's readable Finance Projects as safe binding candidates.
+   * Project access is resolved by the host capability; no project contents or
+   * pipeline configuration leave the server through this summary.
+   */
+  async readableOptions(actor: FinanceScope, assistantId: string): Promise<CloseProjectOption[]> {
+    const records = await this.projects.listReadable({ actor })
+    const candidates = [
+      ...new Map(
+        records
+          .filter(
+            (access) =>
+              !access.archived &&
+              access.applicationKey === projectType.applicationKey &&
+              access.projectTypeKey === projectType.projectTypeKey
+          )
+          .map((access) => [access.projectId, access] as const)
+      ).values()
+    ]
+    return (await Promise.all(
+      candidates.map(async (access) => {
+        const assistantBound = !!access.assistantIds?.includes(assistantId)
+        let applicationReady: boolean | undefined
+        if (access.canManage && assistantBound) {
+          try {
+            const managed = await this.projects.assertManage({
+              actor,
+              projectId: access.projectId,
+              includeApplicationBindings: true
+            })
+            applicationReady = !!managed.applicationBindings
+          } catch {
+            // Keep the project visible in diagnostics, but do not offer it as a
+            // bind target when its application installation cannot be verified.
+            applicationReady = false
+          }
+        }
+        return {
+          id: access.projectId,
+          name: access.name?.trim() || access.projectId,
+          role: access.role,
+          canManage: access.canManage,
+          assistantBound,
+          applicationReady
+        }
+      })
+    ))
+      .sort((a, b) => a.name.localeCompare(b.name))
   }
 
   async visible(c: ProjectPipelineContext, key: Target) {

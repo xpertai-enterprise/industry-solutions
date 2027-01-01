@@ -1,3 +1,4 @@
+import { remoteText } from './remote.locale'
 import { topics, eventLabels, financeEvents } from '../domain/events'
 import { useState } from 'react'
 import {
@@ -32,10 +33,10 @@ export function Subscriptions({ platform, book, locale }: { platform: PlatformCl
   })
   const [creating, setCreating] = useState(false)
   const modes = {
-    group: t('群内自主协作', 'Group collaboration'),
-    inbox: t('仅收件', 'Inbox only'),
-    immediate: t('个人会话提醒', 'Personal alert'),
-    digest: t('个人会话摘要', 'Personal digest')
+    group: t(...remoteText.app.subscriptions.groupCollaboration),
+    inbox: t(...remoteText.app.subscriptions.inboxOnly),
+    immediate: t(...remoteText.app.subscriptions.personalAlert),
+    digest: t(...remoteText.app.subscriptions.personalDigest)
   }
   const topic = (type: string) =>
     eventLabels[financeEvents.find((e) => e === type) ?? 'finance.voucher.posted'][locale === 'zh-CN' ? 0 : 1]
@@ -49,7 +50,7 @@ export function Subscriptions({ platform, book, locale }: { platform: PlatformCl
       setRows(result)
       setCreating(!result.length)
     } catch {
-      setNotice(t('读取失败，请重试。', 'Cannot load subscriptions. Retry.'))
+      setNotice(t(...remoteText.app.subscriptions.cannotLoadSubscriptionsRetry))
     } finally {
       setBusy(false)
     }
@@ -62,10 +63,10 @@ export function Subscriptions({ platform, book, locale }: { platform: PlatformCl
       const done = await platform.manage(i, account + ' · ' + message(i))
       setRows(await platform.subscriptions(book.id))
       setCreating(false)
-      if (!done) setNotice(t('未确认变更。请刷新查看授权状态。', 'Change unconfirmed. Refresh to check access.'))
+      if (!done) setNotice(t(...remoteText.app.subscriptions.changeUnconfirmedRefreshToCheckAccess))
     } catch {
       setNotice(
-        t('请刷新核对。个人提醒需要从个人会话进入。', 'Refresh to check. Personal alerts require a personal chat.')
+        t(...remoteText.app.subscriptions.refreshToCheckPersonalAlertsRequireAPersonalChat)
       )
     } finally {
       setBusy(false)
@@ -85,14 +86,14 @@ export function Subscriptions({ platform, book, locale }: { platform: PlatformCl
       <Button
         variant="ghost"
         className="fn-nav-btn"
-        aria-label={t('事件订阅', 'Subscriptions')}
+        aria-label={t(...remoteText.app.subscriptions.subscriptions)}
         onClick={() => {
           setOpen(true)
           void refresh()
         }}
       >
         <Icon icon={Notification03Icon} />
-        <span>{t('事件订阅', 'Subscriptions')}</span>
+        <span>{t(...remoteText.app.subscriptions.subscriptions)}</span>
       </Button>
       <Sheet
         open={open}
@@ -103,21 +104,21 @@ export function Subscriptions({ platform, book, locale }: { platform: PlatformCl
         <SheetContent side="right" className="w-full overflow-y-auto p-5 sm:max-w-lg">
           <SheetTitle className="flex items-center gap-2">
             <Icon icon={Notification03Icon} className="size-5" />
-            {t('事件订阅', 'Subscriptions')}
+            {t(...remoteText.app.subscriptions.subscriptions)}
           </SheetTitle>
           <SheetDescription className="mt-1 break-words">{account}</SheetDescription>
           <div className="flex items-center justify-between gap-2 py-3 text-sm">
             <strong>
-              {t('已启用', 'Enabled')} · {rows.filter((r) => r.enabled).length}
+              {t(...remoteText.app.subscriptions.enabled)} · {rows.filter((r) => r.enabled).length}
             </strong>
             <div className="flex gap-1">
               <Button variant="ghost" size="sm" disabled={busy} onClick={() => void refresh()}>
                 <Icon icon={RefreshIcon} />
-                {t('刷新', 'Refresh')}
+                {t(...remoteText.app.refresh)}
               </Button>
               <Button size="sm" disabled={busy} variant="outline" onClick={() => setCreating(!creating)}>
                 <Icon icon={Add01Icon} />
-                {t('新订阅', 'New')}
+                {t(...remoteText.app.subscriptions.new)}
               </Button>
             </div>
           </div>
@@ -129,11 +130,10 @@ export function Subscriptions({ platform, book, locale }: { platform: PlatformCl
           {creating && (
             <div className="mb-5 space-y-4 rounded-xl border bg-muted/40 p-4 text-sm">
               <div className="space-y-2">
-                <strong>{t('关注事项', 'Events')}</strong>
+                <strong>{t(...remoteText.app.subscriptions.events)}</strong>
                 <p className="text-xs text-muted-foreground">
                   {t(
-                    '定时检查采用北京时间，9 点后由平台轮询触发。个人会话须先打开对话，选择提醒或摘要才会唤醒助手。',
-                    'Schedules use China time. The platform checks after 09:00. Open a private chat and select alerts or digest to wake the assistant.'
+                    ...remoteText.app.subscriptions.schedulesUseChinaTimeThePlatformChecksAfter0900OpenAPrivateChatAndSelectAlertsOrDigestToWakeTheAssistant
                   )}
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -169,7 +169,7 @@ export function Subscriptions({ platform, book, locale }: { platform: PlatformCl
                 </div>
               </div>
               <Choose
-                label={t('跟进方式', 'Handling')}
+                label={t(...remoteText.app.subscriptions.handling)}
                 cls="w-full"
                 value={form.mode}
                 choices={Object.entries(modes).filter(([id]) => id !== 'group' || groupAllowed)}
@@ -181,17 +181,16 @@ export function Subscriptions({ platform, book, locale }: { platform: PlatformCl
               {form.mode === 'group' && (
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   {t(
-                    '由主管依据目标决定是否打扰团队。下一步选择群和允许接收任务的岗位。',
-                    'The lead decides if the team should be involved. Select the group and eligible roles next.'
+                    ...remoteText.app.subscriptions.theLeadDecidesIfTheTeamShouldBeInvolvedSelectTheGroupAndEligibleRolesNext
                   )}
                 </p>
               )}
               {form.mode !== 'inbox' && (
                 <>
                   <div className="flex items-center justify-between">
-                    <span>{t('每天最多跟进', 'Daily limit')}</span>
+                    <span>{t(...remoteText.app.subscriptions.maxDailyFollowUps)}</span>
                     <Choose
-                      label={t('跟进次数', 'Daily limit')}
+                      label={t(...remoteText.app.subscriptions.followUpCount)}
                       value={String(form.dailyLimit)}
                       choices={[1, 2, 4, 8, 12, 24].map((n) => [String(n), String(n)])}
                       change={(v) => edit({ ...form, dailyLimit: Number(v) })}
@@ -199,23 +198,23 @@ export function Subscriptions({ platform, book, locale }: { platform: PlatformCl
                   </div>
                   {form.mode === 'digest' && (
                     <Choose
-                      label={t('合并窗口', 'Window')}
+                      label={t(...remoteText.app.subscriptions.window)}
                       value={String(form.windowMinutes)}
-                      choices={[15, 30, 60, 180].map((n) => [String(n), n + t(' 分钟', ' min')])}
+                      choices={[15, 30, 60, 180].map((n) => [String(n), n + t(...remoteText.app.subscriptions.min)])}
                       change={(v) => edit({ ...form, windowMinutes: Number(v) })}
                     />
                   )}
                   <div className="space-y-2">
-                    <span>{t('免打扰时段 · 北京时间', 'Quiet hours · UTC+8')}</span>
+                    <span>{t(...remoteText.app.subscriptions.quietHoursUtc8)}</span>
                     <div className="grid grid-cols-2 gap-2">
-                      {hour('quietStart', t('开始', 'From'))}
-                      {hour('quietEnd', t('结束', 'Until'))}
+                      {hour('quietStart', t(...remoteText.app.subscriptions.from))}
+                      {hour('quietEnd', t(...remoteText.app.subscriptions.until))}
                     </div>
                   </div>
                 </>
               )}
               <Button className="w-full" disabled={busy || !form.types.length} onClick={() => void manage(form)}>
-                {t('下一步 · 确认授权', 'Next · Review access')}
+                {t(...remoteText.app.subscriptions.nextReviewAccess)}
                 <Icon icon={ArrowRightIcon} />
               </Button>
             </div>
@@ -233,11 +232,11 @@ export function Subscriptions({ platform, book, locale }: { platform: PlatformCl
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-muted-foreground">
-                    {r.enabled ? t('已启用', 'Active') : r.generation ? t('已暂停', 'Paused') : t('待授权', 'Draft')}
-                    {r.mode !== 'inbox' && ' · ' + r.dailyLimit + t(' 次/日', ' per day')}
+                    {r.enabled ? t(...remoteText.app.subscriptions.active) : r.generation ? t(...remoteText.app.subscriptions.paused) : t(...remoteText.app.subscriptions.pendingAuthorization)}
+                    {r.mode !== 'inbox' && ' · ' + r.dailyLimit + t(...remoteText.app.subscriptions.perDay)}
                   </span>
                   <Button size="sm" variant="outline" disabled={busy} onClick={() => void manage(r)}>
-                    {t('管理与决策记录', 'Manage & decisions')}
+                    {t(...remoteText.app.subscriptions.manageDecisions)}
                   </Button>
                 </div>
               </div>

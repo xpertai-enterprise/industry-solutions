@@ -2,19 +2,20 @@ import { useState } from 'react'
 import { Button, Table, TableBody, TableCell, TableRow, TableHead, TableHeader } from '@xpert-ai/shadcn-ui'
 import type { MemberRecord } from '../lib/platform/member-record'
 import type { WorkbenchLocale } from '../lib/session'
+import { remoteText, translateRemote } from './remote.locale'
 export function Member({ member: m, locale }: { member: MemberRecord | null; locale: WorkbenchLocale }) {
   const [show, set] = useState(false)
   const i = locale === 'zh-CN' ? 0 : 1
-  const text = (zh: string, en: string) => (i ? en : zh)
+  const text = (message: readonly [string, string]) => translateRemote(locale, message)
   if (!m)
     return (
       <div role="status" className="p-6 text-sm text-muted-foreground">
-        {text('请从本人有权查看的会话卡片打开账簿记录。', 'Open an authorized record from a chat card.')}
+        {text(remoteText.app.openAnAuthorizedRecordFromAChatCard)}
       </div>
     )
   return (
     <section className="h-dvh overflow-auto space-y-5 p-5 text-foreground">
-      <div className="text-xs text-muted-foreground">Xpert Finance · {text('总账只读核对', 'Read-only ledger')}</div>
+      <div className="text-xs text-muted-foreground">Xpert Finance · {text(remoteText.app.readOnlyLedger)}</div>
       <h1 className="text-xl font-semibold">{m.company}</h1>
       <div className="text-sm">
         {m.book} · {m.period} · CNY
@@ -22,11 +23,11 @@ export function Member({ member: m, locale }: { member: MemberRecord | null; loc
       <div className="border-y py-4 text-sm">
         <p className="mb-2 font-semibold">{m.title[i]}</p>
         <p className="text-muted-foreground">
-          {text('查询版本', 'At query')} v{m.queried} · {text('当前版本', 'Current')} v{m.version}
+          {text(remoteText.app.atQuery)} v{m.queried} · {text(remoteText.app.current)} v{m.version}
         </p>
       </div>
       {!show ? (
-        <Button onClick={() => set(true)}>{text('定位当前账簿记录', 'Open current record')}</Button>
+        <Button onClick={() => set(true)}>{text(remoteText.app.openCurrentRecord)}</Button>
       ) : (
         <>
           <Table>
@@ -49,12 +50,9 @@ export function Member({ member: m, locale }: { member: MemberRecord | null; loc
               ))}
             </TableBody>
           </Table>
-          {!m.rows.length && <p>{text('无未清记录', 'No outstanding items')}</p>}
+          {!m.rows.length && <p>{text(remoteText.app.noOutstandingItems)}</p>}
           <p className="text-sm text-muted-foreground">
-            {text(
-              '此处仅显示当前账簿记录。银行实收仍需核对回单。',
-              'This is the current ledger record. Verify bank receipts independently.'
-            )}
+            {text(remoteText.app.thisIsTheCurrentLedgerRecordVerifyBankReceiptsIndependently)}
           </p>
         </>
       )}

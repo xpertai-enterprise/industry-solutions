@@ -63,8 +63,8 @@ try {
       await click('取消', dialog)
       await click('逐笔勾对')
       const pick = async (bank, voucher, amount) => {
-        await main.getByRole('row').filter({ hasText: bank }).getByRole('radio').check()
-        await main.getByRole('row').filter({ hasText: voucher }).getByRole('radio').check()
+        await main.getByRole('row').filter({ hasText: bank }).getByRole('radio').click()
+        await main.getByRole('row').filter({ hasText: voucher }).getByRole('radio').click()
         if (amount) await fill('本次金额', amount, main)
         await click('确认勾对')
       }

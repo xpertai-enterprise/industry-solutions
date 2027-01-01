@@ -1,3 +1,4 @@
+import { remoteText } from './remote.locale'
 import { portraits } from '../lib/portraits'
 import { createContext, useContext, useEffect, useLayoutEffect, type MutableRefObject, type ReactNode } from 'react'
 import {
@@ -76,7 +77,7 @@ export function Partner({ locale, role, children }: { locale: Locale; role: Role
   if (useContext(PlatformView))
     return (
       <div className="fi-basis">
-        <strong>{tr(locale)('业务提示', 'Guidance')}</strong>
+        <strong>{tr(locale)(...remoteText.common.shared.guidance)}</strong>
         <div>{children}</div>
       </div>
     )
@@ -154,7 +155,7 @@ export function Confirm({
           <AlertDialogDescription>{children}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{tr(locale)('取消', 'Cancel')}</AlertDialogCancel>
+          <AlertDialogCancel>{tr(locale)(...remoteText.app.cancel)}</AlertDialogCancel>
           <AlertDialogAction onClick={action}>{approve}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

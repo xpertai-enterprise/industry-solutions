@@ -1,3 +1,4 @@
+import { remoteText } from './remote.locale'
 import { useMemo, useRef, useState } from 'react'
 import { Button, Input, Label } from '@xpert-ai/shadcn-ui'
 import {
@@ -26,7 +27,7 @@ const metrics = {
 const limit = 524288
 export function Migration(p: FinanceProps) {
   if (p.book.team?.as)
-    return <p>{tr(p.locale)('仅账簿所有者可操作旧账迁移。', 'Only the book owner can manage legacy imports.')}</p>
+    return <p>{tr(p.locale)(...remoteText.migration.onlyTheBookOwnerCanManageLegacyImports)}</p>
   return <Workspace key={p.book.id + '-' + p.period.id} {...p} />
 }
 
@@ -96,14 +97,14 @@ function Workspace(p: FinanceProps) {
     const token = request.current
     label(f.name)
     if (!f.size || f.size > limit) {
-      fail(t('请选择不超过 512 KiB 的非空文件。', 'Choose a nonempty file up to 512 KiB.'))
+      fail(t(...remoteText.migration.chooseANonemptyFileUpTo512Kib))
       return
     }
     try {
       const content = new TextDecoder('utf-8', { fatal: true }).decode(await f.arrayBuffer())
       if (token === request.current) set(content)
     } catch {
-      if (token === request.current) fail(t('请检查 UTF-8 文件编码。', 'Check UTF-8 file encoding.'))
+      if (token === request.current) fail(t(...remoteText.migration.checkUtf8FileEncoding))
     }
   }
   const sample = () => {
@@ -112,7 +113,7 @@ function Workspace(p: FinanceProps) {
       set(exampleMigration(start))
       label('example-' + start + '.json')
     } catch {
-      fail(t('所选期间超出演练样例范围。', 'Period outside the example range.'))
+      fail(t(...remoteText.migration.periodOutsideTheExampleRange))
     }
   }
   const saveExample = async (signed = false) => {
@@ -132,10 +133,9 @@ function Workspace(p: FinanceProps) {
       p.notify(
         signed
           ? t(
-              '请核对签发状态、往来核销和调汇原单。仅支持连续 12 期以内、可复算关联的已签发业务。',
-              'Check the 12-period limit, signed reports, settlement links and FX journals.'
+              ...remoteText.migration.checkThe12PeriodLimitSignedReportsSettlementLinksAndFxJournals
             )
-          : t('无法导出样例，请检查浏览器权限。', 'Cannot export the example. Check browser permissions.')
+          : t(...remoteText.migration.cannotExportTheExampleCheckBrowserPermissions)
       )
     }
   }
@@ -148,29 +148,29 @@ function Workspace(p: FinanceProps) {
       if (await run({ type: 'migration', op: { kind: 'ack', reason: review.trim() } })) note('')
     }
   }
-  const empty = t('暂无记录', 'No records')
+  const empty = t(...remoteText.migration.noRecords)
   return (
     <div className="gl-work">
       <section className="gl-panel">
         <div className="gl-toolbar">
           <h2>
-            {t('迁移目标', 'Target book')} · {book.company} · {book.name}
+            {t(...remoteText.migration.targetBook)} · {book.company} · {book.name}
           </h2>
           <span className="gl-pill">
             {m
               ? book.active
-                ? t('已启用', 'Active')
-                : t('期初待审核', 'Opening pending review')
-              : t('源文件预检', 'File validation')}
+                ? t(...remoteText.app.subscriptions.active)
+                : t(...remoteText.migration.openingPendingReview)
+              : t(...remoteText.migration.fileValidation)}
           </span>
           {period.published && p.canExport !== false && (
             <Button variant="outline" size="sm" onClick={() => void saveExample(true)}>
-              {t('导出已签发业务', 'Export signed activity')}
+              {t(...remoteText.migration.exportSignedActivity)}
             </Button>
           )}
           {p.canExport !== false && (
             <Button className="ml-auto" size="sm" variant="outline" onClick={() => void saveExample()}>
-              {t('导出迁移样例', 'Download example')}
+              {t(...remoteText.migration.downloadExample)}
             </Button>
           )}
         </div>
@@ -178,25 +178,24 @@ function Workspace(p: FinanceProps) {
           <>
             <p>
               {t(
-                '仅用脱敏演练资料。选择与来源起始月相同、未暂存期初且没有示例业务的新空白账。预检仅读取文件，暂存后保留迁移清单。',
-                'Use synthetic data in a new empty book with no sample entries or saved opening. Start months must match. Validation reads the file locally. Staging retains the manifest.'
+                ...remoteText.migration.useSyntheticDataInANewEmptyBookWithNoSampleEntriesOrSavedOpeningStartMonthsMustMatchValidationReadsTheFileLocallyStagingRetainsTheManifest
               )}
             </p>
             {!available ? (
               <div className="gl-toolbar">
-                <span>{t('当前账簿不符合迁入条件。', 'This book is unavailable for import.')}</span>
+                <span>{t(...remoteText.migration.thisBookIsUnavailableForImport)}</span>
                 <Button size="sm" onClick={() => go('setup')}>
-                  {t('前往账簿管理', 'Manage books')}
+                  {t(...remoteText.migration.manageBooks)}
                 </Button>
               </div>
             ) : (
               <div className="gl-toolbar">
                 <Label className="gl-field max-w-sm">
-                  {t('选择迁移文件预检', 'Check migration file')}
+                  {t(...remoteText.migration.checkMigrationFile)}
                   <Input
                     type="file"
                     accept=".json,application/json"
-                    aria-label={t('选择迁移文件预检', 'Check migration file')}
+                    aria-label={t(...remoteText.migration.checkMigrationFile)}
                     onChange={(e) => {
                       const f = e.target.files?.[0]
                       e.target.value = ''
@@ -205,11 +204,11 @@ function Workspace(p: FinanceProps) {
                   />
                 </Label>
                 <Button size="sm" variant="outline" onClick={sample}>
-                  {t('加载迁移样例', 'Load example')}
+                  {t(...remoteText.migration.loadExample)}
                 </Button>
                 {file && (
                   <Button size="sm" variant="ghost" onClick={reset}>
-                    {t('清除预检', 'Clear preview')}
+                    {t(...remoteText.migration.clearPreview)}
                   </Button>
                 )}
               </div>
@@ -229,85 +228,78 @@ function Workspace(p: FinanceProps) {
               <span>
                 {data.start} – {data.checks.at(-1)?.month} · CNY
               </span>
-              {!m && <span className="gl-pill">{t('预检通过', 'Validation passed')}</span>}
+              {!m && <span className="gl-pill">{t(...remoteText.migration.validationPassed)}</span>}
             </div>
             <p className="break-all font-mono">SHA-256 · {digest}</p>
             <Stats
               data={[
-                [t('期初行', 'Opening lines'), data.opening.length],
-                [t('凭证', 'Vouchers'), data.journals.length],
-                [t('附件摘要', 'Attachment hashes'), data.journals.reduce((n, j) => n + j.attachments.length, 0)],
-                [t('未清项目', 'Outstanding items'), data.outstanding.length]
+                [t(...remoteText.migration.openingLines), data.opening.length],
+                [t(...remoteText.migration.vouchers), data.journals.length],
+                [t(...remoteText.migration.attachmentHashes), data.journals.reduce((n, j) => n + j.attachments.length, 0)],
+                [t(...remoteText.migration.outstandingItems), data.outstanding.length]
               ]}
             />
             <p>
               {t(
-                '迁移月份按来源逐行核对，不能另增业务凭证或改动映射分录。',
-                'Imported months use the mapped journals exactly. No extra activity or changes to source lines.'
+                ...remoteText.migration.importedMonthsUseTheMappedJournalsExactlyNoExtraActivityOrChangesToSourceLines
               )}
             </p>
             {!!data.links?.length && (
               <p>
-                {t('往来及汇兑关联', 'Settlement and FX links')} · {data.links.length} ·{' '}
+                {t(...remoteText.migration.settlementAndFxLinks)} · {data.links.length} ·{' '}
                 {t(
-                  '请先在未清与附件中核对。有关联的月份需全选本月业务凭证一起记账，无凭证月在确认装载时恢复关联。',
-                  'Verify these under Open items and files. Post all vouchers for each linked month together. Empty months restore links on load.'
+                  ...remoteText.migration.verifyTheseUnderOpenItemsAndFilesPostAllVouchersForEachLinkedMonthTogetherEmptyMonthsRestoreLinksOnLoad
                 )}
-                {batch?.replayed && <span className="gl-pill">{t('本月关联已恢复', 'Links restored this month')}</span>}
+                {batch?.replayed && <span className="gl-pill">{t(...remoteText.migration.linksRestoredThisMonth)}</span>}
               </p>
             )}
             {gap && (
               <p>
                 {t(
-                  '来源月份超出当前日历，请启用后在账簿交接中续建期间。',
-                  'Extend the calendar in Handover after activation to include all source periods.'
+                  ...remoteText.migration.extendTheCalendarInHandoverAfterActivationToIncludeAllSourcePeriods
                 )}
               </p>
             )}
             {!m ? (
               <div className="gl-toolbar">
                 <Button disabled={!available} onClick={() => ask('stage')}>
-                  {t('暂存迁移期初', 'Stage opening')}
+                  {t(...remoteText.migration.stageOpening)}
                 </Button>
                 <p>
                   {t(
-                    '请先逐项核实主体、科目、客商和期初。摘要只能校验文件内容。',
-                    'Check entity, accounts, parties and opening balances. The digest only checks integrity.'
+                    ...remoteText.migration.checkEntityAccountsPartiesAndOpeningBalancesTheDigestOnlyChecksIntegrity
                   )}
                 </p>
               </div>
             ) : !book.active ? (
               <div className="gl-toolbar">
-                <Button onClick={() => go('opening')}>{t('前往期初审核', 'Review opening')}</Button>
+                <Button onClick={() => go('opening')}>{t(...remoteText.migration.reviewOpening)}</Button>
                 <p>
                   {t(
-                    '完成审核并启用后，回到旧账迁移装载首月草稿。',
-                    'Return here after approving the opening to load the first month.'
+                    ...remoteText.migration.returnHereAfterApprovingTheOpeningToLoadTheFirstMonth
                   )}
                 </p>
               </div>
             ) : !matched ? (
               <p role="alert" className="gl-neg">
-                {t('当前期初与来源不一致，请停止迁移并核对。', 'Opening differs from the manifest. Stop and review.')}
+                {t(...remoteText.migration.openingDiffersFromTheManifestStopAndReview)}
               </p>
             ) : !eligible ? (
-              <p>{t('当前期间不在迁移清单内，使用顶部会计期间切换。', 'Select a source month in the header.')}</p>
+              <p>{t(...remoteText.migration.selectASourceMonthInTheHeader)}</p>
             ) : !batch ? (
               <div className="gl-toolbar">
                 <Button disabled={!canLoad} onClick={() => ask('load')}>
-                  {t('装载本月草稿', 'Load monthly drafts')} ({current.length})
+                  {t(...remoteText.migration.loadMonthlyDrafts)} ({current.length})
                 </Button>
                 <p>
                   {!canLoad
-                    ? t('请切换到无凭证的开放月。', 'Choose an open month without vouchers.')
+                    ? t(...remoteText.migration.chooseAnOpenMonthWithoutVouchers)
                     : !current.length && data.links?.some((link) => link.month === period.id)
                       ? t(
-                          '本月无业务凭证，装载时将恢复已核对的往来或外币关联。',
-                          'No journals this month. Loading restores checked settlement and FX links.'
+                          ...remoteText.migration.noJournalsThisMonthLoadingRestoresCheckedSettlementAndFxLinks
                         )
                       : t(
-                          '仅新增草稿，核实后按正常流程送审记账。',
-                          'Load drafts only. Review, approve and post them separately.'
+                          ...remoteText.migration.loadDraftsOnlyReviewApproveAndPostThemSeparately
                         )}
                 </p>
               </div>
@@ -315,27 +307,27 @@ function Workspace(p: FinanceProps) {
               <>
                 <div className="gl-toolbar">
                   <b>
-                    {period.id} · {t('已装载', 'Loaded')} {batch.pairs.length} · {t('已记账', 'Posted')}{' '}
+                    {period.id} · {t(...remoteText.migration.loaded)} {batch.pairs.length} · {t(...remoteText.cashbook.posted)}{' '}
                     {numbered.filter((r) => r.row?.status === 'posted').length}
                   </b>
                   {draft ? (
                     <Button onClick={() => go('journal', draft.voucher)}>
-                      {t('核对草稿并送审', 'Review drafts and submit')}
+                      {t(...remoteText.migration.reviewDraftsAndSubmit)}
                     </Button>
                   ) : reviewed ? (
                     <Button onClick={() => go('review', reviewed.voucher)}>
-                      {t('前往复核记账', 'Approve and post')}
+                      {t(...remoteText.migration.approveAndPost)}
                     </Button>
                   ) : ready && !period.published ? (
                     <Button onClick={() => go(period.status === 'closed' ? 'reports' : 'close')}>
                       {period.status === 'closed'
-                        ? t('前往签发', 'Publish statements')
-                        : t('前往期末检查', 'Check close')}
+                        ? t(...remoteText.migration.publishStatements)
+                        : t(...remoteText.migration.checkClose)}
                     </Button>
                   ) : null}
                 </div>
                 <Grid
-                  labels={[t('来源号', 'Source'), t('凭证', 'Voucher'), t('状态', 'Status')]}
+                  labels={[t(...remoteText.migration.sourceDocument), t(...remoteText.banking.reports.voucher), t(...remoteText.banking.forms.status)]}
                   rows={numbered.map((r) => [
                     r.ref,
                     r.row ? (
@@ -347,13 +339,13 @@ function Workspace(p: FinanceProps) {
                     ),
                     r.row
                       ? {
-                          draft: t('草稿', 'Draft'),
-                          pending: t('待复核', 'Pending'),
-                          approved: t('待记账', 'Approved'),
-                          returned: t('已退回', 'Returned'),
-                          posted: t('已记账', 'Posted')
+                          draft: t(...remoteText.migration.draft),
+                          pending: t(...remoteText.migration.pendingReview),
+                          approved: t(...remoteText.migration.approved),
+                          returned: t(...remoteText.migration.returned),
+                          posted: t(...remoteText.cashbook.posted)
                         }[r.row.status]
-                      : t('缺失', 'Missing')
+                      : t(...remoteText.migration.missing)
                   ])}
                   empty={empty}
                 />
@@ -366,14 +358,14 @@ function Workspace(p: FinanceProps) {
         <section className="gl-panel">
           <div className="gl-toolbar">
             <h2>
-              {t('新旧账对照', 'Source vs target')} · {period.id}
+              {t(...remoteText.migration.sourceVsTarget)} · {period.id}
             </h2>
             <span className="gl-pill">
-              {period.published ? t('已签发口径', 'Published') : t('当前已记账口径', 'Posted to date')}
+              {period.published ? t(...remoteText.migration.published) : t(...remoteText.migration.postedToDate)}
             </span>
           </div>
           <Grid
-            labels={[t('项目', 'Metric'), t('旧账', 'Source'), t('新账', 'Target'), t('差额', 'Difference')]}
+            labels={[t(...remoteText.migration.metric), t(...remoteText.migration.legacySource), t(...remoteText.migration.newBook), t(...remoteText.migration.difference)]}
             rows={report.map((r) => [
               metrics[r.key][locale === 'zh-CN' ? 0 : 1],
               money(r.target),
@@ -383,36 +375,35 @@ function Workspace(p: FinanceProps) {
             empty={empty}
           />
           <strong>
-            {t('试算差额 ', 'Trial difference ')}
-            {money(trial)} · {t('未对平项目 ', 'Differences ')}
+            {t(...remoteText.migration.trialDifference)}
+            {money(trial)} · {t(...remoteText.migration.differences)}
             {difference.length}
           </strong>
           {!!missing.length && (
             <p className="gl-neg">
-              {t('缺已核查并分配的原件，请在结账前补齐。', 'Missing verified attachments. Link before closing.')}{' '}
+              {t(...remoteText.migration.missingVerifiedAttachmentsLinkBeforeClosing)}{' '}
               {missing.map((r) => r.ref + ' · ' + r.hash.slice(0, 10)).join(' / ')}
             </p>
           )}
           {sign ? (
             <p>
-              {t('负责人已核对', 'Reviewed')} · {sign.actor} · v{sign.revision} · {sign.reason}
+              {t(...remoteText.migration.reviewed)} · {sign.actor} · v{sign.revision} · {sign.reason}
             </p>
           ) : (
             <>
               <p>
                 {t(
-                  '负责人核对前需完成全月记账、试算、报表签发和差异检查。请另核附件和未清明细。',
-                  'Complete posting, trial, publication and reconciliation before acknowledgement. Verify attachments and outstanding items separately.'
+                  ...remoteText.migration.completePostingTrialPublicationAndReconciliationBeforeAcknowledgementVerifyAttachmentsAndOutstandingItemsSeparately
                 )}
               </p>
               <Field
-                label={t('负责人核对依据', 'Review evidence')}
+                label={t(...remoteText.migration.reviewEvidence)}
                 value={review}
                 set={(s) => note(s.slice(0, 100))}
                 disabled={!canAck}
               />
               <Button className="justify-self-start" disabled={!canAck || !review.trim()} onClick={() => ask('ack')}>
-                {t('负责人确认核对', 'Acknowledge reconciliation')}
+                {t(...remoteText.migration.acknowledgeReconciliation)}
               </Button>
             </>
           )}
@@ -420,23 +411,23 @@ function Workspace(p: FinanceProps) {
       )}
       {data && (
         <section className="gl-panel">
-          <h2>{t('迁移清单', 'Manifest')}</h2>
+          <h2>{t(...remoteText.migration.manifest)}</h2>
           <div className="gl-toolbar">
             <Choose
-              label={t('清单内容', 'Manifest view')}
+              label={t(...remoteText.migration.manifestView)}
               value={page}
               change={tab}
               choices={[
-                ['journals', t('分录明细', 'Entries')],
-                ['opening', t('期初明细', 'Opening')],
-                ['mapping', t('映射清单', 'Mappings')],
-                ['outstanding', t('未清与附件', 'Open items and files')],
-                ['checks', t('逐月进度', 'Monthly progress')]
+                ['journals', t(...remoteText.migration.entries)],
+                ['opening', t(...remoteText.migration.opening)],
+                ['mapping', t(...remoteText.migration.mappings)],
+                ['outstanding', t(...remoteText.migration.openItemsAndFiles)],
+                ['checks', t(...remoteText.migration.monthlyProgress)]
               ]}
             />
             {page === 'journals' && (
               <Choose
-                label={t('清单月份', 'Preview month')}
+                label={t(...remoteText.migration.previewMonth)}
                 value={month}
                 change={select}
                 choices={data.checks.map((c) => [c.month, c.month])}
@@ -446,13 +437,13 @@ function Workspace(p: FinanceProps) {
           {page === 'journals' && (
             <Grid
               labels={[
-                t('来源号', 'Ref'),
-                t('日期', 'Date'),
-                t('摘要', 'Summary'),
-                t('科目', 'Account'),
-                t('辅助', 'Dimension'),
-                t('借方', 'Debit'),
-                t('贷方', 'Credit')
+                t(...remoteText.migration.sourceReference),
+                t(...remoteText.analysis.date),
+                t(...remoteText.analysis.summary),
+                t(...remoteText.analysis.accountLabel),
+                t(...remoteText.migration.dimension),
+                t(...remoteText.analysis.debit),
+                t(...remoteText.analysis.credit)
               ]}
               rows={lines.flatMap((j) =>
                 j.entries.map((e) => [
@@ -461,7 +452,7 @@ function Workspace(p: FinanceProps) {
                   j.corrects
                     ? j.summary +
                       ' · ' +
-                      (j.kind === 'reversal' ? t('冲回', 'Reverses') : t('重制', 'Replaces')) +
+                      (j.kind === 'reversal' ? t(...remoteText.migration.reverses) : t(...remoteText.migration.replaces)) +
                       ' ' +
                       j.corrects
                     : j.summary,
@@ -476,53 +467,53 @@ function Workspace(p: FinanceProps) {
           )}
           {page === 'opening' && (
             <Grid
-              labels={[t('科目', 'Account'), t('辅助', 'Dimension'), t('借方', 'Debit'), t('贷方', 'Credit')]}
+              labels={[t(...remoteText.analysis.accountLabel), t(...remoteText.migration.dimension), t(...remoteText.analysis.debit), t(...remoteText.analysis.credit)]}
               rows={data.opening.map((e) => [e.code, e.aux ?? '—', money(e.debit), money(e.credit)])}
-              empty={t('零余额启用', 'Zero opening balances')}
+              empty={t(...remoteText.migration.zeroOpeningBalances)}
             />
           )}
           {page === 'mapping' && (
             <Grid
-              labels={[t('类型', 'Kind'), t('来源', 'Source'), t('目标', 'Target')]}
+              labels={[t(...remoteText.migration.kind), t(...remoteText.banking.forms.source), t(...remoteText.migration.target)]}
               rows={[
                 ...data.accounts.map((a) => [
-                  t('科目', 'Account'),
+                  t(...remoteText.analysis.accountLabel),
                   a.from,
                   a.to + ' ' + (book.accounts.find((x) => x.code === a.to)?.name ?? '')
                 ]),
-                ...data.parties.map((a) => [t('客商', 'Party'), a.from, a.to])
+                ...data.parties.map((a) => [t(...remoteText.migration.businessParty), a.from, a.to])
               ]}
-              empty={t('无显式映射，沿用来源值。', 'No explicit mappings. Source values retained.')}
+              empty={t(...remoteText.migration.noExplicitMappingsSourceValuesRetained)}
             />
           )}
           {page === 'outstanding' && (
             <>
               {!!data.links?.length && (
                 <>
-                  <b>{t('按来源复算的往来与汇兑关联', 'Source settlements and FX calculations')}</b>
+                  <b>{t(...remoteText.migration.sourceSettlementsAndFxCalculations)}</b>
                   <Grid
                     labels={[
-                      t('期间', 'Month'),
-                      t('类型', 'Type'),
-                      t('核对依据', 'Evidence'),
-                      t('金额或原币', 'Amount or currency'),
-                      t('汇兑凭证', 'FX voucher')
+                      t(...remoteText.migration.month),
+                      t(...remoteText.migration.type),
+                      t(...remoteText.migration.evidence),
+                      t(...remoteText.migration.amountOrCurrency),
+                      t(...remoteText.migration.fxVoucher)
                     ]}
                     rows={data.links.map(({ month, op, voucher }) => [
                       month,
                       op.kind === 'allocate'
-                        ? t('核销', 'Allocate')
+                        ? t(...remoteText.migration.allocate)
                         : op.kind === 'reverse'
-                          ? t('撤销核销', 'Undo allocation')
+                          ? t(...remoteText.migration.undoAllocation)
                           : op.kind === 'splitOpening'
-                            ? t('拆分期初', 'Split opening')
+                            ? t(...remoteText.migration.splitOpening)
                             : op.kind === 'restoreOpening'
-                              ? t('恢复期初', 'Restore opening')
+                              ? t(...remoteText.migration.restoreOpening)
                               : op.kind === 'fx'
-                                ? t('调汇', 'Revalue')
+                                ? t(...remoteText.migration.revalue)
                                 : op.kind === 'settleFx'
-                                  ? t('结汇', 'Settle FX')
-                                  : t('冲销汇兑', 'Reverse FX'),
+                                  ? t(...remoteText.migration.settleFx)
+                                  : t(...remoteText.migration.reverseFx),
                       'source' in op ? op.source : 'basis' in op ? op.basis : 'reason' in op ? op.reason : '—',
                       'units' in op
                         ? op.currency + ' ' + decimal(op.units) + ' × ' + op.rate
@@ -537,21 +528,20 @@ function Workspace(p: FinanceProps) {
               )}
               <p>
                 {t(
-                  '未清项目和附件摘要仅用于核对。请另核原件和待处理事项，不重复入账。',
-                  'Outstanding items and hashes are for comparison only. Verify original files and open items separately without posting them twice.'
+                  ...remoteText.migration.outstandingItemsAndHashesAreForComparisonOnlyVerifyOriginalFilesAndOpenItemsSeparatelyWithoutPostingThemTwice
                 )}
               </p>
               <Grid
                 labels={[
-                  t('单号', 'Ref'),
-                  t('类型', 'Type'),
-                  t('日期', 'Date'),
-                  t('对象', 'Party'),
-                  t('金额', 'Amount')
+                  t(...remoteText.migration.referenceNumber),
+                  t(...remoteText.migration.type),
+                  t(...remoteText.analysis.date),
+                  t(...remoteText.migration.party),
+                  t(...remoteText.banking.forms.amount)
                 ]}
                 rows={data.outstanding.map((o) => [
                   o.reference,
-                  { bank: t('银行', 'Bank'), receivable: t('应收', 'AR'), payable: t('应付', 'AP') }[o.kind],
+                  { bank: t(...remoteText.banking.reports.bank), receivable: t(...remoteText.migration.ar), payable: t(...remoteText.migration.ap) }[o.kind],
                   o.date,
                   o.party,
                   money(o.amount)
@@ -570,19 +560,19 @@ function Workspace(p: FinanceProps) {
           {page === 'checks' && (
             <Grid
               labels={[
-                t('期间', 'Month'),
-                t('来源凭证', 'Source count'),
-                t('来源资产', 'Source assets'),
-                t('来源利润', 'Source profit'),
-                t('装载', 'Loaded'),
-                t('负责人核对', 'Review')
+                t(...remoteText.migration.month),
+                t(...remoteText.migration.sourceCount),
+                t(...remoteText.migration.sourceAssets),
+                t(...remoteText.migration.sourceProfit),
+                t(...remoteText.migration.load),
+                t(...remoteText.migration.review)
               ]}
               rows={data.checks.map((c) => [
                 c.month,
                 data.journals.filter((j) => j.date.startsWith(c.month)).length,
                 money(c.assets),
                 money(c.profit),
-                m?.batches.some((x) => x.month === c.month) ? t('已装载', 'Loaded') : '—',
+                m?.batches.some((x) => x.month === c.month) ? t(...remoteText.migration.loaded) : '—',
                 m?.reviews.find((r) => r.month === c.month)?.actor ?? '—'
               ])}
               empty={empty}
@@ -595,17 +585,17 @@ function Workspace(p: FinanceProps) {
           locale={locale}
           heading={
             pending === 'stage'
-              ? t('暂存期初和迁移清单？', 'Stage opening and manifest?')
+              ? t(...remoteText.migration.stageOpeningAndManifest)
               : pending === 'load'
-                ? t('装载本月草稿？', 'Load monthly drafts?')
-                : t('确认完成本月核对？', 'Confirm reconciliation?')
+                ? t(...remoteText.migration.confirmLoadMonthlyDrafts)
+                : t(...remoteText.migration.confirmReconciliation)
           }
           approve={
             pending === 'stage'
-              ? t('确认暂存', 'Stage')
+              ? t(...remoteText.migration.stage)
               : pending === 'load'
-                ? t('确认装载', 'Load drafts')
-                : t('确认核对', 'Acknowledge')
+                ? t(...remoteText.migration.loadDrafts)
+                : t(...remoteText.migration.acknowledge)
           }
           close={() => ask(undefined)}
           action={submit}
@@ -614,7 +604,7 @@ function Workspace(p: FinanceProps) {
           {pending === 'ack'
             ? review
             : pending === 'load'
-              ? current.length + ' ' + t('张草稿', 'drafts')
+              ? current.length + ' ' + t(...remoteText.migration.drafts)
               : digest?.slice(0, 16)}
         </Confirm>
       )}

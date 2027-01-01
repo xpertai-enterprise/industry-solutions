@@ -1,3 +1,4 @@
+import { remoteFormat, remoteText } from './remote.locale'
 import { useState } from 'react'
 import {
   Icon,
@@ -39,16 +40,16 @@ import { Partner, Choose, Confirm, tr, usePending } from './shared'
 
 type T = ReturnType<typeof tr>
 const categories = (t: T): Record<Category, string> => ({
-  asset: t('资产', 'Assets'),
-  liability: t('负债', 'Liabilities'),
-  equity: t('权益', 'Equity'),
-  income: t('收入', 'Income'),
-  expense: t('费用成本', 'Expenses')
+  asset: t(...remoteText.books.assets),
+  liability: t(...remoteText.books.liabilities),
+  equity: t(...remoteText.books.equity),
+  income: t(...remoteText.analysis.income),
+  expense: t(...remoteText.books.expenses)
 })
 const dimensions = (t: T) => ({
-  customer: t('客户', 'Customer'),
-  supplier: t('供应商', 'Supplier'),
-  department: t('部门', 'Department')
+  customer: t(...remoteText.analysis.customer),
+  supplier: t(...remoteText.analysis.supplier),
+  department: t(...remoteText.analysis.department)
 })
 type NewBookProps = Pick<FinanceProps, 'locale'> & {
   books: Book[]
@@ -72,17 +73,17 @@ export function NewBook({ locale, create, close, books, collaboration, solo }: N
   const [start, changeStart] = useState('2026-10')
   const existing = new Map(books.map((b) => [b.entityId, b.company]))
   const [company, setCompany] = useState(''),
-    [name, setName] = useState(t('企业主账', 'Primary ledger')),
+    [name, setName] = useState(t(...remoteText.books.primaryLedger)),
     [sample, preset] = useState(true),
     [error, show] = useState('')
   const submit = () => {
-    if (!company.trim() || !name.trim()) return show(t('请填写主体和账簿名称', 'Enter both names'))
+    if (!company.trim() || !name.trim()) return show(t(...remoteText.books.enterBothNames))
     if (entity === 'new' && [...existing.values()].includes(company.trim()))
-      return show(t('已存在同名主体，请从现有主体中选择', 'Select the existing company'))
+      return show(t(...remoteText.books.selectTheExistingCompany))
     if (books.some((b) => b.entityId === entity && b.name === name.trim()))
-      return show(t('同名主体已存在此账簿', 'Book already exists for this company'))
+      return show(t(...remoteText.books.bookAlreadyExistsForThisCompany))
     if (!sample && (!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(start) || start >= '9999-12'))
-      return show(t('请选择有效启用月', 'Select a valid start month'))
+      return show(t(...remoteText.books.selectAValidStartMonth))
     create(
       company.trim(),
       name.trim(),
@@ -97,26 +98,24 @@ export function NewBook({ locale, create, close, books, collaboration, solo }: N
     <Dialog open onOpenChange={(o) => !o && close()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('新建账簿', 'New book')}</DialogTitle>
+          <DialogTitle>{t(...remoteText.app.newBook)}</DialogTitle>
           <DialogDescription>
             {solo
               ? t(
-                  '全能财务助手 · 个人账由你完成自查确认，系统会保留每一步操作记录。请使用虚构企业资料。',
-                  'All-in-one assistant · You self-check and confirm a personal book. Every step is recorded.'
+                  ...remoteText.books.allInOneAssistantYouSelfCheckAndConfirmAPersonalBookEveryStepIsRecorded
                 )
               : t(
-                  '沈知衡 · 我会安排林溪准备期初，顾言检查试算。请使用虚构企业资料。',
-                  'Zhi Heng · Lin Xi will prepare the opening, Gu Yan will check it. Use fictional data.'
+                  ...remoteText.books.zhiHengLinXiWillPrepareTheOpeningGuYanWillCheckItUseFictionalData
                 )}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 text-sm">
           <div className="fn-label">
-            {t('主体来源', 'Entity selection')}
+            {t(...remoteText.books.entitySelection)}
             <Choose
-              label={t('主体来源', 'Entity selection')}
+              label={t(...remoteText.books.entitySelection)}
               value={entity}
-              choices={[['new', t('新建核算主体', 'New company')], ...existing.entries()]}
+              choices={[['new', t(...remoteText.books.newCompany)], ...existing.entries()]}
               change={(id) => {
                 setEntity(id)
                 setCompany(existing.get(id) ?? '')
@@ -126,26 +125,26 @@ export function NewBook({ locale, create, close, books, collaboration, solo }: N
           </div>
           {entity === 'new' && (
             <Label className="fn-label">
-              {t('核算主体', 'Company')}
+              {t(...remoteText.books.company)}
               <Input
                 maxLength={55}
                 value={company}
                 onChange={(e) => setCompany(e.target.value)}
-                placeholder={t('例如 云杉设计有限公司', 'Example Design Co.')}
+                placeholder={t(...remoteText.books.exampleDesignCo)}
               />
             </Label>
           )}
           <Label className="fn-label">
-            {t('账簿名称', 'Book name')}
+            {t(...remoteText.books.bookName)}
             <Input maxLength={28} value={name} onChange={(e) => setName(e.target.value)} />
           </Label>
           <dl className="grid gap-2 rounded-lg bg-muted/60 p-3 text-[13px]">
             {[
-              [t('会计制度', 'Policy'), t('小企业会计准则', 'Small business standards')],
-              [t('本位币', 'Base currency'), t('人民币 CNY', 'CNY')],
+              [t(...remoteText.books.policy), t(...remoteText.books.smallBusinessStandards)],
+              [t(...remoteText.books.baseCurrency), t(...remoteText.books.cny)],
               [
-                t('演练期间', 'Practice period'),
-                sample ? '2026-10 — 2026-11' : t('连续两个月，可续建', 'Two months, extendible')
+                t(...remoteText.books.practicePeriod),
+                sample ? '2026-10 — 2026-11' : t(...remoteText.books.twoMonthsExtendible)
               ]
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-2">
@@ -156,17 +155,17 @@ export function NewBook({ locale, create, close, books, collaboration, solo }: N
           </dl>
           <Label>
             <Checkbox checked={sample} onCheckedChange={(v) => preset(v === true)} />
-            {t('载入两个月的业务原件', 'Include two months of evidence')}
+            {t(...remoteText.books.includeTwoMonthsOfEvidence)}
           </Label>
           {!sample && collaboration && !solo && (
             <Label>
               <Checkbox checked={shared} onCheckedChange={(v) => share(v === true)} />
-              {t('协作演练账 · 需要另一位成员审核', 'Shared practice book · requires a separate reviewer')}
+              {t(...remoteText.books.sharedPracticeBookRequiresASeparateReviewer)}
             </Label>
           )}
           {!sample && (
             <Label className="fn-label">
-              {t('启用月份', 'Start month')}
+              {t(...remoteText.books.startMonth)}
               <Input
                 type="month"
                 min="1000-01"
@@ -179,10 +178,9 @@ export function NewBook({ locale, create, close, books, collaboration, solo }: N
           <p className="text-muted-foreground text-xs leading-5">
             {sample
               ? t(
-                  '10 月 5 笔、11 月 10 笔，含两笔赊销和一次跨月回款。新账尚未记账。',
-                  '5 October and 10 November events. Nothing is posted yet.'
+                  ...remoteText.books.sampleEvents
                 )
-              : t('空白账簿，可自行录入凭证。', 'Empty book for manual entry.')}
+              : t(...remoteText.books.emptyBookForManualEntry)}
           </p>
           {error && (
             <p role="alert" className="text-destructive">
@@ -192,10 +190,10 @@ export function NewBook({ locale, create, close, books, collaboration, solo }: N
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={close}>
-            {t('取消', 'Cancel')}
+            {t(...remoteText.app.cancel)}
           </Button>
           <Button onClick={submit}>
-            {t('建账并录入期初', 'Create and enter balances')}
+            {t(...remoteText.books.createAndEnterBalances)}
             <Icon icon={ArrowRightIcon} />
           </Button>
         </DialogFooter>
@@ -238,15 +236,14 @@ export function Books({
     <div className="space-y-5">
       <Partner {...p} role="director">
         {t(
-          '我会按主体和期间分别跟进账簿。选择已有账簿继续办理，或从期初启动一次完整演练。',
-          'Each book is independent. Resume work or start a new two-month exercise.'
+          ...remoteText.books.eachBookIsIndependentResumeWorkOrStartANewTwoMonthExercise
         )}
       </Partner>
       <div className="flex gap-2 justify-between items-center">
-        <h2 className="font-semibold">{t('核算主体与主账', 'Companies & ledgers')}</h2>
+        <h2 className="font-semibold">{t(...remoteText.books.companiesLedgers)}</h2>
         <Button onClick={add}>
           <Icon icon={Add01Icon} />
-          {t('新建账簿', 'New book')}
+          {t(...remoteText.app.newBook)}
         </Button>
       </div>
       {books.map((b) => (
@@ -255,7 +252,7 @@ export function Books({
           <div className="flex-1 min-w-36 break-all">
             <h3 className="font-semibold text-[15px]">{b.company}</h3>
             <p className="text-muted-foreground mt-1 text-xs">
-              {b.name} · CNY · {t('小企业会计准则', 'Small business standards')}
+              {b.name} · CNY · {t(...remoteText.books.smallBusinessStandards)}
             </p>
           </div>
           <div className="grid gap-1 text-[13px]">
@@ -263,32 +260,32 @@ export function Books({
               <span key={m.id}>
                 {m.id}　
                 {!b.active
-                  ? t('待启用', 'Pending')
+                  ? t(...remoteText.books.pending)
                   : m.status === 'closed'
-                    ? t('已结账', 'Closed')
+                    ? t(...remoteText.app.closed)
                     : m.status === 'future'
-                      ? t('未开放', 'Future')
-                      : t('开放中', 'Open')}
+                      ? t(...remoteText.books.future)
+                      : t(...remoteText.books.open)}
               </span>
             ))}
           </div>
           <Button variant="outline" onClick={() => switchBook(b.id)}>
-            {b.active ? t('进入账簿', 'Open book') : t('录入期初', 'Enter balances')}
+            {b.active ? t(...remoteText.books.openBook) : t(...remoteText.books.enterBalances)}
             <Icon icon={ArrowRightIcon} />
           </Button>
           {b.id === p.book.id && canEnable && (
             <Button variant="outline" onClick={() => askEnable(true)}>
-              {t('启用模拟历史补录', 'Enable sample history')}
+              {t(...remoteText.books.enableSampleHistory)}
             </Button>
           )}
           {b.id === p.book.id && canBackfill && (
             <Button variant="outline" onClick={() => askBackfill(true)}>
-              {t('补录模拟历史月份', 'Backfill sample history')}
+              {t(...remoteText.books.backfillSampleHistory)}
             </Button>
           )}
           {b.id === p.book.id && canRefresh && (
             <Button variant="outline" onClick={() => askRefresh(true)}>
-              {t('刷新后续冻结报表', 'Refresh later reports')}
+              {t(...remoteText.books.refreshLaterReports)}
             </Button>
           )}
         </section>
@@ -296,8 +293,8 @@ export function Books({
       {enable && (
         <Confirm
           locale={p.locale}
-          heading={t('启用这本账簿的模拟历史补录？', 'Enable synthetic history for this book?')}
-          approve={t('确认启用', 'Enable')}
+          heading={t(...remoteText.books.enableSyntheticHistoryForThisBook)}
+          approve={t(...remoteText.books.enable)}
           close={() => askEnable(false)}
           action={() => {
             askEnable(false)
@@ -305,43 +302,36 @@ export function Books({
           }}
         >
           {t(
-            '这会把当前共享验收账标记为演练账，后续只允许补录带有模拟依据的历史期间。',
-            'This marks the shared acceptance book as a practice book. Later backfills still require synthetic evidence.'
+            ...remoteText.books.thisMarksTheSharedAcceptanceBookAsAPracticeBookLaterBackfillsStillRequireSyntheticEvidence
           )}
         </Confirm>
       )}
       {refresh && refreshFrom && (
         <Confirm
           locale={p.locale}
-          heading={t('刷新历史期间之后的冻结报表？', 'Refresh reports after the historical period?')}
-          approve={t('确认刷新', 'Refresh')}
+          heading={t(...remoteText.books.refreshReportsAfterTheHistoricalPeriod)}
+          approve={t(...remoteText.books.refresh)}
           close={() => askRefresh(false)}
           action={() => {
             askRefresh(false)
             void p.run({ type: 'operations', op: { kind: 'refreshReports', from: refreshFrom.id } })
           }}
         >
-          {t(
-            `会按 ${refreshFrom.id} 期末余额重建后续已签发快照，不改凭证、审批或期间状态。`,
-            `Rebuild signed snapshots after ${refreshFrom.id} from its ending balances without changing journals, approvals or period status.`
-          )}
+          {remoteFormat.refreshReports(p.locale, refreshFrom.id)}
         </Confirm>
       )}
       {backfill && (
         <Confirm
           locale={p.locale}
-          heading={t('补录一个模拟历史期间？', 'Backfill one sample history period?')}
-          approve={t('确认补录', 'Backfill period')}
+          heading={t(...remoteText.books.backfillOneSampleHistoryPeriod)}
+          approve={t(...remoteText.books.backfillPeriod)}
           close={() => askBackfill(false)}
           action={() => {
             askBackfill(false)
             void p.run({ type: 'operations', op: { kind: 'backfillDemo', month: prior } })
           }}
         >
-          {t(
-            `将补录 ${prior} 的模拟收入、成本和回款，现有 ${first?.id ?? ''} 及之后期间保持不变。`,
-            `Adds synthetic revenue, cost and receipt for ${prior}. Existing periods from ${first?.id ?? ''} stay unchanged.`
-          )}
+          {remoteFormat.backfillDemo(p.locale, prior, first?.id ?? '')}
         </Confirm>
       )}
     </div>
@@ -380,40 +370,38 @@ export function Opening(p: FinanceProps) {
   usePending(!book.active && (invalid || !sameOpening(book.opening, entries)))
   const debit = entries.reduce((s, r) => s + r.debit, 0),
     credit = entries.reduce((s, r) => s + r.credit, 0)
-  const error = invalid ? t('请检查金额格式', 'Check the amounts') : validEntries(book, entries, locale, true)
+  const error = invalid ? t(...remoteText.books.checkTheAmounts) : validEntries(book, entries, locale, true)
   return (
     <div className="space-y-4">
       <Partner {...p} role={p.assistantRole === 'solo' ? 'solo' : book.active ? 'reviewer' : 'accountant'}>
         {book.active
           ? t(
-              '我已核对启用期初，后续月份从上期已结余额自动承接。',
-              'Opening locked. Subsequent periods carry forward the previous close.'
+              ...remoteText.books.openingLockedSubsequentPeriodsCarryForwardThePreviousClose
             )
           : t(
-              '我会逐行查借贷方向和辅助项。演练样本含银行存款 50,000 元、应付苏盛 2,000 元和实收资本 48,000 元。',
-              'I check directions and dimensions. The example includes cash 50,000, payables 2,000 and capital 48,000.'
+              ...remoteText.books.iCheckDirectionsAndDimensionsTheExampleIncludesCash50000Payables2000AndCapital48000
             )}
       </Partner>
       <div className="flex justify-between items-center flex-wrap gap-2">
         <h2 className="font-semibold">
-          {t('启用日', 'As of')}　{book.periods[0].id}-01　
+          {t(...remoteText.books.asOf)}　{book.periods[0].id}-01　
           <span className="text-muted-foreground font-normal">CNY</span>
         </h2>
         {!book.active ? (
           <div className="flex gap-2 flex-wrap">
             <Button variant="outline" onClick={() => setRows(fromEntries(openingExample()))}>
               <Icon icon={FileInputIcon} />
-              {t('填入示例期初', 'Fill sample opening')}
+              {t(...remoteText.books.fillSampleOpening)}
             </Button>
             <Button variant="outline" onClick={() => setRows([...rows, empty()])}>
               <Icon icon={Add01Icon} />
-              {t('添加行', 'Add line')}
+              {t(...remoteText.books.addLine)}
             </Button>
           </div>
         ) : (
           <span className="fn-state">
             <Icon icon={LockKeyholeIcon} size={14} />
-            {p.assistantRole === 'solo' ? t('已自查锁定', 'Self-checked and locked') : t('已审核锁定', 'Locked')}
+            {p.assistantRole === 'solo' ? t(...remoteText.books.selfCheckedAndLocked) : t(...remoteText.books.locked)}
           </span>
         )}
       </div>
@@ -422,11 +410,11 @@ export function Opening(p: FinanceProps) {
           <TableHeader className="bg-muted/60">
             <TableRow>
               {[
-                t('科目', 'Account'),
-                t('辅助项', 'Dimension'),
-                t('借方期初', 'Opening debit'),
-                t('贷方期初', 'Opening credit'),
-                t('原始单号', 'Reference'),
+                t(...remoteText.analysis.accountLabel),
+                t(...remoteText.books.dimension),
+                t(...remoteText.books.openingDebit),
+                t(...remoteText.books.openingCredit),
+                t(...remoteText.books.originalReference),
                 ''
               ].map((n, i) => (
                 <TableHead className={i === 2 || i === 3 ? 'text-right' : ''} key={i}>
@@ -446,20 +434,20 @@ export function Opening(p: FinanceProps) {
                     ) : (
                       <Choose
                         cls="w-full"
-                        label={t('科目 ', 'Account ') + (i + 1)}
+                        label={t(...remoteText.books.accountLabel) + (i + 1)}
                         choices={validAccounts.map((a) => [a.code, a.code + ' ' + a.name])}
                         value={row.code}
                         change={(code) => edit(i, { code, aux: '' })}
                       />
                     )}
                   </TableCell>
-                  <TableCell className="min-w-32" data-title={t('辅助项', 'Dimension')}>
+                  <TableCell className="min-w-32" data-title={t(...remoteText.books.dimension)}>
                     {book.active ? (
                       row.aux || '—'
                     ) : a?.aux ? (
                       <Input
                         placeholder={dimensions(t)[a.aux]}
-                        aria-label={t('辅助项 ', 'Dimension ') + (i + 1)}
+                        aria-label={t(...remoteText.books.dimensionPrefix) + (i + 1)}
                         value={row.aux}
                         onChange={(e) => edit(i, { aux: e.target.value })}
                       />
@@ -471,7 +459,7 @@ export function Opening(p: FinanceProps) {
                     <TableCell
                       key={k}
                       className="text-right tabular-nums min-w-32"
-                      data-title={k === 'debit' ? t('借方期初', 'Opening debit') : t('贷方期初', 'Opening credit')}
+                      data-title={k === 'debit' ? t(...remoteText.books.openingDebit) : t(...remoteText.books.openingCredit)}
                     >
                       {book.active ? (
                         row[k] ? (
@@ -484,7 +472,7 @@ export function Opening(p: FinanceProps) {
                           className="text-right"
                           aria-invalid={parseAmount(row[k]) === null}
                           aria-label={
-                            (k === 'debit' ? t('借方期初 ', 'Opening debit ') : t('贷方期初 ', 'Opening credit ')) +
+                            (k === 'debit' ? t(...remoteText.books.openingDebitPrefix) : t(...remoteText.books.openingCreditPrefix)) +
                             (i + 1)
                           }
                           inputMode="decimal"
@@ -495,12 +483,12 @@ export function Opening(p: FinanceProps) {
                       )}
                     </TableCell>
                   ))}
-                  <TableCell data-title={t('原始单号', 'Reference')}>
+                  <TableCell data-title={t(...remoteText.books.originalReference)}>
                     {book.active ? (
                       row.memo || '—'
                     ) : (
                       <Input
-                        aria-label={t('原始单号 ', 'Reference ') + (i + 1)}
+                        aria-label={t(...remoteText.books.originalReferencePrefix) + (i + 1)}
                         className="min-w-24"
                         value={row.memo}
                         onChange={(e) => edit(i, { memo: e.target.value })}
@@ -512,7 +500,7 @@ export function Opening(p: FinanceProps) {
                       <Button
                         size="icon-sm"
                         variant="ghost"
-                        aria-label={t('删除行 ', 'Remove ') + (i + 1)}
+                        aria-label={t(...remoteText.books.remove) + (i + 1)}
                         onClick={() => setRows(rows.filter((_, j) => j !== i))}
                       >
                         <Icon icon={Delete02Icon} />
@@ -523,11 +511,11 @@ export function Opening(p: FinanceProps) {
               )
             })}
             <TableRow className="fn-totals font-semibold bg-muted/40 tabular-nums">
-              <TableCell colSpan={2}>{t('合计', 'Total')}</TableCell>
-              <TableCell data-title={t('借方', 'Debit')} className="text-right">
+              <TableCell colSpan={2}>{t(...remoteText.books.total)}</TableCell>
+              <TableCell data-title={t(...remoteText.analysis.debit)} className="text-right">
                 {money(debit)}
               </TableCell>
-              <TableCell data-title={t('贷方', 'Credit')} className="text-right">
+              <TableCell data-title={t(...remoteText.analysis.credit)} className="text-right">
                 {money(credit)}
               </TableCell>
               <TableCell colSpan={2} />
@@ -543,12 +531,12 @@ export function Opening(p: FinanceProps) {
         ) : (
           <span className="flex items-center gap-1 text-primary mr-auto">
             <Icon icon={Tick02Icon} size={16} />
-            {entries.length ? t('借贷试算平衡', 'Balanced') : t('零期初', 'Zero opening')}
+            {entries.length ? t(...remoteText.books.balanced) : t(...remoteText.books.zeroOpening)}
           </span>
         )}
         {book.active ? (
           <Button onClick={() => go('journal')}>
-            {t('前往凭证录入', 'Open journal')}
+            {t(...remoteText.books.openJournal)}
             <Icon icon={ArrowRightIcon} />
           </Button>
         ) : (
@@ -559,20 +547,20 @@ export function Opening(p: FinanceProps) {
               onClick={() => run({ type: 'opening', entries, activate: false })}
             >
               <Icon icon={FloppyDiskIcon} />
-              {t('暂存期初', 'Save draft')}
+              {t(...remoteText.books.saveDraft)}
             </Button>
             <span className="text-xs text-muted-foreground" role="status">
               {saved
                 ? p.assistantRole === 'solo'
-                  ? t('已暂存，待本人自查确认', 'Draft saved. Awaiting your self-check confirmation.')
-                  : t('已暂存，待另一人复核', 'Draft saved. Awaiting independent review.')
+                  ? t(...remoteText.books.draftSavedAwaitingYourSelfCheckConfirmation)
+                  : t(...remoteText.books.draftSavedAwaitingIndependentReview)
                 : p.assistantRole === 'solo'
-                  ? t('请先暂存期初，再进行自查确认', 'Save the opening before self-check confirmation.')
-                  : t('请先暂存期初，再由另一人复核', 'Save the opening before independent review.')}
+                  ? t(...remoteText.books.saveTheOpeningBeforeSelfCheckConfirmation)
+                  : t(...remoteText.books.saveTheOpeningBeforeIndependentReview)}
             </span>
             <Button disabled={!!error || !saved} onClick={() => setConfirm(true)}>
               <Icon icon={BookOpenCheckIcon} />
-              {p.assistantRole === 'solo' ? t('自查并启用', 'Self-check and activate') : t('审核并启用', 'Approve opening')}
+              {p.assistantRole === 'solo' ? t(...remoteText.books.selfCheckAndActivate) : t(...remoteText.books.approveOpening)}
             </Button>
           </>
         )}
@@ -580,8 +568,8 @@ export function Opening(p: FinanceProps) {
       {confirm && (
         <Confirm
           locale={locale}
-          heading={t('确认启用账簿', 'Activate book')}
-          approve={t('确认启用', 'Activate')}
+          heading={t(...remoteText.books.activateBook)}
+          approve={t(...remoteText.books.activate)}
           close={() => setConfirm(false)}
           action={async () => {
             if (saved && (await run({ type: 'opening', entries: book.opening, activate: true }))) go('journal')
@@ -589,15 +577,13 @@ export function Opening(p: FinanceProps) {
         >
           {book.company} · {book.periods[0].id} ·{' '}
           {p.assistantRole === 'solo'
-            ? t('由你完成自查确认并启用，启用后期初锁定。借贷各 ', 'You self-check and activate this book. Each side ')
+            ? t(...remoteText.books.youSelfCheckAndActivateThisBookEachSide)
             : book.team
               ? t(
-                  '由有权复核的另一位成员签署，启用后期初锁定。借贷各 ',
-                  'A different authorized reviewer activates the opening. Each side '
+                  ...remoteText.books.aDifferentAuthorizedReviewerActivatesTheOpeningEachSide
                 )
               : t(
-                  '模拟复核人王宁签署。启用后期初将锁定，借贷各 ',
-                  'Wang Ning signs the opening. Locked after activation. Each side '
+                  ...remoteText.books.wangNingSignsTheOpeningLockedAfterActivationEachSide
                 )}
           {money(debit)}
         </Confirm>
@@ -617,18 +603,17 @@ export function Accounts(p: FinanceProps) {
     <div className="space-y-4">
       <Partner {...p} role="accountant">
         {t(
-          '我按科目要求核对往来单位、部门与现金流项目。新增科目将同时进入余额表和对应的报表分类。',
-          'I check dimensions and cash flow classifications. New accounts are included in the corresponding statement group.'
+          ...remoteText.books.iCheckDimensionsAndCashFlowClassificationsNewAccountsAreIncludedInTheCorrespondingStatementGroup
         )}
       </Partner>
       <div className="flex items-center gap-2 flex-wrap">
         <Icon icon={Search01Icon} size={15} />
         <Input
-          aria-label={t('搜索科目', 'Search accounts')}
+          aria-label={t(...remoteText.books.searchAccounts)}
           value={query}
           onChange={(e) => filter(e.target.value)}
           className="max-w-56"
-          placeholder={t('搜索科目编码或名称', 'Search code or name')}
+          placeholder={t(...remoteText.books.searchCodeOrName)}
         />
         <span className="text-xs text-muted-foreground mr-auto">{rows.length}</span>
         {period.status === 'open' && (
@@ -639,7 +624,7 @@ export function Accounts(p: FinanceProps) {
             }}
           >
             <Icon icon={Add01Icon} />
-            {t('新增科目', 'Add account')}
+            {t(...remoteText.books.addAccount)}
           </Button>
         )}
       </div>
@@ -648,11 +633,11 @@ export function Accounts(p: FinanceProps) {
           <TableHeader className="bg-muted/60">
             <TableRow>
               {[
-                t('编码', 'Code'),
-                t('会计科目', 'Account'),
-                t('类别', 'Class'),
-                t('余额方向', 'Normal balance'),
-                t('辅助核算', 'Dimension')
+                t(...remoteText.books.code),
+                t(...remoteText.analysis.account),
+                t(...remoteText.books.class),
+                t(...remoteText.books.normalBalance),
+                t(...remoteText.books.auxiliaryDimension)
               ].map((k) => (
                 <TableHead key={k}>{k}</TableHead>
               ))}
@@ -670,10 +655,10 @@ export function Accounts(p: FinanceProps) {
                 <TableCell>{categories(t)[a.category]}</TableCell>
                 <TableCell>
                   {(a.category === 'asset' && a.code !== '1602') || a.category === 'expense'
-                    ? t('借', 'Debit')
-                    : t('贷', 'Credit')}
+                    ? t(...remoteText.books.debit)
+                    : t(...remoteText.books.credit)}
                 </TableCell>
-                <TableCell>{a.aux ? dimensions(t)[a.aux] : a.cash ? t('现金流项目', 'Cash flows') : '—'}</TableCell>
+                <TableCell>{a.aux ? dimensions(t)[a.aux] : a.cash ? t(...remoteText.books.cashFlows) : '—'}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -683,21 +668,21 @@ export function Accounts(p: FinanceProps) {
         <Dialog open onOpenChange={open}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>{t('新增科目', 'Add account')}</DialogTitle>
-              <DialogDescription>{t('新增一个可独立记账的末级科目', 'Add a posting account')}</DialogDescription>
+              <DialogTitle>{t(...remoteText.books.addAccount)}</DialogTitle>
+              <DialogDescription>{t(...remoteText.books.addAPostingAccount)}</DialogDescription>
             </DialogHeader>
             <Label className="fn-label">
-              {t('科目编码', 'Account code')}
+              {t(...remoteText.books.accountCode)}
               <Input value={draft.code} maxLength={8} onChange={(e) => set({ ...draft, code: e.target.value })} />
             </Label>
             <Label className="fn-label">
-              {t('科目名称', 'Account name')}
+              {t(...remoteText.books.accountName)}
               <Input value={draft.name} maxLength={40} onChange={(e) => set({ ...draft, name: e.target.value })} />
             </Label>
             <div className="fn-label">
-              {t('类别', 'Class')}
+              {t(...remoteText.books.class)}
               <Choose
-                label={t('类别', 'Class')}
+                label={t(...remoteText.books.class)}
                 choices={Object.entries(categories(t))}
                 change={(v) => {
                   const category = Object.keys(categories(t)).find((x): x is Category => x === v)
@@ -707,10 +692,10 @@ export function Accounts(p: FinanceProps) {
               />
             </div>
             <div className="fn-label">
-              {t('辅助核算', 'Dimension')}
+              {t(...remoteText.books.auxiliaryDimension)}
               <Choose
-                label={t('辅助核算', 'Dimension')}
-                choices={[['none', t('无', 'None')], ...Object.entries(dimensions(t))]}
+                label={t(...remoteText.books.auxiliaryDimension)}
+                choices={[['none', t(...remoteText.books.none)], ...Object.entries(dimensions(t))]}
                 value={draft.aux ?? 'none'}
                 change={(v) =>
                   set({ ...draft, aux: v === 'customer' || v === 'supplier' || v === 'department' ? v : undefined })
@@ -723,7 +708,7 @@ export function Accounts(p: FinanceProps) {
                   if (await run({ type: 'account', account: draft })) open(false)
                 }}
               >
-                {t('保存科目', 'Save account')}
+                {t(...remoteText.books.saveAccount)}
               </Button>
             </DialogFooter>
           </DialogContent>

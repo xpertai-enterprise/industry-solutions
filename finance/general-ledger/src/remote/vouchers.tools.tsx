@@ -1,3 +1,4 @@
+import { remoteText } from './remote.locale'
 import { useMemo, useState } from 'react'
 import { Button, Checkbox, Input, Label, cn } from '@xpert-ai/shadcn-ui'
 import type { FinanceProps } from './view-types'
@@ -81,7 +82,7 @@ export function TemplateDialog({
               <div key={groupId} className="grid min-w-0 gap-1">
                 <h3 className="p-1 text-xs font-medium text-muted-foreground">
                   {groupId === 'custom'
-                    ? tr(locale)('自定义模板', 'Saved templates')
+                    ? tr(locale)(...remoteText.vouchers.tools.savedTemplates)
                     : groupId === 'history'
                       ? t.reuse
                       : t.quick}

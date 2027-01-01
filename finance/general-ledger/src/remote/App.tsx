@@ -1,3 +1,4 @@
+import { remoteFormat, remoteText } from './remote.locale'
 import { roleHome } from './role-home'
 import { PlatformView } from './shared'
 import { FollowUps } from './follow-ups'
@@ -111,7 +112,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
   const t = tr(locale)
   const activeRole = platform ? platform.assistantRole : 'director'
   if (!activeRole || (activeRole !== 'solo' && !team.includes(activeRole)))
-    return <div role="alert">{t('当前助手未任职', 'No active appointment')}</div>
+    return <div role="alert">{t(...remoteText.app.noActiveAppointment)}</div>
   const assistant = activeRole
   const home = roleHome(assistant, platform?.homePage)
   const [session, restart] = useState(() => (platform ? undefined : new PracticeSession(locale)))
@@ -180,7 +181,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
       return
     }
     if (platform && !platform.pageKeys?.includes(next.page))
-      return notify(t('当前岗位未获该页面授权。', 'Page not granted.'))
+      return notify(t(...remoteText.app.pageNotGranted))
     if (platform && (reloadVoucher || platform.pageKey !== next.page)) {
       if (fetching.current) return
       fetching.current = true
@@ -188,7 +189,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
         const loaded = await platform.loadPage(next.page)
         if (!loaded?.some((b) => b.id === next.id))
           return notify(
-            t('当前岗位无法读取此页，请核对授权或刷新。', 'Page unavailable. Verify your access or refresh.')
+            t(...remoteText.app.pageUnavailableVerifyYourAccessOrRefresh)
           )
         if (
           reloadVoucher &&
@@ -197,7 +198,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
             ?.periods.find((p) => p.id === next.month)
             ?.vouchers.some((v) => v.id === next.focus)
         )
-          return notify(t('凭证已不可用，请核对权限或刷新。', 'Voucher unavailable. Check access or refresh.'))
+          return notify(t(...remoteText.app.voucherUnavailableCheckAccessOrRefresh))
         update(loaded)
       } finally {
         fetching.current = false
@@ -250,7 +251,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
   if (!books.length && platform && assistant !== 'director')
     return (
       <div className="p-6">
-        {t('暂无可用账簿，请由财务负责人建账或授权。', 'Ask the director to create or share a book.')}
+        {t(...remoteText.app.askTheDirectorToCreateOrShareABook)}
         <CollaborationCode locale={locale} code={platform.collaborationCode ?? ''} />
       </div>
     )
@@ -272,7 +273,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
   const allows = (operation: string) => !platform || !!book.operationsAllowed?.includes(operation)
   async function refresh(silent = false) {
     if (!platform || fetching.current || pending.current) {
-      if (!silent) notify(t('请先保存当前编辑', 'Save changes before refreshing'))
+      if (!silent) notify(t(...remoteText.app.saveChangesBeforeRefreshing))
       return
     }
     const before = snapshot.current
@@ -303,7 +304,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
   function pickPeriod(next: string) {
     const dest = book.periods.find((p) => p.id === next)
     if (!dest || dest.status === 'future') {
-      notify(t('请先完成上月结账', 'Close the previous period first'))
+      notify(t(...remoteText.app.closeThePreviousPeriodFirst))
       return
     }
     jump({ id, month: next, page: page === 'opening' || page === 'close' ? home : page })
@@ -321,11 +322,11 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
     restart(fresh)
     update([fresh.initial])
     jump(initialRoute(fresh.initial, home))
-    notify(t('已恢复默认示例账簿', 'Example book restored'))
+    notify(t(...remoteText.app.exampleBookRestored))
   }
   async function run(command: Command) {
     if (snapshot.current.find((b) => b.id === id) !== book) {
-      show({ text: t('账簿已变化，请重新核对', 'Book changed, please review again'), error: true })
+      show({ text: t(...remoteText.app.bookChangedPleaseReviewAgain), error: true })
       return false
     }
     const result = session
@@ -387,13 +388,13 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
     review: state.open.filter(waiting).length
   }
   const groups: [string, Page[]][] = [
-    [t('工作区', 'Workspace'), ['overview', 'team']],
+    [t(...remoteText.app.workspace), ['overview', 'team']],
     [
-      t('日常核算', 'Transactions'),
+      t(...remoteText.app.transactions),
       ['cashbook', 'banking', 'journal', 'documents', 'review', 'settlement', 'subledger', 'payroll']
     ],
-    [t('账簿与报表', 'Books & reports'), ['ledger', 'balance', 'fx', 'close', 'reports', 'analysis']],
-    [t('账簿设置', 'Configuration'), ['setup', 'opening', 'accounts', 'controls', 'migration', 'handover', 'audit']]
+    [t(...remoteText.app.booksReports), ['ledger', 'balance', 'fx', 'close', 'reports', 'analysis']],
+    [t(...remoteText.app.configuration), ['setup', 'opening', 'accounts', 'controls', 'migration', 'handover', 'audit']]
   ]
   const inBook = page !== 'setup' && page !== 'team' && page !== 'audit'
   function sidebar() {
@@ -405,7 +406,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
             Xpert <b>Finance</b>
           </span>
         </div>
-        <nav className="fn-nav" aria-label={t('财务导航', 'Finance navigation')}>
+        <nav className="fn-nav" aria-label={t(...remoteText.app.financeNavigation)}>
           {groups.map(
             ([label, keys]) =>
               (!platform || keys.some((key) => platform.pageKeys?.includes(key))) && (
@@ -450,12 +451,12 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
           {!platform && (
             <Button
               variant="ghost"
-              aria-label={t('重置演练', 'Reset demo')}
+              aria-label={t(...remoteText.app.resetDemo)}
               className="fn-nav-btn"
               onClick={() => open('reset')}
             >
               <Icon icon={RotateCcwIcon} />
-              <span>{t('重置演练', 'Reset demo')}</span>
+              <span>{t(...remoteText.app.resetDemo)}</span>
             </Button>
           )}
           <div className="fn-owner">
@@ -472,7 +473,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
   function render() {
     if (platform && ['overview', 'close', 'reports', 'analysis'].includes(page) && !props.data)
       return (
-        <p className="p-5 text-muted-foreground">{t('本期尚未启用或没有可用数据。', 'No data for this period.')}</p>
+        <p className="p-5 text-muted-foreground">{t(...remoteText.app.noDataForThisPeriod)}</p>
       )
     switch (page) {
       case 'overview':
@@ -528,13 +529,13 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
           <Button
             variant="ghost"
             size="icon"
-            aria-label={t('切换菜单', 'Toggle navigation')}
+            aria-label={t(...remoteText.app.toggleNavigation)}
             onClick={() => (matchMedia('(max-width:900px)').matches ? open('menu') : collapse(!mini))}
           >
             <Icon icon={SidebarLeft01Icon} />
           </Button>
           <Choose
-            label={t('切换账簿', 'Switch book')}
+            label={t(...remoteText.app.switchBook)}
             icon={<Icon icon={BankIcon} />}
             cls="fn-book"
             choices={books.map((b) => [b.id, b.company + ' · ' + b.name])}
@@ -546,39 +547,30 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
             title={
               book.team
                 ? t(
-                    '本账簿由授权成员共同操作，使用各自的平台身份。',
-                    'Authorized members work under their own platform identities.'
+                    ...remoteText.app.authorizedMembersWorkUnderTheirOwnPlatformIdentities
                   )
                 : platform
                   ? t(
-                      '按当前用户保存在 Xpert，各签署岗位均为模拟。',
-                      'Saved for your Xpert account. All signatories are simulated.'
+                      ...remoteText.app.savedForYourXpertAccountAllSignatoriesAreSimulated
                     )
-                  : t('仅模拟数据，刷新后还原', 'Demo data resets on refresh')
+                  : t(...remoteText.app.demoDataResetsOnRefresh)
             }
           >
             <i />
             {book.team
-              ? t('协作演练 · 实名岗位', 'Shared · Individual roles')
+              ? t(...remoteText.app.sharedIndividualRoles)
               : platform
-                ? t('演练账簿 · 平台保存', 'Practice · Saved')
-                : t('模拟演练', 'Practice')}
+                ? t(...remoteText.app.practiceSaved)
+                : t(...remoteText.app.practice)}
           </span>
           <Choose
-            label={t('会计期间', 'Period')}
+            label={t(...remoteText.app.period)}
             icon={<Icon icon={Calendar03Icon} />}
             cls="fn-month"
             value={month}
             choices={book.periods.map(({ id: m }) => [
               m,
-              t(
-                m.slice(0, 4) + ' 年 ' + Number(m.slice(-2)) + ' 月',
-                new Date(m + '-01T00:00:00Z').toLocaleString('en-US', {
-                  month: 'long',
-                  year: 'numeric',
-                  timeZone: 'UTC'
-                })
-              )
+              remoteFormat.monthLabel(locale, m)
             ])}
             change={pickPeriod}
           />
@@ -593,10 +585,10 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
                 {selectedBook && selection && selectedBook.revision >= selection.revision ? (
                   <>
                     <span className="flex-1">
-                      {selectedBook.company} · {selectedBook.name} · {selection.period} · {t('卡片快照', 'Snapshot')} v
+                      {selectedBook.company} · {selectedBook.name} · {selection.period} · {t(...remoteText.app.snapshot)} v
                       {selection.revision}{' '}
                       {selectedBook.revision !== selection.revision &&
-                        t('账簿已更新，请核对变动', 'Updated since this snapshot')}
+                        t(...remoteText.app.updatedSinceThisSnapshot)}
                     </span>
                     <Button
                       size="sm"
@@ -620,21 +612,21 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
                         select(undefined)
                       }}
                     >
-                      {t('定位当前账簿记录', 'Open current record')}
+                      {t(...remoteText.app.openCurrentRecord)}
                     </Button>
                   </>
                 ) : (
-                  <span>{t('引用不可用，或账簿需要刷新。', 'Reference unavailable or refresh required.')}</span>
+                  <span>{t(...remoteText.app.referenceUnavailableOrRefreshRequired)}</span>
                 )}
                 <Button size="sm" variant="ghost" onClick={() => select(undefined)}>
-                  {t('取消', 'Cancel')}
+                  {t(...remoteText.app.cancel)}
                 </Button>
               </div>
             )}
             <div className="fn-heading">
               <div className="flex gap-2 flex-wrap items-center">
                 {prior && (
-                  <Button variant="ghost" size="icon" onClick={() => jump(prior)} aria-label={t('返回上一页', 'Back')}>
+                  <Button variant="ghost" size="icon" onClick={() => jump(prior)} aria-label={t(...remoteText.app.back)}>
                     <Icon icon={ArrowLeftIcon} />
                   </Button>
                 )}
@@ -648,43 +640,43 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
                 {inBook && (
                   <span className="fn-state">
                     {!book.active
-                      ? t('待启用', 'Draft')
+                      ? t(...remoteText.app.pendingActivation)
                       : period.published
-                        ? t('已签发', 'Published')
+                        ? t(...remoteText.app.published)
                         : period.status === 'closed'
-                          ? t('已结账', 'Closed')
-                          : t('进行中', 'Open')}
+                          ? t(...remoteText.app.closed)
+                          : t(...remoteText.app.open)}
                   </span>
                 )}
               </div>
               {platform && (
                 <Button variant="outline" size="sm" onClick={() => void refresh()}>
-                  {t('刷新', 'Refresh')}
+                  {t(...remoteText.app.refresh)}
                 </Button>
               )}
               {!platform && page === 'overview' && (
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" onClick={create}>
                     <Icon icon={Add01Icon} />
-                    {t('新建账簿', 'New book')}
+                    {t(...remoteText.app.newBook)}
                   </Button>
                   {book.active && (
                     <Button variant="outline" onClick={() => go('cashbook')}>
                       <Icon icon={BankIcon} />
-                      {t('查看日记账', 'Cash & bank')}
+                      {t(...remoteText.app.cashBank)}
                     </Button>
                   )}
                   {canWrite && (
                     <Button onClick={() => go('journal', 'new')}>
                       <Icon icon={NoteEditIcon} />
-                      {t('录入凭证', 'New voucher')}
+                      {t(...remoteText.app.newVoucher)}
                     </Button>
                   )}
                 </div>
               )}
               {!platform && page === 'reports' && period.status === 'closed' && nextPeriod && (
                 <Button variant="outline" onClick={() => jump({ id, month: nextPeriod?.id ?? month, page: 'journal' })}>
-                  {month === '2026-10' ? t('继续十一月', 'Continue in November') : t('进入下期', 'Next period')}
+                  {month === '2026-10' ? t(...remoteText.app.continueInNovember) : t(...remoteText.app.nextPeriod)}
                   <Icon icon={ArrowRightIcon} />
                 </Button>
               )}
@@ -725,13 +717,12 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
         <Confirm
           locale={locale}
           close={() => hold(undefined)}
-          heading={t('有未保存的修改', 'Unsaved edits')}
-          approve={t('放弃修改并离开', 'Discard and leave')}
+          heading={t(...remoteText.app.unsavedEdits)}
+          approve={t(...remoteText.app.discardAndLeave)}
           action={departure}
         >
           {t(
-            '离开此页会丢失刚才的修改。取消后可以先保存草稿。',
-            'Leaving will discard your edits. Cancel to save a draft first.'
+            ...remoteText.app.leavingWillDiscardYourEditsCancelToSaveADraftFirst
           )}
         </Confirm>
       )}
@@ -739,13 +730,12 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
         <Confirm
           locale={locale}
           close={() => open(undefined)}
-          heading={t('重置演练', 'Reset demo')}
-          approve={t('确认重置', 'Confirm reset')}
+          heading={t(...remoteText.app.resetDemo)}
+          approve={t(...remoteText.app.confirmReset)}
           action={reset}
         >
           {t(
-            '清空本次页面会话新建的模拟账簿和修改，恢复默认宁松设计账簿。',
-            'Discard edits and additional demo books for this session.'
+            ...remoteText.app.discardEditsAndAdditionalDemoBooksForThisSession
           )}
         </Confirm>
       )}
@@ -755,7 +745,7 @@ export function App({ locale, platform }: { locale: Locale; platform?: PlatformC
         <div className={cn('fn-toast', toast.error && 'text-destructive')} role={toast.error ? 'alert' : 'status'}>
           <Icon icon={InfoIcon} size={16} />
           {toast.text}
-          <Button size="icon-xs" variant="ghost" onClick={() => show(undefined)} aria-label={t('关闭提示', 'Dismiss')}>
+          <Button size="icon-xs" variant="ghost" onClick={() => show(undefined)} aria-label={t(...remoteText.app.dismiss)}>
             <Icon icon={Cancel01Icon} />
           </Button>
         </div>

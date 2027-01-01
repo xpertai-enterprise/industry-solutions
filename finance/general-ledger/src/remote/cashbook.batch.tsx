@@ -1,3 +1,4 @@
+import { remoteFormat, remoteText } from './remote.locale'
 import { useState } from 'react'
 import { Checkbox, Input, Label } from '@xpert-ai/shadcn-ui'
 import { money } from '../domain/ledger.js'
@@ -27,30 +28,30 @@ export function BatchEditor({
   const [clearParty, clear] = useState(false)
   const [confirm, ask] = useState(false)
   const labels: Record<BatchField, string> = {
-    summary: t('摘要', 'Summary'),
-    category: t('收支类别', 'Category'),
-    party: t('往来单位', 'Counterparty'),
-    delete: t('批量删除', 'Delete entries')
+    summary: t(...remoteText.analysis.summary),
+    category: t(...remoteText.banking.category),
+    party: t(...remoteText.cashbook.batch.counterparty),
+    delete: t(...remoteText.cashbook.batch.deleteEntries)
   }
   const command = batchCommand(rows, field, value, clearParty)
   const affected =
     field === 'delete' ? rows.length : rows.filter((r) => (r[field] ?? '') !== (clearParty ? '' : value.trim())).length
   const deleting = field === 'delete'
   const transfers = rows.some((r) => r.flow === 'transfer')
-  const warning = transfers ? t('划转记录将同时影响转入和转出账户。', 'Transfers affect both accounts.') : ''
+  const warning = transfers ? t(...remoteText.cashbook.batch.transfersAffectBothAccounts) : ''
   const location = [book.company, book.name, account, period.id].join(' · ')
-  const count = t('已选 ' + rows.length + ' 笔未关联记录', 'Selected ' + rows.length + ' unlinked entries')
+  const count = remoteFormat.selectedUnlinked(locale, rows.length)
   const net = money(rows.reduce((n, row) => n + row.income - row.expense, 0))
   return (
     <>
       <ActionDialog
         wide
-        title={t('批量操作', 'Batch actions')}
+        title={t(...remoteText.cashbook.batch.batchActions)}
         detail={location}
         close={close}
-        cancel={t('取消', 'Cancel')}
+        cancel={t(...remoteText.app.cancel)}
         disabled={!command}
-        action={deleting ? t('删除所选', 'Delete selected') : t('应用修改', 'Apply changes')}
+        action={deleting ? t(...remoteText.cashbook.batch.deleteSelected) : t(...remoteText.cashbook.batch.applyChanges)}
         submit={() => {
           if (!command) return
           if (deleting) ask(true)
@@ -60,15 +61,15 @@ export function BatchEditor({
         <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
           <b>{count}</b>
           <span className="tabular-nums">
-            {t('收支净额 ', 'Net ')}
+            {t(...remoteText.cashbook.batch.net)}
             {net}
           </span>
         </div>
         <div className="flex flex-wrap items-start gap-3">
           <div className="fn-label">
-            {t('操作项目', 'Action')}
+            {t(...remoteText.cashbook.batch.action)}
             <Choice
-              label={t('操作项目', 'Action')}
+              label={t(...remoteText.cashbook.batch.action)}
               value={field}
               options={Object.entries(labels)}
               change={(key) => {
@@ -83,24 +84,24 @@ export function BatchEditor({
           {!deleting && (
             <div className="min-w-40 flex-1 space-y-2">
               <Label className="fn-label">
-                {t('新值', 'New value')}
+                {t(...remoteText.cashbook.batch.newValue)}
                 <Input
-                  aria-label={t('新值', 'New value')}
+                  aria-label={t(...remoteText.cashbook.batch.newValue)}
                   maxLength={batchLength[field]}
                   value={value}
                   disabled={clearParty}
                   onChange={(event) => edit(event.target.value)}
-                  placeholder={t('填写统一的', 'Enter the new ') + labels[field]}
+                  placeholder={t(...remoteText.cashbook.batch.enterTheNew) + labels[field]}
                 />
               </Label>
               {field === 'party' && (
                 <>
                   <Label className="text-xs">
                     <Checkbox checked={clearParty} onCheckedChange={(v) => clear(v === true)} />
-                    {t('清空往来单位', 'Clear counterparties')}
+                    {t(...remoteText.cashbook.batch.clearCounterparties)}
                   </Label>
                   <p className="text-xs text-muted-foreground">
-                    {t('只改往来单位，辅助核算对象保持原值。', 'Accounting dimensions remain unchanged.')}
+                    {t(...remoteText.cashbook.batch.accountingDimensionsRemainUnchanged)}
                   </p>
                 </>
               )}
@@ -109,13 +110,13 @@ export function BatchEditor({
         </div>
         <p className="break-words rounded-lg bg-muted/60 px-3 py-2 text-[13px] leading-5" role="status">
           {deleting
-            ? t('以下 ' + rows.length + ' 笔将被删除。', rows.length + ' entries will be deleted.')
+            ? remoteFormat.deleteEntries(locale, rows.length)
             : command
-              ? t(affected + ' 笔的' + labels[field] + '将改为 ', affected + ' changes to ' + labels[field] + ': ') +
-                (clearParty ? t('空值', 'empty') : value.trim())
+              ? remoteFormat.batchFieldChange(locale, affected, labels[field]) +
+                (clearParty ? t(...remoteText.cashbook.batch.empty) : value.trim())
               : clearParty || value.trim()
-                ? t('没有可应用的修改。', 'No changes to apply.')
-                : t('填写新值后预览修改。', 'Enter the new value to preview changes.')}{' '}
+                ? t(...remoteText.cashbook.batch.noChangesToApply)
+                : t(...remoteText.cashbook.batch.enterTheNewValueToPreviewChanges)}{' '}
           {warning}
         </p>
         <ul className="max-h-[38vh] divide-y overflow-auto border-y text-[13px]">
@@ -143,11 +144,11 @@ export function BatchEditor({
         <Confirm
           locale={locale}
           close={() => ask(false)}
-          heading={t('确认删除 ' + rows.length + ' 笔日记账？', 'Delete ' + rows.length + ' entries?')}
-          approve={t('确认批量删除', 'Confirm deletion')}
+          heading={remoteFormat.confirmDeleteJournal(locale, rows.length)}
+          approve={t(...remoteText.cashbook.batch.confirmDeletion)}
           action={() => submit(command)}
         >
-          {location} · {t('删除后无法撤销。', 'This cannot be undone.')} {warning}
+          {location} · {t(...remoteText.cashbook.batch.thisCannotBeUndone)} {warning}
         </Confirm>
       )}
     </>

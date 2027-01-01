@@ -1,6 +1,26 @@
+import { remoteFormat, remoteText } from './remote.locale'
 import { useQuote } from './banking-fx'
 import { useMemo, useState } from 'react'
-import { Button, Input, Textarea } from '@xpert-ai/shadcn-ui'
+import {
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Textarea
+} from '@xpert-ai/shadcn-ui'
 import { ActionDialog } from './vouchers.ui'
 import { Choose, tr } from './shared'
 import { decimal, balances, money } from '../domain/ledger.js'
@@ -60,14 +80,13 @@ export function OpenAccount({ p, ctx, send, close, busy }: Base & { close: () =>
     (type === 'cash' || (!!bank.trim() && /^\d{4}$/.test(tail)))
   return (
     <ActionDialog
-      title={t('新增资金账户', 'New account')}
+      title={t(...remoteText.banking.forms.newAccount)}
       detail={t(
-        '每户独立对账。分配期初只确定已有总账余额的归属，不会生成分录。',
-        'Allocate existing GL balances without creating entries. Reconcile each account separately.'
+        ...remoteText.banking.forms.allocateExistingGlBalancesWithoutCreatingEntriesReconcileEachAccountSeparately
       )}
-      cancel={t('取消', 'Cancel')}
+      cancel={t(...remoteText.app.cancel)}
       close={close}
-      action={t('启用账户', 'Open account')}
+      action={t(...remoteText.banking.forms.openAccount)}
       disabled={busy || !enabled}
       submit={() =>
         send({
@@ -86,13 +105,13 @@ export function OpenAccount({ p, ctx, send, close, busy }: Base & { close: () =>
     >
       <div className="bn-form">
         <div className="fn-label">
-          {t('账户类型', 'Account type')}
+          {t(...remoteText.banking.forms.accountType)}
           <Choose
-            label={t('账户类型', 'Account type')}
+            label={t(...remoteText.banking.forms.accountType)}
             value={type}
             choices={[
-              ['bank', t('银行账户', 'Bank')],
-              ['cash', t('现金箱', 'Cash box')]
+              ['bank', t(...remoteText.banking.forms.bank)],
+              ['cash', t(...remoteText.banking.forms.cashBox)]
             ]}
             change={(v) => {
               setType(v === 'cash' ? 'cash' : 'bank')
@@ -103,9 +122,9 @@ export function OpenAccount({ p, ctx, send, close, busy }: Base & { close: () =>
           />
         </div>
         <div className="fn-label">
-          {t('资金科目', 'GL code')}
+          {t(...remoteText.banking.forms.glCode)}
           <Choose
-            label={t('资金科目', 'GL code')}
+            label={t(...remoteText.banking.forms.glCode)}
             value={code}
             choices={options.map((r) => [r.account.code, r.account.code + ' ' + r.account.name])}
             change={(v) => {
@@ -114,12 +133,12 @@ export function OpenAccount({ p, ctx, send, close, busy }: Base & { close: () =>
             }}
           />
         </div>
-        <label className="fn-label">
-          {t('账户名称', 'Account name')}
+        <Label className="fn-label">
+          {t(...remoteText.banking.forms.accountName)}
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
-        </label>
-        <label className="fn-label">
-          {t('启用日期', 'Start date')}
+        </Label>
+        <Label className="fn-label">
+          {t(...remoteText.banking.forms.startDate)}
           <Input
             type="date"
             min={first}
@@ -127,29 +146,29 @@ export function OpenAccount({ p, ctx, send, close, busy }: Base & { close: () =>
             value={start}
             onChange={(e) => setStart(e.target.value)}
           />
-        </label>
+        </Label>
         {type === 'bank' && (
           <>
-            <label className="fn-label">
-              {t('开户行', 'Bank name')}
+            <Label className="fn-label">
+              {t(...remoteText.banking.forms.bankName)}
               <Input value={bank} onChange={(e) => setBank(e.target.value)} maxLength={80} />
-            </label>
-            <label className="fn-label">
-              {t('账号尾号', 'Last 4 digits')}
+            </Label>
+            <Label className="fn-label">
+              {t(...remoteText.banking.forms.last4Digits)}
               <Input
                 inputMode="numeric"
                 maxLength={4}
-                placeholder={t('仅填 4 位', 'Four digits only')}
+                placeholder={t(...remoteText.banking.forms.fourDigitsOnly)}
                 value={tail}
                 onChange={(e) => setTail(e.target.value)}
               />
-            </label>
+            </Label>
           </>
         )}
-        <label className="fn-label">
-          {t('币种', 'Currency')}
+        <Label className="fn-label">
+          {t(...remoteText.banking.forms.currency)}
           <Choose
-            label={t('币种', 'Currency')}
+            label={t(...remoteText.banking.forms.currency)}
             choices={bankCurrencies.map((c) => [c, c])}
             value={currency}
             change={(v) => {
@@ -157,24 +176,24 @@ export function OpenAccount({ p, ctx, send, close, busy }: Base & { close: () =>
               setOpening('')
             }}
           />
-        </label>
-        <label className="fn-label">
-          {t('分配期初余额（' + currency + '）', 'Opening balance (' + currency + ')')}
+        </Label>
+        <Label className="fn-label">
+          {remoteFormat.openingBalance(p.locale, currency)}
           <Input
             inputMode="decimal"
             value={allowed ? opening : '0.00'}
             disabled={!allowed}
             onChange={(e) => setOpening(e.target.value)}
           />
-        </label>
+        </Label>
         <div className="fn-label">
-          {t('科目待分配', 'Unallocated')}
+          {t(...remoteText.banking.forms.unallocated)}
           <Button
             variant="outline"
             disabled={!allowed || currency !== 'CNY'}
             onClick={() => setOpening(decimal(initial))}
           >
-            {t('填入 ', 'Use ')}
+            {t(...remoteText.banking.forms.use)}
             {money(initial)}
           </Button>
         </div>
@@ -182,8 +201,7 @@ export function OpenAccount({ p, ctx, send, close, busy }: Base & { close: () =>
       </div>
       <p className="bn-hint">
         {t(
-          '同一科目有多户时，请按实际归属拆分期初。从首次管理月的 1 日起可分配期初，之后的增减通过凭证处理。',
-          'Split opening amounts across accounts as applicable. Only initial-month accounts active on day one may share opening balances.'
+          ...remoteText.banking.forms.splitOpeningAmountsAcrossAccountsAsApplicableOnlyInitialMonthAccountsActiveOnDayOneMayShareOpeningBalances
         )}
       </p>
     </ActionDialog>
@@ -216,7 +234,7 @@ export function ImportDialog({ p, ctx, account, send, close, busy }: AccountView
     kind: 'import' as const,
     accountId: account.id,
     provider,
-    file: name || t('粘贴内容', 'Pasted data'),
+    file: name || t(...remoteText.banking.forms.pastedData),
     rows: mapped?.rows ?? [],
     mapping
   }
@@ -225,38 +243,36 @@ export function ImportDialog({ p, ctx, account, send, close, busy }: AccountView
     ? ''
     : !file
       ? t(
-          '请使用 UTF-8 / GB18030 CSV 或带表头的制表符数据，最多 500 行、512 KB。',
-          'Use UTF-8 / GB18030 CSV or tab-separated data with a header. Limit 500 rows and 512 KB.'
+          ...remoteText.banking.forms.useUtf8Gb18030CsvOrTabSeparatedDataWithAHeaderLimit500RowsAnd512Kb
         )
       : mapped?.error ||
         preview?.error ||
         (!bankingSchema.safeParse({ type: 'banking', op }).success
-          ? t('请核对文件名和列映射', 'Check the filename and mapping')
+          ? t(...remoteText.banking.forms.checkTheFilenameAndMapping)
           : '')
   const rows = preview?.rows ?? []
   const duplicates = rows.filter((r) => r.duplicateOf).length
   const pending = rows.filter((r) => !r.duplicateOf && r.currency !== account.currency).length
   return (
     <ActionDialog
-      title={t('导入外部流水', 'Import statement')}
+      title={t(...remoteText.banking.forms.importStatement)}
       detail={
         account.name +
         ' · ' +
         t(
-          '仅建立对账依据，不会写入日记账或自动记账。',
-          'For reconciliation only. No cashbook entries or postings will be created.'
+          ...remoteText.banking.forms.forReconciliationOnlyNoCashbookEntriesOrPostingsWillBeCreated
         )
       }
       wide
-      cancel={t('取消', 'Cancel')}
+      cancel={t(...remoteText.app.cancel)}
       close={close}
-      action={t('确认导入', 'Import') + ' (' + (rows.length - duplicates) + ')'}
+      action={t(...remoteText.banking.forms.confirmImport) + ' (' + (rows.length - duplicates) + ')'}
       disabled={busy || !!error || !rows.length}
       submit={() => send(op)}
     >
       <div className="flex flex-wrap items-center gap-2">
         <Choose
-          label={t('来源', 'Source')}
+          label={t(...remoteText.banking.forms.source)}
           choices={(Object.keys(providers) as BankProvider[]).map((k) => [k, providerName(k, p)])}
           value={provider}
           change={(v) => {
@@ -268,7 +284,7 @@ export function ImportDialog({ p, ctx, account, send, close, busy }: AccountView
         />
         <Input
           className="min-w-0 flex-1 basis-48"
-          aria-label={t('选择流水文件', 'Statement file')}
+          aria-label={t(...remoteText.banking.forms.statementFile)}
           type="file"
           accept=".csv,.tsv,.txt"
           onChange={async (e) => {
@@ -276,7 +292,7 @@ export function ImportDialog({ p, ctx, account, send, close, busy }: AccountView
             if (!f) return
             if (f.size > bankFileLimit) {
               update('', '')
-              p.notify(t('文件超过 512 KB', 'File exceeds 512 KB'))
+              p.notify(t(...remoteText.banking.forms.fileExceeds512Kb))
               return
             }
             try {
@@ -290,7 +306,7 @@ export function ImportDialog({ p, ctx, account, send, close, busy }: AccountView
               update(content, f.name)
             } catch {
               update('', '')
-              p.notify(t('请使用 UTF-8 / GB18030 编码', 'Use UTF-8 / GB18030 encoding'))
+              p.notify(t(...remoteText.banking.forms.useUtf8Gb18030Encoding))
             }
           }}
         />
@@ -309,56 +325,64 @@ export function ImportDialog({ p, ctx, account, send, close, busy }: AccountView
                     ',100.00,' +
                     account.currency +
                     ',7.2,demo,' +
-                    t('销售', 'Sales'),
+                    t(...remoteText.banking.forms.sales),
               'demo.csv'
             )
           }
         >
-          {t('填入示例', 'Fill example')}
+          {t(...remoteText.banking.forms.fillExample)}
         </Button>
       </div>
       <Textarea
-        aria-label={t('粘贴流水', 'Statement text')}
+        aria-label={t(...remoteText.banking.forms.statementText)}
         className="h-24 resize-y text-xs"
-        placeholder={t('日期,交易号,金额,币种,交易类型,摘要', 'Date,Transaction,Amount,Currency,Type,Summary')}
+        placeholder={t(...remoteText.banking.forms.dateTransactionAmountCurrencyTypeSummary)}
         value={text}
         onChange={(e) => update(e.target.value, '')}
       />
       <p className="bn-hint">
         {t(
-          '请去除来源文件说明行，核对列名。收入为正，支出为负。缺币种列按人民币。外币需填币种、汇率和汇率来源，每单位折人民币。退款、手续费和冲正需保留交易类型。',
-          'Remove file preambles and verify columns. Receipts are positive and payments negative. Missing currency defaults to CNY. FX requires Currency, Rate (CNY per unit) and Rate source. Retain types for fees, refunds and reversals.'
+          ...remoteText.banking.forms.removeFilePreamblesAndVerifyColumnsReceiptsArePositiveAndPaymentsNegativeMissingCurrencyDefaultsToCnyFxRequiresCurrencyRateCnyPerUnitAndRateSourceRetainTypesForFeesRefundsAndReversals
         )}
       </p>
       {file && (
-        <details className="bn-details" open={!!mapped?.error}>
-          <summary>
-            {t('调整列映射', 'Column mapping')} · {file.header.length}
-          </summary>
-          <div className="bn-form mt-3">
-            {bankFields.map((key: BankField) => (
-              <label className="fn-label" key={key}>
-                {t(...bankHeaders[key])}
-                <select
-                  value={mapping[key] ?? ''}
-                  onChange={(e) => {
-                    const next = { ...mapping }
-                    if (e.target.value) next[key] = e.target.value
-                    else delete next[key]
-                    map(next)
-                  }}
-                >
-                  <option value="">{t('未选择', 'Unmapped')}</option>
-                  {file.header.map((n) => (
-                    <option value={n} key={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-          </div>
-        </details>
+        <Collapsible className="bn-details" defaultOpen={!!mapped?.error}>
+          <CollapsibleTrigger asChild>
+            <Button type="button" variant="ghost" className="h-auto w-full justify-start rounded-none p-0 text-left">
+              {t(...remoteText.banking.forms.columnMapping)} · {file.header.length}
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <div className="bn-form mt-3">
+              {bankFields.map((key: BankField) => (
+                <Label className="fn-label" key={key}>
+                  {t(...bankHeaders[key])}
+                  <Select
+                    value={mapping[key] ?? '__unmapped__'}
+                    onValueChange={(value) => {
+                      const next = { ...mapping }
+                      if (value === '__unmapped__') delete next[key]
+                      else next[key] = value
+                      map(next)
+                    }}
+                  >
+                    <SelectTrigger aria-label={t(...bankHeaders[key])}>
+                      <SelectValue placeholder={t(...remoteText.banking.forms.unmapped)} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__unmapped__">{t(...remoteText.banking.forms.unmapped)}</SelectItem>
+                      {file.header.map((n) => (
+                        <SelectItem value={n} key={n}>
+                          {n}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Label>
+              ))}
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
       )}
       {error ? (
         <p role="alert" className="text-destructive text-sm">
@@ -368,44 +392,44 @@ export function ImportDialog({ p, ctx, account, send, close, busy }: AccountView
         rows.length > 0 && (
           <>
             <p className="text-sm font-medium">
-              {t('预览', 'Preview')} {rows.length} · {t('重复', 'Duplicates')} {duplicates} ·{' '}
-              {t('币种不符', 'Wrong currency')} {pending}
+              {t(...remoteText.banking.forms.preview)} {rows.length} · {t(...remoteText.banking.forms.duplicates)} {duplicates} ·{' '}
+              {t(...remoteText.banking.forms.wrongCurrency)} {pending}
             </p>
             <div className="bn-scroll max-h-44">
-              <table>
-                <thead>
-                  <tr>
+              <Table>
+                <TableHeader>
+                  <TableRow>
                     {[
-                      t('源行', 'Row'),
-                      t('日期', 'Date'),
-                      t('交易号', 'Reference'),
-                      t('金额', 'Amount'),
-                      t('状态', 'Status')
+                      t(...remoteText.banking.forms.row),
+                      t(...remoteText.analysis.date),
+                      t(...remoteText.banking.forms.reference),
+                      t(...remoteText.banking.forms.amount),
+                      t(...remoteText.banking.forms.status)
                     ].map((h) => (
-                      <th key={h}>{h}</th>
+                      <TableHead key={h}>{h}</TableHead>
                     ))}
-                  </tr>
-                </thead>
-                <tbody>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {rows.map((r) => (
-                    <tr key={r.row}>
-                      <td>{r.row}</td>
-                      <td>{r.date}</td>
-                      <td>{r.transaction}</td>
-                      <td>
+                    <TableRow key={r.row}>
+                      <TableCell>{r.row}</TableCell>
+                      <TableCell>{r.date}</TableCell>
+                      <TableCell>{r.transaction}</TableCell>
+                      <TableCell>
                         {r.currency} {decimal(r.amount)} {r.fx && ' × ' + r.fx.rate + ' · ' + r.fx.source}
-                      </td>
-                      <td>
+                      </TableCell>
+                      <TableCell>
                         {r.duplicateOf
-                          ? t('重复 ', 'Duplicate ') + r.duplicateOf
+                          ? t(...remoteText.banking.forms.duplicate) + r.duplicateOf
                           : r.currency !== account.currency
-                            ? t('待处理', 'Pending')
-                            : t('可导入', 'Ready')}
-                      </td>
-                    </tr>
+                            ? t(...remoteText.banking.forms.pending)
+                            : t(...remoteText.banking.forms.ready)}
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </>
         )

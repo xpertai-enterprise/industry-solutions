@@ -1,5 +1,18 @@
+import { remoteText } from './remote.locale'
 import { useMemo, useRef, useState } from 'react'
-import { Badge, Button, Icon, Input, Label, Textarea, cn } from '@xpert-ai/shadcn-ui'
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  Icon,
+  Input,
+  Label,
+  Textarea,
+  cn
+} from '@xpert-ai/shadcn-ui'
 import { Download01Icon, FileAddIcon, Search01Icon } from '@hugeicons/core-free-icons'
 import {
   allocated,
@@ -29,11 +42,11 @@ import type { FinanceProps } from './view-types'
 const kinds = (locale: Locale): Record<DocumentKind, string> => {
   const t = tr(locale)
   return {
-    receipt: t('银行回单', 'Bank receipt'),
-    invoice: t('发票', 'Invoice'),
-    contract: t('合同', 'Contract'),
-    acceptance: t('验收资料', 'Acceptance'),
-    other: t('其他', 'Other')
+    receipt: t(...remoteText.documents.bankReceipt),
+    invoice: t(...remoteText.documents.invoice),
+    contract: t(...remoteText.documents.contract),
+    acceptance: t(...remoteText.documents.acceptance),
+    other: t(...remoteText.documents.other)
   }
 }
 const kindKeys: DocumentKind[] = ['receipt', 'invoice', 'contract', 'acceptance', 'other']
@@ -42,10 +55,10 @@ function Status({ file, locale }: { file: Original; locale: Locale }) {
   return (
     <Badge variant={!file.review ? 'secondary' : file.review.approved ? 'success' : 'warning'}>
       {!file.review
-        ? t('待核查', 'Pending review')
+        ? t(...remoteText.documents.pendingReview)
         : file.review.approved
-          ? t('已核验', 'Verified')
-          : t('需补件', 'Replacement needed')}
+          ? t(...remoteText.briefing.recovery.verified)
+          : t(...remoteText.documents.replacementNeeded)}
     </Badge>
   )
 }
@@ -80,18 +93,17 @@ function Upload({
   const problem =
     error ||
     (duplicate
-      ? t('同一文件已归档于 ', 'Already stored as ') + duplicate.period + ' · ' + duplicate.id
+      ? t(...remoteText.documents.alreadyStoredAs) + duplicate.period + ' · ' + duplicate.id
       : previous && !prior
         ? t(
-            '该业务编号已有扫描件。如需补件，请选择原件后追加版本。',
-            'Reference already exists. Choose that file and add a version.'
+            ...remoteText.documents.referenceAlreadyExistsChooseThatFileAndAddAVersion
           )
         : fen === null
-          ? t('请输入正确金额。', 'Enter a valid amount.')
+          ? t(...remoteText.documents.enterAValidAmount)
           : file && state.files.reduce((a, f) => a + f.size, file.size) > BOOK_LIMIT
-            ? t('账簿附件超过 1 MiB。', 'This book would exceed 1 MiB.')
+            ? t(...remoteText.documents.thisBookWouldExceed1Mib)
             : business.trim().length > 100
-              ? t('业务编号过长。', 'Reference too long.')
+              ? t(...remoteText.documents.referenceTooLong)
               : '')
   const blocked = busy || !!problem || !file || !business.trim() || fen === null
   const load = async (f?: File) => {
@@ -101,7 +113,7 @@ function Upload({
     setBusy(false)
     if (!f) return
     if (f.size > FILE_LIMIT || !f.size)
-      return show(t('请选择不超过 60 KiB 的非空文件。', 'Choose a nonempty file up to 60 KiB.'))
+      return show(t(...remoteText.documents.chooseANonemptyFileUpTo60Kib))
     setBusy(true)
     try {
       const bytes = new Uint8Array(await f.arrayBuffer())
@@ -111,10 +123,10 @@ function Upload({
       const data = btoa(raw)
       const meta = inspectDocument(f.name, data)
       if (!meta || f.name.length > 120)
-        return show(t('请核对文件名、实际格式或 UTF-8 编码。', 'Check the name, actual format, or UTF-8 encoding.'))
+        return show(t(...remoteText.documents.checkTheNameActualFormatOrUtf8Encoding))
       setFile({ fileName: f.name, data, ...meta })
     } catch {
-      if (token.current === rev) show(t('读取文件失败。', 'Could not read the file.'))
+      if (token.current === rev) show(t(...remoteText.documents.couldNotReadTheFile))
     } finally {
       if (token.current === rev) setBusy(false)
     }
@@ -137,22 +149,22 @@ function Upload({
   }
   return (
     <ActionDialog
-      title={prior ? t('追加原件版本', 'Add document version') : t('上传原件', 'Upload document')}
-      cancel={t('取消', 'Cancel')}
+      title={prior ? t(...remoteText.documents.addDocumentVersion) : t(...remoteText.documents.uploadDocument)}
+      cancel={t(...remoteText.app.cancel)}
       close={close}
-      action={t('确认上传', 'Upload file')}
+      action={t(...remoteText.documents.uploadFile)}
       disabled={blocked}
       submit={submit}
       detail={[
         book.company,
         book.name,
         period.id,
-        t('仅使用演练资料。上传不会生成凭证。', 'Use practice data only. Uploading does not create vouchers.')
+        t(...remoteText.documents.usePracticeDataOnlyUploadingDoesNotCreateVouchers)
       ].join(' · ')}
     >
       <div className="grid min-w-0 gap-3">
         <Label className="fn-label">
-          {t('选择文件', 'Choose file')}
+          {t(...remoteText.documents.chooseFile)}
           <Input
             type="file"
             accept=".txt,.xml,.csv,.png,.jpg,.jpeg,.pdf"
@@ -161,28 +173,27 @@ function Upload({
         </Label>
         <p className="text-xs leading-5 text-muted-foreground">
           {t(
-            '每个文件最多 60 KiB，支持 PDF、PNG、JPEG 和 UTF-8 的 TXT、XML、CSV。',
-            'Up to 60 KiB per file. PDF, PNG, JPEG or UTF-8 TXT, XML and CSV.'
+            ...remoteText.documents.upTo60KibPerFilePdfPngJpegOrUtf8TxtXmlAndCsv
           )}
         </p>
         {possible.length > 0 && (
           <p className="bn-warning">
-            {t('疑似重复，请核查后决定是否改为追加版本', 'Possible duplicates · Check before creating another record')}{' '}
+            {t(...remoteText.documents.possibleDuplicatesCheckBeforeCreatingAnotherRecord)}{' '}
             · {possible.map((f) => f.business + ' (' + f.period + ')').join(' · ')}
           </p>
         )}
         {file && <div className="break-all rounded-lg bg-muted p-2 font-mono text-xs">SHA-256 · {file.digest}</div>}
         <Label className="fn-label">
-          {t('业务编号', 'Business reference')}
+          {t(...remoteText.documents.businessReference)}
           <Input disabled={!!prior} maxLength={100} value={business} onChange={(e) => setBusiness(e.target.value)} />
         </Label>
         <div className="grid grid-cols-2 gap-2">
           <div className="fn-label">
-            {t('原件类型', 'Document type')}
+            {t(...remoteText.documents.documentType)}
             <Choose
               cls="w-full"
               disabled={!!prior}
-              label={t('原件类型', 'Document type')}
+              label={t(...remoteText.documents.documentType)}
               value={kind}
               choices={Object.entries(kinds(locale))}
               change={(s) => {
@@ -192,7 +203,7 @@ function Upload({
             />
           </div>
           <Label className="fn-label">
-            {t('单据金额（元）', 'Amount (CNY)')}
+            {t(...remoteText.documents.amountCny)}
             <Input
               inputMode="decimal"
               placeholder="0.00"
@@ -205,12 +216,10 @@ function Upload({
         <p className="text-xs leading-5 text-muted-foreground">
           {prior
             ? t(
-                '保留旧版和分配记录，新版本需重新核查。',
-                'Prior versions and allocations stay on file. Verify each new version.'
+                ...remoteText.documents.priorVersionsAndAllocationsStayOnFileVerifyEachNewVersion
               )
             : t(
-                '金额留空表示仅作佐证，不分摊金额。',
-                'Leave blank for supporting documents without a monetary allocation.'
+                ...remoteText.documents.leaveBlankForSupportingDocumentsWithoutAMonetaryAllocation
               )}
         </p>
         {problem && (
@@ -220,7 +229,7 @@ function Upload({
         )}
         {previous && !prior && !duplicate && (
           <Button size="sm" variant="outline" onClick={() => revise(previous)}>
-            {previous.period} · {previous.id} · {t('追加版本并重新选文件', 'Add version and reselect file')}
+            {previous.period} · {previous.id} · {t(...remoteText.documents.addVersionAndReselectFile)}
           </Button>
         )}
       </div>
@@ -286,7 +295,7 @@ function Details({
       link.click()
       setTimeout(() => URL.revokeObjectURL(url), 30000)
     } catch {
-      p.notify(t('已登记下载请求，请检查浏览器下载权限。', 'Download request logged. Check browser permissions.'))
+      p.notify(t(...remoteText.documents.downloadRequestLoggedCheckBrowserPermissions))
     }
   }
   const allowance = selected ? allocationLimit(state, file, selected) : 0
@@ -309,13 +318,18 @@ function Details({
         <p className="mt-2 font-mono text-xs">SHA-256 · {file.digest}</p>
         <p className={cn('mt-1 text-xs', checked ? 'text-primary' : 'text-destructive')}>
           {checked
-            ? t('文件摘要一致', 'Digest verified')
-            : t('文件不可用或摘要不一致。', 'File unavailable or digest mismatch.')}
+            ? t(...remoteText.documents.digestVerified)
+            : t(...remoteText.documents.fileUnavailableOrDigestMismatch)}
         </p>
       </div>
       {checked && (
-        <details className="rounded-lg border p-3 text-sm">
-          <summary className="cursor-pointer">{t('查看原件', 'Preview original')}</summary>
+        <Collapsible className="rounded-lg border p-3 text-sm">
+          <CollapsibleTrigger asChild>
+            <Button type="button" variant="ghost" className="h-auto w-full justify-start rounded-none p-0 text-left">
+              {t(...remoteText.documents.previewOriginal)}
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
           {/\.(png|jpe?g)$/i.test(file.fileName) ? (
             <img
               className="max-h-80 max-w-full object-contain"
@@ -324,24 +338,25 @@ function Details({
             />
           ) : /\.pdf$/i.test(file.fileName) ? (
             <p>
-              {t('PDF 只显示档案信息，有导出权限可下载核对。', 'PDF metadata only. Download requires export access.')}
+              {t(...remoteText.documents.pdfMetadataOnlyDownloadRequiresExportAccess)}
             </p>
           ) : (
             <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all">
               {new TextDecoder().decode(Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0)))}
             </pre>
           )}
-        </details>
+          </CollapsibleContent>
+        </Collapsible>
       )}
       {!file.review && possible.length > 0 && (
         <p className="bn-warning">
-          {t('疑似同一业务，请核对类别、金额和编号', 'Review potential duplicates by type, amount and reference')} ·{' '}
+          {t(...remoteText.documents.reviewPotentialDuplicatesByTypeAmountAndReference)} ·{' '}
           {possible.map((f) => f.business + ' / ' + f.id).join(' · ')}
         </p>
       )}
       {file.review?.checkedAgainst && (
         <p className="text-xs">
-          {t('核对后确认独立单据', 'Confirmed distinct from')} · {file.review.checkedAgainst.join(' · ')}
+          {t(...remoteText.documents.confirmedDistinctFrom)} · {file.review.checkedAgainst.join(' · ')}
         </p>
       )}
       {file.review && (
@@ -352,7 +367,7 @@ function Details({
       <div className="flex flex-wrap gap-2">
         {writable && !file.review && (
           <Button size="sm" disabled={!checked} onClick={() => open('review')}>
-            {t('核查原件', 'Review file')}
+            {t(...remoteText.documents.reviewFile)}
           </Button>
         )}
         <Button
@@ -362,17 +377,17 @@ function Details({
           onClick={() => open('download')}
         >
           <Icon icon={Download01Icon} />
-          {t('下载原件', 'Download')}
+          {t(...remoteText.documents.download)}
         </Button>
         {writable && latest && (
           <Button variant="outline" size="sm" onClick={onVersion}>
-            {t('追加版本', 'Add version')}
+            {t(...remoteText.documents.addVersion)}
           </Button>
         )}
       </div>
       <div className="space-y-2 border-t pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <b>{t('凭证用途', 'Voucher links')}</b>
+          <b>{t(...remoteText.documents.voucherLinks)}</b>
           {writable && latest && file.review?.approved && (remaining > 0 || !file.amount) && (
             <Button
               size="sm"
@@ -383,33 +398,33 @@ function Details({
                 edit('')
               }}
             >
-              {t('分配凭证', 'Allocate')}
+              {t(...remoteText.documents.allocateVoucher)}
             </Button>
           )}
         </div>
         <p className="text-xs text-muted-foreground">
           {file.amount
             ? [
-                t('单据金额 ', 'Document ') + money(file.amount),
-                t('各版合计剩余 ', 'Available across versions ') + money(remaining)
+                t(...remoteText.documents.document) + money(file.amount),
+                t(...remoteText.documents.availableAcrossVersions) + money(remaining)
               ].join(' · ')
-            : t('仅作佐证', 'Supporting file only')}
+            : t(...remoteText.documents.supportingFileOnly)}
         </p>
         {invoice && (
           <div className="flex flex-wrap items-center gap-1 text-xs">
-            {t('子账关联凭证', 'Subledger voucher')}
+            {t(...remoteText.documents.subledgerVoucher)}
             <Button variant="link" className="h-auto p-0" onClick={() => p.go('journal', invoice.voucherId)}>
               {invoice.voucherId}
             </Button>
             <span>
               {invoice.amount !== file.amount
-                ? t('票面金额与子账不符，请核对原件。', 'Invoice total differs from the subledger. Check the original.')
-                : t('同票号各版本仅可分配给这张凭证。', 'All scans of this invoice are reserved for this voucher.')}
+                ? t(...remoteText.documents.invoiceTotalDiffersFromTheSubledgerCheckTheOriginal)
+                : t(...remoteText.documents.allScansOfThisInvoiceAreReservedForThisVoucher)}
             </span>
           </div>
         )}
         {!invoice && !used.length && (
-          <p className="text-xs text-muted-foreground">{t('此单据尚未分配。', 'No links for this document.')}</p>
+          <p className="text-xs text-muted-foreground">{t(...remoteText.documents.noLinksForThisDocument)}</p>
         )}
         {used.map((a, i) => {
           const scan = scans.get(a.file)
@@ -431,14 +446,14 @@ function Details({
               )}
               <span className="text-xs tabular-nums">{money(a.amount)}</span>
               {a.released ? (
-                <span className="text-xs text-muted-foreground">{t('已解除', 'Released')}</span>
+                <span className="text-xs text-muted-foreground">{t(...remoteText.documents.released)}</span>
               ) : (
                 writable &&
                 a.file === file.id &&
                 v &&
                 ['draft', 'returned'].includes(v.status) && (
                   <Button size="xs" variant="ghost" onClick={() => open('unlink:' + v.id)}>
-                    {t('解除分配', 'Unlink')}
+                    {t(...remoteText.documents.unlinkAllocation)}
                   </Button>
                 )
               )}
@@ -448,29 +463,28 @@ function Details({
       </div>
       <div className="space-y-2 border-t pt-3">
         <b>
-          {t('下载请求记录', 'Download requests')} · {file.downloads.length}
+          {t(...remoteText.documents.downloadRequests)} · {file.downloads.length}
         </b>
         {file.downloads.map((item) => (
           <div key={item.revision} className="text-xs text-muted-foreground">
-            {item.actor} · {t('账簿版本 ', 'Book revision ')}
+            {item.actor} · {t(...remoteText.documents.bookRevision)}
             {item.revision}
           </div>
         ))}
       </div>
       {mode === 'review' && (
         <ActionDialog
-          title={t('核查原件', 'Review document')}
+          title={t(...remoteText.documents.reviewDocument)}
           detail={[
             file.business,
             file.fileName,
             t(
-              '请下载并核对文件内容。摘要一致仅说明文件未改变。',
-              'Download and inspect the content. The digest only checks file integrity.'
+              ...remoteText.documents.downloadAndInspectTheContentTheDigestOnlyChecksFileIntegrity
             )
           ].join(' · ')}
           close={close}
-          cancel={t('取消', 'Cancel')}
-          action={t('确认核查', 'Record decision')}
+          cancel={t(...remoteText.app.cancel)}
+          action={t(...remoteText.documents.recordDecision)}
           disabled={!reason.trim() || (approved === 'ok' && possible.some((f) => !confirmed.includes(f.id)))}
           submit={() =>
             run({
@@ -483,32 +497,33 @@ function Details({
           }
         >
           <Choice
-            label={t('核查结果', 'Review outcome')}
+            label={t(...remoteText.documents.reviewOutcome)}
             value={approved}
             change={status}
             options={[
-              ['ok', t('核验通过', 'Verified')],
-              ['reject', t('需补件', 'Replacement needed')]
+              ['ok', t(...remoteText.documents.verified)],
+              ['reject', t(...remoteText.documents.replacementNeeded)]
             ]}
           />
           {approved === 'ok' &&
             possible.map((f) => (
-              <label key={f.id} className="flex items-start gap-2 text-sm">
-                <input
-                  type="checkbox"
+              <Label key={f.id} className="flex items-start gap-2 text-sm">
+                <Checkbox
                   checked={confirmed.includes(f.id)}
-                  onChange={(e) => ack(e.target.checked ? [...confirmed, f.id] : confirmed.filter((id) => id !== f.id))}
+                  onCheckedChange={(checked) =>
+                    ack(checked === true ? [...confirmed, f.id] : confirmed.filter((id) => id !== f.id))
+                  }
                 />
                 <span>
-                  {t('已核对，确为独立单据', 'Checked and confirmed distinct from')} · {f.period} · {f.business} ·{' '}
+                  {t(...remoteText.documents.checkedAndConfirmedDistinctFrom)} · {f.period} · {f.business} ·{' '}
                   {f.id} · {money(f.amount)}
                 </span>
-              </label>
+              </Label>
             ))}
           <Label className="fn-label">
-            {t('核查意见', 'Review notes')}
+            {t(...remoteText.documents.reviewNotes)}
             <Textarea
-              aria-label={t('核查意见', 'Review notes')}
+              aria-label={t(...remoteText.documents.reviewNotes)}
               maxLength={240}
               value={reason}
               onChange={(e) => note(e.target.value.replace(/[\r\n]+/g, ' '))}
@@ -519,47 +534,46 @@ function Details({
       {mode === 'download' && (
         <Confirm
           locale={locale}
-          heading={t('下载受控原件？', 'Download private file?')}
+          heading={t(...remoteText.documents.downloadPrivateFile)}
           close={close}
           action={download}
-          approve={t('确认下载', 'Confirm download')}
+          approve={t(...remoteText.documents.confirmDownload)}
         >
           {file.fileName} ·{' '}
           {t(
-            '请求将记入账簿。请仅在授权范围内保管和使用。',
-            'This request will be logged. Keep the file within authorized scope.'
+            ...remoteText.documents.thisRequestWillBeLoggedKeepTheFileWithinAuthorizedScope
           )}
         </Confirm>
       )}
       {mode?.startsWith('unlink:') && (
         <Confirm
           locale={locale}
-          heading={t('解除该分配？', 'Remove this allocation?')}
+          heading={t(...remoteText.documents.removeThisAllocation)}
           close={close}
           action={() => run({ type: 'unassign', file: file.id, voucher: mode.slice(7) })}
-          approve={t('确认解除', 'Unlink')}
+          approve={t(...remoteText.cashbook.confirmUnlink)}
         >
-          {t('保留凭证、原件与历史记录。', 'The document, voucher and history are preserved.')}
+          {t(...remoteText.documents.theDocumentVoucherAndHistoryArePreserved)}
         </Confirm>
       )}
       {mode === 'assign' && (
         <ActionDialog
-          title={t('分配凭证', 'Allocate to voucher')}
-          detail={[file.business, period.id, t('只建立关联，不新增分录。', 'Links only. No new postings.')].join(' · ')}
+          title={t(...remoteText.documents.allocateToVoucher)}
+          detail={[file.business, period.id, t(...remoteText.documents.linksOnlyNoNewPostings)].join(' · ')}
           close={close}
-          cancel={t('取消', 'Cancel')}
+          cancel={t(...remoteText.app.cancel)}
           disabled={!canAssign}
-          action={t('确认分配', 'Allocate')}
+          action={t(...remoteText.documents.confirmAllocation)}
           submit={() => {
             if (canAssign && fen !== null) void run({ type: 'assign', file: file.id, voucher: target, amount: fen })
           }}
         >
           {!choices.length ? (
-            <p className="text-sm">{t('本期没有可分配的凭证。', 'No eligible vouchers this period.')}</p>
+            <p className="text-sm">{t(...remoteText.documents.noEligibleVouchersThisPeriod)}</p>
           ) : (
             <Choice
               className="w-full"
-              label={t('选择凭证', 'Select voucher')}
+              label={t(...remoteText.documents.selectVoucher)}
               value={target}
               change={(id) => {
                 pick(id)
@@ -575,7 +589,7 @@ function Details({
           {selected && (
             <>
               <Label className="fn-label">
-                {t('分配金额（元）', 'Allocated amount (CNY)')}
+                {t(...remoteText.documents.allocatedAmountCny)}
                 <Input
                   value={amount}
                   inputMode="decimal"
@@ -584,7 +598,7 @@ function Details({
                 />
               </Label>
               <p className="text-xs text-muted-foreground">
-                {t('本次最多 ', 'Limit ')}
+                {t(...remoteText.documents.limit)}
                 {money(allowance)}
               </p>
             </>
@@ -620,25 +634,25 @@ export function Documents(p: FinanceProps) {
     files.find((f) => f.id === active) ??
     files.find((f) => state.allocations.some((a) => a.file === f.id && !a.released && a.voucher === p.focus)) ??
     files[0]
-  if (book.team?.as && !book.documents) return <p>{t('未授权查看原件。', 'No access to originals.')}</p>
+  if (book.team?.as && !book.documents) return <p>{t(...remoteText.documents.noAccessToOriginals)}</p>
   if (!book.active || period.status === 'future')
-    return <p>{t('请先启用账簿并选择已开放期间。', 'Activate the ledger and choose an available period.')}</p>
+    return <p>{t(...remoteText.documents.activateTheLedgerAndChooseAnAvailablePeriod)}</p>
   return (
     <div className="@container space-y-4 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <Button variant={bank ? 'ghost' : 'secondary'} size="sm" onClick={() => tab(false)}>
-          {t('原件档案', 'Document files')} ({scope.length})
+          {t(...remoteText.documents.documentFiles)} ({scope.length})
         </Button>
         {!book.team?.as && (
           <Button variant={bank ? 'secondary' : 'ghost'} size="sm" onClick={() => tab(true)}>
-            {t('流水制证', 'Bank drafts')}
+            {t(...remoteText.banking.bankDrafts)}
           </Button>
         )}
-        {!writable && <Badge variant="secondary">{t('本期只读', 'Read only')}</Badge>}
+        {!writable && <Badge variant="secondary">{t(...remoteText.cashbook.readOnly)}</Badge>}
         {!bank && writable && (
           <Button size="sm" className="ml-auto" onClick={() => setUpload('new')}>
             <Icon icon={FileAddIcon} />
-            {t('上传原件', 'Upload document')}
+            {t(...remoteText.documents.uploadDocument)}
           </Button>
         )}
       </div>
@@ -648,10 +662,10 @@ export function Documents(p: FinanceProps) {
         <>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>
-              {t('仅账簿所有者可查看原件。下载请求会留痕。', 'Book owner only. Download requests are logged.')}
+              {t(...remoteText.documents.bookOwnerOnlyDownloadRequestsAreLogged)}
             </span>
             <span>
-              {t('全账已用 ', 'Storage ')}
+              {t(...remoteText.documents.storage)}
               {Math.ceil(state.files.reduce((n, f) => n + f.size, 0) / 1024)} / 1024 KiB
             </span>
           </div>
@@ -661,7 +675,7 @@ export function Documents(p: FinanceProps) {
                 {voucherLabel(focusVoucher, period.id, voucherText[locale])}
               </Button>
               <span>
-                {t('关联原件', 'Linked files')} · {assigned.length}
+                {t(...remoteText.documents.linkedFiles)} · {assigned.length}
               </span>
               {assigned.map((f) => (
                 <Button
@@ -683,8 +697,8 @@ export function Documents(p: FinanceProps) {
               <div className="relative">
                 <Icon icon={Search01Icon} className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
                 <Input
-                  aria-label={t('搜索原件', 'Search files')}
-                  placeholder={t('业务编号、文件名、摘要值', 'Reference, filename or digest')}
+                  aria-label={t(...remoteText.documents.searchFiles)}
+                  placeholder={t(...remoteText.documents.referenceFilenameOrDigest)}
                   value={search}
                   onChange={(e) => query(e.target.value)}
                   className="pl-9"
@@ -693,10 +707,9 @@ export function Documents(p: FinanceProps) {
               {!files.length ? (
                 <div className="rounded-lg border border-dashed px-4 py-10 text-center text-muted-foreground">
                   {scope.length
-                    ? t('没有匹配文件。', 'No matching files.')
+                    ? t(...remoteText.documents.noMatchingFiles)
                     : t(
-                        '本期暂无原件。可上传回单、发票或合同。',
-                        'No files yet. Upload receipts, invoices or contracts.'
+                        ...remoteText.documents.noFilesYetUploadReceiptsInvoicesOrContracts
                       )}
                 </div>
               ) : (

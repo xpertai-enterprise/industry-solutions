@@ -197,6 +197,23 @@ evidence. It does not persist, send, receive, invoice, or pay. The behavior
 matrix is recorded in
 [`p1-pur-005-local-acceptance.md`](./p1-pur-005-local-acceptance.md).
 
+P1-PUR-006 now defines the Purchase receipt handoff to Inventory & Warehouse.
+It reuses the platform SOP handoff envelope and carries an issued Purchase
+Order, warehouse and location references, expected receipt lines, scope,
+correlation, idempotency, and evidence. The handoff is a request only. It does
+not create a warehouse receipt, increase stock, or mutate the Purchase Order.
+The failure matrix and fixture are recorded in
+[`p1-pur-006-local-acceptance.md`](./p1-pur-006-local-acceptance.md).
+
+P1-PUR-007 now defines the Purchase invoice handoff to Finance. It validates an
+issued or received Purchase Order against invoice lines, currency, subtotal,
+tax, total, and a Finance accounting period, then emits a revision-bound
+Finance invoice preview input. It remains separate from the existing Finance
+posting-preview handoff and never creates a Finance document, posts to the
+General Ledger, approves an invoice, or pays a supplier. The behavior matrix
+and shared cross-App fixture are recorded in
+[`p1-pur-007-local-acceptance.md`](./p1-pur-007-local-acceptance.md).
+
 ### P1-D recovery and operational acceptance
 
 - P1-D-001 now standardizes inspection of unknown and cancelled outcomes,

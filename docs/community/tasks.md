@@ -82,8 +82,8 @@ small slices.
 | P1-PUR-003 | Baseline | Verify Quote Comparison as the sourcing capability | `phase:P1`, `app:purchase`, `type:test`, `needs:domain-review` | Comparison behavior matrix and review pack | P1-A-001 |
 | P1-PUR-004 | Baseline | Define supplier award as a controlled recommendation | `phase:P1`, `app:purchase`, `type:contract`, `needs:domain-review` | Award contract with revision and approval evidence | P1-PUR-003 |
 | P1-PUR-005 | Baseline | Define the Purchase Order current schema and lifecycle | `phase:P1`, `app:purchase`, `type:domain` | Entity, state rules, and domain tests | P1-PUR-004 |
-| P1-PUR-006 | Planned | Define receipt handoff to Inventory & Warehouse | `phase:P1`, `app:purchase`, `type:rfc`, `needs:runtime-review` | Handoff contract and cross-App fixture | P1-PUR-005 |
-| P1-PUR-007 | Planned | Define invoice handoff to Finance | `phase:P1`, `app:purchase`, `app:finance`, `type:rfc` | Invoice handoff and Finance preview fixture | P1-PUR-005 |
+| P1-PUR-006 | Baseline | Define receipt handoff to Inventory & Warehouse | `phase:P1`, `app:purchase`, `type:rfc`, `needs:runtime-review` | Handoff contract, failure matrix, and cross-App fixture | P1-PUR-005 |
+| P1-PUR-007 | Baseline | Define invoice handoff to Finance | `phase:P1`, `app:purchase`, `app:finance`, `type:rfc` | Invoice handoff, Finance preview fixture, and failure matrix | P1-PUR-005 |
 | P1-PUR-008 | Planned | Build the Purchase Workbench first slice | `phase:P1`, `app:purchase`, `type:workbench`, `needs:ui-acceptance` | Request/RFQ list, detail, empty, error, and evidence states | P1-PUR-001, P1-PUR-002 |
 | P1-PUR-009 | Planned | Build the Procure-to-Pay cross-App fixture | `phase:P1`, `type:test`, `needs:runtime-review` | Fictional request-to-ledger trace with receipt links | P1-PUR-006, P1-PUR-007 |
 

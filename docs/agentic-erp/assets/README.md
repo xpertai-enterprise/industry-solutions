@@ -44,7 +44,7 @@ These SVGs share a visual system rather than a repeated symbol. Every icon uses 
 
 - ![BOM Document Intake](./icons/bom-document-intake.svg) [BOM Document Intake / BOM 文档接收](./icons/bom-document-intake.svg) · Existing · P2
 - ![BOM Lifecycle](./icons/bom-lifecycle.svg) [BOM Lifecycle / BOM 生命周期](./icons/bom-lifecycle.svg) · Existing · P2
-- ![MRP & Shop Floor](./icons/mrp-shop-floor.svg) [MRP & Shop Floor / 计划与车间](./icons/mrp-shop-floor.svg) · Planned · P2
+- ![MRP & Shop Floor](./icons/mrp-shop-floor.svg) [MRP & Shop Floor / 计划与车间](./icons/mrp-shop-floor.svg) · Planned · P2 · [design review](../app-design/mrp-shop-floor.md)
 - ![Quality Management](./icons/quality-management.svg) [Quality Management / 质量管理](./icons/quality-management.svg) · Planned · P2
 - ![Smart Maintenance](./icons/smart-maintenance.svg) [Smart Maintenance / 智能维护](./icons/smart-maintenance.svg) · Existing · P2
 - ![Serial & Batch Traceability](./icons/serial-batch-traceability.svg) [Serial & Batch Traceability / 序列号与批次追溯](./icons/serial-batch-traceability.svg) · Planned · P2

@@ -475,7 +475,7 @@
       "status": "planned",
       "phase": "P2",
       "paths": "",
-      "description": "demand, work orders, materials and operator execution",
+      "description": "MRP demand and material planning, production orders, finite-capacity APS scheduling and Shop Floor execution",
       "color": "#7C3AED",
       "domainEn": "Manufacturing & quality",
       "domainZh": "制造与质量",

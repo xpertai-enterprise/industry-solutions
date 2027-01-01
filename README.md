@@ -109,7 +109,7 @@ XpertAI **[Coding Project](https://github.com/xpert-ai/loop-factory)** already s
 
 We use the [Odoo All Apps catalogue](https://www.odoo.com/page/all-apps) as a coverage checklist. Its broad groupings across Website, Sales, Finance, Inventory & Manufacturing, Human Resources, Marketing, Services, Productivity, and Customization are useful for planning a complete business suite. Our catalogue keeps the useful coverage while adding an Xpert-specific foundation for Agentic roles, SOPs, evidence, approvals, Project Pipeline execution, and auditable cross-App handoffs.
 
-The target portfolio below contains 55 Apps across nine domains. “Existing” means a repository App already exists. “Platform capability” means the capability is already in `erp-core`, `erp-xpert-runtime`, or Xpert host services. “Planned” is a product boundary for community delivery and does not claim that implementation is complete.
+The target portfolio below contains 55 Apps across nine domains. “Existing” means a repository App already exists. “Platform capability” means the capability is already in `erp-core`, `erp-xpert-runtime`, or Xpert host services. “Planned” is a product boundary for community delivery and does not claim that implementation is complete. New App design packages are reviewed before implementation in [`docs/agentic-erp/app-design`](docs/agentic-erp/app-design/).
 
 ![Agentic ERP app panorama](docs/agentic-erp/assets/erp-apps-panorama.svg)
 
@@ -167,9 +167,16 @@ The target portfolio below contains 55 Apps across nine domains. “Existing” 
 
 **Target phase:** `P2` · **Primary color:** `#7C3AED`
 
+**Module boundary:** MRP & Shop Floor owns demand planning, MRP netting,
+production orders, finite-capacity APS scheduling, and shop-floor execution
+facts. APS is a core submodule and Planner Workbench inside this App. It is not a
+standalone App. Product, BOM, inventory, purchasing, quality, maintenance,
+factory operations, finance, and MES connector facts remain owned by their
+respective Apps.
+
 - <img src="docs/agentic-erp/assets/icons/bom-document-intake.svg" alt="BOM Document Intake" width="28" height="28"> **BOM Document Intake** · `bom-document-intake` · **Existing** · `P2` — extract and review BOM changes from source documents · [`manufacturing/bom`](manufacturing/bom/)
 - <img src="docs/agentic-erp/assets/icons/bom-lifecycle.svg" alt="BOM Lifecycle" width="28" height="28"> **BOM Lifecycle** · `bom-lifecycle` · **Existing** · `P2` — engineering revision, approval, release and downstream impact · [`manufacturing/bom-lifecycle`](manufacturing/bom-lifecycle/)
-- <img src="docs/agentic-erp/assets/icons/mrp-shop-floor.svg" alt="MRP & Shop Floor" width="28" height="28"> **MRP & Shop Floor** · `mrp-shop-floor` · **Planned** · `P2` — demand, work orders, materials and operator execution
+- <img src="docs/agentic-erp/assets/icons/mrp-shop-floor.svg" alt="MRP & Shop Floor" width="28" height="28"> **MRP & Shop Floor** · `mrp-shop-floor` · **Planned** · `P2` — MRP demand and material planning, production orders, finite-capacity APS scheduling, and Shop Floor execution · [design review](docs/agentic-erp/app-design/mrp-shop-floor.md)
 - <img src="docs/agentic-erp/assets/icons/quality-management.svg" alt="Quality Management" width="28" height="28"> **Quality Management** · `quality-management` · **Planned** · `P2` — inspection plans, nonconformance, CAPA and release
 - <img src="docs/agentic-erp/assets/icons/smart-maintenance.svg" alt="Smart Maintenance" width="28" height="28"> **Smart Maintenance** · `smart-maintenance` · **Existing** · `P2` — maintenance intake, work orders and similar-case evidence · [`manufacturing/smart-maintenance`](manufacturing/smart-maintenance/)
 - <img src="docs/agentic-erp/assets/icons/serial-batch-traceability.svg" alt="Serial & Batch Traceability" width="28" height="28"> **Serial & Batch Traceability** · `serial-batch-traceability` · **Planned** · `P2` — serial, batch, material identity and recall traceability · [`manufacturing/ev-motor-lifecycle`](manufacturing/ev-motor-lifecycle/), [`manufacturing/material-identity-governance`](manufacturing/material-identity-governance/)
@@ -267,7 +274,7 @@ Each App / Plugin slice should ship its domain rules, state machine, Remote View
 | --- | --- | --- |
 | P0 foundation | `erp-core` and `erp-workbench` for master data, documents, approvals, policy, audit, evidence, events, and navigation | `packages/shadcn-ui` and the existing plugin Remote View / Assistant patterns |
 | P1 commercial and finance loop | CRM, quoting / sales, Purchase & Procurement, inventory, AR / AP, banking, and general ledger | `sales/crm`, `finance/general-ledger`, and procurement quote comparison |
-| P2 manufacturing and delivery | BOM / engineering change, planning / MRP, production, quality, maintenance, batch / serial traceability | BOM, BOM lifecycle, material identity governance, smart maintenance, EV motor lifecycle, and factory operations |
+| P2 manufacturing and delivery | BOM / engineering change, MRP, finite-capacity APS scheduling, production, Shop Floor, quality, maintenance, and batch / serial traceability | BOM, BOM lifecycle, material identity governance, smart maintenance, EV motor lifecycle, factory operations, and the MRP & Shop Floor design review |
 | P3 people, projects, and service | HR, attendance, payroll sandbox, projects, timesheets, service tickets, knowledge, and customer follow-up | ERPLite’s HR map and the Finance collaboration / permission work |
 | P4 ecosystem and scale | Budgeting, cash flow, BI, bank / tax / e-commerce / MES connectors, POS, imports / exports, migrations, upgrades, localization, and multi-entity support | Sales reconciliation, margin improvement, and existing industry apps |
 
@@ -279,7 +286,7 @@ The first end-to-end acceptance chain should be **party / item master data → q
 | --- | --- | --- | --- |
 | [P0 contracts](docs/agentic-erp/p0/) | Multiple contributors can work in parallel | Inventory current plugins, define IDs / events / permissions / errors, choose `erp-core` ownership, write RFCs and ADRs, define fixtures and licensing rules | A cross-plugin master-data, document, and evidence example passes build, typecheck, and contract tests |
 | P1 order and cash | Existing ledger receives real operating documents | Deliver master data, sales, Purchase & Procurement, inventory, AR / AP, banking, posting, reversal, idempotency, audit, and workbench links | A fictional sale and purchase complete their flows and cross-link inventory, ledger, and evidence cards |
-| P2 production | An order can be planned, built, checked, and delivered | Deliver BOM, change impact, shortage / planning, work orders, issue / return, reporting, completion, quality, batch / serial, maintenance, and costing | A drawing revision identifies affected stock, work orders, and open purchases, with quantities, cost, quality, and shipment traceability |
+| P2 production | An order can be planned, scheduled, built, checked, and delivered | Deliver BOM, change impact, MRP shortage planning, production orders, finite-capacity APS scheduling, Shop Floor dispatch and reporting, issue / return, completion, quality, batch / serial, maintenance, and costing | A drawing revision identifies affected stock, work orders, open purchases, and schedule constraints. Quantities, cost, quality, schedule decisions, and shipment remain traceable |
 | P3 people and projects | Service and project companies can adopt the suite | Deliver organization, employees, attendance, payroll sandbox, projects, timesheets, service, and sensitive-data controls | Authorized users can trace project cost, effort, service commitments, and collections. Payroll and payment still require human confirmation |
 | P4 ecosystem | The community can install, upgrade, and connect the suite | Deliver budget / cash flow, BI, connectors, imports / exports, migrations, backups, observability, localization, and multi-entity support | At least one connector has mapping, retry, idempotency, health checks, offline verification, and an upgrade rehearsal |
 
@@ -289,7 +296,7 @@ The first end-to-end acceptance chain should be **party / item master data → q
 | --- | --- |
 | Finance and controls | AR / AP, banking, assets, budgeting, close, posting rules, segregation of duties, and fictional acceptance cases |
 | Procurement and supply chain | Purchase & Procurement, inquiry, comparison, receiving, inventory, batches, and supplier performance |
-| Manufacturing and quality | BOM, engineering change, MRP, work orders, quality, traceability, and maintenance |
+| Manufacturing and quality | BOM, engineering change, MRP, finite-capacity APS scheduling, work orders, Shop Floor execution, quality, traceability, and maintenance |
 | HR, projects, and service | Organization, employees, attendance, payroll sandbox, projects, timesheets, and service workflows |
 | Domain engineering | Models, services, events, migrations, idempotency, permissions, and audit for a bounded Plugin slice |
 | Agent design | Assistant templates, typed tools, evidence references, risk warnings, delegation, and recovery scripts |

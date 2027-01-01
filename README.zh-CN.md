@@ -105,7 +105,7 @@ XpertAI 的 **[Coding Project](https://github.com/xpert-ai/loop-factory)** 已�
 
 我们参考 [Odoo All Apps 应用目录](https://www.odoo.com/page/all-apps) 做完整性检查。Odoo 将产品按 Website、Sales、Finance、Inventory & Manufacturing、Human Resources、Marketing、Services、Productivity、Customization 等域组织，这种覆盖方式适合中型企业套件规划。我们的目录保留这些业务覆盖，同时增加 Xpert 专属的 Agent 角色、SOP、证据、审批、Project Pipeline 执行回执和可审计跨 App 衔接。
 
-下面的目标组合包含九个业务域、55 个 App。“已存在”表示仓库中已有对应 App。“平台能力”表示能力已经落在 `erp-core`、`erp-xpert-runtime` 或 Xpert 主机服务中。“规划中”表示社区共建边界，不代表功能已经实现。
+下面的目标组合包含九个业务域、55 个 App。“已存在”表示仓库中已有对应 App。“平台能力”表示能力已经落在 `erp-core`、`erp-xpert-runtime` 或 Xpert 主机服务中。“规划中”表示社区共建边界，不代表功能已经实现。新的 App 设计包会先在 [`docs/agentic-erp/app-design`](docs/agentic-erp/app-design/) 中完成评审，再进入实现。
 
 ![Agentic ERP 应用全景图](docs/agentic-erp/assets/erp-apps-panorama.svg)
 
@@ -163,9 +163,11 @@ XpertAI 的 **[Coding Project](https://github.com/xpert-ai/loop-factory)** 已�
 
 **目标阶段：** `P2` · **主色：** `#7C3AED`
 
+**模块边界：** 计划与车间负责需求计划、MRP 净需求计算、生产订单、有限产能 APS 排程和车间执行事实。APS 是这个 App 内的核心子模块和计划员工作台，不单独创建顶层 APS App。产品、BOM、库存、采购、质量、维护、工厂运营、财务和 MES 连接器的业务事实仍由各自 App 负责。
+
 - <img src="docs/agentic-erp/assets/icons/bom-document-intake.svg" alt="BOM 文档接收" width="28" height="28"> **BOM 文档接收** · `bom-document-intake` · **已存在** · `P2` — 从源文档提取并复核 BOM 变更 · [`manufacturing/bom`](manufacturing/bom/)
 - <img src="docs/agentic-erp/assets/icons/bom-lifecycle.svg" alt="BOM 生命周期" width="28" height="28"> **BOM 生命周期** · `bom-lifecycle` · **已存在** · `P2` — 工程版本、审批、发布与下游影响 · [`manufacturing/bom-lifecycle`](manufacturing/bom-lifecycle/)
-- <img src="docs/agentic-erp/assets/icons/mrp-shop-floor.svg" alt="计划与车间" width="28" height="28"> **计划与车间** · `mrp-shop-floor` · **规划中** · `P2` — 需求、工单、物料与操作员执行
+- <img src="docs/agentic-erp/assets/icons/mrp-shop-floor.svg" alt="计划与车间" width="28" height="28"> **计划与车间** · `mrp-shop-floor` · **规划中** · `P2` — MRP 需求与物料计划、生产订单、有限产能 APS 排程和车间执行 · [设计评审](docs/agentic-erp/app-design/mrp-shop-floor.md)
 - <img src="docs/agentic-erp/assets/icons/quality-management.svg" alt="质量管理" width="28" height="28"> **质量管理** · `quality-management` · **规划中** · `P2` — 检验计划、不合格、CAPA 与放行
 - <img src="docs/agentic-erp/assets/icons/smart-maintenance.svg" alt="智能维护" width="28" height="28"> **智能维护** · `smart-maintenance` · **已存在** · `P2` — 维护接报、工单与相似案例证据 · [`manufacturing/smart-maintenance`](manufacturing/smart-maintenance/)
 - <img src="docs/agentic-erp/assets/icons/serial-batch-traceability.svg" alt="序列号与批次追溯" width="28" height="28"> **序列号与批次追溯** · `serial-batch-traceability` · **规划中** · `P2` — 序列号、批次、物料身份与召回追溯 · [`manufacturing/ev-motor-lifecycle`](manufacturing/ev-motor-lifecycle/), [`manufacturing/material-identity-governance`](manufacturing/material-identity-governance/)
@@ -287,7 +289,7 @@ Agent 的动作分为三档：**查询事实、提出草稿、执行已授权动
 | --- | --- | --- | --- |
 | P0 基座 | `erp-core`、`erp-workbench` | Party、Item、UOM、Organization、Warehouse、Currency、Tax、Project、Document、Approval、Policy、Audit、Evidence、Event 和跨模块导航 | `packages/shadcn-ui`、现有各插件的 Remote View / Assistant 经验 |
 | P1 经营闭环 | CRM、报价 / 销售、Purchase & Procurement、库存、应收应付、银行 | Quote-to-Cash、Procure-to-Pay、库存流水和财务过账 | `sales/crm`、`finance/general-ledger`、`manufacturing/procurement-quote-comparison` |
-| P2 制造闭环 | BOM / 工程变更、计划 / MRP、生产、质量、维保、批次 / 序列号 | Order-to-Production、成本归集、质量放行、设备维护和追溯 | `manufacturing/bom`、`bom-lifecycle`、`material-identity-governance`、`smart-maintenance`、`ev-motor-lifecycle`、`factory-operations` |
+| P2 制造闭环 | BOM / 工程变更、MRP、有限产能 APS 排程、生产、车间、质量、维保、批次 / 序列号 | Order-to-Production、成本归集、质量放行、设备维护、排程决策和追溯 | `manufacturing/bom`、`bom-lifecycle`、`material-identity-governance`、`smart-maintenance`、`ev-motor-lifecycle`、`factory-operations`、[MRP & Shop Floor 设计评审](docs/agentic-erp/app-design/mrp-shop-floor.md) |
 | P3 人与项目 | HR、考勤、薪资、项目、工时、服务 / 工单 | Hire-to-Retire、Project-to-Cash、服务请求与人工确认 | ERPLite 功能地图、`finance/general-ledger` 的协作和权限经验 |
 | P4 经营分析与生态 | 预算 / 现金流、BI、税务 / 银行 / 电商 / MES 连接器、POS、多企业与本地化 | 统一指标、外部凭证、数据导入导出、连接器健康和升级 | `finance/sales-reconciliation`、`finance/margin-improvement`、现有行业应用 |
 
@@ -301,7 +303,7 @@ Agent 的动作分为三档：**查询事实、提出草稿、执行已授权动
 | --- | --- | --- | --- |
 | [P0 设计与契约](docs/agentic-erp/p0/) | 让多人可以并行开发而不争用模型 | 盘点现有插件；确定命名、ID、事件、权限和错误约定；定义 `erp-core` 归属；补充 RFC / ADR、样例数据和验收模板；明确许可证与第三方声明规则 | 一个跨插件的主数据 / 单据 / 证据样例，能通过构建、类型检查和契约测试 |
 | P1 进销存财务闭环 | 把已有总账接到真实经营单据 | 主数据、销售、Purchase & Procurement、库存流水、AR / AP、银行和总账接口；实现提交、审核、过账、反审核 / 红冲、幂等和审计；建立跨模块工作台 | 一笔销售和一笔采购都能走完单据链，并在总账、库存和证据卡片中互相跳转 |
-| P2 制造与交付 | 覆盖中型制造企业的订单到交付 | BOM、工程变更影响、缺料 / 计划、工单、领退料、报工、完工、质量放行、批次 / 序列号和维保 | 图纸换版后能列出受影响的库存、工单和采购单；完工数量、成本、质量和发货可追溯 |
+| P2 制造与交付 | 覆盖中型制造企业的订单到交付 | BOM、工程变更影响、MRP 缺料计划、生产订单、有限产能 APS 排程、车间派工与报工、领退料、完工、质量放行、批次 / 序列号和维保 | 图纸换版后能列出受影响的库存、工单、采购单和排程约束；完工数量、成本、质量、排程决策和发货可追溯 |
 | P3 人员、项目与服务 | 让服务型和项目型企业也能采用 | 组织 / 员工、考勤、薪资沙盒、项目、工时、服务工单、知识和客户回访；细化敏感字段和审批 | 项目成本、人员投入、服务承诺和回款状态能在授权范围内联查，薪资和付款仍要求真人确认 |
 | P4 生态与规模化 | 让社区能够持续安装和扩展 | 预算 / 现金流、BI、银行 / 税务 / 电商 / MES 连接器、导入导出、迁移、备份、升级、可观测性、本地化和多企业 | 至少一个外部连接器有凭证映射、失败重试、幂等、健康检查和离线验收；升级后旧样例仍可复验 |
 
@@ -313,7 +315,7 @@ Agent 的动作分为三档：**查询事实、提出草稿、执行已授权动
 | --- | --- | --- |
 | 财务与内控 | AR / AP、银行、资产、预算、结账、凭证映射、职责分离 | 一条虚构业务链、科目和过账规则、异常案例、验收结果 |
 | 采购与供应链 | Purchase & Procurement、询价、比价、收货、库存、批次、供应商绩效 | 单据状态图、角色矩阵、样例数据和跨模块引用 |
-| 制造与质量 | BOM、工程变更、MRP、工单、质量、追溯、维保 | 订单到交付场景、规则清单、成本 / 数量预期结果 |
+| 制造与质量 | BOM、工程变更、MRP、有限产能 APS 排程、工单、车间执行、质量、追溯、维保 | 订单到交付场景、排程规则、角色边界、成本 / 数量预期结果 |
 | HR、项目与服务 | 组织、员工、考勤、薪资、项目、工时、服务工单 | 脱敏业务流程、敏感字段边界、真人确认点 |
 | 领域工程 | 领域模型、服务、事件、迁移、幂等、权限和审计 | 一个边界清晰的 Plugin slice、契约测试和升级说明 |
 | Agent 设计 | Assistant 模板、工具 schema、证据引用、风险提示、委派和恢复 | “查询 / 拟稿 / 执行”三档工具和一条可复验对话脚本 |

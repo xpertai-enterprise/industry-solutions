@@ -8,6 +8,10 @@ receipt for accepted work.
 Community contributors should use the [P1 task catalog](../../community/tasks.md)
 to claim a bounded slice instead of opening a broad P1 implementation request.
 
+The planned replacement of the current Quote Comparison plugin with a full
+Purchase & Procurement App is documented in
+[`purchase-procurement-app-migration-plan.md`](./purchase-procurement-app-migration-plan.md).
+
 ## P1 objectives
 
 1. Register adapter capabilities by stable reference, owner Plugin, contract

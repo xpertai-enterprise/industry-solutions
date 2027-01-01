@@ -73,7 +73,8 @@ The P1 implementation context is in [`docs/agentic-erp/p1/README.md`](../agentic
 
 `Procurement Quote Comparison` is the existing sourcing capability inside the
 planned `Purchase & Procurement` App. These tasks build the surrounding App in
-small slices.
+small slices. The consolidation plan for replacing the current plugin identity
+is in [`purchase-procurement-app-migration-plan.md`](../agentic-erp/p1/purchase-procurement-app-migration-plan.md).
 
 | ID | Status | Task | Labels | First deliverable | Depends on |
 | --- | --- | --- | --- | --- | --- |

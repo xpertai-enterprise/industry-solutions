@@ -17,8 +17,13 @@ export function buildOrchestratorTemplate(applicationScenario?: string): XpertTe
     category: 'BOM 全生命周期',
     type: XpertTypeEnum.Agent,
     avatar: { emoji: orchestratorRole.emoji, background: orchestratorRole.background },
-    targetApps: ['data-xpert'],
+    targetApps: ['xpert', 'data-xpert'],
     targetAppMeta: {
+      xpert: {
+        types: ['assistant-template', 'business-assistant'],
+        capabilities: ORCHESTRATOR_FEATURES,
+        requiredPlugins,
+      },
       'data-xpert': {
         types: ['business-assistant'],
         capabilities: ORCHESTRATOR_FEATURES,

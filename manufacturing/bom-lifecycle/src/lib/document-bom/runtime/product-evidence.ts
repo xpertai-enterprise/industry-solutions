@@ -5,6 +5,7 @@ import { DomainRuleViolation } from '../../domain/errors'
 import { findOriginalQuote } from '../original-evidence'
 
 export const agentProductInputSchema = documentProductInputSchema.omit({ sourceReferences: true, rawExtraction: true }).extend({
+  name: documentProductInputSchema.shape.name.describe('Use the exact product name from the row or an applicable documented family. Only if neither is provided, repeat the model as a provisional name.'),
   model: documentProductInputSchema.shape.model.describe('Copy the value in the selected row’s 型号/model column exactly. If 型号=EV-A and 机座号=A100, submit model=EV-A, never A100 or EV-A A100. Other cells are already preserved by rowIds; this identity label does not prove a complete engineering model.'),
   orderQuantity: z.number().positive().nullable().optional().describe('Omit only for a technical notice with no source order quantity; never use component quantities.'),
   unit: z.string().trim().min(1).max(40).optional(),

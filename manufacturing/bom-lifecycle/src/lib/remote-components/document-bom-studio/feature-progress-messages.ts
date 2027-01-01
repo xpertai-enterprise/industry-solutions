@@ -1,5 +1,14 @@
 import { text } from '../../document-bom/contracts'
 export const featureProgressMessages = {
+  featureModelDefault: text('按型号默认，待统一确认', 'Model default, pending confirmation'),
+  featureModelDefaultHint: text('同一产品行的标准型号无环境代号后缀，按当前模型对应普通型。请在确认提取结果时一并核对。', 'This row matches a standard model without an environment suffix. Check this default when confirming the extraction.'),
+  featureLowConfidence: text('置信度低，需核对', 'Low confidence, check value'),
+  featureLowConfidenceHint: text('核对原文后点“修改”选定或填写正确值。选填且确实不适用时，可标为不适用。', 'Check the source and edit or select the value. Optional fields can be marked not applicable where appropriate.'),
+  featureUnitPending: text('单位待校正', 'Check unit'),
+  featureMissingUnit: text('缺少单位，需要 {unit}', 'Missing unit. Expected {unit}.'),
+  featureWrongUnit: text('单位不符，需要 {unit}', 'Unit mismatch. Expected {unit}.'),
+  featureUnitCorrection: text('「{name}」需要单位 {unit}。请核对原文，选择带 {unit} 的值或改用「手动填写」。', 'The unit for {name} must be {unit}. Check the source, then select a value in {unit} or enter a value manually.'),
+  featureUnitEditHint: text('核对原文后，点「修改」选择单位正确的值或手动填写。', 'Check the source, then choose Edit to select a value with the correct unit or enter one manually.'),
   progressConflictConfirmation: text('「{names}」的冲突处理记录尚未确认或已失效。请重新核对当前取值与依据，保存后再确认特征。', 'The conflict decision for {names} is missing or stale. Review the current value and rationale, save, then confirm features again.'),
   progressConflictReview: text('需重新确认冲突', 'Conflict decision required'),
   progressConflictReviewHint: text('当前冲突处理记录尚未确认或已失效。点击“修改”确认最终值及依据。', 'The conflict decision is missing or stale. Edit this feature to confirm its final value and rationale.'),
@@ -25,7 +34,7 @@ export const featureProgressMessages = {
   progressConfirm: text('确认提取结果并进入 BOM 匹配', 'Confirm extraction results and open BOM matching'),
   progressMatching: text('前往 BOM 匹配', 'Open BOM matching'),
   progressBindHint: text('先选择并绑定本产品适用的超级 BOM 版本。', 'Select and bind the Super BOM version for this product.'),
-  progressResolveHint: text('先处理必填缺失、冲突或无效值，再检查完整性。', 'Resolve missing required values, conflicts or invalid values, then check completeness.'),
+  progressResolveHint: text('还有 {count} 项阻止确认。点击顶部「处理必须项」，逐项核对后再检查提取完整性。', '{count} fields block confirmation. Click Resolve required actions at the top, review the flagged fields, then check completeness.'),
   progressCheckHint: text('当前特征无待解决错误。核对现有值后检查完整性，随后确认进入 BOM 匹配。', 'No feature errors remain. Review existing values, check completeness, then confirm to continue to BOM matching.'),
   progressConfirmHint: text('核对当前取值与证据后，点击顶部按钮统一确认待复核结果并进入 BOM 匹配；已确认和本轮未找到的字段保持不变。', 'After checking the current values and evidence, use the top button to confirm pending results and open BOM matching. Confirmed fields and fields not found in this search remain unchanged.'),
   progressMatchingHint: text('特征已确认，可以继续选取参考 BOM。', 'Features are confirmed. Continue to select a reference BOM.'),

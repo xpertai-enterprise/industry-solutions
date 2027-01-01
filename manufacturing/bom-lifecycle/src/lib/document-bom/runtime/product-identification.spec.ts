@@ -156,3 +156,18 @@ it('orders line numbers naturally for the workbench list instead of lexicographi
   expect(compareLineNo('2', '10')).toBeLessThan(0)
   expect(compareLineNo('10', '10')).toBe(0)
 })
+
+it('summarizes all saved products across pages by distinct model and exact unit, including missing quantities', () => {
+  const f = fixture(24)
+  f.products.forEach(({input}, index) => {
+    input.model = 'M' + index % 4
+    if (index === 0) input.name = input.model
+    if (index >= 21) {
+      input.unit = '套'
+      input.orderQuantity = index === 23 ? null : index === 21 ? 0.1 : 0.2
+    }
+  })
+  expect(identifyProductScope(f.input).summary).toMatchObject({ productCount: 24, totals: {
+    modelCount: 4, namesUsingModel: 1, unquantified: 1, quantities: [{unit:'台',quantity:'21'},{unit:'套',quantity:'0.3'}]
+  } })
+})

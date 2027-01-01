@@ -5,8 +5,13 @@ import { z } from 'zod/v3'
 import type { LifecycleScope } from '../../domain/types'
 import { toolDisplayMetadata } from './tool-display-metadata'
 import { withManagedKnowledgeToolGuard } from './managed-knowledge-tools'
+import { withAppRoleGuard } from './app-role-guard'
+import { AGENT_TOOL_DISPLAY_FIELD_SYMBOL } from './define-agent-tool'
 
 export const changeSummarySchema = z.string().trim().min(3).max(1_000)
+if (!(AGENT_TOOL_DISPLAY_FIELD_SYMBOL in changeSummarySchema)) {
+  Object.defineProperty(changeSummarySchema, AGENT_TOOL_DISPLAY_FIELD_SYMBOL, { value: true, configurable: true })
+}
 export const confirmedSchema = z.literal(true)
 
 export function masterDataToolFields(name: string, description: string, schema: z.ZodTypeAny) {
@@ -46,9 +51,10 @@ export function withMasterDataProgress(
   middlewareName: string,
   mutationToolNames: ReadonlySet<string>,
   tools: NonNullable<AgentMiddleware['tools']>,
-  context?: IAgentMiddlewareContext
+  context?: IAgentMiddlewareContext,
+  allowedRoleKeys?: readonly string[]
 ): AgentMiddleware {
-  return withManagedKnowledgeToolGuard({
+  const runtime = withManagedKnowledgeToolGuard({
     name: middlewareName,
     tools,
     wrapToolCall: async (request, handler) => {
@@ -67,6 +73,9 @@ export function withMasterDataProgress(
       }
     }
   }, context)
+  return allowedRoleKeys?.length
+    ? withAppRoleGuard(runtime, context, allowedRoleKeys, middlewareName)
+    : runtime
 }
 
 type ToolCallRequest = Parameters<NonNullable<AgentMiddleware['wrapToolCall']>>[0]

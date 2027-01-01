@@ -1,5 +1,5 @@
 {
   "name": "@xpert-ai/plugin-bom-lifecycle",
-  "level": "tenant",
+  "level": "system",
   "artifactNamespace": "bom_lifecycle"
 }

@@ -26,6 +26,7 @@ import { defineAgentTool } from './define-agent-tool'
 import { CASE_KNOWLEDGE_RETRIEVAL_ICON } from './middleware-icons'
 import { scopeFromMiddlewareContext } from './master-data-middleware.helpers'
 import { toolDisplayMetadata } from './tool-display-metadata'
+import { withAppRoleGuard } from './app-role-guard'
 
 const caseIdSchema = z.string().uuid()
 const documentIdSchema = z.string().trim().min(1).max(200)
@@ -75,11 +76,15 @@ export class CaseKnowledgeRetrievalMiddleware implements IAgentMiddlewareStrateg
     features: [BOM_CASE_KNOWLEDGE_RETRIEVAL_FEATURE, BOM_CASE_DOCUMENTS_FEATURE]
   }
 
+  getToolNames(_options?: unknown): readonly string[] {
+    return BOM_CASE_KNOWLEDGE_RETRIEVAL_TOOL_NAMES
+  }
+
   async createMiddleware(_options: unknown, context: IAgentMiddlewareContext): Promise<AgentMiddleware> {
     if (await documentMiddlewarePolicy(this.policyDataSource, context)) return { name: this.meta.name, tools: [] }
     const scope = scopeFromMiddlewareContext(context)
     const toolName = BOM_CASE_KNOWLEDGE_RETRIEVAL_TOOL_NAMES[0]
-    return {
+    return withAppRoleGuard({
       name: BOM_CASE_KNOWLEDGE_RETRIEVAL_MIDDLEWARE_NAME,
       contextSchema: runtimeSelectionSchema,
       tools: [defineAgentTool(async (input: z.infer<typeof searchSchema>, config) => {
@@ -111,7 +116,7 @@ export class CaseKnowledgeRetrievalMiddleware implements IAgentMiddlewareStrateg
         verboseParsingErrors: true,
         metadata: toolDisplayMetadata(toolName)
       })]
-    }
+    }, context, ['orchestrator', 'sales_inquiry_coordinator', 'inquiry_engineer', 'bom_engineer', 'commercial_engineer', 'fulfillment_coordinator'], BOM_CASE_KNOWLEDGE_RETRIEVAL_MIDDLEWARE_NAME)
   }
 }
 

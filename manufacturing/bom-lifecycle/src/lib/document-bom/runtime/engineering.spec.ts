@@ -1,7 +1,7 @@
 import { superBomFixture } from '../../../../scripts/super-bom-import/model-fixture'
 jest.mock('@xpert-ai/plugin-sdk', () => ({ pluginArtifactTableName: (namespace: string, key: string) => `plugin_${namespace}_${key}` }))
 import { parseSuperBomModel } from '../../domain/super-bom-model'
-import { assessDocumentCandidate, compileDocumentPlan, materializeDocumentBom, validateEngineeringTree, type EngineeringLine, type EngineeringMatch } from './engineering'
+import { featureValidation, assessDocumentCandidate, compileDocumentPlan, materializeDocumentBom, validateEngineeringTree, type EngineeringLine, type EngineeringMatch } from './engineering'
 import type { DocumentChangeIntent, DocumentFeatureObservation } from './contracts'
 
 const model = parseSuperBomModel(superBomFixture({ requirementCategories: [{ code: 'product', name: '产品' }], features: [
@@ -69,5 +69,35 @@ describe('shared document BOM engineering', () => {
     const result = materializeDocumentBom(match.lines, accept(plan))
     expect(result.find((item) => item.key === 'change:seal')).toMatchObject({ materialStatus: 'placeholder', parentKey: 'root', materialNo: '' })
     expect(validateEngineeringTree(result)).toContain('material_request_missing')
+  })
+})
+
+describe('declared no-suffix environmental codes', () => {
+  const code = 'YE3-112M-4'
+  const cite = { ...evidence[0], quote: code, productScope: { kind: 'row' as const, rowId: 'product-1' } }
+  const base = { featureKey: 'model', value: code, evidence: [cite], confidence: 1 }
+  const none = { ...base, featureKey: 'environment_code', value: 'NONE', confidence: 0.7 }
+  const schema = (description = '型号后缀环境代号，样本P1；NONE 表示无环境代号后缀', required = false) =>
+    parseSuperBomModel(superBomFixture({ requirementCategories: [{ code: 'product', name: '产品' }], features: [
+      { key: 'model', name: '型号', valueType: 'enum', options: [{value: code}, {value: code + 'F1'}], requirementCategoryCode: 'product' },
+      { key: 'environment_code', name: '环境代号', valueType: 'enum', description, required,
+        options: [{value: 'NONE', label: '无（普通型）'}, {value: 'F1'}], requirementCategoryCode: 'product' }
+    ], nodes: [], featureBindings: [], rules: [] }))
+  it('marks a frozen, corroborated optional default for collective confirmation, preserving 70% confidence', () => {
+    expect(featureValidation(schema(), [base, none])).toEqual({blockers: [], warnings: ['feature_model_default:environment_code']})
+    expect(none.confidence).toBe(0.7)
+    expect(featureValidation(schema(), [base])).toEqual({blockers: [], warnings: []})
+  })
+  it('keeps low confidence blocking for guesses, required fields, foreign rows, real suffixes and missing evidence', () => {
+    for (const result of [
+      featureValidation(schema('没有约定缺省值'), [base, none]),
+      featureValidation(schema(undefined, true), [base, none]),
+      featureValidation(schema(), [base, { ...none, evidence: [] }]),
+      featureValidation(schema(), [{ ...base, confidence: 0.7 }, none]),
+      featureValidation(schema(), [base, { ...none, evidence: [{...cite, productScope:{kind:'row', rowId:'elsewhere'}}] }]),
+      featureValidation(schema(), [base, { ...none, value: 'F1' }]),
+      featureValidation(schema(), [{ ...base, value: code + 'F1', evidence: [{...cite, quote:code + 'F1'}] }, { ...none, evidence: [{...cite, quote:code + 'F1'}] }])
+    ]) expect(result.blockers).toContain('feature_confidence_low:environment_code')
+    expect(featureValidation(schema(), [base, none, {...none, value:'F1', confidence:1}]).blockers).toContain('feature_conflict:environment_code')
   })
 })

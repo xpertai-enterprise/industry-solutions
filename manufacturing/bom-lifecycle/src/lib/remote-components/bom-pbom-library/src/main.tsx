@@ -2,6 +2,7 @@ import { ProjectionStatus } from './projection-status'
 import { pbomReturnNavigation } from '../../bom-lifecycle-flow/src/navigation'
 import { ReferencePbomLibrary } from './ReferencePbomLibrary'
 import { PbomPackageImport } from './PbomPackageImport'
+import { PBOM_DOMAIN_INDEX_TIMEOUT_MS, readActionMessage } from './action-message'
 import { PbomMatchPreview } from './PbomMatchPreview'
 import { ObjectFeatureWorkspace, type WorkspaceControl } from './ObjectFeatureWorkspace'
 import { PbomLibraryHeader, PbomContentBar } from './PbomLibraryToolbar'
@@ -33,7 +34,7 @@ import {
 } from '@xpert-ai/plugin-shadcn-ui'
 import '../../shared/workbench.css'
 import {
-  numberValue, objectArray, objectValue, remoteBridge, stringValue, type JsonObject
+  numberValue, objectArray, objectValue, publicWorkbenchOnly, remoteBridge, stringValue, type JsonObject
 } from '../../bom-lifecycle-flow/src/bridge'
 import { createPbomLibraryI18n, normalizePbomLibraryLocale, type PbomLibraryLocale } from './i18n'
 import { AddFeatureDialog } from './AddFeatureDialog'
@@ -108,7 +109,7 @@ function App() {
     void remoteBridge.requestData({ page: 1, pageSize: 1, parameters: { table: 'library', status: 'active' } }).then(response => {
       if (cancelled) return
       const options = objectValue(response['meta'])?.['superBomOptions']
-      if (response['success'] === false || !Array.isArray(options)) throw new Error(stringValue(response['message']) || '已发布超级 BOM 列表加载失败')
+      if (response['success'] === false || !Array.isArray(options)) throw new Error(readActionMessage(response['message'], locale) || '已发布超级 BOM 列表加载失败')
       setUploadOptions(objectArray(options))
     }).catch(cause => { if (!cancelled) setUploadError(message(cause)) }).finally(() => { if (!cancelled) setUploadOptionsLoading(false) })
     return () => { cancelled = true }
@@ -194,7 +195,7 @@ function App() {
   const openNavigation = async (payload: JsonObject) => {
     try {
       const result = await remoteBridge.invokeClientCommand('workbench.navigation.open', payload)
-      if (result['success'] === false) throw new Error(stringValue(result['message']) || '目标页面暂不可用')
+      if (result['success'] === false) throw new Error(readActionMessage(result['message'], locale) || '目标页面暂不可用')
     } catch (cause) {
       remoteBridge.notify('error', message(cause))
     }
@@ -230,15 +231,28 @@ function App() {
   }
   React.useEffect(() => () => clearTimeout(highlightTimer.current), [])
 
-  const act = async (key: string, input: JsonObject = {}) => {
+  const act = async (key: string, input: JsonObject = {}, timeoutMs?: number) => {
     setBusy(key); setError('')
     try {
-      const response = await remoteBridge.executeAction(key, input)
-      if (response['success'] !== true) throw new Error(stringValue(response['message']) || '操作失败')
-      remoteBridge.notify('success', stringValue(response['message']) || '操作成功')
+      const response = await remoteBridge.executeAction(key, input, {}, timeoutMs)
+      if (response['success'] !== true) throw new Error(readActionMessage(response['message'], locale) || '操作失败')
+      remoteBridge.notify('success', readActionMessage(response['message'], locale) || '操作成功')
       await load(true)
       return response
     } catch (cause) { const text = message(cause); setError(text); remoteBridge.notify('error', text); return undefined } finally { setBusy('') }
+  }
+
+  const triggerBackgroundDomainIndex = (rootIds: string[]) => {
+    void remoteBridge.executeAction('index_pbom_domain_knowledge', { rootIds, force: false }, {}, PBOM_DOMAIN_INDEX_TIMEOUT_MS).then(response => {
+      if (response['success'] !== true) {
+        throw new Error(readActionMessage(response['message'], locale) || '知识索引同步未完成')
+      }
+      remoteBridge.notify('info', readActionMessage(response['message'], locale) || 'PBOM 领域知识索引已同步')
+      if (!workspaceControl.current?.dirty) void load(true)
+    }).catch(cause => {
+      const text = message(cause, '知识索引同步未完成')
+      remoteBridge.notify('warning', `${text}（PBOM 数据已导入，可稍后点击“重建知识索引”重试）`)
+    })
   }
 
   const exportPackage = async () => {
@@ -261,7 +275,7 @@ function App() {
     try {
       const response = await remoteBridge.executeFileAction('preview_pbom_workbook', next, { superBomVersionId: targetVersionId })
       if (sequence !== previewSequence.current) return
-      if (response['success'] !== true) throw new Error(stringValue(response['message']) || '预览失败')
+      if (response['success'] !== true) throw new Error(readActionMessage(response['message'], locale) || '预览失败')
       setInspection(objectValue(response['data']))
     } catch (cause) { if (sequence === previewSequence.current) { const text = message(cause); setUploadError(text); remoteBridge.notify('error', text) } } finally { if (sequence === previewSequence.current) setBusy(''); remoteBridge.resize() }
   }
@@ -272,8 +286,8 @@ function App() {
     setUploadError('')
     try {
       const response = await remoteBridge.executeFileAction('import_pbom_workbook', file, { superBomVersionId })
-      if (response['success'] !== true) throw new Error(stringValue(response['message']) || '导入失败')
-      remoteBridge.notify('success', stringValue(response['message']) || '标准 PBOM 已导入')
+      if (response['success'] !== true) throw new Error(readActionMessage(response['message'], locale) || '导入失败')
+      remoteBridge.notify('success', readActionMessage(response['message'], locale) || '标准 PBOM 已导入')
       setUploadOpen(false); setFile(undefined); setInspection(undefined)
       await load(false)
     } catch (cause) { const text = message(cause); setUploadError(text); remoteBridge.notify('error', text) } finally { setBusy('') }
@@ -283,7 +297,7 @@ function App() {
     setBusy('download')
     try {
       const response = await remoteBridge.executeAction('download_pbom_template', {})
-      if (response['success'] !== true) throw new Error(stringValue(response['message']) || '模板生成失败')
+      if (response['success'] !== true) throw new Error(readActionMessage(response['message'], locale) || '模板生成失败')
       const descriptor = objectValue(objectValue(response['data'])?.['file'])
       const fileKey = stringValue(descriptor?.['fileKey']) || stringValue(descriptor?.['id'])
       const grant = await remoteBridge.requestFileAccess(fileKey, 'pbom-template', 'download')
@@ -303,7 +317,7 @@ function App() {
         rootId: stringValue(selectedRoot['id']),
         targetSuperBomVersionId
       })
-      if (response['success'] !== true) throw new Error(stringValue(response['message']) || i18n.t('rebind.previewFailed'))
+      if (response['success'] !== true) throw new Error(readActionMessage(response['message'], locale) || i18n.t('rebind.previewFailed'))
       setRebindPreview(objectValue(response['data']))
     } catch (cause) {
       const text = message(cause, i18n.t('rebind.previewFailed'))
@@ -320,9 +334,9 @@ function App() {
         targetSuperBomVersionId: rebindTargetId,
         expectedRevision: numberValue(selectedRoot['revision'])
       })
-      if (response['success'] !== true) throw new Error(stringValue(response['message']) || i18n.t('rebind.failed'))
+      if (response['success'] !== true) throw new Error(readActionMessage(response['message'], locale) || i18n.t('rebind.failed'))
       const nextRoot = objectValue(objectValue(response['data'])?.['root'])
-      remoteBridge.notify('success', stringValue(response['message']) || i18n.t('rebind.succeeded'))
+      remoteBridge.notify('success', readActionMessage(response['message'], locale) || i18n.t('rebind.succeeded'))
       setRebindOpen(false); setRebindTargetId(''); setRebindPreview(undefined)
       await load(false, stringValue(nextRoot?.['id']))
     } catch (cause) {
@@ -332,25 +346,26 @@ function App() {
   }
 
   if (!ready) return <State text="正在加载标准 PBOM 库…" />
-  if (readOnly === null || readOnly) return <ReferencePbomLibrary onReturn={locationRef.current.returnTo ? () => void openNavigation(pbomReturnNavigation(locationRef.current.returnTo!).payload) : undefined} detail={detail} tab={detailTab} busy={Boolean(busy)} error={error} i18n={i18n} onTab={tab => navigateLocal({ tab })} onSelect={id => navigateLocal({ selectionId: id, section: 'library' })} onRefresh={() => void load(true)}/>
+  if (readOnly === null) return <State text={error || '正在加载标准 PBOM 库…'} />
+  if (readOnly && !publicWorkbenchOnly) return <ReferencePbomLibrary onReturn={locationRef.current.returnTo ? () => void openNavigation(pbomReturnNavigation(locationRef.current.returnTo!).payload) : undefined} detail={detail} tab={detailTab} busy={Boolean(busy)} error={error} i18n={i18n} onTab={tab => navigateLocal({ tab })} onSelect={id => navigateLocal({ selectionId: id, section: 'library' })} onRefresh={() => void load(true)}/>
   const root = selectedRoot
   const nodes = objectArray(detail?.['nodes'])
   const features = [...objectArray(detail?.['features']), ...objectArray(detail?.['nodeFeatures'])]
   const projections = objectArray(detail?.['projections'])
   const currentProjection = projections[0]
   return <main className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground" data-testid="pbom-library-view">
-    <PbomLibraryHeader
+    <PbomLibraryHeader readOnly={readOnly}
       i18n={i18n} section={section} busy={Boolean(busy)}
       onSection={section => navigateLocal({ section })}
       onImportPackage={() => guarded(() => setPackageOpen(true))}
       onUpload={() => guarded(() => { setSuperBomVersionId(''); setInspection(undefined); setFile(undefined); setUploadOptions([]); setUploadOptionsLoading(true); setUploadError(''); setUploadOpen(true) })}
       onTemplate={() => void downloadTemplate()}
       onSync={() => guarded(() => setSyncOpen(true))}
-      onIndex={() => guarded(() => void act('index_pbom_domain_knowledge'))}
+      onIndex={() => guarded(() => void act('index_pbom_domain_knowledge', {}, PBOM_DOMAIN_INDEX_TIMEOUT_MS))}
       documentImports={<PbomDocumentImports compact label={i18n.t('toolbar.documentImports')} onOpen={id => navigateLocal({ selectionId: id, section: 'library', tab: 'features' })}/>}
     />
     {section === 'overview' ? <PbomOverviewPanel i18n={i18n} refreshRevision={overviewRevision} initialState={overviewState.current} onStateChange={rememberOverview} onLibrary={() => navigateLocal({ section: 'library' })} onOpen={id => navigateLocal({ section: 'library', selectionId: id, tab: 'features' })}/> : <>
-    <PbomContentBar
+    <PbomContentBar readOnly={readOnly}
       root={root} i18n={i18n} modelReady={objectValue(detail?.['workspace'])?.['modelReady'] === true}
       tab={detailTab} editing={editing} busy={Boolean(busy)}
       onSelect={id => navigateLocal({ selectionId: id })}
@@ -368,7 +383,7 @@ function App() {
     </section>
     </>}
     <AlertDialog open={!!pendingNavigation} onOpenChange={open => { if (!open) setPendingNavigation(null) }}><AlertDialogContent className="p-0"><AlertDialogHeader className="p-4"><AlertDialogTitle>有尚未保存的修改</AlertDialogTitle><AlertDialogDescription>继续切换会丢弃当前草稿。可以返回编辑并保存为新修订。</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="m-0 shrink-0 border-t p-4"><AlertDialogCancel>返回编辑</AlertDialogCancel><AlertDialogAction onClick={() => { const action = pendingNavigation; workspaceControl.current?.reset(); workspaceControl.current = undefined; setEditing({ dirty: false, count: 0, saving: false }); setPendingNavigation(null); action?.() }}>丢弃草稿并继续</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
-    <PbomPackageImport open={packageOpen} onClose={() => setPackageOpen(false)} onSaved={async id => { await load(false, id); navigateLocal({ section: 'library', selectionId: id, tab: 'features' }) }}/>
+    <PbomPackageImport open={packageOpen} locale={locale} onClose={() => setPackageOpen(false)} onSaved={async (id, importedRootIds) => { await load(false, id); navigateLocal({ section: 'library', selectionId: id, tab: 'features' }); if (importedRootIds?.length) triggerBackgroundDomainIndex(importedRootIds) }}/>
     <Dialog open={uploadOpen} onOpenChange={(open) => {
       if (busy === 'import') return
       setUploadOpen(open)
@@ -427,7 +442,7 @@ function PbomDetail({ highlight, tab, onTabChange, root, nodes, features, curren
   return <Tabs value={tab} onValueChange={value => onTabChange(pbomLocation({ parameters: { tab: value } }).tab)} className="min-h-full gap-0">
     <div className="p-4 pt-3 md:p-5 md:pt-4">
       <TabsContent value="structure"><Card><CardContent className="p-0"><Table variant="sm"><TableHeader><TableRow><TableHead>层级</TableHead><TableHead>物料号 / 名称</TableHead><TableHead>数量</TableHead><TableHead>版本</TableHead><TableHead>说明</TableHead></TableRow></TableHeader><TableBody>{nodes.map((node) => <TableRow className={highlight.includes(`nodes:${rowIdentity(node, 'nodes')}`) ? 'pbom-row-highlight' : ''} key={stringValue(node['id'])}><TableCell>{numberValue(node['level'])}</TableCell><TableCell><div style={{ paddingLeft: `${numberValue(node['level']) * 18}px` }}><code className="text-xs">{stringValue(node['itemNumber'])}</code><p className="text-sm font-medium leading-5">{stringValue(node['name'])}</p></div></TableCell><TableCell>{numberValue(node['quantity'])} {stringValue(node['unit'])}</TableCell><TableCell>{stringValue(node['version']) || '—'}</TableCell><TableCell className="max-w-80 text-sm leading-5 text-muted-foreground">{stringValue(node['description']) || stringValue(node['remark']) || '—'}</TableCell></TableRow>)}</TableBody></Table></CardContent></Card></TabsContent>
-      <TabsContent value="features">{stringValue(root['status']) !== 'draft' && <PbomExtraction key={stringValue(root['id'])} root={root} i18n={i18n} onOpen={onOpenRoot}/>}<div className="mb-3 flex flex-wrap items-center justify-between gap-3"><Select value={ownerKind} onValueChange={setFeatureOwner}><SelectTrigger className="w-64" aria-label="特征归属"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">全部特征归属</SelectItem><SelectItem value="root">整机</SelectItem>{nodes.filter(n => numberValue(n['level']) > 0).map(n => <SelectItem key={stringValue(n['nodeKey'])} value={stringValue(n['nodeKey'])}>{stringValue(n['name'])} · {stringValue(n['nodeKey'])}</SelectItem>)}</SelectContent></Select><Button variant="outline" disabled={!active || Boolean(busy)} onClick={onAddFeature}><Icon icon={Add01Icon} className="size-4" aria-hidden="true"/>{i18n.t('feature.add')}</Button></div><Card><CardContent className="p-0"><Table variant="sm"><TableHeader><TableRow><TableHead>Feature Key</TableHead><TableHead>名称</TableHead><TableHead>规范值</TableHead><TableHead>单位</TableHead><TableHead>来源</TableHead></TableRow></TableHeader><TableBody>{shownFeatures.map((feature) => <TableRow className={highlight.includes(`features:${rowIdentity(feature, 'features')}`) ? 'pbom-row-highlight' : ''} key={stringValue(feature['id'])}><TableCell className="font-mono text-xs">{stringValue(feature['featureKey'])}<p className="mt-1 font-sans text-muted-foreground">{stringValue(feature['nodeKey']) || '整机'}</p></TableCell><TableCell>{stringValue(feature['featureName'])}</TableCell><TableCell className="font-medium">{display(feature['normalizedValue'])}</TableCell><TableCell>{stringValue(feature['unit']) || '—'}</TableCell><TableCell><Badge variant="outline">{stringValue(feature['valueSource'])}</Badge><FeatureEvidence feature={feature} i18n={i18n}/></TableCell></TableRow>)}</TableBody></Table>{!features.length && <Empty text="当前 PBOM 未维护匹配特征，不能形成有效候选。"/>}</CardContent></Card></TabsContent>
+      <TabsContent value="features">{!publicWorkbenchOnly && stringValue(root['status']) !== 'draft' && <PbomExtraction key={stringValue(root['id'])} root={root} i18n={i18n} onOpen={onOpenRoot}/>}<div className="mb-3 flex flex-wrap items-center justify-between gap-3"><Select value={ownerKind} onValueChange={setFeatureOwner}><SelectTrigger className="w-64" aria-label="特征归属"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">全部特征归属</SelectItem><SelectItem value="root">整机</SelectItem>{nodes.filter(n => numberValue(n['level']) > 0).map(n => <SelectItem key={stringValue(n['nodeKey'])} value={stringValue(n['nodeKey'])}>{stringValue(n['name'])} · {stringValue(n['nodeKey'])}</SelectItem>)}</SelectContent></Select><Button variant="outline" disabled={publicWorkbenchOnly || !active || Boolean(busy)} onClick={onAddFeature}><Icon icon={Add01Icon} className="size-4" aria-hidden="true"/>{i18n.t('feature.add')}</Button></div><Card><CardContent className="p-0"><Table variant="sm"><TableHeader><TableRow><TableHead>Feature Key</TableHead><TableHead>名称</TableHead><TableHead>规范值</TableHead><TableHead>单位</TableHead><TableHead>来源</TableHead></TableRow></TableHeader><TableBody>{shownFeatures.map((feature) => <TableRow className={highlight.includes(`features:${rowIdentity(feature, 'features')}`) ? 'pbom-row-highlight' : ''} key={stringValue(feature['id'])}><TableCell className="font-mono text-xs">{stringValue(feature['featureKey'])}<p className="mt-1 font-sans text-muted-foreground">{stringValue(feature['nodeKey']) || '整机'}</p></TableCell><TableCell>{stringValue(feature['featureName'])}</TableCell><TableCell className="font-medium">{display(feature['normalizedValue'])}</TableCell><TableCell>{stringValue(feature['unit']) || '—'}</TableCell><TableCell><Badge variant="outline">{stringValue(feature['valueSource'])}</Badge><FeatureEvidence feature={feature} i18n={i18n}/></TableCell></TableRow>)}</TableBody></Table>{!features.length && <Empty text="当前 PBOM 未维护匹配特征，不能形成有效候选。"/>}</CardContent></Card></TabsContent>
       <TabsContent value="source"><Card><CardContent className="grid gap-4 pt-5 sm:grid-cols-2"><ProjectionStatus value={currentProjection} locale={i18n.locale}/><Fact label="根外部键" value={stringValue(root['rootExternalKey'])}/><Fact label="来源文件" value={stringValue(root['sourceFileName']) || '外部同步快照'}/><Fact label="来源修订" value={stringValue(root['sourceRevision']) || '—'}/><Fact label="同步时间" value={stringValue(root['synchronizedAt']) || stringValue(root['importedAt'])}/><AssociationFact label="关联 Super BOM 版本" value={`${stringValue(root['productFamily'])} / ${stringValue(root['superBomVersion'])}`} disabled={!stringValue(root['superBomVersionId'])} canChange={active} changeLabel={i18n.t('rebind.action')} onOpen={() => onOpenNavigation({ target: 'workbench.view', viewKey: SUPER_BOM_VIEW_KEY, selectionId: stringValue(root['superBomVersionId']) })} onChange={onOpenRebind}/><LinkedFact testId="pbom-root-link" label="标准 PBOM 修订" value={`${stringValue(root['itemNumber'])} / ${stringValue(root['version'])} · R${numberValue(root['revision'])}`} onOpen={() => onOpenNavigation({ target: 'workbench.view', viewKey: PBOM_LIBRARY_VIEW_KEY, selectionId: stringValue(root['id']) })}/><LinkedFact testId="domain-kb-folder-link" label="领域知识库目录" value={stringValue(currentProjection?.['folderPath']) || '尚未索引'} disabled={!stringValue(currentProjection?.['knowledgebaseId']) || !stringValue(currentProjection?.['folderId'])} onOpen={() => onOpenNavigation({ target: 'knowledgebase.documents', knowledgebaseId: stringValue(currentProjection?.['knowledgebaseId']), parentId: stringValue(currentProjection?.['folderId']) })}/><LinkedFact testId="domain-kb-document-link" label="PBOM 检索文档" value={currentProjection ? `${stringValue(root['itemNumber'])} · PBOM R${numberValue(root['revision'])}` : '尚未索引'} disabled={!stringValue(currentProjection?.['knowledgebaseId']) || !stringValue(currentProjection?.['documentId'])} onOpen={() => onOpenNavigation({ target: 'knowledgebase.documents', knowledgebaseId: stringValue(currentProjection?.['knowledgebaseId']), documentId: stringValue(currentProjection?.['documentId']), parentId: stringValue(currentProjection?.['folderId']) })}/></CardContent></Card></TabsContent>
     </div>
   </Tabs>

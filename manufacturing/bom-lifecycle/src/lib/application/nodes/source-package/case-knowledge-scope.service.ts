@@ -511,6 +511,7 @@ export class CaseKnowledgeScopeService {
     page?: number;
     pageSize?: number;
     search?: string;
+    projectOnly?: boolean;
     targetScope?: SourceDocumentScopeFilter;
     sourceType?: EvidenceSourceType;
   }) {
@@ -532,16 +533,37 @@ export class CaseKnowledgeScopeService {
       input.scope,
     );
     const documents = this.documentsApi();
-    const linkedDocuments = input.targetScope === "customer_shared"
+    const targetScope = input.projectOnly ? "case_specific" : input.targetScope;
+    const linkedDocuments = targetScope === "customer_shared"
       ? []
       : await this.getLinkedSourceDocuments(
           input.caseId,
           caseFolder.knowledgebaseId,
           input.scope,
         );
+    // Visitors may inspect linked records, never enumerate the knowledgebase or customer folders.
+    if (input.projectOnly) {
+      const search = input.search?.trim().toLowerCase();
+      const linked = linkedDocuments.filter((document) =>
+        !search || document.name?.toLowerCase().includes(search),
+      );
+      const folders = { case_specific: emptySourceTypeCounts(), customer_shared: emptySourceTypeCounts() };
+      for (const document of linked) {
+        const type = sourceTypeFromFolderPath(document.folderPath);
+        if (type) folders.case_specific[type]++;
+      }
+      const matches = linked
+        .filter((document) => !input.sourceType || sourceTypeFromFolderPath(document.folderPath) === input.sourceType)
+        .sort((left, right) => timestamp(right.updatedAt) - timestamp(left.updatedAt));
+      return {
+        knowledgebaseId: caseFolder.knowledgebaseId, caseFolder, sharedFolder,
+        documents: matches.slice(take - pageSize, take), total: matches.length, page, pageSize,
+        counts: { total: linked.length, scopes: { case_specific: linked.length, customer_shared: 0 }, folders },
+      };
+    }
     const requestedFolders = [
-      ...(input.targetScope === "customer_shared" ? [] : [caseFolder]),
-      ...(input.targetScope === "case_specific" ? [] : [sharedFolder]),
+      ...(targetScope === "customer_shared" ? [] : [caseFolder]),
+      ...(targetScope === "case_specific" ? [] : [sharedFolder]),
     ].map((folder) =>
       input.sourceType
         ? {
@@ -564,6 +586,7 @@ export class CaseKnowledgeScopeService {
         caseFolder,
         sharedFolder,
         input.search,
+        input.projectOnly,
       ),
     ]);
     const merged = [
@@ -688,6 +711,7 @@ export class CaseKnowledgeScopeService {
   }
 
   async requireSourceDocumentReference(input: {
+    projectOnly?: boolean;
     caseId: string;
     knowledgebaseId?: string;
     knowledgeDocumentId: string;
@@ -713,27 +737,29 @@ export class CaseKnowledgeScopeService {
         "Document is outside the Case Source KB boundary",
       );
     }
+    const findLink = () => this.dataSource.manager
+      .getRepository(LifecycleSourceDocumentEntity)
+      .findOne({
+        where: scopedWhere<LifecycleSourceDocumentEntity>(input.scope, {
+          caseId: input.caseId,
+          knowledgebaseId: caseFolder.knowledgebaseId,
+          knowledgeDocumentId: input.knowledgeDocumentId,
+        }),
+      });
+    if (input.projectOnly && !(await findLink())) {
+      throw new DomainRuleViolation("case_document_out_of_scope", "Document is not linked to this Case");
+    }
     const result = await this.documentsApi().getDocumentStatus({
       knowledgebaseId: caseFolder.knowledgebaseId,
       documentIds: [input.knowledgeDocumentId],
     });
-    const document = result.documents[0];
+    const document = result.documents.find((item) => item.id === input.knowledgeDocumentId);
     const caseScoped =
       document && isFolderUnder(document.folderPath, caseFolder.folderPath);
     const customerShared =
       document && isFolderUnder(document.folderPath, sharedFolder.folderPath);
-    const governedLinkedSource = document
-      ? await this.dataSource.manager
-          .getRepository(LifecycleSourceDocumentEntity)
-          .findOne({
-            where: scopedWhere<LifecycleSourceDocumentEntity>(input.scope, {
-              caseId: input.caseId,
-              knowledgebaseId: caseFolder.knowledgebaseId,
-              knowledgeDocumentId: input.knowledgeDocumentId,
-            }),
-          })
-      : null;
-    if (!document || (!caseScoped && !customerShared && !governedLinkedSource)) {
+    const governedLinkedSource = input.projectOnly || (document && !caseScoped && !customerShared && await findLink());
+    if (!document || (!caseScoped && !(customerShared && !input.projectOnly) && !governedLinkedSource)) {
       throw new DomainRuleViolation(
         "case_document_out_of_scope",
         "Document is not contained by the customer shared or current Case source folder, and is not a governed handoff source",
@@ -1059,7 +1085,8 @@ export class CaseKnowledgeScopeService {
       knowledgebaseId,
       documentIds,
     });
-    return result.documents;
+    const linked = new Set(documentIds);
+    return result.documents.filter((item) => linked.has(item.id));
   }
 
   private documentsApi() {
@@ -1188,12 +1215,15 @@ async function countEffectiveSourceDocuments(
   caseFolder: KnowledgeFolderReference,
   sharedFolder: KnowledgeFolderReference,
   search?: string,
+  projectOnly = false,
 ): Promise<EffectiveSourceDocumentCounts> {
   const scopeFolders = {
     case_specific: caseFolder,
     customer_shared: sharedFolder,
   } satisfies Record<SourceDocumentTargetScope, KnowledgeFolderReference>;
-  const scopes = Object.keys(scopeFolders) as SourceDocumentTargetScope[];
+  const scopes: SourceDocumentTargetScope[] = projectOnly
+    ? ["case_specific"]
+    : (Object.keys(scopeFolders) as SourceDocumentTargetScope[]);
   const [scopeEntries, folderEntries] = await Promise.all([
     Promise.all(
       scopes.map(async (targetScope) => [
@@ -1221,7 +1251,7 @@ async function countEffectiveSourceDocuments(
       ),
     ),
   ]);
-  const scopeCounts = Object.fromEntries(scopeEntries) as Record<
+  const scopeCounts = { customer_shared: 0, ...Object.fromEntries(scopeEntries) } as Record<
     SourceDocumentTargetScope,
     number
   >;

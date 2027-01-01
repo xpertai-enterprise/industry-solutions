@@ -1,4 +1,5 @@
 import type { StudioEvolution } from '../../document-bom/evolution/ui-contracts'
+import { isCommercialReference } from '../../document-bom/evolution/requirement-classification'
 import { requirementRoute } from '../../document-bom/evolution/requirement-route'
 import { activeRequirementGaps } from './feature-evolution-state'
 
@@ -18,6 +19,7 @@ export function requirementSection(gap: Gap, request?: Request): RequirementSect
   if (request?.candidate && request.draftVersionId && request.evaluation?.passed && ['pending_approval', 'approved'].includes(request.status)) return 'ready'
   if (request || ['queued', 'running', 'unknown'].includes(gap.taskStatus ?? '')) return 'background'
   const route = requirementRoute(gap.input.category).channel
+  if (route === 'business') return gap.status === 'open' && !gap.requestId && isCommercialReference(gap.input) ? 'reference' : 'input'
   if (route === 'model') return 'unavailable'
   // Preserve real engineering questions; commercial clauses remain accessible without becoming model approval tasks.
   return gap.input.engineeringImpact ? 'input' : 'reference'

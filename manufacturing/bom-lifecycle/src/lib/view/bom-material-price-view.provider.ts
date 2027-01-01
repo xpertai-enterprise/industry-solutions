@@ -2,10 +2,10 @@ import { assertMasterDataManage, canManageMasterData } from '../application/core
 import { MATERIAL_PRICE_ICON as ICON } from '../ui/module-icons'
 import { Inject, Injectable, Optional } from '@nestjs/common'
 import type { IconDefinition, XpertExtensionViewManifest, XpertRemoteComponentEntry, XpertRemoteComponentViewSchema, XpertResolvedViewHostContext, XpertViewActionRequest, XpertViewActionResult, XpertViewDataResult, XpertViewFileAccessRequest, XpertViewQuery } from '@xpert-ai/contracts'
-import { AgentMiddlewareRuntimeCapabilityRegistry, ViewExtensionProvider, WorkspaceFilesRuntimeCapability, type IXpertViewExtensionProvider, type WorkspacePortableFileReference, type XpertViewFileActionFile, type XpertViewFileResource, XPERT_RUNTIME_CAPABILITIES_TOKEN } from '@xpert-ai/plugin-sdk'
+import { AgentMiddlewareRuntimeCapabilityRegistry, ViewExtensionProvider, WorkspaceFilesRuntimeCapability, type IXpertViewExtensionProvider, type XpertViewFileActionFile, type XpertViewFileResource, type XpertViewProviderRuntime, XPERT_RUNTIME_CAPABILITIES_TOKEN } from '@xpert-ai/plugin-sdk'
 import { MaterialPriceService } from '../application/nodes/quotation/material-price.service'
 import { AGENT_WORKBENCH_FIXED_SLOT, AGENT_WORKBENCH_MAIN_SLOT, BOM_LIFECYCLE_PLUGIN_NAME, BOM_MATERIAL_PRICE_FEATURE, BOM_MATERIAL_PRICE_MUTATION_TOOL_NAMES, BOM_MATERIAL_PRICE_REMOTE_ENTRY_KEY, BOM_MATERIAL_PRICE_VIEW_KEY, BOM_MATERIAL_PRICE_VIEW_PROVIDER_KEY } from '../constants'
-import { failure, inputString, loadRemoteComponent, parameter, scopeFromContext, success } from './master-data-view.helpers'
+import { failure, inputString, loadRemoteComponent, parameter, scopeFromContext, success, viewWorkspaceFileReference, viewWorkspaceFileScope } from './master-data-view.helpers'
 import { toolCompletedHostEvents } from './tool-completed-host-events'
 
 const EXPORT_FOLDER = 'exports/material-prices'
@@ -49,7 +49,9 @@ export class BomMaterialPriceViewProvider implements IXpertViewExtensionProvider
     }]
   }
 
-  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery): Promise<XpertViewDataResult> {
+  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery, runtime?: XpertViewProviderRuntime): Promise<XpertViewDataResult> {
+    const _capabilities = runtime?.capabilities ?? this.runtimeCapabilities
+    void _capabilities
     assertMasterDataManage()
 
     if (viewKey !== BOM_MATERIAL_PRICE_VIEW_KEY) return {}
@@ -100,9 +102,9 @@ export class BomMaterialPriceViewProvider implements IXpertViewExtensionProvider
     const filePath = request.fileKey.trim()
     if (!filePath.startsWith(`${EXPORT_FOLDER}/`) || filePath.includes('..')) throw new Error('物料价格模板文件路径无效')
     const fileName = filePath.slice(filePath.lastIndexOf('/') + 1)
-    const reference = workspaceReference(context, filePath, fileName)
     const workspaceFiles = this.runtimeCapabilities?.get(WorkspaceFilesRuntimeCapability)
     if (!workspaceFiles) throw new Error('Workspace Files 运行时能力不可用')
+    const reference = viewWorkspaceFileReference(context, { filePath, fileName, mimeType: XLSX_MIME_TYPE }, workspaceFiles)
     const resolved = await workspaceFiles.resolveFile(reference)
     return { reference: { ...reference, size: resolved.size ?? reference.size ?? null }, fileName, mimeType: XLSX_MIME_TYPE, ...(typeof resolved.size === 'number' ? { size: resolved.size } : {}) }
   }
@@ -118,9 +120,7 @@ export class BomMaterialPriceViewProvider implements IXpertViewExtensionProvider
     const workspaceFiles = this.runtimeCapabilities?.get(WorkspaceFilesRuntimeCapability)
     if (!workspaceFiles) throw new Error('Workspace Files 运行时能力不可用')
     const created = this.prices.createTemplate(context.locale)
-    const uploaded = await workspaceFiles.uploadBuffer({ tenantId: context.tenantId, userId: context.userId, catalog: 'xperts', xpertId: context.hostId, isolateByUser: false, buffer: created.buffer, originalName: created.fileName, mimeType: XLSX_MIME_TYPE, size: created.buffer.length, folder: EXPORT_FOLDER })
+    const uploaded = await workspaceFiles.uploadBuffer({ ...viewWorkspaceFileScope(context, workspaceFiles), buffer: created.buffer, originalName: created.fileName, mimeType: XLSX_MIME_TYPE, size: created.buffer.length, folder: EXPORT_FOLDER })
     return { ...success('物料价格导入模板已生成'), refresh: false, data: { file: { id: uploaded.filePath, fileKey: uploaded.filePath, name: created.fileName, mimeType: uploaded.mimeType, size: uploaded.size ?? created.buffer.length } } }
   }
 }
-
-function workspaceReference(context: XpertResolvedViewHostContext, filePath: string, fileName: string): WorkspacePortableFileReference { return { source: 'platform.workspace.files', filePath, workspacePath: filePath, tenantId: context.tenantId, userId: context.userId, catalog: 'xperts', scopeId: context.hostId, xpertId: context.hostId, isolateByUser: false, originalName: fileName, name: fileName, mimeType: XLSX_MIME_TYPE } }

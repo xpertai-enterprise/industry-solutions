@@ -53,3 +53,15 @@ export function productIntakeBatch(scope: Scope, caseId: string, executionOperat
   return { batchRef: identificationHash({ caseId, executionOperationId, fingerprint: scope.summary.fingerprint }),
     tables, rows: rows.map(row => ({ rowId: row.rowId, tableId: row.tableId, lineNo: row.lineNo, cells: row.cells.map(c => c.rawValue) })) }
 }
+
+/** A repeated model can stand in for the name only if no unique source name is available. */
+export function sourceProductName(product: Pick<DocumentProductInput, 'name' | 'model'>, rows: ProductRow[] = []) {
+  if (product.name !== product.model || !rows.length) return product.name
+  const names = new Set(rows.map(row => {
+    const columns = productColumnMapping(row)
+    if (columns.name === undefined || columns.model === undefined || row.cells[columns.model].rawValue.trim() !== product.model) return undefined
+    return row.cells[columns.name].rawValue.trim()
+  }))
+  const [name] = names
+  return names.size === 1 && name && name.length <= 300 ? name : product.name
+}

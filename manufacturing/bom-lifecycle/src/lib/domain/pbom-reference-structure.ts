@@ -20,13 +20,15 @@ export const referenceRetrievalSchema = z.object({
   blocked: z.number(), unresolved: z.number(), returned: z.number(), sourceFingerprint: z.string(), targetNodes: z.number(), targetWarnings: z.array(z.string())
 }).strict()
 
-type ConstraintComparison = Pick<ObjectComparison, 'status' | 'required' | 'priority' | 'missingPolicy'>
+type ConstraintComparison = Pick<ObjectComparison, 'status' | 'required' | 'priority' | 'missingPolicy' | 'referenceMappings'>
 export function referenceAdmission(rows: ConstraintComparison[]): z.infer<typeof referenceAdmissionSchema> {
   const states = rows.map(referenceConstraintStatus)
   return states.includes('blocked') ? 'blocked' : states.includes('unresolved') ? 'unresolved' : 'passed'
 }
 export function referenceConstraintStatus(row: ConstraintComparison): z.infer<typeof referenceAdmissionSchema> {
-  if (row.status === 'matched') return 'passed'
+  // A missing PBOM fact can be reviewed on a draft. It earns no match points.
+  if (row.status === 'matched' || row.status === 'reference_missing') return 'passed'
+  if (row.status === 'reference_mapping_unresolved' && !row.referenceMappings?.some(m => m.status !== 'unmapped')) return 'passed'
   if (row.status === 'value_mismatch') return row.required ? 'blocked' : 'passed'
   return row.required || row.priority === 'core' || row.missingPolicy === 'block' ? 'unresolved' : 'passed'
 }

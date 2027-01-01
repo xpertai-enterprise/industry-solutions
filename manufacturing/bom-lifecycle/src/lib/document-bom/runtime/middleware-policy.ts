@@ -21,7 +21,7 @@ export async function documentMiddlewarePolicy(dataSource: DataSource, context: 
   return { caseId: execution.caseId, productLineId: execution.productLineId, nodeKey: execution.nodeKey,
     workflowName: execution.executionProfileKey ?? undefined,
     operationId: execution.operationId!, allowedAgentToolNames: execution.agentKey === context.agentKey &&
-      activeExecutionForMiddleware(execution, context) ? documentStageToolNames(execution.nodeKey) : [] }
+      activeExecutionForMiddleware(execution, context) ? documentStageToolNames(execution.nodeKey, execution.executionProfileKey) : [] }
 }
 
 function activeExecutionForMiddleware(execution: LifecycleAgentExecutionEntity, context: IAgentMiddlewareContext) {

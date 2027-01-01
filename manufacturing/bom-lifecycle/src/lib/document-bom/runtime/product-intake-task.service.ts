@@ -19,8 +19,8 @@ import type { AgentMiddlewareAssistantTaskInput } from '@xpert-ai/plugin-sdk'
 import { dispatchDocumentExecution } from './execution-dispatch'
 import { identificationHash } from './product-identification'
 import { CaseProjectService } from '../../application/core/case-project/case-project.service'
+import { assertTargetAssistantAppointmentReady } from '../../application/core/case-project/assistant-appointment-readiness'
 import { BOM_PIPELINE_PROVIDER, BOM_PIPELINE_RUN_NODE } from '../../integration/project-pipeline/constants'
-import { handoffIntakeRow } from './product-intake-rows'
 
 export const PRODUCT_INTAKE_RECONCILE = 'reconcile-product-intake'
 const active = (status: string) => ['queued', 'running', 'unknown'].includes(status)
@@ -162,14 +162,24 @@ export class ProductIntakeTaskService {
     })
   }
 
-  async resumeRecovery(actor: DocumentActor, caseId: string, roundId?: string) {
+  async resumeRecovery(actor: DocumentActor, caseId: string, roundId?: string, request?: { expectedRevision: number; workflowKey?: string }) {
     const repo = this.store.dataSource.getRepository(ProductIntakeTaskEntity)
     const candidate = await repo.findOneBy(scopedWhere<ProductIntakeTaskEntity>(actor.scope, { caseId }))
-    if (candidate?.status !== 'paused' || candidate.reason !== 'product_intake_recovery_failed') return null
+    if (!candidate || (candidate.status !== 'running' &&
+      (candidate.status !== 'paused' || candidate.reason !== 'product_intake_recovery_failed'))) return null
     assertDocumentAuthority(actor, 'upsert_product')
     if (actor.surface !== 'view' || !actor.scope.userId || candidate.state.userId !== actor.scope.userId)
       throw new DomainRuleViolation('product_intake_actor_mismatch', 'Resume identification as its original user.')
-    await this.projects.executionProject(actor.scope, caseId)
+    const projectId = await this.projects.executionProject(actor.scope, caseId)
+    await assertTargetAssistantAppointmentReady(this.capabilities, {
+      documentTask: true,
+      scope: actor.scope,
+      projectId,
+      requesterXpertId: actor.scope.xpertId!,
+      requesterAgentKey: actor.agentKey,
+      targetAgentKey: 'Agent_InquiryEngineer',
+      targetTemplateKey: 'bom-lifecycle-inquiry-engineer',
+    })
     if (candidate.state.dispatch?.input.pipelineSource || candidate.state.nextInput?.pipelineCommand) {
       const { projectId, links } = await this.projects.synchronizePipeline(actor.scope, caseId)
       const context = { projectId, actor: { tenantId: actor.scope.tenantId!, organizationId: actor.scope.organizationId, userId: actor.scope.userId } }
@@ -177,6 +187,17 @@ export class ProductIntakeTaskService {
       if (graph.historical || graph.round.state !== 'active' || graph.instance.sourceKey !== caseId ||
         graph.instance.ownerRef !== BOM_PIPELINE_PROVIDER || roundId && roundId !== graph.roundId)
         throw new DomainRuleViolation('pipeline_round_changed', 'Resume identification from the active Case round.')
+    }
+    // Continue can be clicked again before Studio sees the first execution. A running node has no new action to list.
+    if (candidate.status === 'running') {
+      if (candidate.state.requesterXpertId !== actor.scope.xpertId || candidate.state.requesterAgentKey !== actor.agentKey)
+        throw new DomainRuleViolation('product_intake_actor_mismatch', '请从发起识别的助手查看进度。')
+      const { documentCase } = await this.store.requireCase(this.store.dataSource.manager, caseId, actor.scope)
+      if (request && request.expectedRevision !== documentCase.revision)
+        throw new DomainRuleViolation('document_revision_conflict', '数据已更新，请刷新后重试。')
+      if (request?.workflowKey && request.workflowKey !== candidate.state.workflowKey)
+        throw new DomainRuleViolation('document_task_running', '正在使用其他提取策略识别，请等待当前任务结束。')
+      return { caseId, status: 'running' as const }
     }
     const watch = await this.store.dataSource.transaction(async manager => {
       await this.store.requireCase(manager, caseId, actor.scope, true)
@@ -234,7 +255,7 @@ export class ProductIntakeTaskService {
       const task = await repo.findOneByOrFail(scopedWhere<ProductIntakeTaskEntity>(scope, { caseId: watch.caseId }))
       if (task.status !== 'running' || task.state.rootOperationId !== watch.generation) return null
       if (task.state.executionOperationId !== before.state.executionOperationId) return { waiting: true as const }
-      let current = (await loadProductIdentification(manager, scope, documentCase)).summary
+      const current = (await loadProductIdentification(manager, scope, documentCase)).summary
       const stop = async (status: ProductIntakeTaskEntity['status'], reason: string | null) => { task.status = status; task.reason = reason; await repo.save(task); return null }
       if (current.fingerprint !== task.state.fingerprint) return stop('paused', 'product_scope_stale')
       if (current.canConfirm || documentCase.productsConfirmed) return stop('ready_for_review', null)
@@ -257,18 +278,12 @@ export class ProductIntakeTaskService {
       }
       if (!execution || active(execution.status)) return { waiting: true as const }
       if (execution.status === 'interrupted') return stop('cancelled', 'product_intake_cancelled')
-      let handedOff = false
-      if (execution.status === 'succeeded') for (const row of Object.values(task.state.rows ?? {}))
-        handedOff = handoffIntakeRow(row, task.state.executionOperationId, 'product_row_requires_review') || handedOff
-      if (handedOff) {
-        await repo.save(task)
-        current = (await loadProductIdentification(manager, scope, documentCase)).summary
-      }
       if (current.nextAction !== 'read_next_batch') return stop('paused', 'product_intake_needs_attention')
       const progress = current.assignedRows + (current.reviewRows ?? 0)
       task.state.noProgress = progress > (task.state.lastProgress ?? task.state.lastAssigned) ? 0 : task.state.noProgress + 1
       task.state.lastProgress = progress
       task.state.lastAssigned = current.assignedRows
+      // A completed execution is not a review decision. Leave untouched rows available on resume.
       if (task.state.noProgress >= 2) return stop('paused', 'product_intake_no_progress')
       task.state.attempt += 1
       task.state.nextInput = { operationId: continuationOperationId(), expectedRevision: documentCase.revision }

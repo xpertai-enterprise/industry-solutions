@@ -19,7 +19,7 @@ export function MatchingFooter({ product, runtime, candidateId, busy, permission
   return <>
     <div className="min-w-0 flex-1 text-xs">
       <p className="break-words font-medium">{candidate ? adopted ? `${i18n.t('matchAdopted')} ${candidate.code} · ${candidate.version}` : assessable ? i18n.t('matchWillAdopt', { bom: `${candidate.code} · ${candidate.version}` }) : i18n.t(candidateAssessmentKey(candidate)) : i18n.t('matchNoCandidates')}</p>
-      <p className="mt-1 text-xs text-muted-foreground">{i18n.t(hint)}</p>
+      {(candidate || runtime.artifacts.matchSearch || runtime.artifacts.match) && <p className="mt-1 text-xs text-muted-foreground">{i18n.t(hint)}</p>}
     </div>
     <div className="flex flex-wrap items-center justify-end gap-2">
       {busy && <Icon icon={Loading02Icon} className="size-4 animate-spin" />}

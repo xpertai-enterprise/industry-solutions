@@ -31,3 +31,15 @@ export function selectStudioExecutions(executions: readonly StudioExecution[], b
     return { execution, sequence, title: execution.workflowKey === PRODUCT_ANALYSIS_WORKFLOW_KEY ? text('产品要求分析', 'Product requirement analysis') : execution.workflowKey === SOURCE_SCAN_WORKFLOW_KEY ? text('资料要求扫描', 'Source requirement scan') : tasks.get(execution.nodeKey)?.title ?? (execution.nodeKey === 'product-feature-investigation' ? text('单特征专项调查', 'Feature investigation') : execution.nodeKey === 'product-feature-conflict' ? text('冲突专项分析', 'Conflict analysis') : execution.nodeKey === 'feature-model-draft' ? text('进化草稿准备', 'Evolution draft preparation') : text('Assistant', 'Assistant')) }
   })
 }
+
+/** Display only. A later decision never rewrites the attempt or a real execution failure. */
+export function resolvedFeatureAttempt(item: StudioExecution, current?: {
+  id: string; extractionComplete: boolean; featuresConfirmedAt?: string
+  featureReviews: readonly { current: boolean; reviewedAt: string }[]
+}) {
+  if (!current?.extractionComplete || item.productLineId !== current.id || item.nodeKey !== 'product-features' ||
+      item.status !== 'succeeded' || !item.businessStatus || !item.completedAt) return false
+  const ended = Date.parse(item.completedAt)
+  return Boolean(current.featuresConfirmedAt && Date.parse(current.featuresConfirmedAt) > ended) ||
+    current.featureReviews.some(r => r.current && Date.parse(r.reviewedAt) > ended)
+}

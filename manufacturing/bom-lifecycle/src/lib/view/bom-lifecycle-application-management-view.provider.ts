@@ -25,7 +25,8 @@ import {
   renderRemoteReactIframeHtml,
   type IXpertViewExtensionProvider,
   type KnowledgebaseDocumentRecord,
-  type XpertViewFileActionFile
+  type XpertViewFileActionFile,
+  type XpertViewProviderRuntime
 } from '@xpert-ai/plugin-sdk'
 import { z } from 'zod/v3'
 import { CaseKnowledgeScopeService } from '../application/nodes/source-package/case-knowledge-scope.service'
@@ -45,6 +46,7 @@ import {
 } from '../constants'
 import type { LifecycleScope } from '../domain/types'
 import { UPLOADABLE_SOURCE_TYPES } from '../domain/source-document-type.catalog'
+import { buildPlatformGovernancePayload } from '../platform-governance'
 import { toolCompletedHostEvents } from './tool-completed-host-events'
 
 const requireFromHere = createRequire(__filename)
@@ -163,7 +165,7 @@ export class BomLifecycleApplicationManagementViewProvider implements IXpertView
     }]
   }
 
-  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery): Promise<XpertViewDataResult> {
+  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery, _runtime?: XpertViewProviderRuntime): Promise<XpertViewDataResult> {
     assertMasterDataManage()
 
     if (viewKey !== BOM_LIFECYCLE_APPLICATION_MANAGEMENT_VIEW_KEY) return {}
@@ -172,11 +174,17 @@ export class BomLifecycleApplicationManagementViewProvider implements IXpertView
     const page = boundedInteger(query.page, 1, 10_000, 1)
     const pageSize = boundedInteger(query.pageSize, 1, 50, 20)
     if (table === 'rule_baselines') {
-      return { items: await this.ruleAdmin.ensureMissing(scope), meta: { table } }
+      return { items: await this.ruleAdmin.inspect(scope), meta: { table } }
     }
     if (table === 'knowledge_setup') {
-      return { item: await this.fourLayerKnowledge.initialize({ workspaceId: requiredWorkspaceId(context),
-        xpertId: context.hostId, agentKey: requiredAgentKey(context), connectedKnowledgebaseIds: connectedKnowledgebaseIds(context), middlewareProviders: knowledgeGuardProvidersFromView(context) }), meta: { table } }
+      return {
+        item: await this.fourLayerKnowledge.getStatus(
+          context.workspaceId,
+          connectedKnowledgebaseIds(context),
+          knowledgeGuardProvidersFromView(context)
+        ),
+        meta: { table }
+      }
     }
     if (table === 'processor_connections') {
       const items = await this.ocrIntegrations.listBaiduOcrConnections()
@@ -210,6 +218,9 @@ export class BomLifecycleApplicationManagementViewProvider implements IXpertView
         total: result.total,
         meta: { table, folder: result.folder, page: result.page, pageSize: result.pageSize }
       }
+    }
+    if (table === 'platform_governance') {
+      return { item: buildPlatformGovernancePayload(), meta: { table } }
     }
     return { meta: { errorCode: 'unsupported_table', table } }
   }

@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm'
 import { BomLifecyclePersistenceModule, BOM_LIFECYCLE_REGISTERED_ENTITIES } from './bom-lifecycle-persistence.module'
 import { BomPipelineProjectionEntity, BomPipelineRefreshEntity } from './integration/project-pipeline/bom-pipeline.entity'
 import { OPERATIONS_ENTITIES } from './operations/infrastructure/operations.entities'
+import { BomSopReceiptEntity } from './sop-pipeline/sop-receipt.entity'
 
 class MetadataDataSource extends DataSource {
   prepareMetadata() { return this.buildMetadatas() }
@@ -20,5 +21,7 @@ it('resolves pipeline and operations repositories from Nest auto-loaded entities
   }
   expect(source.getMetadata(BomPipelineProjectionEntity).findColumnWithPropertyName('snapshot')?.type).toBe('jsonb')
   expect(source.getMetadata(BomPipelineRefreshEntity).findColumnWithPropertyName('deliveredAt')?.isNullable).toBe(true)
+  expect(source.hasMetadata(BomSopReceiptEntity)).toBe(true)
+  expect(source.getMetadata(BomSopReceiptEntity).findColumnWithPropertyName('output')?.type).toBe('jsonb')
   for (const entity of OPERATIONS_ENTITIES) expect(source.hasMetadata(entity)).toBe(true)
 })

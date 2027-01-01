@@ -6,7 +6,12 @@ import type { JsonObject } from '../bridge'
 import { numberValue, stringValue } from '../bridge'
 import { ActionTooltip, type ActionTooltipCopy } from '../shared/action-tooltip'
 
-export function StepWorkspaceShell({ title, subtitle, titleIcon, titleBadge, role, status, version, extraMeta, summary, summaryMode = 'split', summaryChrome = 'card', overview, i18n, refreshing, refreshTooltip, refreshIconOnly = false, onBack, onRefresh, actions, studio = false, compact = false, footer, children }: {
+const StepWorkspaceReadOnlyContext = React.createContext(false)
+export function useStepWorkspaceReadOnly() {
+  return React.useContext(StepWorkspaceReadOnlyContext)
+}
+
+export function StepWorkspaceShell({ title, subtitle, titleIcon, titleBadge, role, status, version, extraMeta, summary, summaryMode = 'split', summaryChrome = 'card', overview, i18n, refreshing, refreshTooltip, refreshIconOnly = false, readOnly = false, onBack, onRefresh, actions, studio = false, compact = false, footer, children }: {
   title: string
   subtitle: string
   titleIcon?: React.ReactNode
@@ -23,6 +28,7 @@ export function StepWorkspaceShell({ title, subtitle, titleIcon, titleBadge, rol
   refreshing?: boolean
   refreshTooltip?: ActionTooltipCopy
   refreshIconOnly?: boolean
+  readOnly?: boolean
   onBack: () => void
   onRefresh: () => void
   actions?: React.ReactNode
@@ -31,7 +37,10 @@ export function StepWorkspaceShell({ title, subtitle, titleIcon, titleBadge, rol
   footer?: React.ReactNode
   children: React.ReactNode
 }) {
-  return <main className={cn(
+  const effectiveBadge = readOnly
+    ? <>{titleBadge}<Badge variant="outline" data-testid="workspace-readonly-badge">{i18n.locale.startsWith('zh') ? '只读模式' : 'Read-only'}</Badge></>
+    : titleBadge
+  return <StepWorkspaceReadOnlyContext.Provider value={readOnly}><main className={cn(
     'bg-background text-foreground',
     'min-h-screen',
     studio && 'relative'
@@ -46,14 +55,14 @@ export function StepWorkspaceShell({ title, subtitle, titleIcon, titleBadge, rol
           <Button size="sm" variant="ghost" onClick={onBack} data-testid="back-to-flow"><Icon icon={ArrowLeft02Icon} className="size-4" />{i18n.t('workspace.backToFlow')}</Button>
           <Separator orientation="vertical" className="h-7" />
           <div className={cn('grid shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground', compact ? 'size-8' : 'size-9')}>{titleIcon ?? <Icon icon={WorkflowIcon} className="size-4" />}</div>
-          <div className="min-w-0"><div className="flex min-w-0 items-center gap-2"><h1 className={cn('truncate font-semibold', compact ? 'text-base' : 'text-lg')}>{title}</h1>{titleBadge}{compact && subtitle ? <HoverCard openDelay={150} closeDelay={100}><HoverCardTrigger asChild><Button type="button" size="icon-sm" variant="ghost" className="size-6 shrink-0 text-muted-foreground" aria-label={subtitle}><Icon icon={InfoIcon} className="size-3.5" /></Button></HoverCardTrigger><HoverCardContent align="start" className="w-80 text-sm text-muted-foreground">{subtitle}</HoverCardContent></HoverCard> : null}</div>{!compact ? <p className="truncate text-xs text-muted-foreground">{subtitle}</p> : null}</div>
+          <div className="min-w-0"><div className="flex min-w-0 items-center gap-2"><h1 className={cn('truncate font-semibold', compact ? 'text-base' : 'text-lg')}>{title}</h1>{effectiveBadge}{compact && subtitle ? <HoverCard openDelay={150} closeDelay={100}><HoverCardTrigger asChild><Button type="button" size="icon-sm" variant="ghost" className="size-6 shrink-0 text-muted-foreground" aria-label={subtitle}><Icon icon={InfoIcon} className="size-3.5" /></Button></HoverCardTrigger><HoverCardContent align="start" className="w-80 text-sm text-muted-foreground">{subtitle}</HoverCardContent></HoverCard> : null}</div>{!compact ? <p className="truncate text-xs text-muted-foreground">{subtitle}</p> : null}</div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline">{stringValue(overview['caseNo'])} · R{numberValue(overview['revision'])}</Badge>
           {refreshTooltip ? <ActionTooltip copy={refreshTooltip} disabled={Boolean(refreshing)}>
             <Button size={refreshIconOnly ? 'icon-sm' : 'sm'} variant="outline" onClick={onRefresh} disabled={refreshing} aria-label={i18n.t('actions.refresh')}><Icon icon={RefreshCwIcon} className={refreshing ? 'size-4 animate-spin' : 'size-4'} />{refreshIconOnly ? null : i18n.t('actions.refresh')}</Button>
           </ActionTooltip> : <Button size={refreshIconOnly ? 'icon-sm' : 'sm'} variant="outline" onClick={onRefresh} disabled={refreshing} aria-label={i18n.t('actions.refresh')}><Icon icon={RefreshCwIcon} className={refreshing ? 'size-4 animate-spin' : 'size-4'} />{refreshIconOnly ? null : i18n.t('actions.refresh')}</Button>}
-          {actions}
+          {!readOnly && actions}
         </div>
       </div>
     </header>
@@ -69,13 +78,13 @@ export function StepWorkspaceShell({ title, subtitle, titleIcon, titleBadge, rol
       'mx-auto w-full max-w-[1800px]',
       compact ? 'space-y-2 p-2 lg:p-3' : 'space-y-3 p-4 lg:p-5'
     )}>{children}</section>
-    {footer ? <footer className={cn(
+    {!readOnly && footer ? <footer className={cn(
       'border-t bg-card px-4 py-2 lg:px-5',
       studio && 'sticky bottom-0 z-40 supports-[backdrop-filter]:bg-card/95 supports-[backdrop-filter]:backdrop-blur'
     )} data-testid="step-workspace-bottom-bar">
       <div className="mx-auto max-w-[1800px]">{footer}</div>
     </footer> : null}
-  </main>
+  </main></StepWorkspaceReadOnlyContext.Provider>
 }
 
 function MetadataGrid({ role, status, version, extraMeta, i18n, compact = false }: {

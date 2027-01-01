@@ -284,7 +284,7 @@ describe('BomLifecycleDocumentCenterViewProvider', () => {
     expect(scope.listCaseScopes).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org-1' }), 1, 1, undefined, undefined, caseId, [caseId])
     const request = { fileKey: 'opaque-file-key', targetId: caseId, purpose: 'preview' as const }
     await provider.resolveViewFile(context, BOM_LIFECYCLE_DOCUMENT_CENTER_VIEW_KEY, request)
-    expect(operations.originalFile).toHaveBeenCalledWith(caseId, request.fileKey, expect.objectContaining({ tenantId: 'tenant-1', organizationId: 'org-1' }))
+    expect(operations.originalFile).toHaveBeenCalledWith(caseId, request.fileKey, expect.objectContaining({ tenantId: 'tenant-1', organizationId: 'org-1' }), false)
     operations.originalFile.mockClear()
     await expect(provider.resolveViewFile({ ...context, capabilities: { features: [] } } as never, BOM_LIFECYCLE_DOCUMENT_CENTER_VIEW_KEY, request)).rejects.toThrow('unavailable')
     expect(operations.originalFile).not.toHaveBeenCalled()

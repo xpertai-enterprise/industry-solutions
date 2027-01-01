@@ -250,6 +250,11 @@ export class RequirementBaselineMiddleware implements IAgentMiddlewareStrategy<R
     }
   }
 
+  getToolNames(options?: RequirementBaselineMiddlewareOptions): readonly string[] {
+    const mode = options?.mode && options.mode in TOOL_NAMES_BY_MODE ? options.mode : 'full'
+    return TOOL_NAMES_BY_MODE[mode]
+  }
+
   async createMiddleware(
     options: RequirementBaselineMiddlewareOptions | undefined,
     context: IAgentMiddlewareContext
@@ -269,7 +274,9 @@ export class RequirementBaselineMiddleware implements IAgentMiddlewareStrategy<R
     const middleware = withMasterDataProgress(
       BOM_REQUIREMENT_BASELINE_MIDDLEWARE_NAME,
       new Set(BOM_REQUIREMENT_BASELINE_MUTATION_TOOL_NAMES),
-      selected, context
+      selected,
+      context,
+      ['inquiry_engineer', 'bom_engineer']
     )
     return {
       ...middleware,

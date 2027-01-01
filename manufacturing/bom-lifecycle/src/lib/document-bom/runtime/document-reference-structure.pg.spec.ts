@@ -49,10 +49,15 @@ suite('whole PBOM structural matching in PostgreSQL', () => {
     const blocked=await searchDocumentReferences(transaction(),{familyId},model,observations,{itemNumber:'AUTO-12'})
     expect(assessDocumentReference(blocked.candidates[0])).toEqual({state:'unavailable',reason:'required_constraint_conflict'})
   })
-  it('keeps unknown required data unavailable and applies organization and specified revision scope',async()=>{
+  it('admits a missing required PBOM value for review without match credit and retains organization and version scope',async()=>{
     await ds.getRepository(PbomFeatureValueEntity).delete({rootId:best.id,featureKey:'platform'})
     const search=await searchDocumentReferences(transaction(),{familyId},model,observations,{itemNumber:best.itemNumber})
-    expect(search.candidates[0].admission).toBe('unresolved')
+    const candidate = search.candidates[0]
+    expect(candidate).toMatchObject({ admission: 'passed', eligible: true, score: 0,
+      objectSummary: { required: 1, requiredMatched: 0, unresolved: 1 } })
+    expect(candidate.objectComparisons?.find(row => row.featureKey === 'platform'))
+      .toMatchObject({ status: 'reference_missing', referenceValue: null, required: true })
+    expect(assessDocumentReference(candidate)).toEqual({ state: 'changes', reason: 'differences_require_review' })
     const other=transaction();other.actor.scope={...scope,organizationId:randomUUID()}
     expect((await searchDocumentReferences(other,{familyId},model,observations)).candidates).toHaveLength(0)
     expect((await searchDocumentReferences(transaction(),{familyId},model,observations,{itemNumber:best.itemNumber,version:'missing'})).candidates).toHaveLength(0)

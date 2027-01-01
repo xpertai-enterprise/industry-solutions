@@ -206,7 +206,15 @@ describe('BomLifecycleFlowViewProvider', () => {
     {} as never,
     flowNodeExecutions as never,
     undefined as never,
-    { availableCaseIds: jest.fn(async () => ['case-1']), assertSelectedCase: jest.fn(async () => undefined) } as never
+    {
+      availableCaseIds: jest.fn(async () => ['case-1']),
+      availableCaseIdsForContext: jest.fn(async (ctx: { hostType?: string; hostState?: { restricted?: boolean } }) =>
+        ctx.hostType === 'project' || ctx.hostState?.restricted ? [caseId] : ['case-1']),
+      assertSelectedCase: jest.fn(async () => undefined),
+      assertCaseReadableInContext: jest.fn(async (_ctx: unknown, id: string) => {
+        if (id !== caseId) throw new Error('case_project_mismatch')
+      })
+    } as never
   )
 
   it('registers an independent fixed swimlane view for every lifecycle Agent', () => {
@@ -1025,5 +1033,72 @@ describe('BomLifecycleFlowViewProvider', () => {
       developmentOverride: true,
       scope: expect.objectContaining({ tenantId: 'tenant-1' })
     }))
+  })
+
+  it('publishes publicVisitor read-only manifests on agent and project.content slots', () => {
+    const provider = createProvider()
+    const [agentManifest] = provider.getViewManifests(context, 'agent.workbench.fixed')
+    expect(agentManifest.access).toEqual({ publicVisitor: 'allow' })
+
+    const projectContext = {
+      hostType: 'project',
+      hostId: 'project-1',
+      tenantId: 'tenant-1',
+      organizationId: 'org-1',
+      userId: 'visitor-1',
+      slots: ['project.content']
+    } as never
+    const [projectManifest] = provider.getViewManifests(projectContext, 'project.content')
+    expect(projectManifest.key).toBe(BOM_LIFECYCLE_FLOW_VIEW_KEY)
+    expect(projectManifest.access).toEqual({ publicVisitor: 'allow' })
+    expect(projectManifest.activation).toBeUndefined()
+    expect(projectManifest.workbench).toBeUndefined()
+    expect(projectManifest.hostEvents).toBeUndefined()
+  })
+
+  it('serves read-only overview/case data and rejects private tables, cross-project Cases, and mutations for visitors', async () => {
+    const service = createService()
+    const provider = createProvider(service)
+    const visitorContext = {
+      hostType: 'project',
+      hostId: 'project-1',
+      tenantId: 'tenant-1',
+      organizationId: 'org-1',
+      userId: 'visitor-1',
+      slots: ['project.content']
+    } as never
+
+    const flowCase = await provider.getViewData(visitorContext, BOM_LIFECYCLE_FLOW_VIEW_KEY, {
+      selectionId: caseId,
+      parameters: { table: 'flow_case', caseId }
+    }) as { meta?: { readOnly?: boolean; availableActionKeys?: string[] }; item?: { overview?: { flow?: { nodes?: Array<{ workspaceKey?: string; accessLevel?: string; workspaceMode?: string; canOpenDetails?: boolean; canOpenWorkspace?: boolean; canExecute?: boolean; allowedActions?: string[] }> } } } }
+    expect(flowCase.meta).toMatchObject({ readOnly: true, availableActionKeys: [] })
+    const workspaceNode = flowCase.item?.overview?.flow?.nodes?.find((node) => node.workspaceKey)
+    expect(workspaceNode).toMatchObject({
+      accessLevel: 'overview_only',
+      workspaceMode: 'read_only',
+      canOpenDetails: true,
+      canOpenWorkspace: true,
+      canExecute: false,
+      allowedActions: []
+    })
+
+    for (const tableKey of ['knowledge_setup', 'processor_connections', 'create_case_options']) {
+      const blocked = await provider.getViewData(visitorContext, BOM_LIFECYCLE_FLOW_VIEW_KEY, {
+        parameters: { table: tableKey }
+      })
+      expect(blocked).toEqual({ item: null, items: [], total: 0, meta: { tableKey, readOnly: true } })
+    }
+    expect(service.listCustomerProjectOptions).not.toHaveBeenCalled()
+
+    await expect(provider.getViewData(visitorContext, BOM_LIFECYCLE_FLOW_VIEW_KEY, {
+      selectionId: '99999999-9999-4999-8999-999999999999',
+      parameters: { table: 'flow_case', caseId: '99999999-9999-4999-8999-999999999999' }
+    })).rejects.toThrow('case_project_mismatch')
+
+    const action = await provider.executeViewAction(visitorContext, BOM_LIFECYCLE_FLOW_VIEW_KEY, 'create_case', { input: {} })
+    expect(action).toMatchObject({ success: false, data: { errorCode: 'flow_action_not_available' } })
+    const fileAction = await provider.executeViewFileAction(visitorContext, BOM_LIFECYCLE_FLOW_VIEW_KEY, 'upload_case_document', { input: {} }, { buffer: Buffer.from('x'), originalname: 'a.pdf', mimetype: 'application/pdf' })
+    expect(fileAction).toMatchObject({ success: false, data: { errorCode: 'flow_action_not_available' } })
   })
 })

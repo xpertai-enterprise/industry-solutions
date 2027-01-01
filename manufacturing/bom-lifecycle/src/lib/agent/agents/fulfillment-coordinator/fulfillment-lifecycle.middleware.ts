@@ -13,6 +13,7 @@ import { FulfillmentLifecycleService } from '../../../application/nodes/contract
 import {
   BOM_FULFILLMENT_FEATURE,
   BOM_FULFILLMENT_MIDDLEWARE_NAME,
+  BOM_FULFILLMENT_TOOL_NAMES,
   lifecycleArtifactName
 } from '../../../constants'
 import { defineContextualCaseAgentTool } from '../../core/define-agent-tool'
@@ -58,6 +59,10 @@ export class FulfillmentLifecycleMiddleware implements IAgentMiddlewareStrategy 
     features: [BOM_FULFILLMENT_FEATURE]
   }
 
+  getToolNames(_options?: unknown): readonly string[] {
+    return BOM_FULFILLMENT_TOOL_NAMES
+  }
+
   createMiddleware(_options: unknown, context: IAgentMiddlewareContext): PromiseOrValue<AgentMiddleware> {
     const scope = scopeFromContext(context)
     const tools = [
@@ -74,7 +79,8 @@ export class FulfillmentLifecycleMiddleware implements IAgentMiddlewareStrategy 
     return createLifecycleMiddlewareRuntime({
       providerName: BOM_FULFILLMENT_MIDDLEWARE_NAME,
       tools,
-      progressToolNames: FULFILLMENT_PROGRESS_TOOL_NAMES
+      progressToolNames: FULFILLMENT_PROGRESS_TOOL_NAMES,
+      allowedRoleKeys: ['fulfillment_coordinator']
     }, context)
   }
 }

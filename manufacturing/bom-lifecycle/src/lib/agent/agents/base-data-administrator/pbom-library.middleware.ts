@@ -12,7 +12,7 @@ import { z } from 'zod/v3'
 import { FourLayerKnowledgeService } from '../../../application/capabilities/knowledge/four-layer-knowledge.service'
 import { PbomLibraryService } from '../../../application/capabilities/master-data/pbom-library.service'
 import { PbomRecallService } from '../../../application/nodes/pbom-selection/pbom-recall.service'
-import { BOM_PBOM_LIBRARY_FEATURE, BOM_PBOM_LIBRARY_MIDDLEWARE_NAME } from '../../../constants'
+import { BOM_PBOM_LIBRARY_FEATURE, BOM_PBOM_LIBRARY_MIDDLEWARE_NAME, BOM_PBOM_LIBRARY_TOOL_NAMES } from '../../../constants'
 import { defineAgentTool } from '../../core/define-agent-tool'
 import { changeSummarySchema, confirmedSchema, connectedKnowledgebaseIds, masterDataToolFields, scopeFromMiddlewareContext, withMasterDataProgress } from '../../core/master-data-middleware.helpers'
 import { PBOM_LIBRARY_ICON } from '../../core/middleware-icons'
@@ -57,6 +57,10 @@ export class PbomLibraryMiddleware implements IAgentMiddlewareStrategy {
     description: { en_US: 'Inspect and maintain standard PBOM revisions bound to published Super BOM versions.', zh_Hans: '读取和维护绑定已发布超级 BOM 版本的标准 PBOM 修订。' },
     icon: PBOM_LIBRARY_ICON,
     features: [BOM_PBOM_LIBRARY_FEATURE]
+  }
+
+  getToolNames(_options?: unknown): readonly string[] {
+    return BOM_PBOM_LIBRARY_TOOL_NAMES
   }
 
   createMiddleware(_options: unknown, context: IAgentMiddlewareContext): PromiseOrValue<AgentMiddleware> {
@@ -117,6 +121,6 @@ export class PbomLibraryMiddleware implements IAgentMiddlewareStrategy {
     return withMasterDataProgress(BOM_PBOM_LIBRARY_MIDDLEWARE_NAME, new Set([
       ...DOCUMENT_IMPORT_TOOLS.filter(name => !['pbom_library_get_document_import', 'pbom_library_read_import_sources', 'pbom_library_validate_document_import'].includes(name)),
       'pbom_library_submit_extraction_batch', 'pbom_library_submit_extraction', 'pbom_library_synchronize', 'pbom_library_rebuild_knowledge_index', 'pbom_library_set_status'
-    ]), tools, context)
+    ]), tools, context, ['base_data_administrator'])
   }
 }

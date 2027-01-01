@@ -1,5 +1,5 @@
 import { createDocumentBomPreview } from '../../document-bom/preview'
-import { featureProgress, featureState, featureNextStep, featureStepLabels, featureStepHints } from './feature-progress'
+import { featureTaskForStep, featureProgress, featureState, featureNextStep, featureStepLabels, featureStepHints } from './feature-progress'
 import { studioI18n } from './i18n'
 import { activeRequirementGaps } from './feature-evolution-state'
 import { studioRuntimeSchema } from '../../document-bom/runtime/ui-contracts'
@@ -51,6 +51,9 @@ describe('next action for analyzed fields and remaining source requirements', ()
   it('continues the 0/1 source scan despite 22 reviewable fields', () => {
     const step = featureNextStep(runtime, progress, pendingScan)
     expect(step).toBe('scan')
+    expect(featureTaskForStep(step)).toBe('bom-scan-source-requirements')
+    expect(featureTaskForStep('extract')).toBe('bom-analyze-product-requirements')
+    expect(featureTaskForStep('confirm')).toBeUndefined()
     expect(featureStepLabels[step]).toBe('progressScan')
     expect(featureStepHints[step]).toBe('progressScanHint')
   })

@@ -8,7 +8,7 @@ import { assertProductEvidenceScope } from './product-evidence-scope'
 import { matchClauseText } from './clause-text-match'
 import { selectProductRows, assertProductRowIdentity } from './product-source-rows'
 import { featureReviewRecordSchema } from './feature-review-contracts'
-import { hasFeatureValue, featureBatchSchema, featureResultSchema, resultKey, prepareFeatureResult, unreportedRequiredFeatures, type FeatureResult } from './feature-batch'
+import { hasFeatureValue, featureBatchSchema, featureResultSchema, resultKey, prepareFeatureResult, unreportedRequiredFeatures, withVerifiedRowUnit, type FeatureResult } from './feature-batch'
 import { ProductRequirementGapEntity, FeatureChangeRequestEntity, ProductModelAdoptionEntity } from '../evolution/entities'
 import { applyFeatureReview, currentFeatureReview } from './feature-review'
 import type { FeatureReviewInput } from './feature-review-contracts'
@@ -72,7 +72,7 @@ export class DocumentProductService {
   private async saveProduct(tx: DocumentTransaction, input: DocumentMutation & { product: z.infer<typeof documentProductInputSchema> }) {
     const actor = tx.actor
     if (tx.documentCase.productsConfirmed) throw new DomainRuleViolation('product_manifest_confirmed', 'The confirmed product manifest cannot be replaced')
-    if (invalidProductUnit(input.product.unit)) throw new DomainRuleViolation('product_unit_invalid', 'Use a source-backed unit of measure; a numeric quantity or price is not a unit')
+    if (invalidProductUnit(input.product.unit, tx.documentCase.kind)) throw new DomainRuleViolation('product_unit_invalid', 'Use a source-backed unit of measure, not a placeholder, quantity or price')
     await assertDocumentEvidence(tx, input.product.sourceReferences)
     if (input.product.rawExtraction || input.product.noticeInformation) {
       const snapshots = await tx.manager.getRepository(DocumentBomSourceSnapshotEntity).find({ where: scopedWhere<DocumentBomSourceSnapshotEntity>(actor.scope, { caseId: input.caseId }) })
@@ -284,8 +284,11 @@ export class DocumentProductService {
         }
       }
       if (actor.surface === 'agent' && updates.some(o => o.extraction?.status === 'not_found')) await assertExtractionSourceReads(tx)
+      const verified = actor.surface === 'agent' ? updates.map(o => withVerifiedRowUnit(model, o, product.input.rawExtraction?.rows)) : updates
+      // A missing unit and its explicit equivalent cannot form a distinct conflict.
+      if (action === 'put_feature_conflict' && verified.length) validateConflictObservations(verified)
       let observations = product.observations, changed = false
-      for (const observation of updates) {
+      for (const observation of verified) {
         // Absence is a required-field result, not a conflicting engineering value.
         const previous = observation.extraction?.status === 'not_found' ? observations.filter(o => o.featureKey !== observation.featureKey) : observations.filter(o => o.featureKey !== observation.featureKey || !o.derivation && o.extraction?.status !== 'not_found')
         const next = mergeFeatureObservations(previous, observation, mergeSurface)

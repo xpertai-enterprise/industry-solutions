@@ -5,12 +5,20 @@ jest.mock('./lib/bom-lifecycle.module', () => ({
 jest.mock('./lib/evolution', () => ({}))
 
 jest.mock('@xpert-ai/plugin-sdk', () => ({
-  pluginArtifactTableName: (namespace: string, key: string) => `plugin_${namespace}_${key}`
+  pluginArtifactTableName: (namespace: string, key: string) => `plugin_${namespace}_${key}`,
+  ProjectPipelineContributor: () => (target: unknown) => target,
+  ProjectPipelineRuntimeAdapterProvider: () => (target: unknown) => target
 }))
 
 import plugin from './index'
 import { parseDocument } from 'yaml'
 import { bomLifecycleApp } from './lib/bom-lifecycle.app'
+import { BOM_LIFECYCLE_APP_ROLES } from './lib/app-roles'
+import { bomLifecycleDataXpertMetadata } from './lib/bom-lifecycle.data-xpert'
+import { bomLifecyclePermissions } from './lib/permissions'
+import { buildPlatformGovernancePayload } from './lib/platform-governance'
+import { BOM_PROJECT_TYPES } from './lib/project-type'
+import { BOM_LIFECYCLE_PROJECT_PIPELINES } from './lib/sop-pipeline'
 import { BOM_LIFECYCLE_ASSISTANT_TEMPLATE_KEYS } from './lib/assistant/assistant-role.constants'
 import {
   bomLifecycleConfigFormSchema,
@@ -59,11 +67,39 @@ describe('BOM lifecycle plugin metadata', () => {
     expect(plugin.meta.version).toBe(packageJson.version)
     expect(plugin.meta.level).toBe(packageJson.xpert.plugin.level)
     expect(plugin.meta.artifactNamespace).toBe(packageJson.xpert.plugin.artifactNamespace)
+    expect(plugin.meta.dependencies).toEqual([{ pluginName: '@xpert-ai/plugin-loop-guard' }])
+    expect(packageJson.xpert.plugin.dependencies).toEqual([{ pluginName: '@xpert-ai/plugin-loop-guard' }])
+    expect(plugin.permissions).toBe(bomLifecyclePermissions)
+    expect(plugin.meta.targetAppMeta?.xpert).toMatchObject({
+      types: ['business-app', 'workbench-view', 'assistant-template', 'assistant-tool'],
+      capabilities: bomLifecycleDataXpertMetadata.capabilities,
+      runtime: bomLifecycleDataXpertMetadata.runtime
+    })
+    expect(bomLifecycleApp.projectTypes).toEqual([...BOM_PROJECT_TYPES])
+    expect(bomLifecycleApp.projectTypes?.map((pt) => pt.key)).toEqual(['case', 'sop_delivery'])
+    expect(bomLifecycleApp.projectPipelines).toBe(BOM_LIFECYCLE_PROJECT_PIPELINES)
+    expect(bomLifecycleApp.projectPipelines?.scenarios).toHaveLength(4)
+    expect(bomLifecycleApp.projectPipelines?.entrypoints).toHaveLength(4)
+    expect(bomLifecycleApp.appRoles).toBe(BOM_LIFECYCLE_APP_ROLES)
+    expect(bomLifecycleApp.appRoles).toHaveLength(9)
     expect(bomLifecycleApp.appConfig).toMatchObject({
       scope: 'organization',
-      workspace: { mode: 'dedicated', sharing: 'organization' },
+      pluginDependencies: [{ pluginName: '@xpert-ai/plugin-loop-guard' }],
+      systemIntegrations: [
+        expect.objectContaining({ kind: 'integration', key: 'baiduOcr', provider: 'baidu-ocr', optional: true })
+      ],
+      workspace: { mode: 'dedicated', sharing: 'private' },
       entry: { type: 'assistant-chat' }
     })
+    expect(bomLifecycleApp.appConfig.organizationSetup).toHaveLength(6)
+    const governance = buildPlatformGovernancePayload()
+    expect(governance.schemaVersion).toBe(1)
+    expect(governance.appSetup.assistantSuiteVersion).toBe('3')
+    expect(governance.roles).toHaveLength(9)
+    expect(governance.sops).toHaveLength(4)
+    expect(governance.projectTypes).toHaveLength(2)
+    expect(governance.notificationsSafety.outbox.connectedAssistantCount).toBe(9)
+    expect(governance.notificationsSafety.permissions.runtimeCapabilities).toHaveLength(16)
   })
 
   it.each(['汽车零部件', '汽车驱动电机'])(
@@ -79,7 +115,8 @@ describe('BOM lifecycle plugin metadata', () => {
       ]
       expect(new Set(bindings.map((binding) => binding.templateKey)).size).toBe(bindings.length)
       expect(new Set(suite.roles.map((role) => role.key)).size).toBe(suite.roles.length)
-      expect(new Set([...suite.roles, ...suite.standaloneAssistants].map((role) => role.key)).size).toBe(6)
+      expect(new Set([...suite.roles, ...suite.standaloneAssistants].map((role) => role.key)).size).toBe(8)
+      expect(suite.coordinatorRoleKeys).toEqual(suite.roles.map((role) => role.key))
       for (const binding of bindings) {
         const matches = templates.filter((template) => template.key === binding.templateKey)
         expect(matches).toHaveLength(1)
@@ -109,13 +146,27 @@ describe('BOM lifecycle plugin metadata', () => {
     for (const excluded of ['baseDataAdministrator', 'caseOperationsManager', 'operationsExecutiveAnalyst'] as const) {
       expect(roleTemplates).not.toContain(BOM_LIFECYCLE_ASSISTANT_TEMPLATE_KEYS[excluded])
     }
-    expect(bomLifecycleApp.appConfig.assistantSuite.version).toBe('2')
-    expect(bomLifecycleApp.appConfig.assistantSuite.standaloneAssistants).toEqual([{
-      key: 'base_data_administrator',
-      templateKey: BOM_LIFECYCLE_ASSISTANT_TEMPLATE_KEYS.baseDataAdministrator,
-      primaryAgentKey: 'Agent_BaseDataAdministrator',
-      title: { en_US: 'Base Data Administrator', zh_Hans: '基础数据管理员' }
-    }])
+    expect(bomLifecycleApp.appConfig.assistantSuite.version).toBe('3')
+    expect(bomLifecycleApp.appConfig.assistantSuite.standaloneAssistants).toEqual([
+      {
+        key: 'base_data_administrator',
+        templateKey: BOM_LIFECYCLE_ASSISTANT_TEMPLATE_KEYS.baseDataAdministrator,
+        primaryAgentKey: 'Agent_BaseDataAdministrator',
+        title: { en_US: 'Base Data Administrator', zh_Hans: '基础数据管理员' }
+      },
+      {
+        key: 'case_operations_manager',
+        templateKey: BOM_LIFECYCLE_ASSISTANT_TEMPLATE_KEYS.caseOperationsManager,
+        primaryAgentKey: 'Agent_CaseOperationsManager',
+        title: { en_US: 'Case Operations Manager', zh_Hans: 'Case 运营主管' }
+      },
+      {
+        key: 'operations_executive_analyst',
+        templateKey: BOM_LIFECYCLE_ASSISTANT_TEMPLATE_KEYS.operationsExecutiveAnalyst,
+        primaryAgentKey: 'Agent_OperationsExecutiveAnalyst',
+        title: { en_US: 'Operations Executive Analyst', zh_Hans: '运营分析专员' }
+      }
+    ])
   })
 
   it('leaves private domain knowledge provisioning to the existing governed service', () => {
@@ -282,15 +333,29 @@ describe('BOM lifecycle plugin metadata', () => {
 
   it('uses the organization plugin application scenario when contributing Assistant templates', async () => {
     expect(Array.isArray(plugin.templates)).toBe(false)
-    const provider = plugin.templates as { listTemplates(ctx: unknown): Promise<unknown[]> | unknown[] }
+    const provider = plugin.templates as {
+      kind?: string
+      listTemplates(ctx: unknown): Promise<unknown[]> | unknown[]
+      resolveTemplate(ctx: unknown, key: string): Promise<unknown> | unknown
+    }
+    expect(provider.kind).toBe('catalog')
     const templates = await provider.listTemplates({ config: { applicationScenario: '人形机器人电驱' } }) as Array<{
       key: string
       dslContent?: string
+      manifest?: { schemaVersion: number; version: string }
     }>
     const fulfillment = templates.find((template) => template.key === 'bom-lifecycle-fulfillment-coordinator')
+    const packageJson = require('../package.json') as { version: string }
 
     expect(fulfillment?.dslContent).toContain('你是人形机器人电驱 BOM 全生命周期方案中的合同履约协同助手')
     expect(fulfillment?.dslContent).not.toContain('你是汽车零部件')
+    expect(fulfillment?.manifest).toEqual({ schemaVersion: 2, version: packageJson.version })
+    const resolved = await provider.resolveTemplate(
+      { config: { applicationScenario: '人形机器人电驱' } },
+      'bom-lifecycle-fulfillment-coordinator'
+    ) as { key: string; dslContent?: string }
+    expect(resolved.key).toBe('bom-lifecycle-fulfillment-coordinator')
+    expect(resolved.dslContent).toContain('你是人形机器人电驱 BOM 全生命周期方案中的合同履约协同助手')
   })
 
   it('normalizes the shared scenario and rejects multiline prompt injection', () => {

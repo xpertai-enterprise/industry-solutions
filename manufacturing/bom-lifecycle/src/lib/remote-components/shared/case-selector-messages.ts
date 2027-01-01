@@ -7,6 +7,8 @@ export const caseSelectorMessages = {
   'actions.casesInTemplate': { zh_Hans: '此流程下的 Case', en_US: 'Cases in this flow' },
   'actions.templateCaseCount': { zh_Hans: '{count} 个 Case', en_US: '{count} Cases' },
   'actions.searchCase': { zh_Hans: '搜索 Case 编号或名称', en_US: 'Search Case number or title' },
+  'state.loadingCases': { zh_Hans: '正在加载 Case 列表…', en_US: 'Loading cases…' },
+  'state.caseLoadFailed': { zh_Hans: '列表加载失败，请重新展开重试。', en_US: 'Could not load cases. Reopen to retry.' },
   'state.noCasesForTemplate': { zh_Hans: '此流程模板下暂无 Case。', en_US: 'No Case is available in this flow template.' },
   'caseStatus.active': { zh_Hans: '处理中', en_US: 'In progress' },
   'caseStatus.completed': { zh_Hans: '已完成', en_US: 'Completed' },

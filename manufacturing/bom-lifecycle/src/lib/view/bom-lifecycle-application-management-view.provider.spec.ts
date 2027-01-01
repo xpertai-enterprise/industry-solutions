@@ -1,11 +1,19 @@
 jest.mock('@xpert-ai/plugin-sdk', () => ({
   RequestContext: { currentUserId: () => 'admin-auto', currentTenantId: () => 'tenant-auto', getOrganizationId: () => 'org-auto', hasPermission: jest.fn(() => true) },
   ViewExtensionProvider: () => (target: unknown) => target,
+  KnowledgebaseRuntimeCapability: { key: 'platform.knowledgebase' },
+  KnowledgebaseProvisioningRuntimeCapability: { key: 'platform.knowledgebase.provisioning' },
+  EvolutionBaselineRuntimeCapability: { key: 'platform.agent-evolution.baselines' },
+  XPERT_RUNTIME_CAPABILITIES_TOKEN: Symbol('XPERT_RUNTIME_CAPABILITIES_TOKEN'),
   pluginArtifactTableName: (namespace: string, key: string) => `plugin_${namespace}_${key}`,
   renderRemoteReactIframeHtml: jest.fn(() => '<!doctype html><html><body>Application Management</body></html>')
 }))
 
+import { ForbiddenException } from '@nestjs/common'
 import { WORKBENCH_NAVIGATION_OPEN_COMMAND } from '@xpert-ai/contracts'
+import { FourLayerKnowledgeService } from '../application/capabilities/knowledge/four-layer-knowledge.service'
+import { FeatureEvaluationModelService } from '../document-bom/evolution/feature-evaluation-model.service'
+import { BomRuleAdminService } from '../evolution/bom-rule-admin.service'
 import {
   BOM_LIFECYCLE_APPLICATION_MANAGEMENT_VIEW_KEY,
   BOM_KNOWLEDGE_GOVERNANCE_FEATURE,
@@ -71,7 +79,8 @@ describe('BomLifecycleApplicationManagementViewProvider', () => {
   it('uses the host organization for rule inspection and validates rule publication inputs', async () => {
     const { provider, rules } = createProvider()
     await provider.getViewData(context, BOM_LIFECYCLE_APPLICATION_MANAGEMENT_VIEW_KEY, { parameters: { table: 'rule_baselines' } })
-    expect(rules.ensureMissing).toHaveBeenCalledWith(expect.objectContaining({ tenantId: context.tenantId, organizationId: context.organizationId }))
+    expect(rules.inspect).toHaveBeenCalledWith(expect.objectContaining({ tenantId: context.tenantId, organizationId: context.organizationId }))
+    expect(rules.ensureMissing).not.toHaveBeenCalled()
     const result = await provider.executeViewAction(context, BOM_LIFECYCLE_APPLICATION_MANAGEMENT_VIEW_KEY, 'publish_rule_baseline', {
       input: { targetId: 'unrelated.rules', mode: 'initialize', expectedRevision: 0, expectedHash: 'a'.repeat(64), reason: 'Automotive setup' }
     })
@@ -79,11 +88,106 @@ describe('BomLifecycleApplicationManagementViewProvider', () => {
     expect(rules.publish).not.toHaveBeenCalled()
   })
 
-  it('ensures missing knowledge setup on first open', async () => {
+  it('keeps knowledge_setup read-only on getViewData and initializes only through executeViewAction', async () => {
     const { provider, fourLayer } = createProvider()
     await provider.getViewData(context, BOM_LIFECYCLE_APPLICATION_MANAGEMENT_VIEW_KEY, { parameters: { table: 'knowledge_setup' } })
-    expect(fourLayer.initialize).toHaveBeenCalledWith({ workspaceId: 'workspace-1', xpertId: 'assistant-1',
-      agentKey: 'Agent_LifecycleOrchestrator', connectedKnowledgebaseIds: ['kb-source'], middlewareProviders: [BOM_KNOWLEDGE_GOVERNANCE_MIDDLEWARE_NAME] })
+    expect(fourLayer.getStatus).toHaveBeenCalledWith('workspace-1', ['kb-source'], [BOM_KNOWLEDGE_GOVERNANCE_MIDDLEWARE_NAME])
+    expect(fourLayer.initialize).not.toHaveBeenCalled()
+
+    const action = await provider.executeViewAction(context, BOM_LIFECYCLE_APPLICATION_MANAGEMENT_VIEW_KEY, 'initialize_four_layers', {})
+    expect(action.success).toBe(true)
+    expect(fourLayer.initialize).toHaveBeenCalledWith({
+      workspaceId: 'workspace-1',
+      xpertId: 'assistant-1',
+      agentKey: 'Agent_LifecycleOrchestrator',
+      connectedKnowledgebaseIds: ['kb-source'],
+      middlewareProviders: [BOM_KNOWLEDGE_GOVERNANCE_MIDDLEWARE_NAME]
+    })
+  })
+
+  it('succeeds on knowledge_setup, rule_baselines and feature_evaluation_model under View capability isolation', async () => {
+    const inspect = jest.fn(async ({ targetId }: { targetId: string }) => ({
+      targetId,
+      canManage: true,
+      status: 'missing',
+      preview: { hash: 'a'.repeat(64), contentJson: '{}', ready: true, issues: [] },
+      current: null
+    }))
+    const listKnowledgebases = jest.fn(async () => [])
+    const readOnlyCapabilities = {
+      require: jest.fn((capability: { key: string }) => {
+        if (capability.key === 'platform.knowledgebase') return { list: listKnowledgebases }
+        if (capability.key === 'platform.agent-evolution.baselines') return { inspect, publish: undefined }
+        throw new ForbiddenException(`Capability ${capability.key} is not bound for ReadData`)
+      })
+    }
+    const copilotId = '25d2c170-4980-41b3-9022-0736c0d27e32'
+    const providerId = '45d2c170-4980-41b3-9022-0736c0d27e34'
+    const modelRepo = {
+      findOne: jest.fn(async () => null),
+      create: jest.fn((value: unknown) => value),
+      save: jest.fn(async (value: unknown) => value)
+    }
+    const evalDataSource = {
+      query: jest.fn(async (sql: string) => {
+        if (sql.includes('FROM copilot_role_default')) return []
+        if (sql.includes('AND c.role = \'primary\'')) return []
+        if (sql.includes('FROM copilot c') && sql.includes('LEFT JOIN copilot_model default_model')) {
+          return [{ id: copilotId, name: 'Org LLM', role: 'secondary', defaultModel: 'qwen3.6-plus', providerId, providerOptions: null }]
+        }
+        if (sql.includes('FROM copilot_model m')) return [{ copilotId, model: 'qwen3.6-plus' }]
+        return []
+      }),
+      getRepository: jest.fn(() => modelRepo)
+    }
+    const forbiddenPluginContext = {
+      resolve: jest.fn(() => {
+        throw new ForbiddenException('middlewareViewLease(plugin) forbids XPERT_AGENT_MIDDLEWARE_RUNTIME_TOKEN in View callbacks')
+      })
+    }
+    const provider = new BomLifecycleApplicationManagementViewProvider(
+      new FourLayerKnowledgeService(readOnlyCapabilities as never),
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      new BomRuleAdminService(readOnlyCapabilities as never),
+      new FeatureEvaluationModelService(evalDataSource as never, forbiddenPluginContext as never)
+    )
+
+    const knowledgeResult = await provider.getViewData(context, BOM_LIFECYCLE_APPLICATION_MANAGEMENT_VIEW_KEY, {
+      parameters: { table: 'knowledge_setup', pageKey: BOM_LIFECYCLE_APPLICATION_MANAGEMENT_VIEW_KEY }
+    })
+    expect(knowledgeResult.item).toMatchObject({
+      state: 'not_initialized',
+      connectionGuardReady: true,
+      provisionedCount: 0,
+      connectedCount: 0
+    })
+    expect(listKnowledgebases).toHaveBeenCalledWith({ workspaceId: 'workspace-1', limit: 500 })
+
+    const rulesResult = await provider.getViewData(context, BOM_LIFECYCLE_APPLICATION_MANAGEMENT_VIEW_KEY, {
+      parameters: { table: 'rule_baselines', pageKey: BOM_LIFECYCLE_APPLICATION_MANAGEMENT_VIEW_KEY }
+    })
+    const items = (rulesResult.items ?? []) as Array<{ status: string; initializationError?: string }>
+    expect(items).toHaveLength(4)
+    expect(items.every((item) => item.status === 'missing' && !item.initializationError)).toBe(true)
+    expect(inspect).toHaveBeenCalledTimes(4)
+
+    const evalResult = await provider.getViewData(context, BOM_LIFECYCLE_APPLICATION_MANAGEMENT_VIEW_KEY, {
+      parameters: { table: 'feature_evaluation_model', pageKey: BOM_LIFECYCLE_APPLICATION_MANAGEMENT_VIEW_KEY }
+    })
+    expect(evalResult.item).toEqual({
+      current: null,
+      source: 'unconfigured',
+      copilots: [{ id: copilotId, name: 'Org LLM', role: 'secondary', defaultModel: 'qwen3.6-plus', models: ['qwen3.6-plus'] }]
+    })
+
+    const saved = await provider.executeViewAction(context, BOM_LIFECYCLE_APPLICATION_MANAGEMENT_VIEW_KEY, 'save_feature_evaluation_model', {
+      input: { copilotId, model: 'qwen3.6-plus' }
+    })
+    expect(saved).toMatchObject({ success: true, data: { copilotId, model: 'qwen3.6-plus' } })
+    expect(forbiddenPluginContext.resolve).not.toHaveBeenCalled()
   })
 
   it('only exposes safe Baidu OCR connection metadata to the remote view', async () => {

@@ -1,5 +1,8 @@
 import { assertMasterDataManage, canManageMasterData } from '../application/core/master-data-access'
 import { beginMappingReviewSchema, mappingReviewIdSchema } from '../application/capabilities/master-data/pbom-mapping-review'
+import { isPublicWorkbenchOnly } from './public-visitor-context'
+import { assertPanel, publicEntry, publicManifests } from './public-workbench'
+import { CaseProjectService } from '../application/core/case-project/case-project.service'
 import { PBOM_LIBRARY_ICON as ICON } from '../ui/module-icons'
 import { importPbomObjectDataSchema } from '../application/capabilities/master-data/pbom-object-batch'
 import { pbomObjectMatchSchema } from '../application/capabilities/master-data/pbom-object-matching'
@@ -29,9 +32,9 @@ import {
   ViewExtensionProvider,
   WorkspaceFilesRuntimeCapability,
   type IXpertViewExtensionProvider,
-  type WorkspacePortableFileReference,
   type XpertViewFileActionFile,
   type XpertViewFileResource,
+  type XpertViewProviderRuntime,
   XPERT_RUNTIME_CAPABILITIES_TOKEN
 } from '@xpert-ai/plugin-sdk'
 import { PbomLibraryService } from '../application/capabilities/master-data/pbom-library.service'
@@ -50,7 +53,7 @@ import {
   BOM_PBOM_LIBRARY_VIEW_KEY,
   BOM_PBOM_LIBRARY_VIEW_PROVIDER_KEY
 } from '../constants'
-import { failure, inputNumber, inputString, loadRemoteComponent, parameter, scopeFromContext, success } from './master-data-view.helpers'
+import { failure, inputNumber, inputString, loadRemoteComponent, parameter, scopeFromContext, success, viewWorkspaceFileReference, viewWorkspaceFileScope } from './master-data-view.helpers'
 import { toolCompletedHostEvents } from './tool-completed-host-events'
 
 const EXPORT_FOLDER = 'exports/pbom-library'
@@ -68,12 +71,14 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
     @Optional() @Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN)
     private readonly runtimeCapabilities?: AgentMiddlewareRuntimeCapabilityRegistry,
     @Optional() private readonly documentImports?: PbomDocumentImportService,
-    @Optional() private readonly extractionTasks?: PbomExtractionTasksService
+    @Optional() private readonly extractionTasks?: PbomExtractionTasksService,
+    @Optional() private readonly caseProjects?: CaseProjectService
   ) {}
 
   supports(context: XpertResolvedViewHostContext) { return context.hostType === 'agent' }
 
   getViewManifests(context: XpertResolvedViewHostContext, slot: string): XpertExtensionViewManifest[] {
+    if (isPublicWorkbenchOnly(context)) return publicManifests(context, slot, 'pbom')
     if (!canManageMasterData()) return []
 
     if (slot !== AGENT_WORKBENCH_MAIN_SLOT && slot !== AGENT_WORKBENCH_FIXED_SLOT) return []
@@ -128,21 +133,31 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
     }]
   }
 
-  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery): Promise<XpertViewDataResult> {
-    assertMasterDataManage()
+  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery, runtime?: XpertViewProviderRuntime): Promise<XpertViewDataResult> {
+    if (isPublicWorkbenchOnly(context)) assertPanel(context, viewKey, 'pbom')
+    const publicProject = isPublicWorkbenchOnly(context)
+    if (!publicProject) assertMasterDataManage()
+    const capabilities = runtime?.capabilities ?? this.runtimeCapabilities
 
     if (viewKey !== BOM_PBOM_LIBRARY_VIEW_KEY) return {}
     const scope = scopeFromContext(context)
     const table = parameter(query, 'table') ?? 'library'
-    if (pbomReadOnly(context)) {
+    const rootIds = publicProject ? await this.caseProjects!.selectedPbomIds(context) : undefined
+    if (rootIds && !['library', 'overview'].includes(table)) {
+      if (!['detail', 'revisions'].includes(table) || !rootIds.includes(parameter(query, 'rootId') ?? '')) throw new Error('view_data_unavailable')
+    }
+    if ((publicProject && table !== 'overview') || (!publicProject && pbomReadOnly(context))) {
       const meta = { table, readOnly: true }
       if (table === 'detail') {
         const rootId = parameter(query, 'rootId')
         return { item: rootId ? await this.library.get(scope, rootId) : null, meta }
       }
-      if (table === 'revisions') return { items: await this.library.revisions(scope, parameter(query, 'rootId') ?? ''), meta }
+      if (table === 'revisions') {
+        const revisions = await this.library.revisions(scope, parameter(query, 'rootId') ?? '')
+        return { items: rootIds ? revisions.filter(root => rootIds.includes(root.id)) : revisions, meta }
+      }
       if (table !== 'library') return { items: [], total: 0, meta }
-      const result = await this.library.list(scope, { page: query.page, pageSize: query.pageSize, search: query.search, status: parameter(query, 'status') })
+      const result = await this.library.list(scope, { rootIds, page: query.page, pageSize: query.pageSize, search: query.search, status: parameter(query, 'status') })
       return { items: result.items, total: result.total, meta }
     }
     if (table === 'object_package') return { item: await this.library.exportObjectPackage(scope, parameter(query, 'rootId') ?? '') }
@@ -156,21 +171,21 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
       const rootId = parameter(query, 'rootId')
       if (!rootId) return { items: [], total: 0 }
       const history = await this.library.extractionHistory(scope, rootId, query.page)
-      const items = await Promise.all(history.items.map(run => extractionStatus(this.library, this.runtimeCapabilities, context, run.id)))
+      const items = await Promise.all(history.items.map(run => extractionStatus(this.library, capabilities, context, run.id)))
       const latest = history.page === 1 ? items[0] : (await this.library.extractionHistory(scope, rootId, 1)).items[0]
-      return { items, item: latest ? await extractionStatus(this.library, this.runtimeCapabilities, context, latest.id) : null, total: history.total, meta: { page: history.page, pageSize: history.pageSize } }
+      return { items, item: latest ? await extractionStatus(this.library, capabilities, context, latest.id) : null, total: history.total, meta: { page: history.page, pageSize: history.pageSize } }
     }
     if (table === 'extraction') {
       const rootId = parameter(query, 'rootId')
       const latest = rootId ? await this.library.latestExtraction(scope, rootId) : null
-      return { item: latest ? await extractionStatus(this.library, this.runtimeCapabilities, context, latest.id) : null, meta: { table } }
+      return { item: latest ? await extractionStatus(this.library, capabilities, context, latest.id) : null, meta: { table } }
     }
     if (table === 'overview') {
       const overview = await this.library.overview(scope, {
         sourceSystem: parameter(query, 'sourceSystem'), productFamily: parameter(query, 'productFamily'),
         missingOnly: parameter(query, 'missingOnly') === 'true', page: query.page, pageSize: query.pageSize
-      })
-      return { item: overview, meta: { table } }
+      }, ...(rootIds ? [rootIds] as const : [] as const))
+      return { item: overview, meta: { table, ...(publicProject ? { readOnly: true } : {}) } }
     }
     if (table === 'feature_options') {
       const rootId = parameter(query, 'rootId')
@@ -200,6 +215,7 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
   }
 
   async executeViewAction(context: XpertResolvedViewHostContext, viewKey: string, actionKey: string, request: XpertViewActionRequest): Promise<XpertViewActionResult> {
+    if (isPublicWorkbenchOnly(context)) return failure('当前公开项目仅供查看。')
     assertMasterDataManage()
 
     if (viewKey !== BOM_PBOM_LIBRARY_VIEW_KEY) return failure('不支持的 View')
@@ -216,7 +232,11 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
         return { ...success('已安排继续失败批次', { run: await this.extractionTasks.retry(scopeFromContext(context), input.runId) }), refresh: false }
       }
       if (actionKey === 'refresh') return success('标准 PBOM 库已刷新')
-      if (actionKey === 'import_pbom_object_package') return success('完整对象特征数据包已导入', await this.library.importObjectPackage(scope, importPbomObjectDataSchema.parse(input)))
+      if (actionKey === 'import_pbom_object_package') {
+        const result = await this.library.importObjectPackage(scope, importPbomObjectDataSchema.parse(input))
+        const importedRootIds = 'roots' in result ? result.roots.map((root) => root.id) : [result.root.id]
+        return success('完整对象特征数据包已导入', { ...result, importedRootIds })
+      }
       if (actionKey === 'preview_pbom_object_match') return { ...success('匹配预览已完成', await this.library.previewObjectMatch(scope, pbomObjectMatchSchema.parse(input))), refresh: false }
       if (actionKey === 'save_pbom_object_features') return success('对象特征已保存为新修订', await this.library.saveFeatures(scope, savePbomFeatureWorkspaceSchema.parse(input)))
       if (actionKey === 'add_pbom_feature') {
@@ -233,7 +253,14 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
         return success(projectionMessage('标准 PBOM 同步已完成', projectionIndex), { ...result, projectionIndex })
       }
       if (actionKey === 'index_pbom_domain_knowledge') {
-        const projectionIndex = await this.indexDomainKnowledge(context, scope, inputString(input, 'rootId') ? [inputString(input, 'rootId')!] : undefined, true)
+        const indexInput = z.object({
+          rootId: z.string().uuid().optional(),
+          rootIds: z.array(z.string().uuid()).min(1).max(100).optional(),
+          force: z.boolean().optional()
+        }).strict().parse(input ?? {})
+        const targetRootIds = indexInput.rootIds ?? (indexInput.rootId ? [indexInput.rootId] : undefined)
+        const force = indexInput.force ?? (indexInput.rootIds ? false : true)
+        const projectionIndex = await this.indexDomainKnowledge(context, scope, targetRootIds, force)
         return success(projectionMessage('PBOM 领域知识索引已重建', projectionIndex), { projectionIndex })
       }
       if (actionKey === 'preview_pbom_super_bom_rebind') {
@@ -272,6 +299,7 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
   }
 
   async executeViewFileAction(context: XpertResolvedViewHostContext, viewKey: string, actionKey: string, request: XpertViewActionRequest, file: XpertViewFileActionFile): Promise<XpertViewActionResult> {
+    if (isPublicWorkbenchOnly(context)) return failure('当前公开项目仅供查看。')
     assertMasterDataManage()
 
     if (pbomReadOnly(context)) return failure('此工作台仅支持查看 PBOM，请在基础数据管理员中维护修订。')
@@ -290,20 +318,22 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
   }
 
   async resolveViewFile(context: XpertResolvedViewHostContext, viewKey: string, request: XpertViewFileAccessRequest): Promise<XpertViewFileResource> {
+    if (isPublicWorkbenchOnly(context)) throw new Error('公开项目不提供原文件。')
     assertMasterDataManage()
 
     if (viewKey !== BOM_PBOM_LIBRARY_VIEW_KEY || request.purpose !== 'download') throw new Error('标准 PBOM 文件访问请求无效')
     const filePath = request.fileKey.trim()
     if (!filePath.startsWith(`${EXPORT_FOLDER}/`) || filePath.includes('..')) throw new Error('标准 PBOM 模板文件路径无效')
     const fileName = filePath.slice(filePath.lastIndexOf('/') + 1)
-    const reference = workspaceReference(context, filePath, fileName)
     const workspaceFiles = this.runtimeCapabilities?.get(WorkspaceFilesRuntimeCapability)
     if (!workspaceFiles) throw new Error('Workspace Files 运行时能力不可用')
+    const reference = viewWorkspaceFileReference(context, { filePath, fileName, mimeType: XLSX_MIME_TYPE }, workspaceFiles)
     const resolved = await workspaceFiles.resolveFile(reference)
     return { reference: { ...reference, size: resolved.size ?? reference.size ?? null }, fileName, mimeType: XLSX_MIME_TYPE, ...(typeof resolved.size === 'number' ? { size: resolved.size } : {}) }
   }
 
-  async getRemoteComponentEntry(_context: XpertResolvedViewHostContext, viewKey: string, component: XpertRemoteComponentViewSchema['component']): Promise<XpertRemoteComponentEntry> {
+  async getRemoteComponentEntry(context: XpertResolvedViewHostContext, viewKey: string, component: XpertRemoteComponentViewSchema['component']): Promise<XpertRemoteComponentEntry> {
+    if (isPublicWorkbenchOnly(context)) return publicEntry(context, viewKey, 'pbom', component)
     assertMasterDataManage()
 
     if (viewKey !== BOM_PBOM_LIBRARY_VIEW_KEY || component.entry !== BOM_PBOM_LIBRARY_REMOTE_ENTRY_KEY) return { html: 'Unsupported component', contentType: 'text/html; charset=utf-8' }
@@ -315,8 +345,8 @@ export class BomPbomLibraryViewProvider implements IXpertViewExtensionProvider {
     if (!workspaceFiles) throw new Error('Workspace Files 运行时能力不可用')
     const created = this.workbooks.createTemplate(context.locale)
     const uploaded = await workspaceFiles.uploadBuffer({
-      tenantId: context.tenantId, userId: context.userId, catalog: 'xperts', xpertId: context.hostId,
-      isolateByUser: false, buffer: created.buffer, originalName: created.fileName,
+      ...viewWorkspaceFileScope(context, workspaceFiles),
+      buffer: created.buffer, originalName: created.fileName,
       mimeType: XLSX_MIME_TYPE, size: created.buffer.length, folder: EXPORT_FOLDER
     })
     return { ...success('标准 PBOM 导入模板已生成'), refresh: false, data: { file: { id: uploaded.filePath, fileKey: uploaded.filePath, name: created.fileName, mimeType: uploaded.mimeType, size: uploaded.size ?? created.buffer.length } } }
@@ -384,10 +414,6 @@ function agentKeyFromContext(context: XpertResolvedViewHostContext) {
   return agent && typeof agent === 'object' && !Array.isArray(agent) && 'key' in agent && typeof agent.key === 'string' && agent.key.trim()
     ? agent.key.trim()
     : undefined
-}
-
-function workspaceReference(context: XpertResolvedViewHostContext, filePath: string, fileName: string): WorkspacePortableFileReference {
-  return { source: 'platform.workspace.files', filePath, workspacePath: filePath, tenantId: context.tenantId, userId: context.userId, catalog: 'xperts', scopeId: context.hostId, xpertId: context.hostId, isolateByUser: false, originalName: fileName, name: fileName, mimeType: XLSX_MIME_TYPE }
 }
 
 function nodeLevel(key: string, nodes: { nodeKey: string; parentNodeKey?: string }[]) {

@@ -72,12 +72,12 @@ export function DocumentBomStudio({ kind }: { kind: DocumentBomKind }) {
           projectSelectionRef.current = selection
           setProjectSelection(selection)
           query = projectCaseQuery(selection, lastQuery.current)
-          if (!selection.projectId && typeof query['selectionId'] === 'string') {
+          if (!selection.readOnly && !selection.projectId && typeof query['selectionId'] === 'string') {
             await openCaseProject(query['selectionId'], blueprint.viewKey, typeof query['parameters'] === 'object' && !Array.isArray(query['parameters']) && query['parameters'] ? query['parameters'] : {}, () => request === sequence.current)
             return
           }
           // A Project may point to a different BOM workflow than the previously opened menu.
-          if (selection.case && selection.projectId && !documentStudioKinds(kind).some(item => documentBomBlueprint(item).viewKey === selection.case?.viewKey)) {
+          if (!selection.readOnly && selection.case && selection.projectId && !documentStudioKinds(kind).some(item => documentBomBlueprint(item).viewKey === selection.case?.viewKey)) {
             assertNavigationSuccess(await remoteBridge.invokeClientCommand('workbench.navigation.open', { target: 'workbench.view', viewKey: selection.case.viewKey, selectionId: selection.case.id }))
             return
           }
@@ -135,12 +135,12 @@ export function DocumentBomStudio({ kind }: { kind: DocumentBomKind }) {
   }, [adoptViewQuery, load])
 
   React.useEffect(() => {
-    if (!location) return
+    if (!location || projectSelection?.readOnly) return
     // Sample identifiers must never become a writable production Case context.
     void remoteBridge.invokeClientCommand('assistant.context.set', clearBomLifecycleAssistantContext()).catch(() => undefined)
     void remoteBridge.invokeClientCommand('assistant.context.set', { key: 'bomLifecycleDocumentPreview', context: { mode: 'preview', businessActionsAvailable: false, viewKey: blueprint.viewKey, sampleProductLineId: location.productLineId, tab: location.tab } }).catch(() => undefined)
     return () => { void remoteBridge.invokeClientCommand('assistant.context.set', { key: 'bomLifecycleDocumentPreview', clear: true }).catch(() => undefined) }
-  }, [blueprint.viewKey, location?.productLineId, location?.tab])
+  }, [blueprint.viewKey, location?.productLineId, location?.tab, projectSelection?.readOnly])
 
   const navigate = async (next: StudioLocation) => {
     if (!snapshot) return
@@ -165,6 +165,12 @@ export function DocumentBomStudio({ kind }: { kind: DocumentBomKind }) {
       if (response['success'] === false) throw new Error('navigation_failed')
     } catch { setError(true) }
   }
+  if (loading && liveData?.snapshot) {
+    const target = hostQuerySchema.safeParse(viewQuery).data?.parameters?.productLineId
+    if (target && !liveData.snapshot.products.some(row => row.id === target)) {
+      return <main className="grid h-dvh place-items-center" role="status" aria-busy="true">{i18n.t('loadingDetails')}</main>
+    }
+  }
   if (liveData) return <LiveDocumentBomStudio data={liveData} kind={kind} query={viewQuery} reload={load} onViewQuery={adoptViewQuery} onData={setLiveData} onExecutions={(executions) => setLiveData((current) => current ? { ...current, response: { ...current.response, executions } } : current)} i18n={i18n} projectSelection={projectSelection} />
   if (bootstrap) return <StudioBootstrapView data={bootstrap} query={viewQuery} i18n={i18n} error={error} onQuery={adoptViewQuery} onRetry={() => void load(lastQuery.current)} onBack={() => { void returnToProjectPipeline(projectSelection?.case?.id ?? '').catch(() => setError(true)) }} />
   if (error || !snapshot || !location) return <main className="grid h-dvh place-items-center bg-background text-foreground"><div role={error ? 'alert' : 'status'} className="flex max-w-md flex-col items-center gap-4 p-6 text-center">{error ? <Icon icon={AlertCircleIcon} className="size-7" /> : <Icon icon={Loading02Icon} className="size-7 animate-spin" />}<p>{i18n.t(error ? 'error' : 'loading')}</p>{error && <Button variant="outline" onClick={() => void load(lastQuery.current)}>{i18n.t('refresh')}</Button>}</div></main>
@@ -176,7 +182,7 @@ export function DocumentBomStudio({ kind }: { kind: DocumentBomKind }) {
   const inspect = (key: string) => {
     setInspected(key)
     setInspectionVersion((value) => value + 1)
-    if (window.matchMedia('(max-width: 79.99rem)').matches) setSurface('preview')
+    if (window.matchMedia('(max-width: 47.99rem)').matches) setSurface('preview')
   }
   const panelProps = { snapshot, product, i18n, inspected, inspectionVersion, onInspect: inspect, onProduct, onlyChanges, onOnlyChanges: setOnlyChanges }
   return <><StudioShell fullWidth={location.tab === 'matching'} changeReview={location.tab === 'changes'} surface={surface} onSurfaceChange={setSurface} snapshot={snapshot} i18n={i18n} onBack={() => void back()} onRefresh={() => void load(lastQuery.current)}

@@ -50,6 +50,7 @@ export function FulfillmentWorkbench({ kind }: { kind: FulfillmentKind }) {
   const [entryVersion, setEntryVersion] = React.useState(0)
   const [locale, setLocale] = React.useState<FulfillmentLocale>('zh-Hans')
   const [busy, setBusy] = React.useState('')
+  const [readOnly, setReadOnly] = React.useState(false)
   const [cases, setCases] = React.useState<JsonObject[]>([])
   const [caseId, setCaseId] = React.useState('')
   const [data, setData] = React.useState<JsonObject>()
@@ -78,6 +79,7 @@ export function FulfillmentWorkbench({ kind }: { kind: FulfillmentKind }) {
     const response = await remoteBridge.requestData({ parameters: { table: 'workbench', caseId: selectedCaseId }, page: 1, pageSize: 200 })
     if (sequence !== readSequence.current) return
     const item = objectValue(response['item']); setData(item)
+    if (objectValue(response['meta'])?.['readOnly'] === true) setReadOnly(true)
     const currentCase = objectValue(item?.['case'])
     if (currentCase) setCases(items => items.some(candidate => candidate['id'] === currentCase['id']) ? items : [currentCase, ...items])
     const drafts = hydrateDrafts(item)
@@ -101,6 +103,7 @@ export function FulfillmentWorkbench({ kind }: { kind: FulfillmentKind }) {
       const response = await remoteBridge.requestData({ parameters: { table: 'cases' }, page: 1, pageSize: 100 })
       if (sequence !== loadSequence.current) return
       const nextCases = objectArray(response['items']); setCases(nextCases)
+      if (objectValue(response['meta'])?.['readOnly'] === true) setReadOnly(true)
       const requested = initialSelectionRef.current; initialSelectionRef.current = ''
       const next = requested || caseId || stringValue(nextCases[0]?.['id'])
       setCaseId(next); await loadWorkbench(next)
@@ -148,7 +151,7 @@ export function FulfillmentWorkbench({ kind }: { kind: FulfillmentKind }) {
     return { blob: await fileResponse.blob(), fileName: stringValue(grant['fileName']) || stringValue(descriptor?.['name']) || `${config.title}.docx` }
   }, [caseId, config.title, kind])
   const artifactKey = artifact && stringValue(artifact['id']) ? `${caseId}:${stringValue(artifact['id'])}:R${numberValue(artifact['revision'])}:${artifactStatus(artifact)}` : ''
-  const editable = !artifact || artifactEditable(artifact)
+  const editable = !readOnly && (!artifact || artifactEditable(artifact))
   const saveMessage = artifact && !editable
     ? i18n.t(kind === 'production' && artifactStatus(artifact) === 'submitted' ? 'artifact.autosave.dispatched' : 'artifact.autosave.locked')
     : i18n.t(draftSaveState === 'local' ? 'artifact.autosave.local' : draftSaveState === 'dirty' ? 'artifact.autosave.dirty' : draftSaveState === 'saving' ? 'artifact.autosave.saving' : draftSaveState === 'saved' ? 'artifact.autosave.saved' : 'artifact.autosave.error')
@@ -157,7 +160,7 @@ export function FulfillmentWorkbench({ kind }: { kind: FulfillmentKind }) {
     const artifactId = stringValue(artifact?.['id'])
     const snapshot = serializeDraft(kind, contractDraft, productionDraft)
     currentDraftSnapshotRef.current = snapshot
-    if (!artifactId || !artifactEditable(artifact)) {
+    if (readOnly || !artifactId || !artifactEditable(artifact)) {
       setDraftSaveState('local')
       return
     }
@@ -183,7 +186,7 @@ export function FulfillmentWorkbench({ kind }: { kind: FulfillmentKind }) {
       })
     }, 700)
     return () => window.clearTimeout(timer)
-  }, [artifact, caseId, contractDraft, draftVersion, kind, productionDraft])
+  }, [artifact, caseId, contractDraft, draftVersion, kind, productionDraft, readOnly])
 
   if (!ready) return <div className="grid min-h-[760px] place-items-center bg-background text-muted-foreground"><Icon icon={Loading02Icon} className="size-6 animate-spin"/></div>
   return <main className="min-h-screen bg-background text-foreground" data-testid={`${kind}-workbench-view`}>
@@ -193,12 +196,13 @@ export function FulfillmentWorkbench({ kind }: { kind: FulfillmentKind }) {
         <Select disabled={!!pipelineReturnParameters(caseId)['pipelineProjectId']} value={caseId} onValueChange={(value) => { setCaseId(value); void loadWorkbench(value) }}><SelectTrigger className="min-w-[280px] flex-1 lg:max-w-[520px]"><SelectValue placeholder="选择 BOM Case"/></SelectTrigger><SelectContent>{cases.map((item) => <SelectItem key={stringValue(item['id'])} value={stringValue(item['id'])}>{stringValue(item['caseNo'])} · {stringValue(item['title'])}</SelectItem>)}</SelectContent></Select>
         <Badge variant="outline" className="h-9 shrink-0 px-3">Case R{numberValue(caseData?.['revision']) || 0}</Badge>
         <Badge variant={artifactStatus(artifact) === 'locked' || artifactStatus(artifact) === 'signed' || artifactStatus(artifact) === 'accepted' ? 'default' : 'outline'} className="h-9 shrink-0 px-3">{artifactStatus(artifact) || '尚未创建'}</Badge>
+        {readOnly && <Badge variant="outline" className="h-9 shrink-0 px-3" data-testid="fulfillment-readonly-badge">只读模式</Badge>}
         <Button variant="outline" disabled={Boolean(busy)} onClick={() => void load()}><Icon icon={RefreshCwIcon} className="size-4" aria-hidden="true"/>刷新</Button>
       </div>
     </header>
     {!caseId ? <Empty/> : <div className="p-4 md:px-5 md:py-4">
-      <ResizableWorkbenchSplit ariaLabel={i18n.t('layout.resizePreview')} resetTitle={i18n.t('layout.resetPreviewWidth')} left={<section className="fulfillment-split-left min-w-0"><div className="mb-2 flex justify-end"><ArtifactSaveStatus editable={editable} state={draftSaveState} message={saveMessage} error={draftSaveError}/></div>{kind === 'contract' ? <ContractPanel data={data} draft={contractDraft} editable={editable} onChange={updateContractDraft}/> : <ProductionPanel data={data} draft={productionDraft} editable={editable} onChange={updateProductionDraft}/>}</section>} right={<WordDocumentPreview artifactExists={Boolean(artifactKey)} documentKey={artifactKey} draftVersion={draftVersion} sourceVersion={persistedDraftVersion} refreshVersion={previewRefreshVersion} locale={locale} requestDocument={requestPreviewDocument}/>}/>
-      <div className="sticky bottom-0 z-20 mt-4 flex flex-wrap items-center justify-between gap-3 border-t bg-background/95 py-3 backdrop-blur" data-testid="fulfillment-bottom-bar"><div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2"><GateMetrics kind={kind} data={data}/><span className="hidden items-center text-xs text-muted-foreground 2xl:inline-flex"><Icon icon={ShieldAlertIcon} className="mr-1.5 size-3.5" aria-hidden="true"/>Agent 建议须经人工门禁确认</span></div><div className="flex gap-2"><Button disabled={!prepareAllowed(kind, gates) || Boolean(busy)} onClick={() => void prepare()}><Icon icon={FileCheckIcon} className="size-4" aria-hidden="true"/>{artifact ? '新建受控修订' : '生成受控版本'}</Button><Button variant="outline" disabled={!receiptAllowed(kind, gates) || draftSaveState !== 'saved' || Boolean(busy)} onClick={() => setReceiptOpen(true)}><Icon icon={SendIcon} className="size-4" aria-hidden="true"/>{kind === 'contract' ? '登记签署回执' : '登记 ERP/MES 回执'}</Button></div></div>
+      <ResizableWorkbenchSplit ariaLabel={i18n.t('layout.resizePreview')} resetTitle={i18n.t('layout.resetPreviewWidth')} left={<section className="fulfillment-split-left min-w-0">{!readOnly && <div className="mb-2 flex justify-end"><ArtifactSaveStatus editable={editable} state={draftSaveState} message={saveMessage} error={draftSaveError}/></div>}{kind === 'contract' ? <ContractPanel data={data} draft={contractDraft} editable={editable} onChange={updateContractDraft}/> : <ProductionPanel data={data} draft={productionDraft} editable={editable} onChange={updateProductionDraft}/>}</section>} right={readOnly ? <ReadOnlySummaryPanel kind={kind} data={data} contractDraft={contractDraft} productionDraft={productionDraft}/> : <WordDocumentPreview artifactExists={Boolean(artifactKey)} documentKey={artifactKey} draftVersion={draftVersion} sourceVersion={persistedDraftVersion} refreshVersion={previewRefreshVersion} locale={locale} requestDocument={requestPreviewDocument}/>}/>
+      <div className="sticky bottom-0 z-20 mt-4 flex flex-wrap items-center justify-between gap-3 border-t bg-background/95 py-3 backdrop-blur" data-testid="fulfillment-bottom-bar"><div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2"><GateMetrics kind={kind} data={data}/><span className="hidden items-center text-xs text-muted-foreground 2xl:inline-flex"><Icon icon={ShieldAlertIcon} className="mr-1.5 size-3.5" aria-hidden="true"/>Agent 建议须经人工门禁确认</span></div>{!readOnly && <div className="flex gap-2"><Button disabled={!prepareAllowed(kind, gates) || Boolean(busy)} onClick={() => void prepare()}><Icon icon={FileCheckIcon} className="size-4" aria-hidden="true"/>{artifact ? '新建受控修订' : '生成受控版本'}</Button><Button variant="outline" disabled={!receiptAllowed(kind, gates) || draftSaveState !== 'saved' || Boolean(busy)} onClick={() => setReceiptOpen(true)}><Icon icon={SendIcon} className="size-4" aria-hidden="true"/>{kind === 'contract' ? '登记签署回执' : '登记 ERP/MES 回执'}</Button></div>}</div>
     </div>}
     <ReceiptDialog open={receiptOpen} kind={kind} value={externalId} onValue={setExternalId} onOpen={setReceiptOpen} onConfirm={() => void confirmReceipt()}/>
   </main>
@@ -223,6 +227,45 @@ function ReceiptDialog({ open, kind, value, onValue, onOpen, onConfirm }: { open
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <div className="grid gap-1.5"><label className="text-sm font-medium leading-none">{label}</label>{children}</div> }
 function Fact({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) { return <div className="rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">{label}</p><p className={`mt-1 truncate text-sm ${strong ? 'font-semibold text-primary' : 'font-medium'}`}>{value}</p></div> }
 function Empty() { return <div className="grid min-h-[640px] place-items-center text-muted-foreground"><div className="text-center"><Icon icon={FileTextIcon} className="mx-auto mb-2 size-8"/><p>请选择一个 BOM Case</p></div></div> }
+function ReadOnlySummaryPanel({ kind, data, contractDraft, productionDraft }: { kind: FulfillmentKind; data?: JsonObject; contractDraft: ContractDraft; productionDraft: ProductionDraft }) {
+  const quote = objectValue(data?.['quotation'])
+  const artifact = objectValue(data?.[CONFIG[kind].artifact])
+  return <section className="space-y-4 rounded-lg border bg-card p-5" data-testid="fulfillment-readonly-summary">
+    <div className="flex items-center justify-between gap-2 border-b pb-3">
+      <div><h2 className="font-semibold">{kind === 'contract' ? '受控合同摘要' : '报产发布摘要'}</h2><p className="mt-1 text-xs text-muted-foreground">只读演示模式下展示结构化摘要，不触发文件导出或下载。</p></div>
+      <Badge variant="outline">只读模式</Badge>
+    </div>
+    {kind === 'contract' ? <>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Fact label="合同编号" value={contractDraft.contractNo || '—'}/>
+        <Fact label="模板" value={contractDraft.templateName || '—'}/>
+        <Fact label="出卖人" value={contractDraft.sellerName || '—'}/>
+        <Fact label="买受人" value={contractDraft.buyerName || '—'}/>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Fact label="未税金额" value={money(quote?.['subtotalAmount'])}/>
+        <Fact label="税额" value={money(quote?.['taxAmount'])}/>
+        <Fact label="价税合计" value={money(quote?.['totalAmount'])} strong/>
+      </div>
+    </> : <>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Fact label="报产单编号" value={productionDraft.productionNo || '—'}/>
+        <Fact label="客户/最终用户" value={productionDraft.customerName || '—'}/>
+        <Fact label="项目所在地" value={productionDraft.projectLocation || '—'}/>
+        <Fact label="要求交付日期" value={productionDraft.requiredDeliveryDate || '—'}/>
+      </div>
+      <div className="space-y-2 rounded-lg border bg-muted/20 p-3 text-xs">
+        <p className="font-medium text-foreground">通用技术条件</p>
+        <p className="whitespace-pre-wrap leading-6 text-muted-foreground">{productionDraft.generalConditions || '—'}</p>
+      </div>
+      {productionDraft.specialConditions && <div className="space-y-2 rounded-lg border bg-muted/20 p-3 text-xs">
+        <p className="font-medium text-foreground">特殊技术条件</p>
+        <p className="whitespace-pre-wrap leading-6 text-muted-foreground">{productionDraft.specialConditions}</p>
+      </div>}
+    </>}
+    <Fact label="当前版本状态" value={artifact ? `R${numberValue(artifact['revision'])} · ${artifactStatus(artifact) || 'draft'}` : '尚未创建'}/>
+  </section>
+}
 function hydrateDrafts(data: JsonObject | undefined): HydratedDrafts {
   const caseData = objectValue(data?.['case'])
   const quotation = objectValue(data?.['quotation'])

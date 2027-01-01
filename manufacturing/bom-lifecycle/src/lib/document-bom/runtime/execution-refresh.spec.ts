@@ -16,6 +16,42 @@ import { LifecycleCaseEntity } from '../../infrastructure/entities'
 
 const projects = { executionProject: async () => 'case-project', synchronizePipeline: async () => ({ projectId: 'case-project' }) }
 
+it.each([
+  ['matched', {}, 'succeeded'],
+  ['another executor', { executorXpertId: 'other' }, 'running'],
+  ['another execution', { executionId: 'other' }, 'running'],
+  ['another operation', { operationId: 'other' }, 'running'],
+  ['another Case', { subjectId: 'other' }, 'running'],
+  ['another node', { attributes: { nodeKey: 'product-features' } }, 'running'],
+  ['another product', { attributes: { nodeKey: 'document-products', productLineId: 'other' } }, 'running'],
+] as const)('uses only the requester-scoped receipt for delegated Studio refresh (%s)', async (_, change, expected) => {
+  const ds = new DataSource({ type: 'postgres', driver: {} }), store = new DocumentBomStore(ds)
+  jest.spyOn(store, 'requireCase').mockResolvedValue({} as Awaited<ReturnType<DocumentBomStore['requireCase']>>)
+  const actor: DocumentActor = { scope: { tenantId: 't', organizationId: 'o', userId: 'u', xpertId: 'host' }, surface: 'view', agentKey: 'Agent_LifecycleOrchestrator', features: [] }
+  const row = Object.assign(new LifecycleAgentExecutionEntity(), {
+    requestId: 'document:run', operationId: 'op', nodeKey: 'document-products', requestingXpertId: 'host',
+    executorXpertId: 'engineer', executionId: 'run', status: 'running', createdAt: new Date(), updatedAt: new Date()
+  })
+  const repo = ds.getRepository(LifecycleAgentExecutionEntity)
+  jest.spyOn(repo, 'find').mockResolvedValue([row])
+  const save = jest.spyOn(repo, 'save').mockResolvedValue(row)
+  const getTaskStatus = jest.fn(() => { throw new Error('View cannot impersonate the executor') })
+  const listCorrelatedExecutions = jest.fn(async () => [{
+    operationId: 'op', subjectId: 'case', executorXpertId: 'engineer', executionId: 'run',
+    attributes: { nodeKey: 'document-products', productLineId: '' }, status: 'succeeded', ...change
+  }])
+  const query = { assertRead: jest.fn() } as unknown as DocumentQueryService
+  const capabilities = { require: () => ({ getTaskStatus, listCorrelatedExecutions }) } as unknown as RuntimeCapabilityRegistry
+  const service = new DocumentExecutionService(store, query, {} as DocumentSourceService, capabilities, projects as never)
+  const [result] = await service.refresh(actor, 'case')
+  expect(result.status).toBe(expected)
+  expect(getTaskStatus).not.toHaveBeenCalled()
+  expect(listCorrelatedExecutions).toHaveBeenCalledWith(expect.objectContaining({
+    requesterXpertId: 'host', requesterAgentKey: actor.agentKey, namespace: 'bom_lifecycle.document_bom', subjectId: 'case'
+  }))
+  expect(save).toHaveBeenCalledTimes(expected === 'succeeded' ? 1 : 0)
+})
+
 it('returns evolution preparations in Studio history without reconciling them through the document-task namespace', async () => {
   const ds = new DataSource({ type: 'postgres', driver: {} }), store = new DocumentBomStore(ds)
   jest.spyOn(store, 'requireCase').mockResolvedValue({} as Awaited<ReturnType<DocumentBomStore['requireCase']>>)

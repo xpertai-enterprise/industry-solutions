@@ -69,7 +69,7 @@ export const documentMutationSchema = z.object({
   expectedRevision: z.number().int().positive(), operationId: z.string().min(8).max(128)
 }).strict()
 export type DocumentMutation = z.infer<typeof documentMutationSchema>
-export interface DocumentActor { /** Host-owned knowledge scope; never accepted from action input. */ componentKnowledge?: import('../../application/nodes/pbom-selection/pbom-component-recall.service').ComponentKnowledgeContext; scope: LifecycleScope; agentKey: string; features: readonly string[]; surface: 'view' | 'agent'; hostExecutionId?: string; execution?: { caseId: string; productLineId?: string; operationId: string; nodeKey: string; featureKey?: string; gapId?: string }; /** Server-computed business request hash; never accepted from tool or View input. */ agentRequestHash?: string }
+export interface DocumentActor { /** Host-owned knowledge scope; never accepted from action input. */ componentKnowledge?: import('../../application/nodes/pbom-selection/pbom-component-recall.service').ComponentKnowledgeContext; scope: LifecycleScope; agentKey: string; features: readonly string[]; surface: 'view' | 'agent'; readOnly?: boolean; previewFiles?: boolean; hostExecutionId?: string; execution?: { caseId: string; productLineId?: string; operationId: string; nodeKey: string; featureKey?: string; gapId?: string }; /** Server-computed business request hash; never accepted from tool or View input. */ agentRequestHash?: string }
 
 export const DOCUMENT_PRODUCT_PHASES = ['identified', 'features_draft', 'features_confirmed', 'matched', 'plan_draft', 'change_approved', 'reused', 'bom_draft', 'validated', 'locked'] as const
 export type DocumentProductPhase = typeof DOCUMENT_PRODUCT_PHASES[number]
@@ -78,6 +78,7 @@ export interface DocumentArtifactPointers {
   context?: string; features?: string; matchSearch?: string; match?: string; plan?: string; bom?: string; validation?: string; reuse?: string
 }
 export interface DocumentMutationReceipt {
+  dismissedGapIds?: string[]; documentRevision?: number;
   workspaceProjectId?: string;
   caseId: string; productLineId?: string; revision: number; caseRevision: number;
   componentSearch?: import('./component-change-contracts').ComponentSearchResult;

@@ -12,10 +12,12 @@ import { BOM_LIFECYCLE_FLOW_VIEW_KEY } from '../../../constants'
 import type { CaseProjectSelection } from '../../../domain/case-project'
 import { DomainRuleViolation } from '../../../domain/errors'
 import type { LifecycleScope } from '../../../domain/types'
-import { LifecycleCaseEntity } from '../../../infrastructure/entities'
+import { LifecycleCaseProductEntity, DocumentBomArtifactEntity } from '../../../document-bom/runtime/document-bom.entities'
+import { LifecycleCaseEntity, PbomRootEntity } from '../../../infrastructure/entities'
 import { scopedWhere } from '../scope'
 import { BOM_LIFECYCLE_AGENT_KEYS } from '../../../assistant/assistant-role.constants'
 import { caseProjectAssistants } from './case-project-assistants'
+import { isReadOnlyViewContext, isRestrictedVisitorContext, resolveBoundProjectId } from '../../../view/public-visitor-context'
 
 @Injectable()
 export class CaseProjectService {
@@ -48,17 +50,69 @@ export class CaseProjectService {
   }
 
   async selection(context: XpertResolvedViewHostContext): Promise<CaseProjectSelection> {
+    if (isRestrictedVisitorContext(context) || context.hostType === 'project') {
+      if (!context.tenantId || !context.organizationId) {
+        throw new DomainRuleViolation('case_project_scope_required', '公开项目视图需要已解析的组织上下文。')
+      }
+      const projectId = resolveBoundProjectId(context)
+      if (!projectId) return { projectId: null, projectName: null, case: null, status: 'personal', readOnly: true }
+      const entity = await this.cases().findOneBy(scopedWhere<LifecycleCaseEntity>({ tenantId: context.tenantId, organizationId: context.organizationId }, { workspaceProjectId: projectId }))
+      if (!entity || entity.projectProvisioningStatus !== 'ready') {
+        return { projectId, projectName: context.runtimeScope?.project?.name ?? null, case: null, status: 'unlinked', readOnly: true }
+      }
+      return { projectId, projectName: context.runtimeScope?.project?.name ?? entity.title, case: this.caseSummary(entity), status: 'ready', readOnly: true }
+    }
     const scope = this.scope(context)
     const projectId = context.runtimeScope?.projectId ?? null
-    if (!projectId) return { projectId: null, projectName: null, case: null, status: 'personal' }
+    const readOnly = isReadOnlyViewContext(context) ? { readOnly: true as const } : {}
+    if (!projectId) return { projectId: null, projectName: null, case: null, status: 'personal', ...readOnly }
     await this.readAccess(scope, projectId)
     const entity = await this.cases().findOneBy(scopedWhere<LifecycleCaseEntity>(scope, { workspaceProjectId: projectId }))
     return { projectId, projectName: context.runtimeScope?.project?.name ?? null,
-      case: entity ? this.caseSummary(entity) : null, status: entity ? entity.projectProvisioningStatus ?? 'pending' : 'unlinked' }
+      case: entity ? this.caseSummary(entity) : null, status: entity ? entity.projectProvisioningStatus ?? 'pending' : 'unlinked', ...readOnly }
+  }
+
+  /** Restrict visitor and project-host reads strictly to the single Case bound to the authorized project. */
+  async availableCaseIdsForContext(context: XpertResolvedViewHostContext): Promise<string[]> {
+    if (isRestrictedVisitorContext(context) || context.hostType === 'project') {
+      const projectId = resolveBoundProjectId(context)
+      if (!projectId || !context.tenantId || !context.organizationId) return []
+      const cases = await this.cases().find({
+        where: scopedWhere<LifecycleCaseEntity>({ tenantId: context.tenantId, organizationId: context.organizationId }, { workspaceProjectId: projectId, projectProvisioningStatus: 'ready' }),
+        select: { id: true }
+      })
+      return cases.map(entity => entity.id)
+    }
+    return this.availableCaseIds(this.scope(context))
+  }
+
+  /** Pin the library to the actual roots and revisions selected on products in this project. */
+  async selectedPbomIds(context: XpertResolvedViewHostContext): Promise<string[]> {
+    const selected = await this.selection(context)
+    if (!selected.case || selected.status !== 'ready') return []
+    const scope = { tenantId: context.tenantId, organizationId: context.organizationId ?? undefined }
+    const rows = await this.dataSource.manager.getRepository(LifecycleCaseProductEntity).createQueryBuilder('product')
+      .innerJoin(DocumentBomArtifactEntity, 'artifact', "artifact.id::text = product.artifacts ->> 'match' AND artifact.kind = 'match' AND artifact.productLineId = product.id AND artifact.caseId = product.caseId AND artifact.tenantId = product.tenantId AND artifact.organizationId = product.organizationId")
+      .innerJoin(PbomRootEntity, 'root', "root.id::text = artifact.payload ->> 'selectedRootId' AND root.contentHash = artifact.payload ->> 'rootContentHash' AND root.tenantId = product.tenantId AND root.organizationId = product.organizationId")
+      .where(scopedWhere<LifecycleCaseProductEntity>(scope, { caseId: selected.case.id }))
+      .select('root.id', 'id').distinct(true).getRawMany<{ id: string }>()
+    return rows.map(row => row.id)
+  }
+
+  /** Ensure visitor/project reads cannot inspect Cases outside the authorized public project. */
+  async assertCaseReadableInContext(context: XpertResolvedViewHostContext, caseId: string): Promise<void> {
+    if (!isRestrictedVisitorContext(context) && context.hostType !== 'project') return
+    const allowed = await this.availableCaseIdsForContext(context)
+    if (!allowed.includes(caseId)) {
+      throw new DomainRuleViolation('case_project_mismatch', '当前公开项目未关联此 Case。')
+    }
   }
 
   /** Existing Cases reuse their saved mapping; legacy Cases may bind on first open. */
   async open(context: XpertResolvedViewHostContext, caseId: string) {
+    if (isReadOnlyViewContext(context)) {
+      throw new DomainRuleViolation('case_project_readonly', '只读模式下不能创建或关联项目。')
+    }
     const scope = this.scope(context)
     const entity = await this.dataSource.transaction(async manager => {
       // Serialize concurrent first-time provisioning for the same Case.

@@ -3,7 +3,7 @@ import { DataSource } from 'typeorm'
 import { DocumentBomStore } from './document-bom.store'
 import { DocumentAgentWrites } from './agent-writes'
 import { DocumentBomCaseEntity, DocumentBomOperationEntity, LifecycleCaseProductEntity, ProductIntakeTaskEntity } from './document-bom.entities'
-import { LifecycleAgentExecutionEntity, LifecycleCaseEntity } from '../../infrastructure/entities'
+import { LifecycleAgentExecutionEntity, LifecycleCaseEntity, OutboxEventEntity } from '../../infrastructure/entities'
 import type { DocumentActor } from './contracts'
 import { ToolMessage } from '@langchain/core/messages'
 import { tool } from '@langchain/core/tools'
@@ -41,6 +41,25 @@ function fixture(existing = true) {
   const write = () => session.write(actor, 'upsert_product', input, 'call-001', (writeActor, canonical) => store.mutate(writeActor, 'upsert_product', canonical, work))
   return { store, session, actor, input, write, work, product, documentCase, operations, execution }
 }
+
+it('persists the confirmed feature version without scheduling a background PBOM match, including on replay', async () => {
+  const { store, product, actor } = fixture()
+  const human: DocumentActor = { surface: 'view', scope: actor.scope, agentKey: 'Agent_BomEngineer', features: ['bom_lifecycle.document_engineering'] }
+  const events = store.dataSource.getRepository(OutboxEventEntity)
+  jest.spyOn(events, 'create').mockImplementation(value => Object.assign(new OutboxEventEntity(), value))
+  const publish = jest.spyOn(events, 'save').mockImplementation(async value => Object.assign(new OutboxEventEntity(), value))
+  product.artifacts.context = 'context-1'
+  const confirm = () => store.mutate(human, 'confirm_features', { caseId: product.caseId, productLineId: product.id,
+    expectedRevision: 1, operationId: 'confirm-operation' }, async () => {
+    product.phase = 'features_confirmed'
+    product.artifacts.features = 'features-1'
+    return { status: product.phase, artifactId: product.artifacts.features }
+  })
+  const receipt = await confirm()
+  expect(receipt).toMatchObject({ status: 'features_confirmed', artifactId: 'features-1', revision: 2 })
+  expect(await confirm()).toEqual(receipt)
+  expect(publish).not.toHaveBeenCalledWith(expect.objectContaining({ eventType: 'document.reference_match.requested' }))
+})
 
 it('uses real store revision and receipt logic to rerun Case R4/product R1 and replay once', async () => {
   const f = fixture(); const first = await f.write(); const duplicate = await f.write()

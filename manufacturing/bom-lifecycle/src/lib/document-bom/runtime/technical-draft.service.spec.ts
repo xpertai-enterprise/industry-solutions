@@ -8,6 +8,9 @@ import { DocumentEngineeringService } from './document-engineering.service'
 import { DocumentBomStore, documentPayload, type DocumentTransaction } from './document-bom.store'
 import { engineeringBomSchema, engineeringPlanSchema } from './engineering'
 import { technicalDraftChecks } from './technical-draft'
+import { documentBomBlueprint } from '../blueprints'
+import { ProductRequirementGapEntity } from '../evolution/entities'
+import { documentCaseProgress } from './case-progress'
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 function fixture() {
@@ -44,6 +47,50 @@ function fixture() {
   const input = { caseId: product.caseId, productLineId: product.id, expectedRevision: 1, operationId: 'auto-draft' }
   return { service: new DocumentEngineeringService(store), store, artifacts, tx, product, input, native, requests }
 }
+
+async function validatedDraft(referenceColor = 'silver') {
+  const f = fixture()
+  const flow = documentBomBlueprint('contract')
+  Object.assign(f.tx.caseEntity, { flowTemplateKey: flow.templateKey, flowTemplateVersion: flow.version })
+  jest.spyOn(f.tx.manager.getRepository(ProductRequirementGapEntity), 'find').mockResolvedValue([])
+  const match = f.artifacts.find(row => row.kind === 'match')!
+  match.payload['features'] = f.product.observations.map(({ featureKey, value }) => ({
+    featureKey, featureName: featureKey, normalizedValue: featureKey === 'color' ? referenceColor : value
+  }))
+  for (const change of f.artifacts.filter(row => row.kind === 'component_change')) f.artifacts.splice(f.artifacts.indexOf(change), 1)
+  await f.service.generateDraft(f.tx.actor, f.input)
+  await f.service.validate(f.tx.actor, { ...f.input, operationId: 'validate' })
+  expect(f.product.phase).toBe('validated')
+  return f
+}
+
+it('uses the selected reference after validation without locking a duplicate or completing the other products', async () => {
+  const f = await validatedDraft()
+  const { plan: planId, match: matchId, bom, validation } = f.product.artifacts
+  await expect(f.service.lock(f.tx.actor, { ...f.input, operationId: 'lock', bomArtifactId: bom!, validationId: validation! }))
+    .rejects.toThrow('请先批准当前变更方案')
+  await expect(f.service.approve(f.tx.actor, { ...f.input, operationId: 'approve', planId: planId! })).rejects.toThrow('non-empty change plan')
+  const receipt = await f.service.reuse(f.tx.actor, { ...f.input, operationId: 'reuse', planId: planId!, matchId })
+  expect(f.product.phase).toBe('reused')
+  expect(f.product.artifacts).toMatchObject({ reuse: receipt.artifactId, match: matchId, plan: planId })
+  expect(f.product.artifacts.bom).toBeUndefined()
+  expect(f.product.artifacts.validation).toBeUndefined()
+  expect(f.artifacts.find(row => row.id === receipt.artifactId)).toMatchObject({ kind: 'reuse', inputArtifacts: { bom, validation },
+    payload: { planId, matchId, rootId: id(10), rootContentHash: 'pbom', confirmedById: f.tx.actor.scope.userId } })
+  expect(f.native.save).toHaveBeenCalledTimes(1)
+  expect(f.native.save).toHaveBeenCalledWith(expect.objectContaining({ status: 'draft' }))
+  expect(documentCaseProgress(f.tx.documentCase, [f.product, { phase: 'identified' }, { phase: 'identified' }, { phase: 'identified' }], 1))
+    .toMatchObject({ completedProductCount: 1, productCount: 4, status: 'active' })
+})
+
+it('rejects stale references and real changes even when the technical draft passed validation', async () => {
+  const f = await validatedDraft('blue')
+  const input = { ...f.input, planId: f.product.artifacts.plan!, matchId: f.product.artifacts.match, operationId: 'reuse' }
+  await expect(f.service.reuse(f.tx.actor, { ...input, matchId: id(42) })).rejects.toThrow('Refresh the current match')
+  await expect(f.service.reuse(f.tx.actor, input)).rejects.toThrow('zero effective changes')
+  expect(f.product.phase).toBe('validated')
+  expect(f.artifacts.some(row => row.kind === 'reuse')).toBe(false)
+})
 
 it('creates a usable technical draft and coding tasks without confirming unknowns or approving operations', async () => {
   const f = fixture()

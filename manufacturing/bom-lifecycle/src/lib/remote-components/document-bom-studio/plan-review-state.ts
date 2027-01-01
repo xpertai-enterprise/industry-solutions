@@ -1,6 +1,14 @@
 import type { StudioProduct } from '../../document-bom/contracts'
 import type { StudioRuntime } from '../../document-bom/runtime/ui-contracts'
 
+export function referenceReuse(product?: StudioProduct, runtime?: StudioRuntime['products'][number]) {
+  if (!product || !runtime || !['plan_draft', 'bom_draft', 'validated'].includes(runtime.phase)) return
+  const { plan: planId, match: matchId } = runtime.artifacts
+  if (!planId || !matchId || runtime.reusablePlanId !== planId || product.blockers.length || product.operations.length) return
+  if (product.bomChangePlanId !== planId || product.pbomSelectionId !== matchId) return
+  return { planId, matchId }
+}
+
 const reviewable = new Set(['reference_mapping_review_required', 'reference_key_feature_review_required', 'component_feature_target_required', 'reference_object_unresolved', 'reference_feature_unknown', 'reference_unit_mismatch', 'feature_change_unresolved', 'manual_change_clause_conflict'])
 export function planReviewRows(product: StudioProduct, runtime: StudioRuntime['products'][number], includeComparisons = false) {
   // Editors need actionable decisions; the comparison table also keeps saved

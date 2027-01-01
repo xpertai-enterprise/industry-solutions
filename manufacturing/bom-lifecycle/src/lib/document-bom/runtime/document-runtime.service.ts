@@ -11,7 +11,6 @@ import { DocumentSourceService } from './document-source.service'
 import { DOCUMENT_ACTION_SCHEMAS as schema, type DocumentActionKey } from './actions'
 import { assertDocumentAuthority } from './document-bom.store'
 import type { DocumentActor } from './contracts'
-import { confirmFeaturesAndMatch } from './confirm-features-and-match'
 import { ReferenceMatchRecoveryService } from './reference-match-recovery.service'
 
 /** View and Agent inputs terminate at the same strict application boundary. */
@@ -73,7 +72,7 @@ export class DocumentRuntimeService {
         const receipt = await this.products.finishExtraction(actor, schema.finish_extraction.parse(raw))
         return receipt
       }
-      case 'confirm_features': return confirmFeaturesAndMatch(this.products, this.referenceMatches, actor, schema.confirm_features.parse(raw))
+      case 'confirm_features': return this.products.confirmFeatures(actor, schema.confirm_features.parse(raw))
       case 'match_pbom': return this.engineering.match(actor, schema.match_pbom.parse(raw))
       case 'adopt_reference': return this.engineering.adoptReference(actor, schema.adopt_reference.parse(raw))
       case 'edit_component_change': return this.engineering.editComponent(actor, schema.edit_component_change.parse(raw))

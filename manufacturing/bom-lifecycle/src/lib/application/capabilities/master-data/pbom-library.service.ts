@@ -1,3 +1,4 @@
+import { featureOptionCode } from '../../../domain/feature-value-format'
 import { beginMappingReview, beginMappingReviewSchema, getMappingReview, mappingReviewContext, mappingReviewContextSchema, confirmMappingReview } from './pbom-mapping-review'
 import { submitMappingDecisionsSchema } from '../../../domain/pbom-mapping-confirmation'
 import { exportPbomObjectPackage } from './pbom-object-exchange'
@@ -62,11 +63,11 @@ export class PbomLibraryService {
   mappingReviewContext(scope: LifecycleScope, input: z.infer<typeof mappingReviewContextSchema>) { return this.dataSource.transaction(m => mappingReviewContext(m, scope, input)) }
   confirmMappingReview(scope: LifecycleScope, input: z.infer<typeof submitMappingDecisionsSchema>) { return this.dataSource.transaction(m => confirmMappingReview(m, scope, input)) }
 
-  overview(scope: LifecycleScope, filter: OverviewFilter = {}) {
-    return this.dataSource.transaction('REPEATABLE READ', manager => loadPbomOverview(manager, scope, filter))
+  overview(scope: LifecycleScope, filter: OverviewFilter = {}, rootIds?: string[]) {
+    return this.dataSource.transaction('REPEATABLE READ', manager => loadPbomOverview(manager, scope, filter, rootIds))
   }
 
-  async list(scope: LifecycleScope, input: { page?: number; pageSize?: number; search?: string; status?: string }) {
+  async list(scope: LifecycleScope, input: { rootIds?: string[]; page?: number; pageSize?: number; search?: string; status?: string }) {
     const page = Math.max(1, input.page ?? 1)
     const pageSize = Math.min(100, Math.max(1, input.pageSize ?? 30))
     const where = input.search?.trim()
@@ -76,7 +77,7 @@ export class PbomLibraryService {
         ]
       : scopedWhere<PbomRootEntity>(scope, input.status && input.status !== 'all' ? { status: input.status as PbomRootEntity['status'] } : {})
     const [items, total] = await this.dataSource.manager.getRepository(PbomRootEntity).findAndCount({
-      where,
+      where: input.rootIds ? [where].flat().map(filter => ({ ...filter, id: In(input.rootIds!) })) : where,
       order: { status: 'ASC', updatedAt: 'DESC' },
       skip: (page - 1) * pageSize,
       take: pageSize
@@ -654,14 +655,7 @@ function normalizeFeatureValue(value: JsonValue, definition: SuperBomFeature): J
     if (['true', 'yes', '是'].includes(value.trim().toLowerCase())) return true
     if (['false', 'no', '否'].includes(value.trim().toLowerCase())) return false
   }
-  if (definition.valueType === 'enum' && typeof value === 'string') {
-    const normalized = normalizeComparable(value)
-    const option = definition.options.find((item) => [item['value'], item['code'], item['label']]
-      .some((candidate) => typeof candidate === 'string' && normalizeComparable(candidate) === normalized))
-    const optionValue = option?.['value']
-    if (isJsonValue(optionValue)) return optionValue
-  }
-  return value
+  return featureOptionCode(definition, value)
 }
 
 function featureCoverage(model: SuperBomModel, features: PbomWorkbookFeature[]) {
@@ -676,14 +670,6 @@ function featureCoverage(model: SuperBomModel, features: PbomWorkbookFeature[]) 
     missingRequiredFeatures: missing.map((feature) => ({ key: feature.key, name: feature.name }))
   }
 }
-
-function isJsonValue(value: unknown): value is JsonValue {
-  if (value === null || ['string', 'number', 'boolean'].includes(typeof value)) return true
-  if (Array.isArray(value)) return value.every(isJsonValue)
-  return typeof value === 'object' && Object.values(value).every(isJsonValue)
-}
-
-function normalizeComparable(value: string) { return value.trim().toLowerCase().replace(/[\s_\-./]+/g, '') }
 
 function rebindPreviewDto(prepared: PreparedSuperBomRebind) {
   return {

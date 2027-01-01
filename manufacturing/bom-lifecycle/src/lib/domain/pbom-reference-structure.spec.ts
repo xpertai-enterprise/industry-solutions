@@ -50,10 +50,10 @@ it('reports partial sibling topology as a difference, never a full match', () =>
   const nodes = copy(); nodes.push(node('sensor','root'))
   expect(compare(nodes)).toMatchObject({ extra: 1, fullMatch: false })
 })
-it('does not turn missing or conflicting required values into a structural pass', () => {
+it('allows a missing reference for review while rejecting a conflicting required value', () => {
   const row = objectComparisonSchema.parse({ featureKey:'platform',featureName:'platform',definitionRef:'platform',objectKey:'root',objectName:'drive',ownerKind:'root',ownerRef:'root',nodeKey:null,parentNodeKey:null,mappingCandidates:[],status:'value_mismatch',caseValue:'A',referenceValue:'B',caseUnit:null,referenceUnit:null,required:true,weight:1,mode:'exact',impacts:[],evidence:[],referenceEvidence:null })
   expect(referenceAdmission([row])).toBe('blocked')
-  expect(referenceAdmission([{...row,status:'reference_missing'}])).toBe('unresolved')
+  expect(referenceAdmission([{...row,status:'reference_missing'}])).toBe('passed')
   expect(referenceAdmission([{...row,required:false}])).toBe('passed')
 })
 it('ranks all qualified structures before limiting and keeps full feature and structure matches first', () => {

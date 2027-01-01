@@ -4,7 +4,7 @@ import { AgentMiddlewareStrategy, type AgentMiddleware, type IAgentMiddlewareCon
 import { z } from 'zod/v3'
 import { BomOntologySyncService } from '../../../application/capabilities/master-data/bom-ontology-sync.service'
 import { resolveOntologySystemEnabled } from '../../../bom-lifecycle.config'
-import { BOM_ONTOLOGY_SYNC_FEATURE, BOM_ONTOLOGY_SYNC_MIDDLEWARE_NAME } from '../../../constants'
+import { BOM_ONTOLOGY_SYNC_FEATURE, BOM_ONTOLOGY_SYNC_MIDDLEWARE_NAME, BOM_ONTOLOGY_SYNC_TOOL_NAMES } from '../../../constants'
 import { defineAgentTool } from '../../core/define-agent-tool'
 import { changeSummarySchema, confirmedSchema, masterDataToolFields, scopeFromMiddlewareContext, withMasterDataProgress } from '../../core/master-data-middleware.helpers'
 import { ONTOLOGY_SYNC_ICON } from '../../core/middleware-icons'
@@ -34,6 +34,10 @@ export class OntologySyncMiddleware implements IAgentMiddlewareStrategy {
     features: [BOM_ONTOLOGY_SYNC_FEATURE]
   }
 
+  getToolNames(_options?: unknown): readonly string[] {
+    return BOM_ONTOLOGY_SYNC_TOOL_NAMES
+  }
+
   createMiddleware(_options: unknown, context: IAgentMiddlewareContext): PromiseOrValue<AgentMiddleware> {
     const scope = scopeFromMiddlewareContext(context)
     if (!resolveOntologySystemEnabled(this.configResolver, scope)) {
@@ -49,6 +53,6 @@ export class OntologySyncMiddleware implements IAgentMiddlewareStrategy {
         'ontology_sync_publish_definition', 'Synchronize and publish the governed BOM ontology definition to Data-Xpert. Explain overwrite impact and execute only after explicit user confirmation.', synchronizeSchema
       ))
     ]
-    return withMasterDataProgress(BOM_ONTOLOGY_SYNC_MIDDLEWARE_NAME, new Set(['ontology_sync_publish_definition']), tools, context)
+    return withMasterDataProgress(BOM_ONTOLOGY_SYNC_MIDDLEWARE_NAME, new Set(['ontology_sync_publish_definition']), tools, context, ['base_data_administrator'])
   }
 }

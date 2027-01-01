@@ -31,13 +31,24 @@ import { numberValue, objectArray, objectValue, remoteBridge, stringValue, type 
 import { createI18n, normalizeLocale, type Locale } from './i18n'
 import { RuleAdminPanel } from './RuleAdminPanel'
 import { ruleAdminI18n } from './rule-admin-i18n'
+import { createGovernanceI18n } from './governance-i18n'
+import {
+  AppSetupPanel,
+  GovernanceUnavailableNotice,
+  NotificationsSafetyPanel,
+  RoleMatrixPanel,
+  SopCatalogPanel
+} from './GovernancePanels'
+import { parsePlatformGovernance, type PlatformGovernancePayload } from './platform-governance.types'
 
+type SettingsTab = 'knowledge' | 'rules' | 'app_setup' | 'roles' | 'sops' | 'notifications'
 type TargetScope = 'customer_shared' | 'case_specific'
 type SourceType = 'inquiry_form' | 'technical_agreement' | 'quotation' | 'contract' | 'technical_notice' | 'bom' | 'drawing' | 'datasheet' | 'other'
 type Processor = 'default' | 'baidu-paddleocr-vl' | 'baidu-unlimited-ocr'
 
 function App() {
-  const [settingsTab, setSettingsTab] = React.useState<'knowledge' | 'rules'>('knowledge')
+  const [settingsTab, setSettingsTab] = React.useState<SettingsTab>('knowledge')
+  const [governance, setGovernance] = React.useState<PlatformGovernancePayload>()
   const [locale, setLocale] = React.useState<Locale>('zh-Hans')
   const [ready, setReady] = React.useState(false)
   const [loading, setLoading] = React.useState(true)
@@ -98,6 +109,12 @@ function App() {
       let evaluationItem: JsonObject | undefined
       setEvaluationError('')
       try { evaluationItem = objectValue((await remoteBridge.requestData({ parameters: { table: 'feature_evaluation_model' } }))['item']) } catch (error) { evaluationItem = undefined; setEvaluationError(message(error, i18n.t('operationFailed'))) }
+      try {
+        const governanceResponse = await remoteBridge.requestData({ parameters: { table: 'platform_governance' } })
+        setGovernance(parsePlatformGovernance(governanceResponse['item']))
+      } catch {
+        setGovernance(undefined)
+      }
       const nextCopilots = objectArray(evaluationItem?.['copilots'])
       const evaluationCurrent = objectValue(evaluationItem?.['current'])
       const draft = evaluationDraft(nextCopilots, evaluationCurrent)
@@ -146,12 +163,49 @@ function App() {
   }
 
   if (!ready) return <div className="grid min-h-[760px] place-items-center text-sm text-muted-foreground"><Icon icon={Loading02Icon} className="size-5 animate-spin" />{i18n.t('refreshing')}</div>
-  const settingsNav = <nav className="flex shrink-0 gap-2 border-b px-4 py-2" aria-label={i18n.t('title')}>
-    <Button size="sm" variant={settingsTab === 'knowledge' ? 'secondary' : 'ghost'} aria-pressed={settingsTab === 'knowledge'} onClick={() => setSettingsTab('knowledge')}>{ruleAdminI18n(locale)('knowledge')}</Button>
-    <Button size="sm" variant={settingsTab === 'rules' ? 'secondary' : 'ghost'} aria-pressed={settingsTab === 'rules'} onClick={() => setSettingsTab('rules')}>{ruleAdminI18n(locale)('title')}</Button>
+  const gt = createGovernanceI18n(locale)
+  const navItems: Array<{ key: SettingsTab; label: string }> = [
+    { key: 'knowledge', label: ruleAdminI18n(locale)('knowledge') },
+    { key: 'rules', label: ruleAdminI18n(locale)('title') },
+    { key: 'app_setup', label: gt('tabAppSetup') },
+    { key: 'roles', label: gt('tabRoles') },
+    { key: 'sops', label: gt('tabSops') },
+    { key: 'notifications', label: gt('tabNotifications') }
+  ]
+  const settingsNav = <nav className="flex shrink-0 flex-wrap gap-1.5 border-b px-4 py-2" aria-label={i18n.t('title')}>
+    {navItems.map((item) => (
+      <Button
+        key={item.key}
+        size="sm"
+        variant={settingsTab === item.key ? 'secondary' : 'ghost'}
+        aria-pressed={settingsTab === item.key}
+        data-testid={`settings-tab-${item.key}`}
+        onClick={() => setSettingsTab(item.key)}
+      >
+        {item.label}
+      </Button>
+    ))}
   </nav>
-  if (settingsTab === 'rules') return <main className="application-management-shell flex flex-col" data-testid="bom-lifecycle-application-management">{settingsNav}<RuleAdminPanel locale={locale} /></main>
-  return <main className="application-management-shell flex flex-col" data-testid="bom-lifecycle-application-management">
+  if (settingsTab === 'rules') return <main className="application-management-shell flex min-w-0 flex-col overflow-x-hidden" data-testid="bom-lifecycle-application-management">{settingsNav}<RuleAdminPanel locale={locale} /></main>
+  if (settingsTab === 'app_setup' || settingsTab === 'roles' || settingsTab === 'sops' || settingsTab === 'notifications') {
+    return (
+      <main className="application-management-shell flex min-w-0 flex-col overflow-x-hidden" data-testid="bom-lifecycle-application-management">
+        {settingsNav}
+        {!governance ? (
+          <GovernanceUnavailableNotice locale={locale} onRetry={() => void load()} />
+        ) : settingsTab === 'app_setup' ? (
+          <AppSetupPanel data={governance} locale={locale} />
+        ) : settingsTab === 'roles' ? (
+          <RoleMatrixPanel data={governance} locale={locale} />
+        ) : settingsTab === 'sops' ? (
+          <SopCatalogPanel data={governance} locale={locale} />
+        ) : (
+          <NotificationsSafetyPanel data={governance} locale={locale} />
+        )}
+      </main>
+    )
+  }
+  return <main className="application-management-shell flex min-w-0 flex-col overflow-x-hidden" data-testid="bom-lifecycle-application-management">
     {settingsNav}
     <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
       <div className="flex items-center gap-3"><ModuleIdentityIcon icon={KNOWLEDGE_GOVERNANCE_ICON} className="size-9 shrink-0" /><div><div className="flex items-center gap-2"><h1 className="text-lg font-semibold tracking-tight">{i18n.t('title')}</h1><Badge variant="outline" className="text-[10px] font-normal">{i18n.t('adminOnly')}</Badge></div><p className="text-xs text-muted-foreground">{i18n.t('subtitle')}</p></div></div>

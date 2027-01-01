@@ -47,7 +47,7 @@ it('keeps publication distinct from product adoption and does not offer approval
 })
 it('retains actual product questions and preserves commercial evidence without turning it into model approval', () => {
   const business = { ...gap, input: { ...gap.input, category: 'business_info' as const, engineeringImpact: false } }
-  expect(requirementSection(business)).toBe('reference')
+  expect(requirementSection(business)).toBe('input')
   expect(requirementSection({ ...business, input: { ...business.input, engineeringImpact: true } })).toBe('input')
   expect(requirementSection(gap)).toBe('unavailable')
   expect(requirementSection({ ...gap, taskStatus: 'queued' })).toBe('background')
@@ -70,4 +70,11 @@ it('keeps other products and superseded adoption records out of the visible appl
     { ...applied, id: 'old', supersededById: gap.id }
   ] }, 'auto')
   expect(result.applied).toEqual([applied])
+})
+
+it('keeps financial references visible and rechecks legacy business flags against the source', () => {
+  const payment = { ...gap, status: 'open', requestId: null, input: { ...gap.input, category: 'business_info' as const,
+    label: '付款方式', value: '银行转账', evidence: [{ ...gap.input.evidence[0], quote: '付款方式：银行转账' }] } }
+  expect(requirementInbox({ ...evolution, gaps: [payment] }, 'auto').reference).toEqual([payment])
+  expect(requirementSection({ ...payment, input: { ...payment.input, value: '需木箱', engineeringImpact: false } })).toBe('input')
 })

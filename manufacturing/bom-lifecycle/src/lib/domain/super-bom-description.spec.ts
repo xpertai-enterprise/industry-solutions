@@ -52,9 +52,9 @@ it('rejects empty ranges and widening constraints, and enforces inclusive bounds
 })
 
 it('does not interpret motor frame suffixes or sheet thickness as fastener properties', () => {
-  const model = parseDescription('parent_specification_text', 'WE4_160M1_2_11kW', 1)
+  const model = parseDescription('parent_specification_text', 'YE4_160M1_2_11kW', 1)
   expect(model.fragments.some(f => f.definitionRef === 'description_thread_specification')).toBe(false)
-  expect(model.fragments.some(f => f.value === 'WE4_160M1_2')).toBe(true)
+  expect(model.fragments.some(f => f.value === 'YE4_160M1_2')).toBe(true)
   const plate = parseDescription('component_specification_text', '冷轧钢板2.0 Q235A', 1)
   expect(plate.fragments.some(f => f.definitionRef === 'description_strength_grade')).toBe(false)
 })

@@ -179,7 +179,8 @@ it('reviews all equivalent legacy business clauses together and preserves their 
   const duplicate = Object.assign(new ProductRequirementGapEntity(), h.gap, { id: 'duplicate', input: { ...h.gap.input } })
   const different = Object.assign(new ProductRequirementGapEntity(), h.gap, { id: 'different', input: { ...h.gap.input, value: 'three copies' } })
   h.duplicates.push(duplicate, different)
-  await h.service.dismiss(h.actor, h.input)
+  const receipt = await h.service.dismiss(h.actor, h.input)
+  expect(receipt.dismissedGapIds).toEqual(['gap', 'duplicate'])
   expect(duplicate.status).toBe('dismissed')
   expect(duplicate.resolvedById).toBe(h.actor.scope.userId)
   expect(different.status).toBe('open')
@@ -232,3 +233,29 @@ it('queues attributed rule feedback through the existing learning gate without e
   expect(h.gap.status).toBe('open')
   expect(JSON.stringify(h.tx.product)).toBe(before)
 })
+
+it.each([['付款方式', '付款方式：银行转账'], ['发票类型', '开具增值税专用发票，税率13%'], ['付款条件', '合同签订后30天内支付100%'], ['Payment terms', 'Payment by bank transfer']])(
+  'keeps an evidenced %s reference open without blocking engineering or inventing a review', async (label, quote) => {
+    const h = harness()
+    h.chunk.text = quote
+    h.gap.input = { ...h.gap.input, label, value: quote, engineeringImpact: true,
+      evidence: [{ ...h.gap.input.evidence[0], quote }] }
+    await expect(assertEngineeringGapsClosed(h.tx)).resolves.toEqual([])
+    expect(h.gap.status).toBe('open')
+    expect(h.save).not.toHaveBeenCalled()
+    h.gap.input.unit = 'kW'
+    await expect(assertEngineeringGapsClosed(h.tx)).rejects.toThrow(label)
+    delete h.gap.input.unit
+    h.chunk.text = 'other evidence'
+    await expect(assertEngineeringGapsClosed(h.tx)).rejects.toThrow()
+  }
+)
+
+it.each(['付款前随货附合格证', '付款方式：定制木箱包装', '发票及交付清单', '付款条件待确认', '发票注明电压380V'])(
+  'still requires review for a mixed or uncertain clause %s', async quote => {
+    const h = harness()
+    h.chunk.text = quote
+    h.gap.input = { ...h.gap.input, label: '付款及发票', value: quote, evidence: [{ ...h.gap.input.evidence[0], quote }] }
+    await expect(assertEngineeringGapsClosed(h.tx)).rejects.toThrow('付款及发票')
+  }
+)

@@ -166,9 +166,9 @@ it('rejects a direct confirmation of every saved product when the source still h
   expect(f.documentCase.productsConfirmed).toBe(false)
 })
 
-it('keeps legacy numeric units reviewable but rejects saving or confirming them', async () => {
+it.each(['1250', 'UNKNOWN', ' unknown '])('keeps legacy invalid units reviewable but rejects saving or confirming them (%s)', async unit => {
   const f = fixture()
-  f.product.input.unit = '1250'
+  f.product.input.unit = unit
   await expect(f.service.confirmProducts(f.actor, f.input)).rejects.toMatchObject({ code: 'product_manifest_incomplete' })
   expect(f.documentCase.productsConfirmed).toBe(false)
   await expect(f.service.upsert(f.actor, { ...f.input, productLineId: f.product.id, expectedRevision: 1, product: f.product.input })).rejects.toMatchObject({ code: 'product_unit_invalid' })

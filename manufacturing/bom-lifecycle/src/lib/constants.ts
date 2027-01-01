@@ -114,7 +114,8 @@ export const BOM_CASE_COORDINATION_TOOL_NAMES = [
   lifecycleArtifactName('get_case_master_data_context'),
   lifecycleArtifactName('bind_case_master_data_context'),
   lifecycleArtifactName('reassign_case_master_data_context'),
-  lifecycleArtifactName('get_case_feature_snapshot')
+  lifecycleArtifactName('get_case_feature_snapshot'),
+  lifecycleArtifactName('submit_sop_work')
 ] as const
 
 export const BOM_CASE_COORDINATION_INQUIRY_TOOL_NAMES = BOM_CASE_COORDINATION_TOOL_NAMES.filter((name) => (
@@ -135,9 +136,11 @@ export const BOM_CASE_COORDINATION_SHARED_TOOL_NAMES = BOM_CASE_COORDINATION_TOO
 const BOM_CASE_COORDINATION_ORCHESTRATOR_EXCLUDED_TOOL_NAMES = new Set<string>([
   lifecycleArtifactName('complete_drawing_rule_trial'),
   lifecycleArtifactName('ensure_case_knowledge_scope'),
+  lifecycleArtifactName('validate_case_knowledge_scope'),
   lifecycleArtifactName('create_case'),
   lifecycleArtifactName('bind_case_master_data_context'),
-  lifecycleArtifactName('reassign_case_master_data_context')
+  lifecycleArtifactName('reassign_case_master_data_context'),
+  lifecycleArtifactName('submit_sop_work')
 ])
 export const BOM_CASE_COORDINATION_ORCHESTRATOR_READ_TOOL_NAMES = BOM_CASE_COORDINATION_TOOL_NAMES.filter((name) => (
   !BOM_CASE_COORDINATION_ORCHESTRATOR_EXCLUDED_TOOL_NAMES.has(name)
@@ -149,7 +152,8 @@ export const BOM_CASE_COORDINATION_SOURCE_INTAKE_TOOL_NAMES = [
   lifecycleArtifactName('ensure_case_knowledge_scope'),
   lifecycleArtifactName('validate_case_knowledge_scope'),
   lifecycleArtifactName('create_case'),
-  lifecycleArtifactName('get_case_summary')
+  lifecycleArtifactName('get_case_summary'),
+  lifecycleArtifactName('submit_sop_work')
 ] as const
 
 export const BOM_CASE_COORDINATION_BOM_ENGINEERING_TOOL_NAMES = [
@@ -157,7 +161,8 @@ export const BOM_CASE_COORDINATION_BOM_ENGINEERING_TOOL_NAMES = [
   lifecycleArtifactName('get_case_master_data_context'),
   lifecycleArtifactName('bind_case_master_data_context'),
   lifecycleArtifactName('reassign_case_master_data_context'),
-  lifecycleArtifactName('get_case_feature_snapshot')
+  lifecycleArtifactName('get_case_feature_snapshot'),
+  lifecycleArtifactName('submit_sop_work')
 ] as const
 
 export const BOM_PBOM_CONFIGURATION_TOOL_NAMES = [

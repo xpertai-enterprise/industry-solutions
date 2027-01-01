@@ -550,6 +550,45 @@ describe("CaseKnowledgeScopeService", () => {
     });
   });
 
+  it("queries only Case links for public documents and rejects foreign keys before lookup", async () => {
+    const caseFolder = { knowledgebaseId: "kb", folderPath: "customer/case", folderId: "case" };
+    const sources = repository({
+      find: async () => [{ knowledgeDocumentId: "linked" }],
+      findOne: async () => null,
+    });
+    const manager = {
+      getRepository: (entity: unknown) =>
+        entity === LifecycleSourceDocumentEntity ? sources :
+        entity === CustomerKnowledgeFolderEntity ? repository({ findOne: async () => ({
+          ...caseFolder, folderPath: "customer/shared", folderKind: "shared", layer: "source",
+        }) }) : repository({ findOne: async () => ({
+          caseId: lifecycleCase.id, customerCode: "CUST-001", status: "active", layerFolders: { source: caseFolder },
+        }) }),
+    };
+    const documents = {
+      getDocumentStatus: jest.fn(async () => ({ documents: [
+        { id: "linked", name: "Motor.pdf", folderPath: "customer/case/03-合同" },
+        { id: "other", name: "Other.pdf", folderPath: "customer/case/03-合同" },
+      ] })),
+      listDocuments: jest.fn(),
+    };
+    const service = new CaseKnowledgeScopeService(
+      { manager } as never, { require: () => documents } as never, {} as never, {} as never,
+    );
+    const input = { caseId: lifecycleCase.id, scope, projectOnly: true };
+    await expect(service.requireSourceDocumentReference({
+      ...input, knowledgebaseId: "kb", knowledgeDocumentId: "other",
+    })).rejects.toMatchObject({ code: "case_document_out_of_scope" });
+    expect(documents.getDocumentStatus).not.toHaveBeenCalled();
+    const result = await service.listEffectiveSourceDocuments({ ...input, search: "motor" });
+    expect(documents.getDocumentStatus).toHaveBeenCalledWith({ knowledgebaseId: "kb", documentIds: ["linked"] });
+    expect(documents.listDocuments).not.toHaveBeenCalled();
+    expect(result.documents.map((d) => d.id)).toEqual(["linked"]);
+    expect(result.counts).toMatchObject({ total: 1, scopes: { case_specific: 1, customer_shared: 0 } });
+    expect((await service.listEffectiveSourceDocuments(input)).total).toBe(1);
+    expect((await service.listEffectiveSourceDocuments({ ...input, search: "missing" })).total).toBe(0);
+  });
+
   it("paginates inside the selected business folder and returns global tree counts", async () => {
     const caseFolder = {
       knowledgebaseId: "kb-source",

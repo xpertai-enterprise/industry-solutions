@@ -8,6 +8,7 @@ import { z } from 'zod/v3'
 import { ToolMessage } from '@langchain/core/messages'
 import { collectViewedVisualAssets, type ViewedVisualAsset } from '../../agent/agents/requirement-evidence-specialist/requirement-baseline.middleware'
 import { defineAgentTool } from '../../agent/core/define-agent-tool'
+import { withAppRoleGuard } from '../../agent/core/app-role-guard'
 import { lifecycleToolFields, scopeFromContext } from '../../agent/core/lifecycle-middleware.shared'
 import { readBomLifecycleRuntimeContext } from '../../agent/core/bom-lifecycle-runtime-context'
 import { FEATURE_CONFLICT_WORKFLOW_MARKER } from '../../assistant/prompt-workflows/feature-conflict'
@@ -39,6 +40,16 @@ export function assertConflictWorkflowLoaded(messages: Array<{ content: unknown;
 export class ConflictInvestigationMiddleware implements IAgentMiddlewareStrategy {
   constructor(private readonly store: DocumentBomStore, private readonly research: ConflictInvestigationService, private readonly evidence: DocumentEvidenceService, private readonly investigations: FeatureInvestigationService) {}
   readonly meta = { name: CONFLICT_INVESTIGATION_MIDDLEWARE, label: { en_US: 'Conflict investigation', zh_Hans: '特征冲突原文调查' }, description: { en_US: 'Scoped retrieval, original clauses and investigation evidence.', zh_Hans: '围绕当前冲突检索原文、核对范围并保存调查证据。' }, features: [DOCUMENT_BOM_ENGINEERING_FEATURE] }
+  getToolNames(_options?: unknown): readonly string[] {
+    return [
+      'bom_lifecycle_document_conflict_search',
+      'bom_lifecycle_document_conflict_read',
+      'bom_lifecycle_document_conflict_visual',
+      'bom_lifecycle_document_submit_feature_investigation',
+      'bom_lifecycle_document_save_conflict_research'
+    ]
+  }
+
   async createMiddleware(_options: unknown, context: IAgentMiddlewareContext): Promise<AgentMiddleware> {
     const policy = await documentMiddlewarePolicy(this.store.dataSource, context)
     if (!['product-feature-conflict', 'product-feature-investigation'].includes(policy?.nodeKey ?? '') || context.agentKey !== 'Agent_BomEngineer') return { name: this.meta.name, tools: [] }
@@ -62,7 +73,7 @@ export class ConflictInvestigationMiddleware implements IAgentMiddlewareStrategy
     ]
     const guard = documentToolFailureGuard(tools, new Set(['bom_lifecycle_document_save_conflict_research', 'bom_lifecycle_document_submit_feature_investigation']))
     let searches = 0; let visuals = 0
-    return { name: this.meta.name, tools,
+    return withAppRoleGuard({ name: this.meta.name, tools,
       wrapModelCall: async (request, handler) => {
         assertConflictWorkflowLoaded(request.messages, single ? FEATURE_INVESTIGATION_WORKFLOW_MARKER : FEATURE_CONFLICT_WORKFLOW_MARKER)
         const terminal = guard.terminalMessage()
@@ -78,6 +89,6 @@ export class ConflictInvestigationMiddleware implements IAgentMiddlewareStrategy
         if (exhausted) return new ToolMessage({ name: request.toolCall.name, tool_call_id: request.toolCall.id ?? '', status: 'error', content: JSON.stringify({ status: 'blocked', code: 'conflict_research_budget_exhausted', message: exhausted }) })
         return guard(request, handler)
       }
-    }
+    }, context, ['bom_engineer'], CONFLICT_INVESTIGATION_MIDDLEWARE)
   }
 }

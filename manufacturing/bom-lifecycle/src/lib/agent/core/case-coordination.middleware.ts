@@ -3,7 +3,7 @@ import { CASE_COORDINATION_ICON } from '../../ui/module-icons'
 import { InjectDataSource } from '@nestjs/typeorm'
 import type { DataSource } from 'typeorm'
 import { documentMiddlewarePolicy } from '../../document-bom/runtime/middleware-policy'
-import { Injectable } from '@nestjs/common'
+import { Injectable, Optional } from '@nestjs/common'
 import type { TAgentMiddlewareMeta } from '@xpert-ai/contracts'
 import {
   AgentMiddlewareStrategy,
@@ -19,6 +19,8 @@ import { CaseMasterDataContextService } from '../../application/nodes/master-dat
 import { FourLayerKnowledgeService } from '../../application/capabilities/knowledge/four-layer-knowledge.service'
 import { InquiryLifecycleService } from '../../application/nodes/requirement-baseline/inquiry-lifecycle.service'
 import { LifecycleQueryService } from '../../application/core/lifecycle-query.service'
+import { BomSopPipelineService } from '../../sop-pipeline/service'
+import { createSubmitSopWorkTool } from '../../sop-pipeline/submit-sop-work.tool'
 import {
   BOM_CASE_COORDINATION_MIDDLEWARE_NAME,
   BOM_CASE_COORDINATION_INQUIRY_TOOL_NAMES,
@@ -87,7 +89,8 @@ const reassignMasterDataContextSchema = z.object({
 
 const CASE_COORDINATION_PROGRESS_TOOL_NAMES = new Set<string>([
   lifecycleArtifactName('bind_case_master_data_context'),
-  lifecycleArtifactName('reassign_case_master_data_context')
+  lifecycleArtifactName('reassign_case_master_data_context'),
+  lifecycleArtifactName('submit_sop_work')
 ])
 
 @Injectable()
@@ -100,7 +103,8 @@ export class CaseCoordinationMiddleware implements IAgentMiddlewareStrategy<Case
     private readonly fourLayerKnowledge: FourLayerKnowledgeService,
     private readonly caseKnowledgeScope: CaseKnowledgeScopeService,
     private readonly masterDataContext: CaseMasterDataContextService,
-    private readonly featureSnapshots: CaseFeatureSnapshotService
+    private readonly featureSnapshots: CaseFeatureSnapshotService,
+    @Optional() private readonly sopPipeline?: BomSopPipelineService
   ) {}
 
   readonly meta: TAgentMiddlewareMeta = {
@@ -119,6 +123,11 @@ export class CaseCoordinationMiddleware implements IAgentMiddlewareStrategy<Case
       },
       required: []
     }
+  }
+
+  getToolNames(options?: CaseCoordinationMiddlewareOptions): readonly string[] {
+    const mode = options?.mode && options.mode in CASE_COORDINATION_TOOLS_BY_MODE ? options.mode : 'shared'
+    return CASE_COORDINATION_TOOLS_BY_MODE[mode]
   }
 
   async createMiddleware(
@@ -190,14 +199,16 @@ export class CaseCoordinationMiddleware implements IAgentMiddlewareStrategy<Case
         'get_case_feature_snapshot',
         'Read the locked Case Feature projection consumed by PBOM matching and downstream engineering. Missing required match Features remain explicit blockers.',
         listCaseDataSchema
-      ))
+      )),
+      createSubmitSopWorkTool(this.sopPipeline, context)
     ]
     const allowedToolNames = new Set(CASE_COORDINATION_TOOLS_BY_MODE[options?.mode ?? 'shared'])
     return createLifecycleMiddlewareRuntime({
       providerName: BOM_CASE_COORDINATION_MIDDLEWARE_NAME,
       tools: tools.filter((tool) => allowedToolNames.has(tool.name)),
       progressToolNames: CASE_COORDINATION_PROGRESS_TOOL_NAMES,
-      includeModelContext: true
+      includeModelContext: true,
+      allowedRoleKeys: ['orchestrator', 'inquiry_engineer', 'bom_engineer', 'commercial_engineer', 'fulfillment_coordinator']
     }, context)
   }
 }

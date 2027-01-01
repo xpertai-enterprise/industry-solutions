@@ -5,7 +5,7 @@ import { scopedWhere } from '../../core/scope'
 import { pbomFeatureBaseline } from './pbom-feature-workspace'
 import { ownsPbomFeature, pbomNodeOwner } from '../../../domain/pbom-feature-ownership'
 import { assessPriorityCandidate } from '../../../domain/pbom-priority-matching'
-import { valuesMatch } from '../../../domain/pbom-matching'
+import { createFeatureValueMatcher } from '../../../domain/feature-value-comparison'
 import type { LifecycleScope } from '../../../domain/types'
 import type { SuperBomFeature } from '../../../domain/super-bom-model'
 export const pbomObjectMatchSchema = z.object({
@@ -20,6 +20,7 @@ export async function previewPbomObjectMatch(manager: EntityManager, scope: Life
   if (root.superBomVersionId !== reference.superBomVersionId || root.superBomContentHash !== reference.superBomContentHash) throw new Error('匹配预览需使用同一超级 BOM 版本，避免比较不同含义的定义')
   const [a, b] = await Promise.all([pbomFeatureBaseline(manager, scope, root), pbomFeatureBaseline(manager, scope, reference)])
   const definitions = a.definitions.filter(participatesInPbomMatch)
+  const matches = createFeatureValueMatcher()
   const rootResult = assessPriorityCandidate(definitions, a.values.map(v => ({ featureKey: v.featureKey, value: v.normalizedValue, unit: v.unit })), b.values)
   const mapping = new Map(input.mappings.map(m => [m.nodeKey, m.referenceNodeKey]))
   if (mapping.size !== input.mappings.length || new Set(input.mappings.map(m => m.referenceNodeKey)).size !== input.mappings.length) throw new Error('节点对应关系必须一一对应，不能合并多个使用实例')
@@ -31,7 +32,7 @@ export async function previewPbomObjectMatch(manager: EntityManager, scope: Life
     const status = !targetNode ? 'unmapped' : !ownsPbomFeature(f, pbomNodeOwner(targetNode), b.model) ? 'owner_mismatch'
       : value?.normalizedValue == null || referenceValue?.normalizedValue == null ? 'missing'
       : (value.unit ?? '') !== (referenceValue.unit ?? '') ? 'unit_mismatch'
-      : valuesMatch(f.matchPolicy.mode, value.normalizedValue, referenceValue.normalizedValue) ? 'matched' : 'value_mismatch'
+      : matches(f, value.normalizedValue, referenceValue.normalizedValue, f.matchPolicy.mode) ? 'matched' : 'value_mismatch'
     return { nodeKey: node.nodeKey, nodeName: node.name, referenceNodeKey: targetNodeKey ?? null, referenceNodeName: targetNode?.name ?? null,
       featureKey: f.key, featureName: f.name, mode: f.matchPolicy.mode, required: f.required || f.matchPolicy.requiredForMatch,
       value: value?.normalizedValue ?? null, referenceValue: referenceValue?.normalizedValue ?? null, unit: f.unit ?? '', status,

@@ -53,6 +53,10 @@ export class OrchestratorViewCapabilitiesMiddleware implements IAgentMiddlewareS
     ]
   }
 
+  getToolNames(_options?: unknown): readonly string[] {
+    return []
+  }
+
   createMiddleware(_options: unknown, _context: IAgentMiddlewareContext): PromiseOrValue<AgentMiddleware> {
     return createLifecycleMiddlewareRuntime({
       providerName: BOM_ORCHESTRATOR_VIEW_CAPABILITIES_MIDDLEWARE_NAME,

@@ -6,7 +6,8 @@ import { executionLabel } from './ExecutionHistory'
 import { remoteBridge } from '../bom-lifecycle-flow/src/bridge'
 import { checkResponse } from './action-failure'
 
-export function AnalysisProgressDialog({ executions, fields, coverage, i18n, onClose }: {
+export function AnalysisProgressDialog({ executions, fields, coverage, i18n, onClose, resolvedAttempts }: {
+  resolvedAttempts?: ReadonlySet<string>
   executions: StudioExecution[]; fields: { processed: number; total: number }; coverage?: { reviewed: number; total: number }; i18n: StudioI18n; onClose: () => void
 }) {
   const [error, setError] = React.useState('')
@@ -18,10 +19,10 @@ export function AnalysisProgressDialog({ executions, fields, coverage, i18n, onC
       <p className="text-sm text-muted-foreground">{i18n.t('analysisIndependent')}</p>
       {!executions.length && <p>{i18n.t('analysisNoExecution')}</p>}
       {executions.slice().reverse().map(execution => <article key={execution.id} className="space-y-2 border-t pt-3 text-sm">
-        <strong>{execution.businessStatus === 'partial' ? i18n.t('sourceScanPartial') : execution.businessStatus === 'incomplete' ? i18n.t('extractionIncomplete') : executionLabel(execution.status, i18n)}</strong>
+        <strong>{resolvedAttempts?.has(execution.id) ? i18n.t('attemptResolved') : execution.businessStatus === 'partial' ? i18n.t('sourceScanPartial') : execution.businessStatus === 'incomplete' ? i18n.t('extractionIncomplete') : executionLabel(execution.status, i18n)}</strong>
         <p>{i18n.t('analysisStarted', { time: i18n.formatDate(execution.createdAt, { dateStyle: 'short', timeStyle: 'medium' }) })}</p>
         <p>{i18n.t('analysisUpdated', { time: i18n.formatDate(execution.completedAt ?? execution.updatedAt, { dateStyle: 'short', timeStyle: 'medium' }) })}</p>
-        {execution.errorMessage && <p className="text-destructive">{execution.errorMessage}</p>}
+        {resolvedAttempts?.has(execution.id) ? <details><summary>{i18n.t('attemptResolvedHint')}</summary>{execution.errorMessage}</details> : execution.errorMessage && <p className="text-destructive">{execution.errorMessage}</p>}
         {execution.conversationId && <Button variant="outline" size="sm" onClick={async () => { try { checkResponse(await remoteBridge.invokeClientCommand('workbench.navigation.open', { target: 'assistant.conversation', conversationId: execution.conversationId, threadId: execution.threadId, executionId: execution.executionId })); setError('') } catch { setError(i18n.t('executionOpenFailed')) } }}>{i18n.t('openExecutionConversation')}</Button>}
       </article>)}
       {error && <p role="alert" className="text-destructive">{error}</p>}

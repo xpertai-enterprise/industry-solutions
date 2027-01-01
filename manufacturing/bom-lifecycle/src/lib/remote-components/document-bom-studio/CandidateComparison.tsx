@@ -1,3 +1,4 @@
+import { formatFeatureUnit } from '../../domain/feature-value-format'
 import * as React from 'react'
 import { Badge } from '@xpert-ai/plugin-shadcn-ui'
 import type { StudioProduct } from '../../document-bom/contracts'
@@ -56,5 +57,5 @@ export function CandidateComparison({ candidate, i18n }: { candidate: Candidate;
   </section>
 }
 function formatComparisonValue(value: string | null, unit: string | null, i18n: StudioI18n) {
-  return value === null ? i18n.t('notProvided') : `${value}${unit ? ` ${unit}` : ''}`
+  return value === null ? i18n.t('notProvided') : formatFeatureUnit(value, unit)
 }

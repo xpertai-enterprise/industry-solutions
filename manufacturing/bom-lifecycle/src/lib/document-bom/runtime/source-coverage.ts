@@ -77,21 +77,54 @@ export async function preserveRequirementCoverage(tx: DocumentTransaction, gaps:
   }
 }
 
-/** Bind scope and content, not execution: completed chunks survive an interrupted task. */
-export const sourceCoverageScopeHash = (product: Pick<Product, 'id' | 'artifacts' | 'input'>) => documentHash({ productLineId: product.id, contextId: product.artifacts.context, input: product.input })
-
-export function projectSourceCoverage(product: Product, snapshots: Snapshot[], artifacts: Artifact[], gaps: Gap[], sources: Source[]): SourceCoverageState {
-  const result: SourceCoverageState = { productLineId: product.id, total: 0, reviewed: 0, missingChunkIds: [], unavailableSourceIds: [], pending: [] }
+function savedSourceReviews(product: Product, artifacts: Artifact[]) {
   const scopeHash = sourceCoverageScopeHash(product)
-  const reviews = new Map<string, { review: SourceCoverage; outputHash: string; version: number }>()
+  const reviews = new Map<string, { review: SourceCoverage; outputHash: string; version: number; revision: number }>()
   for (const artifact of artifacts.filter(a => a.productLineId === product.id && a.kind === 'source_coverage').slice().sort((a, b) => b.revision - a.revision)) {
     if (![1, 2].includes(Number(artifact.payload['scanVersion'])) || artifact.payload['scopeHash'] !== scopeHash || artifact.payload['contextId'] !== product.artifacts.context) continue
     const parsed = sourceCoverageSchema.safeParse(artifact.payload['review'])
     const outputHash = artifact.payload['outputHash']
     if (!parsed.success || typeof outputHash !== 'string') continue
     const identity = JSON.stringify([parsed.data.sourceId, parsed.data.chunkId])
-    if (!reviews.has(identity)) reviews.set(identity, { review: parsed.data, outputHash, version: Number(artifact.payload['scanVersion']) })
+    if (!reviews.has(identity)) reviews.set(identity, { review: parsed.data, outputHash, revision: artifact.revision, version: Number(artifact.payload['scanVersion']) })
   }
+  return reviews
+}
+
+/** Carry forward an existing scan only for the field just decided by the user.
+ * Original scans and human decisions remain separate, immutable evidence. */
+export async function preserveFeatureCoverage(store: DocumentBomStore, tx: DocumentTransaction, before: Product['observations'], featureKey: string, featureReviewArtifactId: string) {
+  const product = requireDocumentProduct(tx)
+  if (!before.some(o => o.featureKey === featureKey && o.evidence.length)) return
+  const scope = { caseId: product.caseId, productLineId: product.id }
+  const artifacts = await tx.manager.getRepository(DocumentBomArtifactEntity).find({ where: scopedWhere<DocumentBomArtifactEntity>(tx.actor.scope, { ...scope, kind: 'source_coverage' }) })
+  const entries = [...savedSourceReviews(product, artifacts).values()].filter(entry => entry.review.featureKeys.includes(featureKey))
+  if (!entries.length) return
+  const gaps = await tx.manager.getRepository(ProductRequirementGapEntity).find({ where: scopedWhere<ProductRequirementGapEntity>(tx.actor.scope, scope) })
+  const previous = { ...product, observations: before }
+  const corrected = { ...product, observations: [...before.filter(o => o.featureKey !== featureKey), ...product.observations.filter(o => o.featureKey === featureKey)] }
+  for (const { review, outputHash, version, revision } of entries) {
+    let updated: string
+    try {
+      if (coverageOutputs(previous, gaps, review, version) !== outputHash) continue
+      updated = coverageOutputs(product, gaps, review, version)
+      if (updated === outputHash || coverageOutputs(corrected, gaps, review, version) !== updated) continue
+    } catch (error) {
+      // Removed evidence, new requirements and stale references require another real scan.
+      if (error instanceof DomainRuleViolation) continue
+      throw error
+    }
+    await store.artifact(tx, 'source_coverage', documentPayload({ scanVersion: version, review, contextId: product.artifacts.context,
+      scopeHash: sourceCoverageScopeHash(product), outputHash: updated, previousCoverageRevision: revision, featureReviewArtifactId }))
+  }
+}
+
+/** Bind scope and content, not execution: completed chunks survive an interrupted task. */
+export const sourceCoverageScopeHash = (product: Pick<Product, 'id' | 'artifacts' | 'input'>) => documentHash({ productLineId: product.id, contextId: product.artifacts.context, input: product.input })
+
+export function projectSourceCoverage(product: Product, snapshots: Snapshot[], artifacts: Artifact[], gaps: Gap[], sources: Source[]): SourceCoverageState {
+  const result: SourceCoverageState = { productLineId: product.id, total: 0, reviewed: 0, missingChunkIds: [], unavailableSourceIds: [], pending: [] }
+  const reviews = savedSourceReviews(product, artifacts)
   for (const ref of new Map(product.input.sourceReferences.map(e => [e.sourceId, e])).values()) {
     const source = sources.find(s => s.id === ref.sourceId)
     const snapshot = snapshots.find(s => s.sourceId === ref.sourceId && s.sourceRevision === ref.sourceRevision)

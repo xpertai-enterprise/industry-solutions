@@ -61,6 +61,59 @@ describe('lifecycle middleware flow-node boundary', () => {
     await middleware.wrapToolCall!({ runtime: { context: { nodeKey: 'document-products', allowedAgentToolNames: [name] } }, state: {}, toolCall: { name, args: {} } } as never, handler as never)
     expect(handler).not.toHaveBeenCalled()
   })
+
+  it('keeps bom_lifecycle_submit_sop_work visible and callable during native SOP steps even when DocumentMiddleware sets fallbackAgentToolNames=null', async () => {
+    const middleware = createLifecycleMiddlewareRuntime({
+      providerName: 'document',
+      tools: [],
+      requireNodeForWrites: true,
+      fallbackAgentToolNames: null
+    })
+    const longOperationId = `sop-op-${'a'.repeat(135)}`
+    const sopRuntime = {
+      context: {
+        sopKey: 'contract_to_bom',
+        nodeKey: 'intake_sources',
+        stageKey: 'source_intake',
+        operationId: longOperationId,
+        requiredTool: 'bom_lifecycle_submit_sop_work'
+      }
+    }
+    const readTool = { name: 'bom_lifecycle_document_context' }
+    const sopTool = { name: 'bom_lifecycle_submit_sop_work' }
+    const docWriteTool = { name: 'bom_lifecycle_upsert_case_product' }
+    const modelHandler = jest.fn(async (req) => req)
+    await middleware.wrapModelCall!(
+      { runtime: sopRuntime, tools: [readTool, sopTool, docWriteTool], systemMessage: '' } as never,
+      modelHandler as never
+    )
+    expect(modelHandler).toHaveBeenCalledWith(
+      expect.objectContaining({ tools: [readTool, sopTool] })
+    )
+
+    const toolHandler = jest.fn(async (req) => req)
+    await middleware.wrapToolCall!(
+      {
+        runtime: sopRuntime,
+        state: {},
+        toolCall: { id: 'sop-1', name: 'bom_lifecycle_submit_sop_work', args: { operationId: longOperationId, summary: ' Intake verified ' } }
+      } as never,
+      toolHandler as never
+    )
+    expect(toolHandler).toHaveBeenCalledTimes(1)
+
+    const blockedHandler = jest.fn()
+    const blocked = await middleware.wrapToolCall!(
+      {
+        runtime: sopRuntime,
+        state: {},
+        toolCall: { id: 'doc-write-1', name: 'bom_lifecycle_upsert_case_product', args: {} }
+      } as never,
+      blockedHandler as never
+    )
+    expect(String((blocked as ToolMessage).content)).toContain('flow_action_not_available')
+    expect(blockedHandler).not.toHaveBeenCalled()
+  })
   it.each(['caseId', 'baselineId', 'runId', 'targetId'])('rejects a changed %s in baseline evidence delegation', async field => {
     const middleware = createLifecycleMiddlewareRuntime({ providerName: 'test-provider', tools: [] })
     const context = { caseId: '11111111-1111-4111-8111-111111111111', baselineId: '22222222-2222-4222-8222-222222222222',

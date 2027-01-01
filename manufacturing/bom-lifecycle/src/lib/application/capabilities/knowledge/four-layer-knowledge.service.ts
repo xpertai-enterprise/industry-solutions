@@ -60,7 +60,11 @@ export class FourLayerKnowledgeService {
     @Optional() @InjectDataSource() private readonly dataSource?: DataSource
   ) {}
 
-  async getStatus(workspaceId: string | null | undefined, connectedKnowledgebaseIds: string[]) {
+  async getStatus(
+    workspaceId: string | null | undefined,
+    connectedKnowledgebaseIds: string[],
+    middlewareProviders?: readonly string[]
+  ) {
     const normalizedWorkspaceId = workspaceId?.trim()
     if (!normalizedWorkspaceId) return unavailableStatus()
     const specs = fourLayerSpecs(normalizedWorkspaceId)
@@ -68,7 +72,20 @@ export class FourLayerKnowledgeService {
       workspaceId: normalizedWorkspaceId,
       limit: 500
     })
-    return buildStatus(normalizedWorkspaceId, specs, knowledgebases, connectedKnowledgebaseIds)
+    const status = buildStatus(normalizedWorkspaceId, specs, knowledgebases, connectedKnowledgebaseIds)
+    if (middlewareProviders === undefined) return status
+    if (!hasManagedKnowledgeGuard(middlewareProviders)) {
+      return {
+        ...status,
+        state: 'partial' as const,
+        connectionGuardReady: false,
+        layers: status.layers.map((layer) => ({
+          ...layer,
+          error: 'knowledge_guard_required: Connect a BOM middleware with governed knowledge retrieval before initializing this Agent.'
+        }))
+      }
+    }
+    return { ...status, connectionGuardReady: true }
   }
 
   async initialize(input: {

@@ -1,6 +1,7 @@
 import { resolveI18nText, type PluginTargetAppMetadata } from '@xpert-ai/contracts'
 import { DOCUMENT_BOM_INTAKE_FEATURE, DOCUMENT_BOM_ENGINEERING_FEATURE } from './document-bom/runtime/capability-contracts'
-import { DOCUMENT_BOM_BLUEPRINTS } from './document-bom/blueprints'
+import { DOCUMENT_BOM_BLUEPRINTS, DOCUMENT_BOM_STUDIO_PROVIDER } from './document-bom/blueprints'
+import { BOM_NODE_WORKBENCH_PROVIDER } from './view/bom-node-workbench.constants'
 import { bomLifecycleTemplates } from './bom-lifecycle.templates'
 import {
   BOM_MATERIAL_CATALOG_FEATURE,
@@ -265,7 +266,9 @@ export const bomLifecycleDataXpertMetadata = {
     viewProviders: [
       BOM_MATERIAL_CATALOG_VIEW_PROVIDER_KEY,
       BOM_LIFECYCLE_FLOW_VIEW_PROVIDER_KEY,
+      BOM_NODE_WORKBENCH_PROVIDER,
       BOM_LIFECYCLE_DOCUMENT_CENTER_VIEW_PROVIDER_KEY,
+      DOCUMENT_BOM_STUDIO_PROVIDER,
       BOM_LIFECYCLE_APPLICATION_MANAGEMENT_VIEW_PROVIDER_KEY,
       BOM_ONTOLOGY_SYNC_VIEW_PROVIDER_KEY,
       BOM_SUPER_BOM_VIEW_PROVIDER_KEY,

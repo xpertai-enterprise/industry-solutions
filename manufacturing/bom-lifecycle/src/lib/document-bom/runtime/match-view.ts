@@ -19,9 +19,10 @@ export function projectMatchCandidate(item: EngineeringMatch['candidates'][numbe
       caseValue: display(row.caseValue), referenceValue: display(row.candidateValue), caseUnit: row.caseUnit ?? null,
       referenceUnit: row.candidateUnit ?? null, sequenceMatched: false, cumulativeScore: 0 }]
   })
+  const assessment = assessDocumentReference(item)
   return { id: item.id, code: item.code, version: item.version, score: Math.round(item.score * 10000) / 100,
     ...(item.objectComparisons ? { objectComparisons: item.objectComparisons, objectSummary: item.objectSummary } : {}),
-    admission: documentReferenceAdmission(item), structureComparison: item.structureComparison, graphSearch: item.graphSearch, eligible: item.eligible, assessment: assessDocumentReference(item), selected: item.id === selectedRootId, reason: text(item.reason, item.reason), comparisons,
+    admission: documentReferenceAdmission(item), structureComparison: item.structureComparison, graphSearch: item.graphSearch, eligible: assessment.state !== 'unavailable', assessment, selected: item.id === selectedRootId, reason: text(item.reason, item.reason), comparisons,
     ...(item.summary ? { summary: item.summary } : {}) }
 }
 function display(value: z.infer<typeof documentJsonSchema> | undefined) { return value === null || value === undefined ? null : typeof value === 'string' ? value : JSON.stringify(value) }

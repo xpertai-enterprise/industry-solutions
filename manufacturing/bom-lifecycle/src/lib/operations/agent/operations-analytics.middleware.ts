@@ -5,6 +5,7 @@ import { AgentMiddlewareStrategy, type AgentMiddleware, type IAgentMiddlewareCon
 import { z } from 'zod/v3'
 import { BOM_LIFECYCLE_AGENT_KEYS } from '../../assistant/assistant-role.constants'
 import { defineAgentTool } from '../../agent/core/define-agent-tool'
+import { withAppRoleGuard } from '../../agent/core/app-role-guard'
 import { lifecycleToolFields, scopeFromContext } from '../../agent/core/lifecycle-middleware.shared'
 import { BOM_OPERATIONS_ANALYTICS_FEATURE, BOM_OPERATIONS_ANALYTICS_MIDDLEWARE_NAME, BOM_OPERATIONS_ANALYTICS_TOOL_NAMES } from '../../constants'
 import { CaseOperationsService } from '../application/case-operations.service'
@@ -64,6 +65,10 @@ export class OperationsAnalyticsMiddleware implements IAgentMiddlewareStrategy {
     icon: ICON,
     features: [BOM_OPERATIONS_ANALYTICS_FEATURE]
   }
+  getToolNames(_options?: unknown): readonly string[] {
+    return BOM_OPERATIONS_ANALYTICS_TOOL_NAMES
+  }
+
   createMiddleware(_options: unknown, context: IAgentMiddlewareContext): PromiseOrValue<AgentMiddleware> {
     if (context.agentKey !== BOM_LIFECYCLE_AGENT_KEYS.operationsExecutiveAnalyst) return { name: BOM_OPERATIONS_ANALYTICS_MIDDLEWARE_NAME, tools: [] }
     const scope = scopeFromContext(context)
@@ -84,6 +89,6 @@ export class OperationsAnalyticsMiddleware implements IAgentMiddlewareStrategy {
         sla: input.metricKey === 'due_soon' || input.metricKey === 'overdue' ? input.metricKey : undefined
       })), lifecycleToolFields('operations_metric_drilldown', 'Read a Case list that exactly matches a selected operations metric condition.', drilldownSchema))
     ]
-    return { name: BOM_OPERATIONS_ANALYTICS_MIDDLEWARE_NAME, tools }
+    return withAppRoleGuard({ name: BOM_OPERATIONS_ANALYTICS_MIDDLEWARE_NAME, tools }, context, ['operations_executive_analyst'], BOM_OPERATIONS_ANALYTICS_MIDDLEWARE_NAME)
   }
 }

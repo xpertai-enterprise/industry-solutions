@@ -15,11 +15,11 @@ import { BomPipelineRefreshEntity } from '../../integration/project-pipeline/bom
 import { parseSuperBomModel } from '../../domain/super-bom-model'
 import { superBomFixture } from '../../../../scripts/super-bom-import/model-fixture'
 import { DocumentBomArtifactEntity, DocumentBomCaseEntity, DocumentBomOperationEntity, LifecycleCaseProductEntity } from './document-bom.entities'
-import { DocumentBomStore, documentPayload } from './document-bom.store'
+import { DocumentBomStore, documentHash, documentPayload } from './document-bom.store'
 import { DocumentEngineeringService } from './document-engineering.service'
 import { ReferenceMatchRecoveryService } from './reference-match-recovery.service'
 import { ReferenceMatchRecoveryScanner, ReferenceMatchRecoveryProcessor } from './reference-match-recovery.processor'
-import { REFERENCE_MATCH_EVENT } from './reference-match-outbox'
+import { REFERENCE_MATCH_EVENT, referenceMatchKey } from './reference-match-outbox'
 import { searchDocumentReferences } from './document-match-search'
 import type { DocumentActor } from './contracts'
 
@@ -70,16 +70,39 @@ suite('durable confirmed-feature reference matching', () => {
     product.artifacts.context = context.id; await db.getRepository(LifecycleCaseProductEntity).save(product)
   })
   const events = () => db.getRepository(OutboxEventEntity).findBy({ caseId: subject.id, eventType: REFERENCE_MATCH_EVENT })
-  const confirm = (operationId = randomUUID()) => store.mutate(actor, 'confirm_features', { caseId: subject.id,
+  const confirm = (operationId = randomUUID(), legacy = false) => store.mutate(actor, 'confirm_features', { caseId: subject.id,
     productLineId: product.id, expectedRevision: 1, operationId }, async tx => {
     const artifact = await store.artifact(tx, 'features', { observations: [{ featureKey: 'drive', value: '电驱', confidence: 1, evidence: [],
       humanReview: { artifactId: randomUUID(), reviewedById: scope.userId, reviewedAt: new Date().toISOString(), reason: '汽车产品人工确认' } }],
       intents: [], reviewedById: scope.userId, reviewedAt: new Date().toISOString() })
     tx.product!.artifacts.features = artifact.id; tx.product!.phase = 'features_confirmed'
+    if (legacy) {
+      // Seed an intent accepted by the previous plugin version, including its original operation identity.
+      await tx.manager.getRepository(OutboxEventEntity).save({ ...scopedColumns(scope), caseId: subject.id,
+        eventType: REFERENCE_MATCH_EVENT, aggregateType: 'document_product', aggregateId: product.id,
+        idempotencyKey: referenceMatchKey(product.id, artifact.id), status: 'pending', attemptCount: 0, availableAt: new Date(),
+        payload: { featuresId: artifact.id, contextId: product.artifacts.context!, expectedRevision: 2,
+          operationId: documentHash({ confirmedFeatures: artifact.id, productLineId: product.id }), agentKey: actor.agentKey } })
+    }
     return { artifactId: artifact.id }
   })
-  it('commits confirmation and one pending intent together and resumes after request loss', async () => {
+  it('keeps a new confirmation idle across retries and scans until explicit matching', async () => {
     const operationId = randomUUID(), confirmed = await confirm(operationId)
+    expect(await confirm(operationId)).toEqual(confirmed)
+    await new ReferenceMatchRecoveryScanner(db, { enqueue } as never, plugin as never).recover()
+    expect(await events()).toEqual([])
+    expect(await recovery.status(actor, subject.id, product.id)).toEqual({ status: 'idle' })
+    expect(enqueue).not.toHaveBeenCalled()
+    expect(searchDocumentReferences).not.toHaveBeenCalled()
+    const request = { caseId: subject.id, productLineId: product.id, expectedRevision: confirmed.revision, operationId: randomUUID() }
+    const receipt = await engineering.match(actor, request)
+    expect(await engineering.match(actor, request)).toEqual(receipt)
+    expect(searchDocumentReferences).toHaveBeenCalledTimes(1)
+    expect(await events()).toEqual([])
+  })
+  const legacyConfirmation = (operationId = randomUUID()) => confirm(operationId, true)
+  it('recovers a previously accepted matching request after request loss', async () => {
+    const operationId = randomUUID(), confirmed = await legacyConfirmation(operationId)
     expect(await confirm(operationId)).toEqual(confirmed)
     expect(await events()).toEqual([expect.objectContaining({ status: 'pending', createdById: scope.userId,
       payload: expect.objectContaining({ featuresId: confirmed.artifactId, expectedRevision: confirmed.revision }) })])
@@ -95,14 +118,14 @@ suite('durable confirmed-feature reference matching', () => {
   it('rolls back confirmation, artifact and intent if a later transaction write fails', async () => {
     await db.query(`CREATE FUNCTION "${schema}".reject_refresh() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refresh write failed'; END $$`)
     await db.query(`CREATE TRIGGER reject_refresh BEFORE INSERT ON "${schema}".plugin_bom_lifecycle_pipeline_refresh FOR EACH ROW EXECUTE FUNCTION "${schema}".reject_refresh()`)
-    try { await expect(confirm()).rejects.toThrow('refresh write failed') }
+    try { await expect(legacyConfirmation()).rejects.toThrow('refresh write failed') }
     finally { await db.query(`DROP TRIGGER reject_refresh ON "${schema}".plugin_bom_lifecycle_pipeline_refresh`) }
     expect(await events()).toEqual([])
     expect(await db.getRepository(DocumentBomArtifactEntity).countBy({ kind: 'features', productLineId: product.id })).toBe(0)
     expect((await db.getRepository(LifecycleCaseProductEntity).findOneByOrFail({ id: product.id })).phase).toBe('features_draft')
   })
   it('runs one calculation for concurrent foreground/background requests and replays a lost receipt', async () => {
-    const confirmed = await confirm(), event = (await events())[0]
+    const confirmed = await legacyConfirmation(), event = (await events())[0]
     const receipts = await Promise.all([recovery.matchConfirmed(actor, confirmed), recovery.process(scope, event.id)])
     expect(receipts[0]).toEqual(receipts[1]); expect(searchDocumentReferences).toHaveBeenCalledTimes(1)
     const rebuilt = new ReferenceMatchRecoveryService(store, engineering, { executionProject: access }, capabilities as never)
@@ -110,7 +133,7 @@ suite('durable confirmed-feature reference matching', () => {
     expect(searchDocumentReferences).toHaveBeenCalledTimes(1)
   })
   it('returns the committed matching receipt when the response is lost after commit', async () => {
-    const confirmed = await confirm()
+    const confirmed = await legacyConfirmation()
     const responseLost = new ReferenceMatchRecoveryService(store, { match: async (currentActor, input) => {
       await engineering.match(currentActor, input)
       throw new Error('matching response transport lost')
@@ -121,7 +144,7 @@ suite('durable confirmed-feature reference matching', () => {
     expect(searchDocumentReferences).toHaveBeenCalledTimes(1)
   })
   it('reports a newer manual match without replaying the old automatic candidate notification', async () => {
-    const confirmed = await confirm(), automatic = await recovery.matchConfirmed(actor, confirmed)
+    const confirmed = await legacyConfirmation(), automatic = await recovery.matchConfirmed(actor, confirmed)
     const manual = await engineering.match(actor, { caseId: subject.id, productLineId: product.id,
       expectedRevision: automatic.revision, operationId: randomUUID() })
     expect(manual.artifactId).not.toBe(automatic.artifactId)
@@ -131,7 +154,7 @@ suite('durable confirmed-feature reference matching', () => {
     expect(searchDocumentReferences).toHaveBeenCalledTimes(2)
   })
   it('retains durable work when queue notification fails and the next scan retries it', async () => {
-    await confirm(); enqueue.mockRejectedValueOnce(new Error('queue unavailable'))
+    await legacyConfirmation(); enqueue.mockRejectedValueOnce(new Error('queue unavailable'))
     const scanner = new ReferenceMatchRecoveryScanner(db, { enqueue } as never, plugin as never)
     await scanner.recover()
     expect((await events())[0].status).toBe('pending')
@@ -141,19 +164,19 @@ suite('durable confirmed-feature reference matching', () => {
     expect(searchDocumentReferences).not.toHaveBeenCalled()
   })
   it('rejects an outdated product revision even when the feature pointers did not change', async () => {
-    await confirm(); await db.getRepository(LifecycleCaseProductEntity).update(product.id, { revision: 3 })
+    await legacyConfirmation(); await db.getRepository(LifecycleCaseProductEntity).update(product.id, { revision: 3 })
     await expect(recovery.process(scope, (await events())[0].id)).rejects.toMatchObject({ code: 'document_revision_conflict' })
     expect((await events())[0]).toMatchObject({ status: 'published', payload: { outcome: 'superseded' } })
     expect(searchDocumentReferences).not.toHaveBeenCalled()
   })
   it('marks superseded confirmation without writing against changed product inputs', async () => {
-    await confirm(); await db.getRepository(LifecycleCaseProductEntity).update(product.id, { revision: 3, artifacts: { context: product.artifacts.context } })
+    await legacyConfirmation(); await db.getRepository(LifecycleCaseProductEntity).update(product.id, { revision: 3, artifacts: { context: product.artifacts.context } })
     await expect(recovery.process(scope, (await events())[0].id)).rejects.toMatchObject({ code: 'reference_match_superseded' })
     expect((await events())[0]).toMatchObject({ status: 'published', payload: { outcome: 'superseded' } })
     expect(searchDocumentReferences).not.toHaveBeenCalled()
   })
   it.each(['permission', 'publication', 'capability'])('does not write after %s is revoked', async reason => {
-    await confirm()
+    await legacyConfirmation()
     if (reason === 'permission') access.mockRejectedValue(new DomainRuleViolation('case_project_forbidden', '无权访问汽车案例'))
     if (reason === 'publication') published.mockResolvedValue(null)
     if (reason === 'capability') published.mockResolvedValue({ primaryAgentKey: actor.agentKey, features: [], templateSource: { pluginName: BOM_LIFECYCLE_PLUGIN_NAME } })
@@ -162,7 +185,7 @@ suite('durable confirmed-feature reference matching', () => {
     expect(await recovery.status(actor, subject.id, product.id)).toMatchObject({ status: 'failed', message: expect.any(String) })
   })
   it('keeps business failure for manual retry and completes the original intent after a successful manual match', async () => {
-    const confirmed = await confirm(), event = (await events())[0]
+    const confirmed = await legacyConfirmation(), event = (await events())[0]
     jest.mocked(searchDocumentReferences).mockRejectedValueOnce(new DomainRuleViolation('reference_catalog_invalid', '汽车参考目录需修正'))
     await expect(recovery.process(scope, event.id)).rejects.toMatchObject({ code: 'reference_catalog_invalid' })
     await expect(recovery.process(scope, event.id)).rejects.toMatchObject({ code: 'reference_catalog_invalid' })
@@ -172,7 +195,7 @@ suite('durable confirmed-feature reference matching', () => {
     expect(searchDocumentReferences).toHaveBeenCalledTimes(2)
   })
   it('retains pending on transient errors and fails durably when existing queue retries are exhausted', async () => {
-    await confirm(); const event = (await events())[0]
+    await legacyConfirmation(); const event = (await events())[0]
     access.mockRejectedValue(new Error('permission service temporarily unavailable'))
     await expect(recovery.process(scope, event.id)).rejects.toThrow('temporarily unavailable')
     expect((await events())[0].status).toBe('pending')
@@ -182,7 +205,7 @@ suite('durable confirmed-feature reference matching', () => {
     expect(searchDocumentReferences).not.toHaveBeenCalled()
   })
   it('does not dispatch a foreign installation or read another Case product status', async () => {
-    await confirm()
+    await legacyConfirmation()
     await new ReferenceMatchRecoveryScanner(db, { enqueue } as never, { ...plugin, tenantId: randomUUID() } as never).recover()
     expect(enqueue).not.toHaveBeenCalled()
     await expect(recovery.process({ ...scope, userId: randomUUID() }, (await events())[0].id)).rejects.toMatchObject({ code: 'reference_match_actor_mismatch' })

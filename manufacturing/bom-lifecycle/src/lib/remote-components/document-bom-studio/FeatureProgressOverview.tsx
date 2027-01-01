@@ -19,7 +19,7 @@ export function FeatureProgressOverview({ progress, step, filter, onFilter, i18n
       </div>
       <div className="grid min-w-0 flex-1 grid-cols-2 gap-1 sm:max-w-xs">{featureStates.map(state => <Button key={state} variant="ghost" className={cn('h-auto min-h-10 min-w-0 justify-start whitespace-normal px-2.5 py-1.5 text-left', filter === state && 'bg-muted ring-1 ring-inset ring-border')} aria-pressed={filter === state} onClick={() => onFilter(filter === state ? 'all' : state)} data-testid={`feature-filter-${state}`}><span className={cn('size-2 shrink-0 rounded-full bg-current', colors[state])} aria-hidden="true" /><span className="min-w-0 flex-1 text-xs font-normal">{i18n.t(featureStateLabels[state])}</span><strong className="text-base tabular-nums">{progress[state]}</strong></Button>)}</div>
       <div className="flex min-w-0 flex-1 flex-col gap-2 lg:border-l lg:px-4">
-        <p className="text-sm leading-5"><span className="mr-1.5 font-medium">{i18n.t('progressNext')}</span><span className="text-muted-foreground">{i18n.t(featureStepHints[step])}</span></p>
+        <p className="text-sm leading-5"><span className="mr-1.5 font-medium">{i18n.t('progressNext')}</span><span className="text-muted-foreground">{i18n.t(featureStepHints[step], { count: progress.blocking })}</span></p>
         {scan}
         {engineeringCount > 0 && <div className="flex flex-wrap items-center gap-2 text-xs"><span className="text-amber-700 dark:text-amber-400">{i18n.t('progressEngineering', { count: engineeringCount })}</span><Button variant="link" size="sm" className="h-6 px-0 text-xs" onClick={onRequirements}>{i18n.t('progressRequirements')}</Button></div>}
       </div>

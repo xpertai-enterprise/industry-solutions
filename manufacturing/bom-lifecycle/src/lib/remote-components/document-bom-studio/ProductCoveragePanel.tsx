@@ -5,8 +5,19 @@ import { productScopePageSchema, type ProductScopePage, type ProductScopeReview,
 import { remoteBridge, type JsonObject } from '../bom-lifecycle-flow/src/bridge'
 import type { StudioI18n } from './i18n'
 
-export function ProductCoveragePanel({ caseId, coverage, i18n, disabled, onSave, onCorrect, correctingDisabled }: {
+function reviewReason(reason: string, i18n: StudioI18n) {
+  switch (reason) {
+    case 'product_columns_ambiguous': return i18n.t('productColumnsAmbiguous')
+    case 'product_quantity_ambiguous': return i18n.t('productQuantityAmbiguous')
+    case 'product_unit_missing':
+    case 'product_unit_invalid': return i18n.t('productUnitUnclear')
+    default: return reason
+  }
+}
+
+export function ProductCoveragePanel({ caseId, coverage, i18n, disabled, onSave, onCorrect, correctingDisabled, canRetry }: {
   caseId: string; coverage: ProductCoverageSummary | null; i18n: StudioI18n; disabled: boolean;
+  canRetry?: boolean
   onSave: (review: ProductScopeReview) => Promise<boolean>
   onCorrect?: (rowId: string, revision: number, product: JsonObject) => Promise<boolean>; correctingDisabled?: boolean
 }) {
@@ -30,7 +41,11 @@ export function ProductCoveragePanel({ caseId, coverage, i18n, disabled, onSave,
   const toggle = (key: 'excludedTableIds' | 'excludedRowIds' | 'reviewedSourceIds' | 'excludedFragmentIds', id: string, checked: boolean) => setReview(previous => previous ? { ...previous, [key]: checked ? [...new Set([...(previous[key] ?? []), id])] : (previous[key] ?? []).filter(value => value !== id) } : previous)
   return <section className="space-y-2 border-b pb-3 text-sm" data-testid="product-coverage">
     <p role="status">{coverage?.mode === 'rows' ? i18n.t('productCoverageProgress', { assigned: coverage.assignedRows, total: coverage.totalRows, excluded: coverage.excludedRows, pending: coverage.pendingRows }) : coverage?.canConfirm ? i18n.t('productCoverageReady') : i18n.t('productCoverageUnknown')}</p>
-    {Boolean(coverage?.reviewRows) && <p className="text-amber-700">{coverage!.reviewRows} 行等待人工处理，其他行继续自动识别。</p>}
+    {coverage && coverage.reviewRows > 0 && <p className="text-amber-700">
+      {i18n.t('productRowsInReview', { count: coverage.reviewRows })}{' '}
+      {coverage.nextAction === 'read_next_batch' && coverage.automaticRows > 0 && i18n.t('productRowsRemaining', { count: coverage.automaticRows })}
+      {canRetry && coverage.pendingRows === coverage.reviewRows && i18n.t('productRetryReview')}
+    </p>}
     {coverage?.status === 'needs_attention' && <p className="text-muted-foreground">{i18n.t('productCoverageNeedsReview')}</p>}
     {coverage?.blockers.includes('product_unit_invalid') && <p role="alert" className="text-destructive">{i18n.t('productUnitInvalid')}</p>}
     <Button variant="link" className="h-auto px-0" onClick={() => setOpen(value => !value)} aria-expanded={open}>{i18n.t('productScopeDetails')}</Button>
@@ -53,7 +68,7 @@ export function ProductCoveragePanel({ caseId, coverage, i18n, disabled, onSave,
         <div className="grid gap-2">{data.rows.map(row => <div key={row.rowId} className="space-y-2 border-b pb-2">
           <label className="flex items-start gap-2"><Checkbox disabled={disabled || row.assigned || review.excludedTableIds.includes(row.tableId)} checked={review.excludedRowIds.includes(row.rowId)} onCheckedChange={checked => toggle('excludedRowIds', row.rowId, checked === true)} />
           <span className="min-w-0 break-words">{i18n.t('productScopeExcludeRow', { line: row.lineNo })} · {row.cells.join(' / ')}</span></label>
-          {row.status === 'review' && <div className="flex flex-wrap items-center gap-2"><span className="text-xs text-amber-700">待人工处理{row.reason ? ` · ${row.reason}` : ''}</span>{onCorrect && row.revision && <Button variant="outline" size="sm" disabled={correctingDisabled} onClick={() => setEditing(row)}>校正这一行</Button>}</div>}
+          {row.status === 'review' && <div className="flex flex-wrap items-center gap-2"><span className="text-xs text-amber-700">待人工处理{row.reason ? ` · ${reviewReason(row.reason, i18n)}` : ''}</span>{onCorrect && row.revision && <Button variant="outline" size="sm" disabled={correctingDisabled} onClick={() => setEditing(row)}>校正这一行</Button>}</div>}
           {editing?.rowId === row.rowId && onCorrect && <form className="grid min-w-0 grid-cols-1 gap-3 rounded-lg border p-4 sm:grid-cols-2" onSubmit={event => {
             event.preventDefault()
             const values = new FormData(event.currentTarget), value = (key: string) => String(values.get(key) ?? '').trim()

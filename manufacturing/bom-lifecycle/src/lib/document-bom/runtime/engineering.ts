@@ -1,4 +1,4 @@
-import { referenceMappingSchema } from '../../domain/pbom-reference-mapping'
+import { referenceMappingPending, referenceMappingSchema } from '../../domain/pbom-reference-mapping'
 import { validateSuperBomValueConstraints } from '../../domain/super-bom-characteristics'
 import { referenceAdmissionSchema, referenceStructureSchema, referenceRetrievalSchema, REFERENCE_MATCH_ALGORITHM } from '../../domain/pbom-reference-structure'
 import { componentGraphDiagnosticsSchema } from '../../domain/component-selection-evidence'
@@ -8,7 +8,7 @@ import { documentRequirementFeatures } from './requirement-features'
 import { componentCandidateSchema, componentChangeRecordSchema, type ComponentChangeRecord } from './component-change-contracts'
 import { ownsPbomFeature, pbomNodeOwner } from '../../domain/pbom-feature-ownership'
 import { OBJECT_MATCH_ALGORITHM, objectComparisonSchema, objectMatchSummarySchema } from '../../domain/pbom-object-comparison'
-import { getSuperBomFeatures } from '../../domain/super-bom-model'
+import { getSuperBomFeatures, type SuperBomFeature } from '../../domain/super-bom-model'
 import { planReviewRecordSchema, type PlanReviewRecord } from './plan-review-contracts'
 import { reviewedReference, reviewedOperations, validatePlanReview } from './plan-review'
 import { effectivePlanOperations } from './effective-plan'
@@ -64,16 +64,43 @@ export const engineeringBomSchema = z.object({ lines: z.array(engineeringLineSch
 export type EngineeringPlan = z.infer<typeof engineeringPlanSchema>
 export type EngineeringMatch = z.infer<typeof engineeringMatchSchema>
 
+const FEATURE_CONFIDENCE_THRESHOLD = 0.8
+
+/** A frozen no-suffix definition plus independent, same-row model evidence can
+ * establish an optional default. Never infer NONE from silence or change confidence. */
+function documentedModelDefault(feature: SuperBomFeature, fields: Map<string, SuperBomFeature>, item: DocumentFeatureObservation, observations: DocumentFeatureObservation[]) {
+  if (feature.key !== 'environment_code' || feature.ownerKind !== 'root' || feature.required || feature.matchPolicy.requiredForMatch ||
+      feature.matchPolicy.priority === 'core' || feature.matchPolicy.missingPolicy === 'block' || feature.valueType !== 'enum' ||
+      item.value !== 'NONE' || item.derivation || item.humanReview || !item.evidence.length ||
+      !feature.description?.split(/[;；。\n]/).some(clause => /^NONE\s*表示无环境代号后缀$/.test(clause.trim()))) return false
+  const optionCodes = feature.options.filter(o => o['active'] !== false).map(o => o['value'] ?? o['code'])
+  if (!optionCodes.includes('NONE') || observations.filter(o => o.featureKey === feature.key).length !== 1) return false
+  const models = observations.filter(o => o.featureKey === 'model')
+  const definition = fields.get('model')
+  if (models.length !== 1 || definition?.valueType !== 'enum' || definition.ownerKind !== 'root') return false
+  const model = models[0], code = model.value
+  if (typeof code !== 'string' || !code || model.confidence < FEATURE_CONFIDENCE_THRESHOLD || model.derivation ||
+      !definition.options.some(o => o['active'] !== false && (o['value'] ?? o['code']) === code) ||
+      optionCodes.some(suffix => typeof suffix === 'string' && suffix && code.toUpperCase().endsWith(suffix.toUpperCase()))) return false
+  return item.evidence.every(ref => {
+    const row = ref.productScope
+    return !ref.rowAssociation && row?.kind === 'row' && ref.quote === code && model.evidence.some(e =>
+      !e.rowAssociation && e.sourceId === ref.sourceId && e.sourceRevision === ref.sourceRevision && e.chunkId === ref.chunkId &&
+      e.productScope?.kind === 'row' && e.productScope.rowId === row.rowId && e.quote === code)
+  })
+}
+
 export function featureValidation(model: SuperBomModel, observations: DocumentFeatureObservation[]) {
   const issues: string[] = []
   const warnings: string[] = []
+  const fields = new Map(getSuperBomFeatures(model).map(f => [f.key, f]))
   const keys = new Set<string>()
   const values = new Map<string, string>()
   for (const observation of observations) {
     if (values.has(observation.featureKey) && values.get(observation.featureKey) !== observationValueKey(observation)) issues.push(`feature_conflict:${observation.featureKey}`)
     values.set(observation.featureKey, observationValueKey(observation))
     keys.add(observation.featureKey)
-    const feature = getSuperBomFeatures(model).find((item) => item.key === observation.featureKey)
+    const feature = fields.get(observation.featureKey)
     if (!feature) { issues.push(`feature_not_in_contract:${observation.featureKey}`); continue }
     if (observation.evidence.some(e => e.rowAssociation)) warnings.push(`feature_row_association_unverified:${feature.key}`)
     const value = observation.value
@@ -89,7 +116,8 @@ export function featureValidation(model: SuperBomModel, observations: DocumentFe
       try { validateSuperBomValueConstraints(feature, value) } catch (error) { issues.push(`${error instanceof Error ? error.message : 'feature_constraint_invalid'}:${feature.key}`) }
     }
     if (feature.unit && observation.unit !== feature.unit) issues.push(`feature_unit_mismatch:${feature.key}:${feature.unit}`)
-    if (observation.confidence < 0.8) issues.push(`feature_confidence_low:${feature.key}`)
+    if (documentedModelDefault(feature, fields, observation, observations)) warnings.push('feature_model_default:' + feature.key)
+    else if (observation.confidence < FEATURE_CONFIDENCE_THRESHOLD) issues.push('feature_confidence_low:' + feature.key)
     const options = feature.options.flatMap((option) => typeof option['value'] === 'string' ? [option['value']] : typeof option['code'] === 'string' ? [option['code']] : [])
     if (options.length && ['enum', 'multi_enum'].includes(feature.valueType)) {
       const values = Array.isArray(value) ? value : [value]
@@ -101,7 +129,7 @@ export function featureValidation(model: SuperBomModel, observations: DocumentFe
   }
   // Component parameters are checked against each affected instance during selection.
   // Requiring a single product-wide value would conflate front/rear or left/right instances.
-  for (const feature of getSuperBomFeatures(model)) if (feature.ownerKind === 'root' && (feature.required || feature.matchPolicy.requiredForMatch) && !keys.has(feature.key)) issues.push(`required_feature_missing:${feature.key}`)
+  for (const feature of fields.values()) if (feature.ownerKind === 'root' && (feature.required || feature.matchPolicy.requiredForMatch) && !keys.has(feature.key)) issues.push(`required_feature_missing:${feature.key}`)
   if (!observations.length) issues.push('features_empty')
   return { blockers: [...new Set(issues)], warnings: [...new Set(warnings)] }
 }
@@ -146,12 +174,12 @@ export function compileDocumentPlan(model: SuperBomModel, observations: Document
     if (row.required && row.status !== 'matched' && !reviews.some(r => r.featureKey === row.featureKey)) blockers.push(`reference_key_feature_review_required:${row.featureKey}`)
   }
   for (const row of (selected?.objectComparisons ?? []).filter(r => requirementKeys.has(r.featureKey))) {
-    if (row.status === 'reference_mapping_unresolved' && !reviews.some(r => r.featureKey === row.featureKey && r.reference.mode !== 'original')) blockers.push(`reference_mapping_review_required:${row.featureKey}`)
+    if ((row.status === 'reference_mapping_unresolved' || referenceMappingPending(row)) && !reviews.some(r => r.featureKey === row.featureKey && r.reference.mode !== 'original')) blockers.push(`reference_mapping_review_required:${row.featureKey}`)
     if (['object_missing', 'object_ambiguous', 'condition_unresolved', 'contract_mismatch'].includes(row.status) && !reviews.some(r => r.featureKey === row.featureKey && r.change.mode !== 'automatic' && row.status !== 'condition_unresolved')) blockers.push(`reference_object_unresolved:${row.featureKey}`)
   }
   for (const observation of observations) {
     const reference = match.features.find(value => value.featureKey === observation.featureKey)
-    if (reference && (observation.unit?.trim() ?? '') !== (reference.unit?.trim() ?? '')) blockers.push(`reference_unit_mismatch:${observation.featureKey}`)
+    if (reference && reference.normalizedValue !== null && (observation.unit?.trim() ?? '') !== (reference.unit?.trim() ?? '')) blockers.push(`reference_unit_mismatch:${observation.featureKey}`)
     if (!reviews.some(r => r.featureKey === observation.featureKey && r.reference.mode === 'unknown') && getSuperBomFeatures(model).find((feature) => feature.key === observation.featureKey)?.ownerKind === 'root' && !match.features.some((value) => value.featureKey === observation.featureKey && value.normalizedValue !== null)) blockers.push(`reference_feature_unknown:${observation.featureKey}`)
   }
   if (!match.selectedRootId || !match.lines.length) blockers.push('reference_bom_required')

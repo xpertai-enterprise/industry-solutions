@@ -5,7 +5,7 @@ import { requirementDiscoveryPage, requirementDiscoveryQuery } from './requireme
 import { recordExtractionExecutionResult } from './extraction-execution-result'
 import { expandExtractionInput, extractionAgentShapes, isCompactExtractionAction } from './agent-extraction-inputs'
 import { selectProductRows, sourceProductRows, projectSourceRows, productRowIdsForWrite } from './product-source-rows'
-import { extractionWorkflow, assertExtractionWorkflowLoaded } from '../../assistant/prompt-workflows/document-extraction'
+import { extractionWorkflow, assertExtractionWorkflowLoaded, documentTaskGuidance } from '../../assistant/prompt-workflows/document-extraction'
 import { mergeFeatureObservations } from './feature-observations'
 import { componentChangeInputSchema } from './component-change-contracts'
 import { currentAgentProduct, componentReferenceNode } from './component-agent-context'
@@ -23,9 +23,10 @@ import { DocumentEvidenceMiddleware } from './document-evidence.middleware'
 import { ConflictExperienceService } from '../conflicts/conflict-experience.service'
 import { documentMiddlewarePolicy, legacyNodeMiddlewareToolNames } from './middleware-policy'
 import { agentProductInputSchema, productEvidenceId, resolveProductEvidence } from './product-evidence'
+import { invalidProductUnit } from './product-coverage'
 import { productCoverage } from './product-coverage'
-import { identifyProductScope } from './product-identification'
-import { productIntakeBatch, restoreProductRow } from './product-row-intake'
+import { identifyProductScope, savedProductSummary } from './product-identification'
+import { productIntakeBatch, restoreProductRow, sourceProductName } from './product-row-intake'
 import { productRowsWriteSchema } from './product-identification-contracts'
 import { DomainRuleViolation } from '../../domain/errors'
 import { scopedWhere } from '../../application/core/scope'
@@ -59,6 +60,9 @@ const sourceQuery = caseQuery.extend({ sourceId: z.string().uuid(), offset: z.nu
 /** Flat row fields only: the case scope is supplied once at the call level and the server maps
  *  every item onto the case-scoped write, so the model never repeats context inside the array. */
 export const productBatchWriteSchema = caseQuery.extend({ products: z.array(agentProductInputSchema).min(1).max(20), changeSummary: documentChangeSummarySchema }).strict()
+
+const recoverableProductErrors = new Set(['product_columns_ambiguous', 'product_quantity_ambiguous', 'product_unit_missing', 'product_unit_invalid'])
+const productRowRecovery = 'For recovery.rows only, use document_read_source (rows and text) to check headers, notes and applicable clauses before the next batch. Correct column indexes if clear, or use upsert_case_product / upsert_case_products with the same rowIds and current evidenceIds for the row and supporting text. Use the explicit product name or an evidenced family. If neither exists, repeat the exact model as the provisional name. Never invent a name, quantity or unit. If evidence is insufficient, use reviewRows with the specific reason. Do not repeat unchanged input or resubmit saved or handed-off rows.'
 
 @Injectable()
 export class DocumentMiddlewareTools {
@@ -125,7 +129,7 @@ export class DocumentMiddlewareTools {
           return JSON.stringify({ case: result.item.case, productsConfirmed: result.runtime.productsConfirmed,
             productCoverage: scope.summary, productBatch: batch,
             sources: result.runtime.sources.map(({ chunks, ...s }) => ({ ...s, chunkCount: chunks.length })),
-            products: products.slice(0,20).map(p => ({ id: p.id, lineNo: p.input.lineNo, name: p.input.name, model: p.input.model })),
+            products: products.slice(0,20).map(p => ({ id: p.id, lineNo: p.input.lineNo, name: p.input.name, model: p.input.model, orderQuantity: p.input.orderQuantity, unit: p.input.unit })),
             nextAction: scope.summary.nextAction })
         }
         return JSON.stringify({ case: result.item.case, productsConfirmed: result.runtime.productsConfirmed, products: owner === 'intake' ? products.map((product) => {
@@ -214,16 +218,19 @@ export class DocumentMiddlewareTools {
       const result = await get(input)
       const sourceReferences = resolveProductEvidence(input.product, result.runtime.sources)
       const { evidenceIds: _evidenceIds, quotes: _quotes, rowIds, ...product } = input.product
-      const isNotice = (await this.store.requireCase(this.store.dataSource.manager, input.caseId, actor.scope)).documentCase.kind === 'technical_notice'
+      const kind = result.item.blueprint.kind
+      const unit = product.unit ?? (kind === 'technical_notice' ? 'UNKNOWN' : undefined)
+      if (!unit || invalidProductUnit(unit, kind))
+        throw new DomainRuleViolation(unit ? 'product_unit_invalid' : 'product_unit_missing', 'Read the source for the order unit. If it cannot be established, use reviewRows with the reason.')
       const rawExtraction = rowIds?.length ? selectProductRows(result.runtime.sources, rowIds, product.lineNo) : undefined
-      return this.execute(writeActor, 'upsert_product', { ...canonical, product: { ...product, orderQuantity: product.orderQuantity ?? null, unit: product.unit ?? 'UNKNOWN', sourceReferences, ...(rawExtraction ? { rawExtraction } : {}) } })
+      return this.execute(writeActor, 'upsert_product', { ...canonical, product: { ...product, name: sourceProductName(product, rawExtraction?.rows), orderQuantity: product.orderQuantity ?? null, unit, sourceReferences, ...(rawExtraction ? { rawExtraction } : {}) } })
     })
     for (const key of actions) {
       if (!enabled(documentToolName(key))) continue
       if (key === 'upsert_product') {
         tools.push(defineAgentTool(async ({ changeSummary: _changeSummary, ...input }: z.infer<typeof productWriteSchema>, config) => writes.run(async () =>
           JSON.stringify(await saveProduct(input, config, documentToolCallId(config)))
-        ), lifecycleToolFields('upsert_case_product', 'Save one product with every applicable source. Read document_context first. Identify the product by its stable source lineNo: an existing line is updated, otherwise it is created. Do not supply productLineId, expectedRevision or operationId; the server manages identity, revisions and retry receipts. Supply product.rowIds copied from read_source view=rows when the row is identifiable; otherwise omit rowIds and retain source evidenceIds. Missing row association is allowed for a draft but blocks confirmation when the source has product table rows. Supplied row cells are stored by the server. Never send rawExtraction. Supply product.evidenceIds copied from read_source chunks and optional product.quotes (separate non-contiguous keywords). Do not supply sourceReferences, source revisions, chunk IDs or page numbers. The server validates IDs and locates keywords within each chunk; incomplete matches use the full chunk without failing. A fallback is not proof that the product facts are correct. To supplement evidence, send the complete updated product and all applicable evidenceIds. For ordinary table rows prefer document_save_product_rows, which restores source facts. Use upsert_case_products for exceptional evidence-backed fields, at most 20 per call. Finish with document_check_products.', productWriteSchema)))
+        ), lifecycleToolFields('upsert_case_product', 'Save one product with every applicable source. Read document_context first. For a table product supply the original rowId in product.rowIds and copy its lineNo and model exactly. Line numbers alone are not unique across tables. Do not supply productLineId, expectedRevision or operationId; the server manages identity, revisions and retry receipts. Copy rowIds from document_read_source view=rows. Only omit them for unstructured sources. Use view=text to verify fields outside the table. A contract or order requires a source-backed quantity and unit. Supplied row cells are stored by the server. Never send rawExtraction. Supply product.evidenceIds copied from read_source chunks and optional product.quotes (separate non-contiguous keywords). Do not supply sourceReferences, source revisions, chunk IDs or page numbers. The server validates IDs and locates keywords within each chunk; incomplete matches use the full chunk without failing. A fallback is not proof that the product facts are correct. To supplement evidence, send the complete updated product and all applicable evidenceIds. For ordinary table rows prefer document_save_product_rows, which restores source facts. Use upsert_case_products for exceptional evidence-backed fields, at most 20 per call. Finish with document_check_products.', productWriteSchema)))
       } else {
         const { expectedRevision: _expectedRevision, expectedRowRevision: _expectedRowRevision, operationId: _operationId, ...shape } = DOCUMENT_ACTION_SCHEMAS[key].shape
         const compact = isCompactExtractionAction(key)
@@ -252,17 +259,19 @@ export class DocumentMiddlewareTools {
       }
       const current = await scopeFor(input.caseId)
       return JSON.stringify({ caseId: input.caseId, items, ...current.scope.summary })
-    }), lifecycleToolFields('upsert_case_products', 'Save up to 20 products of the full contract or order table in ONE call. Read document_context and read_source view=rows first; each item of products[] carries only the row fields: stable lineNo, name, model copied exactly from that row model column, orderQuantity, unit, equipmentTag, evidenceIds and rowIds from the same view page. caseId is supplied once for the whole call; never repeat it inside items. Items commit independently in order; a failed item never blocks its siblings. Inspect every item result and retry only failed items. Do not supply productLineId, expectedRevision, operationId, sourceReferences, revisions, chunk IDs or page numbers. Missing row association in a projected product table blocks confirmation. Never send rawExtraction. Human confirmation of the product manifest stays in Studio.', productBatchWriteSchema)))
+    }), lifecycleToolFields('upsert_case_products', 'Save up to 20 unresolved products of the current contract or order in ONE call. Read document_context and document_read_source first. Use the original rowIds, lineNo and exact model from view=rows. For name, orderQuantity, unit and equipmentTag include evidenceIds for the original row and any applicable supporting clauses from view=text, including other pages. Never guess missing values or use UNKNOWN. Supply caseId once outside products[]. Inspect each result and correct only failed items. Do not send productLineId, expectedRevision, operationId, sourceReferences, revisions, chunk IDs, page numbers or rawExtraction. Human confirmation of the product manifest stays in Studio.', productBatchWriteSchema)))
     if (owner === 'intake' && enabled('bom_lifecycle_document_save_product_rows')) tools.push(defineAgentTool(async (input: z.infer<typeof productRowsWriteSchema>, config) => writes.run(async () => {
       const { caseId } = resolveCase({}, config)
       const writeActor = withDocumentExecution(actor, config)
       if (!writeActor.execution) throw new DomainRuleViolation('no_active_context', 'Start product identification from Studio')
+      const { operationId } = writeActor.execution
       const { scope } = await scopeFor(caseId)
-      if (input.batchRef !== productIntakeBatch(scope, caseId, writeActor.execution.operationId).batchRef) throw new DomainRuleViolation('product_batch_stale', 'Sources or scope changed. Read document_context again')
+      if (input.batchRef !== productIntakeBatch(scope, caseId, operationId).batchRef) throw new DomainRuleViolation('product_batch_stale', 'Sources or scope changed. Read document_context again')
       const selected = input.rowIds.map(id => scope.rows.find(r => r.rowId === id))
       if (selected.some(r => !r)) throw new DomainRuleViolation('product_row_unavailable', 'Select current, non-excluded rows from document_context')
       if (input.columns && new Set(selected.map(r => r!.tableId)).size !== 1) throw new DomainRuleViolation('product_mapping_scope_invalid', 'Column selections apply to one table per call')
       const items = []
+      const fieldFailures = []
       for (const [index, row] of selected.entries()) {
         try {
           const product = restoreProductRow(row!, input.columns)
@@ -270,20 +279,36 @@ export class DocumentMiddlewareTools {
           items.push({ rowId: row!.rowId, lineNo: row!.lineNo, status: 'saved', receipt })
         } catch (error) {
           const code = error instanceof DomainRuleViolation ? error.code : 'product_save_failed'
-          const review = error instanceof DomainRuleViolation && ['product_columns_ambiguous', 'product_quantity_ambiguous', 'product_unit_missing', 'product_unit_invalid', 'product_raw_snapshot_invalid'].includes(code)
-            && await handoffProductRow(this.store, actor.scope, caseId, writeActor.execution.operationId, row!.rowId, code)
+          // Failed field mapping keeps ownership so the same execution can check the original text.
+          if (recoverableProductErrors.has(code)) fieldFailures.push({ rowId: row!.rowId, sourceId: row!.sourceId, chunkId: row!.chunkId })
+          const review = code === 'product_raw_snapshot_invalid'
+            && await handoffProductRow(this.store, actor.scope, caseId, operationId, row!, code) === 'review'
           items.push({ rowId: row!.rowId, lineNo: row!.lineNo, status: review ? 'review' : 'failed', code, message: error instanceof Error ? error.message : 'Product save failed' })
         }
       }
       for (const review of input.reviewRows ?? []) {
         const row = scope.rows.find(row => row.rowId === review.rowId)
-        const handedOff = row && await handoffProductRow(this.store, actor.scope, caseId, writeActor.execution.operationId, review.rowId, review.reason)
-        items.push({ rowId: review.rowId, lineNo: row?.lineNo, status: handedOff ? 'review' : 'failed', code: handedOff ? 'product_row_requires_review' : 'product_row_not_owned', message: review.reason })
+        const outcome = row && await handoffProductRow(this.store, actor.scope, caseId, operationId, row, review)
+        if (row && outcome === 'source_unread') {
+          fieldFailures.push({ rowId: row.rowId, sourceId: row.sourceId, chunkId: row.chunkId })
+          items.push({ rowId: row.rowId, lineNo: row.lineNo, status: 'failed', code: 'product_source_check_required',
+            message: '请先通过 document_read_source 核对该行、表头和适用条款，仍无法确定时再说明具体原因。' })
+        } else {
+          items.push({ rowId: review.rowId, lineNo: row?.lineNo, status: outcome === 'review' ? 'review' : 'failed',
+            code: outcome === 'review' ? 'product_row_requires_review' : 'product_row_not_owned', message: review.reason })
+        }
       }
       const current = await scopeFor(caseId)
-      return JSON.stringify({ caseId, items, ...current.scope.summary })
-    }), lifecycleToolFields('document_save_product_rows', 'Save or hand off up to 20 source rows. Copy batchRef and rowIds from document_context; Case, source facts, evidence and revisions are server-managed. Put ambiguous rows in reviewRows with a concrete reason; an empty rowIds is allowed when all selected rows need human review. Handed-off rows are removed from this automatic queue and only humans can correct them. Optional columns only resolve ambiguous column indexes in one table. Inspect item results; never retry a handed-off row. Saving runs coverage automatically. While nextAction=read_next_batch, read document_context again and submit the next rows. Never infer units or merge equal line numbers across tables.', productRowsWriteSchema)))
-    const middleware = createLifecycleMiddlewareRuntime({ providerName: owner === 'intake' ? DOCUMENT_INTAKE_MIDDLEWARE : DOCUMENT_ENGINEERING_MIDDLEWARE, tools, documentToolErrors: true, authoritativeDocumentExecution: policy ?? undefined, fallbackAgentToolNames: policy ? undefined : await legacyNodeMiddlewareToolNames(this.store.dataSource, context), requireNodeForWrites: true, onDocumentExecutionEnd: policy && owner === 'engineering' ? failure => recordExtractionExecutionResult(this.store, { ...actor, execution: policy }, failure) : undefined, progressToolNames: new Set(actions.map(documentToolName)) }, context)
+      const rows = fieldFailures.filter(({ rowId }) => {
+        const state = current.scope.rowStates[rowId]
+        return state?.status === 'automatic' && state.executionOperationId === operationId
+          && current.scope.summary.fingerprint === scope.summary.fingerprint
+      })
+      return JSON.stringify({ caseId, items, ...current.scope.summary, ...(rows.length ? { recovery: { rows, instructions: productRowRecovery } } : {}) })
+    }), lifecycleToolFields('document_save_product_rows', 'Save or hand off up to 20 source rows. Copy batchRef and rowIds from document_context. Case, source facts, evidence and revisions are server-managed. Optional columns resolve ambiguous column indexes in one table. Inspect item results and follow recovery for failed fields before continuing. Use reviewRows only when source checks cannot resolve a row, with a concrete reason. Empty rowIds is allowed for review only. Never retry a handed-off row. Saving runs coverage automatically. While nextAction=read_next_batch, read document_context again for remaining rows. Never infer units or merge equal line numbers across tables.', productRowsWriteSchema)))
+    const middleware = createLifecycleMiddlewareRuntime({ providerName: owner === 'intake' ? DOCUMENT_INTAKE_MIDDLEWARE : DOCUMENT_ENGINEERING_MIDDLEWARE, tools, documentToolErrors: true, authoritativeDocumentExecution: policy ?? undefined,
+      documentTaskGuidance: policy?.allowedAgentToolNames.length ? documentTaskGuidance(policy.nodeKey, policy.workflowName) : undefined,
+      fallbackAgentToolNames: policy ? undefined : await legacyNodeMiddlewareToolNames(this.store.dataSource, context), requireNodeForWrites: true, onDocumentExecutionEnd: policy && owner === 'engineering' ? failure => recordExtractionExecutionResult(this.store, { ...actor, execution: policy }, failure) : undefined, progressToolNames: new Set(actions.map(documentToolName)), allowedRoleKeys: owner === 'intake' ? ['inquiry_engineer'] : ['bom_engineer'] }, context)
     if (policy && ['document-products', 'product-features'].includes(policy.nodeKey)) {
       const { documentCase } = await this.store.requireCase(this.store.dataSource.manager, policy.caseId, actor.scope)
       // The run may target a user-selected extraction strategy or the independent scan workflow; resolve it by the
@@ -296,8 +321,8 @@ export class DocumentMiddlewareTools {
         if (owner === 'intake' && !response.tool_calls?.length) {
           const { scope } = await scopeFor(policy.caseId)
           response.content = scope.summary.canConfirm
-            ? `产品识别已完成，已保存 ${scope.summary.productCount} 个产品，可在工作台确认清单。`
-            : `产品识别尚未完成，已保存 ${scope.summary.productCount} 个产品，剩余 ${scope.summary.pendingRows} 行待处理。${scope.summary.nextAction === 'read_next_batch' ? '系统将按剩余进度继续处理；如执行暂停，可在工作台继续。' : '请在工作台核对来源范围和阻断项。'}`
+            ? `产品识别已完成，已保存 ${savedProductSummary(scope.summary)}，可在工作台确认清单。`
+            : `产品识别尚未完成，已保存 ${savedProductSummary(scope.summary)}，剩余 ${scope.summary.pendingRows} 行待处理。${scope.summary.nextAction === 'read_next_batch' ? '系统将按剩余进度继续处理；如执行暂停，可在工作台继续。' : '请在工作台核对来源范围和阻断项。'}`
         }
         return response
       }
@@ -306,20 +331,63 @@ export class DocumentMiddlewareTools {
   }
 }
 
+const DOCUMENT_INTAKE_OWNED_TOOL_NAMES = [
+  'bom_lifecycle_document_context',
+  'bom_lifecycle_document_read_source',
+  'bom_lifecycle_document_reference_tree',
+  'bom_lifecycle_document_check_products',
+  'bom_lifecycle_upsert_case_product',
+  'bom_lifecycle_upsert_case_products',
+  'bom_lifecycle_document_save_product_rows'
+] as const
+
+const DOCUMENT_ENGINEERING_ACTION_KEYS = [
+  'submit_conflict_analysis', 'apply_conflict_experience', 'put_requirement_gap', 'put_features', 'put_feature',
+  'put_feature_conflict', 'put_change_intent', 'review_source_chunk', 'finish_extraction', 'match_pbom',
+  'search_component_materials', 'put_component_change', 'compile_plan', 'resolve_material', 'validate_bom'
+] as const
+
+const DOCUMENT_ENGINEERING_OWNED_TOOL_NAMES = [
+  'bom_lifecycle_document_context',
+  'bom_lifecycle_document_read_source',
+  'bom_lifecycle_document_reference_tree',
+  'bom_lifecycle_document_query_conflict_experiences',
+  'bom_lifecycle_document_requirement_scan',
+  'bom_lifecycle_document_plan_evidence',
+  'bom_lifecycle_document_apply_evidence',
+  'bom_lifecycle_document_put_component_changes',
+  ...DOCUMENT_ENGINEERING_ACTION_KEYS.map(documentToolName)
+] as const
+
+function filterDocumentToolNames(base: readonly string[], options?: { nodeKey?: string }): readonly string[] {
+  const nodeKey = typeof options?.nodeKey === 'string' ? options.nodeKey : undefined
+  if (!nodeKey) return base
+  const configured = documentStageToolNames(nodeKey)
+  if (!configured.length) return base
+  const allowed = new Set(configured)
+  return base.filter((name) => allowed.has(name))
+}
+
 @Injectable()
 @AgentMiddlewareStrategy(DOCUMENT_INTAKE_MIDDLEWARE)
-export class DocumentIntakeMiddleware implements IAgentMiddlewareStrategy {
+export class DocumentIntakeMiddleware implements IAgentMiddlewareStrategy<{ nodeKey?: string }> {
   constructor(private readonly tools: DocumentMiddlewareTools) {}
   readonly meta: TAgentMiddlewareMeta = { name: DOCUMENT_INTAKE_MIDDLEWARE, icon: DOCUMENT_INTAKE_ICON, label: { en_US: 'Document product intake', zh_Hans: '文档产品识别' }, description: { en_US: 'Identify evidence-backed product lines in document BOM Cases.', zh_Hans: '识别文档 BOM Case 中有来源证据的产品行。' }, features: [DOCUMENT_BOM_INTAKE_FEATURE] }
   readonly configSchema = nodeConfigSchema
+  getToolNames(options?: { nodeKey?: string }): readonly string[] {
+    return filterDocumentToolNames(DOCUMENT_INTAKE_OWNED_TOOL_NAMES, options)
+  }
   createMiddleware(_options: unknown, context: IAgentMiddlewareContext) { return this.tools.build(context, 'intake', _options) }
 }
 @Injectable()
 @AgentMiddlewareStrategy(DOCUMENT_ENGINEERING_MIDDLEWARE)
-export class DocumentEngineeringMiddleware implements IAgentMiddlewareStrategy {
+export class DocumentEngineeringMiddleware implements IAgentMiddlewareStrategy<{ nodeKey?: string }> {
   constructor(private readonly tools: DocumentMiddlewareTools) {}
   readonly meta: TAgentMiddlewareMeta = { name: DOCUMENT_ENGINEERING_MIDDLEWARE, icon: ENGINEERING_LIFECYCLE_ICON, label: { en_US: 'Document BOM engineering', zh_Hans: '文档 BOM 产品工程' }, description: { en_US: 'Product-scoped feature extraction, deterministic matching, change planning and validation.', zh_Hans: '逐产品特征提取、确定性匹配、变更计划和校验。' }, features: [DOCUMENT_BOM_ENGINEERING_FEATURE] }
   readonly configSchema = nodeConfigSchema
+  getToolNames(options?: { nodeKey?: string }): readonly string[] {
+    return filterDocumentToolNames(DOCUMENT_ENGINEERING_OWNED_TOOL_NAMES, options)
+  }
   createMiddleware(_options: unknown, context: IAgentMiddlewareContext) { return this.tools.build(context, 'engineering', _options) }
 }
 export const DOCUMENT_MIDDLEWARE_PROVIDERS = [DocumentMiddlewareTools, DocumentIntakeMiddleware, DocumentEngineeringMiddleware, DocumentEvidenceService, DocumentEvidenceMiddleware, ConflictInvestigationService, ConflictInvestigationMiddleware, FeatureInvestigationService]

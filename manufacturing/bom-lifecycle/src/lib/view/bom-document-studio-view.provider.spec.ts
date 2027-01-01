@@ -4,7 +4,8 @@ import type { XpertResolvedViewHostContext } from '@xpert-ai/contracts'
 import { BomDocumentStudioViewProvider, documentBomPreviewCatalog, documentViewActor } from './bom-document-studio-view.provider'
 import { DOCUMENT_BOM_BLUEPRINTS, DOCUMENT_BOM_STUDIO_FEATURE } from '../document-bom/blueprints'
 import { studioSnapshotSchema } from '../document-bom/contracts'
-import type { DocumentQueryService } from '../document-bom/runtime/document-query.service'
+import { DomainRuleViolation } from '../domain/errors'
+import { DocumentQueryService } from '../document-bom/runtime/document-query.service'
 import type { DocumentRuntimeService } from '../document-bom/runtime/document-runtime.service'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -12,8 +13,29 @@ import { join } from 'node:path'
 import { readSourcePreviewEngines, SOURCE_PREVIEW_ENGINE_MARKER } from './master-data-view.helpers'
 import type { LifecycleQueryService } from '../application/core/lifecycle-query.service'
 import { DOCUMENT_INTAKE_MIDDLEWARE } from '../document-bom/runtime/capability-contracts'
-
 const context: XpertResolvedViewHostContext = { tenantId: 'preview-tenant', organizationId: 'preview-org', userId: 'preview-user', hostType: 'agent', hostId: 'preview-assistant', slots: [], capabilities: { features: [DOCUMENT_BOM_STUDIO_FEATURE] } }
+
+it('keeps product analysis scoped to one product and routes the old batch command to recovery only', async () => {
+  const caseId = '10000000-0000-4000-8000-000000000001', productLineId = '20000000-0000-4000-8000-000000000001'
+  const input = { caseId, expectedRevision: 2, operationId: 'old-batch-request' }
+  const query = { assertRead: jest.fn(), assertStudioCase: jest.fn() }
+  const batches = { start: jest.fn(), resume: jest.fn(async () => ({ status: 'running' })), cancel: jest.fn() }
+  const executions = { startFromWorkbench: jest.fn() }
+  const provider = new BomDocumentStudioViewProvider(executions as never, {} as never, query as never,
+    undefined, undefined, undefined, undefined, batches as never)
+  const live = { ...context, hostState: { agent: { key: 'Agent_BomEngineer' } } }
+  for (const { viewKey } of DOCUMENT_BOM_BLUEPRINTS) {
+    const product = { ...input, productLineId, nodeKey: 'product-features' }
+    await expect(provider.executeViewAction(live, viewKey, 'run_document_node', { input: product })).resolves.toMatchObject({ success: true })
+    expect(executions.startFromWorkbench).toHaveBeenCalledWith(expect.anything(), product, undefined)
+    expect(batches.start).not.toHaveBeenCalled()
+    await expect(provider.executeViewAction(live, viewKey, 'extract_all_features', { input })).resolves.toMatchObject({
+      success: true, data: { batch: { status: 'running' } }
+    })
+    expect(batches.resume).toHaveBeenCalledWith(expect.anything(), input)
+    expect(batches.start).not.toHaveBeenCalled()
+  }
+})
 
 it('reads the product matching status only after checking selected Case access', async () => {
   const caseId = '10000000-0000-4000-8000-000000000001', productLineId = '20000000-0000-4000-8000-000000000001'
@@ -82,7 +104,7 @@ describe('Document BOM preview provider', () => {
   it.each(['agent.workbench.fixed', 'agent.workbench.main'])('allows the paginated product scope request in %s', (slot) => {
     for (const manifest of provider.getViewManifests(context, slot)) {
       expect(manifest.dataSource?.querySchema).toMatchObject({
-        supportsPagination: true, defaultPageSize: 20, supportsSelection: true, supportsParameters: true
+        supportsPagination: true, defaultPageSize: 20, supportsSelection: true, supportsParameters: true, supportsSearch: true
       })
     }
   })
@@ -142,6 +164,30 @@ describe('Document BOM preview provider', () => {
     queryService.assertStudioCase.mockRejectedValueOnce(new Error('Case access denied'))
     await expect(open()).rejects.toThrow('Case access denied')
     expect(sources.refresh).not.toHaveBeenCalled()
+  })
+  it('strips host pageKey before strict studio location parsing', async () => {
+    const caseId = '0173aeb3-2b1a-4dff-b50e-cd5fa8813efb'
+    const executions = { refresh: jest.fn(async () => []) }
+    const sources = { refresh: jest.fn(async () => undefined) }
+    const queryService = {
+      assertRead: jest.fn(),
+      assertStudioCase: jest.fn(async () => undefined),
+      studioStep: jest.fn(async () => ({ item: { case: { id: caseId } }, runtime: { products: [] } }))
+    }
+    const liveContext = { ...context, hostState: { agent: { key: 'Agent_BomEngineer' } } }
+    const liveProvider = new BomDocumentStudioViewProvider(
+      executions as never, undefined, queryService as unknown as DocumentQueryService, sources as never
+    )
+    const response = await liveProvider.getViewData(liveContext, DOCUMENT_BOM_BLUEPRINTS[0].viewKey, {
+      selectionId: caseId,
+      parameters: { pageKey: 'bom_lifecycle_contract_bom_studio', tab: 'features' }
+    })
+    expect(response).toMatchObject({ item: { case: { id: caseId } }, runtime: { products: [] }, executions: [] })
+    expect(queryService.studioStep).toHaveBeenCalledWith(expect.anything(), 'contract', caseId, {
+      productLineId: undefined,
+      tab: 'features',
+      page: 1
+    })
   })
   it('reads current knowledge processing status without refreshing source text or assembling the Case', async () => {
     const caseId = '0173aeb3-2b1a-4dff-b50e-cd5fa8813efb'
@@ -260,5 +306,303 @@ describe('Document BOM preview provider', () => {
     await writeFile(join(directory, 'preview.css'), '.preview{}')
     await expect(readSourcePreviewEngines('bom-contract-bom-studio', directory)).resolves.toEqual({ script, css: '.preview{}' })
     await rm(directory, { recursive: true })
+  })
+
+  it('publishes publicVisitor read-only manifests on non-sales_order blueprints and allows only preview engine reads', async () => {
+    const projectContext: XpertResolvedViewHostContext = {
+      hostType: 'project',
+      hostId: 'project-1',
+      tenantId: 'tenant-1',
+      organizationId: 'org-1',
+      userId: 'visitor-1',
+      slots: ['project.content']
+    }
+    const projectManifests = provider.getViewManifests(projectContext, 'project.content')
+    expect(projectManifests.map((item) => item.key)).toEqual(
+      DOCUMENT_BOM_BLUEPRINTS.filter((item) => item.kind !== 'sales_order').map((item) => item.viewKey)
+    )
+    for (const manifest of projectManifests) {
+      expect(manifest.dataSource?.querySchema?.supportsSearch).toBe(true)
+      expect(manifest.access).toEqual({ publicVisitor: 'allow' })
+      expect(manifest.activation).toBeUndefined()
+      expect(manifest.workbench).toBeUndefined()
+      expect(manifest.fileAccess).toBeUndefined()
+      expect(manifest.hostEvents).toBeUndefined()
+      const previewAction = manifest.actions?.find((action) => action.key === 'load_source_preview_engines')
+      expect(previewAction).toMatchObject({ requiredHostAccess: 'read', access: { publicVisitor: 'allow' } })
+      const mutatingAction = manifest.actions?.find((action) => action.key === 'lock_bom')
+      expect(mutatingAction?.access).toBeUndefined()
+    }
+
+    const legacyAgentManifest = provider.getViewManifests(context, 'agent.workbench.main')
+      .find((item) => item.key === DOCUMENT_BOM_BLUEPRINTS[1].viewKey)
+    expect(legacyAgentManifest?.access).toBeUndefined()
+  })
+
+  it('skips DB refresh, checks Case scope, and blocks mutations in read-only visitor mode', async () => {
+    const caseId = '0173aeb3-2b1a-4dff-b50e-cd5fa8813efb'
+    const executions = { refresh: jest.fn() }
+    const sources = { refresh: jest.fn(), processingStatus: jest.fn() }
+    const queryService = {
+      assertRead: jest.fn(),
+      assertStudioCase: jest.fn(async () => undefined),
+      treePage: jest.fn(async () => ({ matching: 0, nodes: [] })),
+      studioStep: jest.fn(async () => ({ item: { case: { id: caseId } }, runtime: { permissions: [], products: [] } })),
+      studioStatus: jest.fn(async () => ({ products: [], sources: [], productIntake: null }))
+    }
+    const caseProjects = {
+      availableCaseIdsForContext: jest.fn(async () => [caseId]),
+      assertCaseReadableInContext: jest.fn(async (_ctx: unknown, id: string) => {
+        if (id !== caseId) throw new Error('case_project_mismatch')
+      })
+    }
+    const liveProvider = new BomDocumentStudioViewProvider(
+      executions as never,
+      undefined,
+      queryService as unknown as DocumentQueryService,
+      sources as never,
+      undefined,
+      undefined,
+      caseProjects as never
+    )
+    const visitorContext: XpertResolvedViewHostContext = {
+      hostType: 'project',
+      hostId: 'project-1',
+      tenantId: 'tenant-1',
+      organizationId: 'org-1',
+      userId: 'visitor-1',
+      slots: ['project.content']
+    }
+
+    const productLineId = '20000000-0000-4000-8000-000000000001', artifactId = '30000000-0000-4000-8000-000000000001'
+    const search = { selectionId: caseId, search: '方向牌', parameters: { table: 'studio_bom_tree', productLineId, artifactId } }
+    const key = DOCUMENT_BOM_BLUEPRINTS[0].viewKey
+    await expect(liveProvider.getViewData(visitorContext, key, { ...search, selectionId: 'other' })).rejects.toThrow('case_project_mismatch')
+    expect(queryService.treePage).not.toHaveBeenCalled()
+    const member = { ...context, hostState: { agent: { key: 'Agent_BomEngineer' } } }
+    for (const host of [visitorContext, member]) {
+      await expect(liveProvider.getViewData(host, key, search)).resolves.toMatchObject({ item: { matching: 0 } })
+      expect(queryService.treePage).toHaveBeenLastCalledWith(expect.anything(), 'contract', caseId,
+        expect.objectContaining({ productLineId, artifactId, page: 1, search: '方向牌' }))
+    }
+
+    const step = await liveProvider.getViewData(visitorContext, DOCUMENT_BOM_BLUEPRINTS[0].viewKey, {
+      selectionId: caseId,
+      parameters: { tab: 'sources' }
+    })
+    expect(step).toMatchObject({ item: { case: { id: caseId } }, runtime: { permissions: [] } })
+    expect(sources.refresh).not.toHaveBeenCalled()
+    expect(executions.refresh).not.toHaveBeenCalled()
+    expect(caseProjects.assertCaseReadableInContext).toHaveBeenCalledWith(visitorContext, caseId)
+
+    const status = await liveProvider.getViewData(visitorContext, DOCUMENT_BOM_BLUEPRINTS[0].viewKey, {
+      selectionId: caseId,
+      parameters: { table: 'studio_status' }
+    })
+    expect(status).toMatchObject({ meta: { tableKey: 'studio_status' } })
+    expect(sources.processingStatus).not.toHaveBeenCalled()
+    expect(executions.refresh).not.toHaveBeenCalled()
+
+    await expect(liveProvider.getViewData(visitorContext, DOCUMENT_BOM_BLUEPRINTS[0].viewKey, {
+      selectionId: '99999999-9999-4999-8999-999999999999',
+      parameters: { tab: 'sources' }
+    })).rejects.toThrow('case_project_mismatch')
+
+    const customers = await liveProvider.getViewData(visitorContext, DOCUMENT_BOM_BLUEPRINTS[0].viewKey, {
+      parameters: { table: 'customer_options' }
+    })
+    expect(customers).toMatchObject({ item: { customerProjectCodes: [] }, meta: { tableKey: 'customer_options' } })
+
+    const deniedAction = await liveProvider.executeViewAction(visitorContext, DOCUMENT_BOM_BLUEPRINTS[0].viewKey, 'lock_bom', { input: {} })
+    expect(deniedAction).toMatchObject({ success: false, data: { errorCode: 'document_view_readonly' } })
+    const deniedUpload = await liveProvider.executeViewFileAction(
+      visitorContext,
+      DOCUMENT_BOM_BLUEPRINTS[0].viewKey,
+      'upload_source',
+      { input: {} },
+      { buffer: Buffer.from('pdf'), originalname: 'a.pdf', mimetype: 'application/pdf' }
+    )
+    expect(deniedUpload).toMatchObject({ success: false, data: { errorCode: 'document_view_readonly' } })
+  })
+
+  it('returns empty-state meta.permissions matching role authority and empties them for public read-only visitors', async () => {
+    const queryService = { assertRead: jest.fn(), catalog: jest.fn(async () => []) }
+    const caseProjects = { availableCaseIdsForContext: jest.fn(async () => []) }
+    const liveProvider = new BomDocumentStudioViewProvider(
+      undefined,
+      undefined,
+      queryService as unknown as DocumentQueryService,
+      undefined,
+      undefined,
+      undefined,
+      caseProjects as never
+    )
+
+    const orchestrator = await liveProvider.getViewData(
+      {
+        ...context,
+        capabilities: { features: [DOCUMENT_BOM_STUDIO_FEATURE, 'bom_lifecycle.document_intake', 'bom_lifecycle.document_engineering'] },
+        hostState: { agent: { key: 'Agent_LifecycleOrchestrator' } }
+      },
+      DOCUMENT_BOM_BLUEPRINTS[0].viewKey,
+      {}
+    )
+    expect((orchestrator.meta as { permissions?: string[] })?.permissions).toEqual(expect.arrayContaining(['create_case', 'lock_bom']))
+
+    const inquiry = await liveProvider.getViewData(
+      {
+        ...context,
+        capabilities: { features: [DOCUMENT_BOM_STUDIO_FEATURE, 'bom_lifecycle.document_intake'] },
+        hostState: { agent: { key: 'Agent_InquiryEngineer' } }
+      },
+      DOCUMENT_BOM_BLUEPRINTS[0].viewKey,
+      {}
+    )
+    expect((inquiry.meta as { permissions?: string[] })?.permissions).toEqual(expect.arrayContaining(['create_case', 'upload_source']))
+
+    const bomEngineer = await liveProvider.getViewData(
+      {
+        ...context,
+        capabilities: { features: [DOCUMENT_BOM_STUDIO_FEATURE, 'bom_lifecycle.document_engineering'] },
+        hostState: { agent: { key: 'Agent_BomEngineer' } }
+      },
+      DOCUMENT_BOM_BLUEPRINTS[0].viewKey,
+      {}
+    )
+    expect((bomEngineer.meta as { permissions?: string[] })?.permissions).toEqual(expect.arrayContaining(['lock_bom']))
+    expect((bomEngineer.meta as { permissions?: string[] })?.permissions).not.toContain('create_case')
+
+    const visitor = await liveProvider.getViewData(
+      {
+        hostType: 'project',
+        hostId: 'project-1',
+        tenantId: 'tenant-1',
+        organizationId: 'org-1',
+        userId: 'visitor-1',
+        slots: ['project.content']
+      },
+      DOCUMENT_BOM_BLUEPRINTS[0].viewKey,
+      {}
+    )
+    expect(visitor.meta).toEqual({ mode: 'live', readOnly: true, permissions: [] })
+  })
+
+  it('authorizes the actual Case of a component_search artifact and blocks cross-Case searchId or file probing', async () => {
+    const authorizedCaseId = '0173aeb3-2b1a-4dff-b50e-cd5fa8813efb'
+    const otherCaseId = '99999999-9999-4999-8999-999999999999'
+    const authorizedSearchId = '11111111-1111-4111-8111-111111111111'
+    const otherSearchId = '22222222-2222-4222-8222-222222222222'
+
+    const makeSearchPayload = (id: string, materialNo: string, name: string) => ({
+      request: { featureKeys: ['power'], search: 'motor', constraints: [], additionalConstraints: [], limit: 10 },
+      matchId: '33333333-3333-4333-8333-333333333333',
+      featuresId: '44444444-4444-4444-8444-444444444444',
+      requirements: {},
+      candidates: [{
+        id,
+        materialNo,
+        name,
+        unit: 'EA',
+        source: 'material_master',
+        attributes: {},
+        checks: [],
+        status: 'compatible'
+      }],
+      catalogStatus: 'available',
+      truncated: false,
+      searchedAt: '2026-12-28T00:00:00.000Z'
+    })
+
+    const artifacts = new Map([
+      [authorizedSearchId, { id: authorizedSearchId, caseId: authorizedCaseId, kind: 'component_search', payload: makeSearchPayload('cand-ok', 'M-OK', 'Authorized Motor') }],
+      [otherSearchId, { id: otherSearchId, caseId: otherCaseId, kind: 'component_search', payload: makeSearchPayload('cand-secret', 'M-SECRET', 'Cross-Case Secret') }]
+    ])
+
+    const store = {
+      dataSource: {
+        manager: {
+          getRepository: () => ({
+            findOneBy: jest.fn(async (where: { id?: string }) => (where.id ? artifacts.get(where.id) ?? null : null))
+          })
+        }
+      },
+      requireCase: jest.fn(async (_manager: unknown, caseId: string) => ({
+        caseEntity: { id: caseId },
+        documentCase: { caseId, kind: 'contract' }
+      }))
+    }
+    const realQueryService = new DocumentQueryService(store as never, {} as never, {} as never)
+    jest.spyOn(realQueryService, 'assertStudioCase').mockResolvedValue(undefined as never)
+
+    const caseProjects = {
+      availableCaseIdsForContext: jest.fn(async () => [authorizedCaseId]),
+      assertCaseReadableInContext: jest.fn(async (_ctx: unknown, id: string) => {
+        if (id !== authorizedCaseId) throw new DomainRuleViolation('case_project_mismatch', '当前公开项目未关联此 Case。')
+      })
+    }
+    const sources = {
+      originalFile: jest.fn(async () => ({ fileName: 'secret.pdf', mimeType: 'application/pdf', reference: {} }))
+    }
+
+    const liveProvider = new BomDocumentStudioViewProvider(
+      undefined,
+      undefined,
+      realQueryService,
+      sources as never,
+      undefined,
+      undefined,
+      caseProjects as never
+    )
+
+    const visitorContext: XpertResolvedViewHostContext = {
+      hostType: 'project',
+      hostId: 'project-1',
+      tenantId: 'tenant-1',
+      organizationId: 'org-1',
+      userId: 'visitor-1',
+      slots: ['project.content']
+    }
+
+    await expect(
+      liveProvider.getViewData(visitorContext, DOCUMENT_BOM_BLUEPRINTS[0].viewKey, {
+        parameters: { table: 'component_candidates', searchId: otherSearchId }
+      })
+    ).rejects.toMatchObject({ code: 'case_project_mismatch' })
+
+    await expect(
+      liveProvider.getViewData(visitorContext, DOCUMENT_BOM_BLUEPRINTS[0].viewKey, {
+        selectionId: authorizedCaseId,
+        parameters: { table: 'component_candidates', searchId: otherSearchId }
+      })
+    ).rejects.toMatchObject({ code: 'case_project_mismatch' })
+
+    await expect(
+      liveProvider.getViewData(
+        {
+          ...context,
+          capabilities: { features: [DOCUMENT_BOM_STUDIO_FEATURE] },
+          hostState: { agent: { key: 'Agent_BomEngineer' } }
+        },
+        DOCUMENT_BOM_BLUEPRINTS[0].viewKey,
+        {
+          selectionId: authorizedCaseId,
+          parameters: { table: 'component_candidates', searchId: otherSearchId }
+        }
+      )
+    ).rejects.toMatchObject({ code: 'case_project_mismatch' })
+
+    const allowedCandidates = await liveProvider.getViewData(visitorContext, DOCUMENT_BOM_BLUEPRINTS[0].viewKey, {
+      parameters: { table: 'component_candidates', searchId: authorizedSearchId }
+    })
+    expect(allowedCandidates).toMatchObject({ total: 1 })
+
+    await expect(
+      liveProvider.resolveViewFile(visitorContext, DOCUMENT_BOM_BLUEPRINTS[0].viewKey, {
+        targetId: otherCaseId,
+        fileKey: '77777777-7777-4777-8777-777777777777',
+        purpose: 'preview'
+      })
+    ).rejects.toMatchObject({ code: 'case_project_mismatch' })
+    expect(sources.originalFile).not.toHaveBeenCalled()
   })
 })

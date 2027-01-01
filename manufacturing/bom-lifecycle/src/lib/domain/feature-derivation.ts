@@ -170,6 +170,9 @@ export function evaluateFeatureDerivations(rules: readonly FeatureDerivation[], 
     const reverse = evaluateDirection(rule, features, observations, true, normalize)
     const left = unique(observations, rule.sourceAssignmentRef, normalize), right = unique(observations, rule.targetAssignmentRef, normalize)
     if (left.length === 1 && right.length === 1) {
+      // A partial lookup defines no relationship for an unlisted source. Its inverse can fill
+      // an absent source, but cannot contradict a documented source outside the mapping.
+      if (rule.kind === 'value_mapping' && forward.status === 'unmapped' && reverse.status === 'derived') return [forward]
       const matches = (r: DerivationResult, input: DerivationInput) => r.status === 'derived' &&
         (rule.kind === 'numeric_mapping' ? numberValue(r.value) === numberValue(input.value) : r.value === input.value)
       // Numeric conversion is consistent if either rounded direction matches. Do not amplify rounding on the inverse.

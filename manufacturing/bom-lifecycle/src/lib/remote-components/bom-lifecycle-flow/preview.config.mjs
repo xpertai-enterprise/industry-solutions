@@ -754,6 +754,7 @@ export default {
     if (message.type !== 'requestData') throw new Error(`Unsupported preview request '${message.type}'`)
     const table = message.query?.parameters?.table ?? 'cases'
     const selectedCaseId = message.query?.parameters?.caseId
+    if (table === 'case_project') return { data: { item: { projectId: null, projectName: null, case: null, status: 'personal' }, meta: { tableKey: table } } }
     if (table === 'cases') return paged(
       state.cases
         .map((item) => item.id === caseId ? { ...item, stage: state.stage, revision: state.revision, updatedAt: state.updatedAt } : item)

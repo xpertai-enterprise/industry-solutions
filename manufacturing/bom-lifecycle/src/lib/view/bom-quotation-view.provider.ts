@@ -1,13 +1,16 @@
 import { QUOTATION_ICON as ICON } from '../ui/module-icons'
 import { Inject, Injectable, Optional } from '@nestjs/common'
 import type { IconDefinition, XpertExtensionViewManifest, XpertRemoteComponentEntry, XpertRemoteComponentViewSchema, XpertResolvedViewHostContext, XpertViewActionRequest, XpertViewActionResult, XpertViewDataResult, XpertViewFileAccessRequest, XpertViewQuery } from '@xpert-ai/contracts'
-import { AgentMiddlewareRuntimeCapabilityRegistry, ViewExtensionProvider, WorkspaceFilesRuntimeCapability, type IXpertViewExtensionProvider, type WorkspacePortableFileReference, type XpertViewFileResource, XPERT_RUNTIME_CAPABILITIES_TOKEN } from '@xpert-ai/plugin-sdk'
+import { AgentMiddlewareRuntimeCapabilityRegistry, ViewExtensionProvider, WorkspaceFilesRuntimeCapability, type IXpertViewExtensionProvider, type XpertViewFileResource, type XpertViewProviderRuntime, XPERT_RUNTIME_CAPABILITIES_TOKEN } from '@xpert-ai/plugin-sdk'
 import { CommercialLifecycleService } from '../application/nodes/quotation/commercial-lifecycle.service'
 import { LifecycleQueryService } from '../application/core/lifecycle-query.service'
 import { MaterialPriceService } from '../application/nodes/quotation/material-price.service'
 import { QuotationExcelService, type QuotationExcelModel } from '../application/nodes/quotation/quotation-excel.service'
 import { AGENT_WORKBENCH_FIXED_SLOT, AGENT_WORKBENCH_MAIN_SLOT, BOM_COMMERCIAL_FEATURE, BOM_LIFECYCLE_PLUGIN_NAME, BOM_QUOTATION_REMOTE_ENTRY_KEY, BOM_QUOTATION_VIEW_KEY, BOM_QUOTATION_VIEW_PROVIDER_KEY } from '../constants'
-import { failure, inputNumber, inputObject, inputString, loadRemoteComponent, parameter, scopeFromContext, success } from './master-data-view.helpers'
+import { failure, inputNumber, inputObject, inputString, loadRemoteComponent, parameter, scopeFromContext, success, viewWorkspaceFileReference, viewWorkspaceFileScope } from './master-data-view.helpers'
+import { CaseProjectService } from '../application/core/case-project/case-project.service'
+import { assertPanel, publicEntry, publicManifests } from './public-workbench'
+import { hasViewFeatureOrProjectHost, isPublicWorkbenchOnly, isReadOnlyViewContext, PROJECT_CONTENT_SLOT, supportsShowcaseViewHost } from './public-visitor-context'
 
 const EXPORT_FOLDER = 'exports/quotations'
 const XLSX_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -21,22 +24,28 @@ export class BomQuotationViewProvider implements IXpertViewExtensionProvider {
     private readonly query: LifecycleQueryService,
     private readonly prices: MaterialPriceService,
     private readonly excel: QuotationExcelService,
-    @Optional() @Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN) private readonly runtimeCapabilities?: AgentMiddlewareRuntimeCapabilityRegistry
+    @Optional() @Inject(XPERT_RUNTIME_CAPABILITIES_TOKEN) private readonly runtimeCapabilities?: AgentMiddlewareRuntimeCapabilityRegistry,
+    @Optional() private readonly caseProjects?: CaseProjectService
   ) {}
 
-  supports(context: XpertResolvedViewHostContext) { return context.hostType === 'agent' }
+  supports(context: XpertResolvedViewHostContext) { return supportsShowcaseViewHost(context, { publicSummary: true }) }
 
-  getViewManifests(_context: XpertResolvedViewHostContext, slot: string): XpertExtensionViewManifest[] {
-    if (slot !== AGENT_WORKBENCH_MAIN_SLOT && slot !== AGENT_WORKBENCH_FIXED_SLOT) return []
+  getViewManifests(context: XpertResolvedViewHostContext, slot: string): XpertExtensionViewManifest[] {
+    if (isPublicWorkbenchOnly(context)) return publicManifests(context, slot, 'quotation')
+    const isProjectSlot = slot === PROJECT_CONTENT_SLOT
+    if (isProjectSlot ? context.hostType !== 'project' : (slot !== AGENT_WORKBENCH_MAIN_SLOT && slot !== AGENT_WORKBENCH_FIXED_SLOT)) return []
     const fixed = slot === AGENT_WORKBENCH_FIXED_SLOT
     return [{
       key: BOM_QUOTATION_VIEW_KEY,
       title: { en_US: 'Costing & Quotation Workbench', zh_Hans: '成本与报价工作台' },
       description: { en_US: 'Create a full BOM cost analysis and customer product quotation from a locked Technical BOM.', zh_Hans: '从锁定技术 BOM 生成完整成本分析表和客户产品报价单。' },
-      icon: ICON, hostType: 'agent', slot, order: fixed ? 36 : 26, refreshable: true,
-      activation: { requiredFeatures: [BOM_COMMERCIAL_FEATURE] },
-      ...(fixed ? { workbench: { fixed: true, menu: { enabled: true, label: { en_US: 'Costing & Quotation', zh_Hans: '成本报价' }, order: 36, icon: ICON } } } : {}),
-      fileAccess: { purposes: ['download'] },
+      icon: ICON, hostType: isProjectSlot ? 'project' : 'agent', slot, order: isProjectSlot ? 36 : fixed ? 36 : 26, refreshable: true,
+      access: { publicVisitor: 'allow' },
+      ...(!isProjectSlot ? {
+        activation: { requiredFeatures: [BOM_COMMERCIAL_FEATURE] },
+        ...(fixed ? { workbench: { fixed: true, menu: { enabled: true, label: { en_US: 'Costing & Quotation', zh_Hans: '成本报价' }, order: 36, icon: ICON } } } : {}),
+        fileAccess: { purposes: ['download'] as ['download'] }
+      } : {}),
       source: { provider: BOM_QUOTATION_VIEW_PROVIDER_KEY, plugin: BOM_LIFECYCLE_PLUGIN_NAME },
       view: { type: 'remote_component', runtime: 'react', protocolVersion: 1, component: { isolation: 'iframe', entry: BOM_QUOTATION_REMOTE_ENTRY_KEY }, dataSource: { mode: 'platform' } },
       dataSource: { mode: 'platform', querySchema: { supportsPagination: true, supportsSearch: true, supportsSelection: true, supportsParameters: true, defaultPageSize: 100 }, cache: { enabled: false } },
@@ -54,26 +63,43 @@ export class BomQuotationViewProvider implements IXpertViewExtensionProvider {
     }]
   }
 
-  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery): Promise<XpertViewDataResult> {
+  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery, runtime?: XpertViewProviderRuntime): Promise<XpertViewDataResult> {
+    const _capabilities = runtime?.capabilities ?? this.runtimeCapabilities
+    void _capabilities
+    if (isPublicWorkbenchOnly(context)) assertPanel(context, viewKey, 'quotation')
     if (viewKey !== BOM_QUOTATION_VIEW_KEY) return {}
-    if (!hasFeature(context, BOM_COMMERCIAL_FEATURE)) return { meta: { errorCode: 'view_feature_not_available', requiredFeatureKeys: [BOM_COMMERCIAL_FEATURE] } }
+    if (!hasViewFeatureOrProjectHost(context, BOM_COMMERCIAL_FEATURE)) return { meta: { errorCode: 'view_feature_not_available', requiredFeatureKeys: [BOM_COMMERCIAL_FEATURE] } }
     const scope = scopeFromContext(context)
+    const readOnly = isReadOnlyViewContext(context)
     const table = parameter(query, 'table') ?? 'cases'
     if (table === 'workbench') {
       const caseId = parameter(query, 'caseId') ?? query.selectionId
-      return { item: caseId ? await this.commercial.getWorkbench(caseId, scope, query.page ?? 1, query.pageSize ?? 100) : null, meta: { table } }
+      if (readOnly && caseId) {
+        if (!this.caseProjects) throw new Error('case_project_mismatch')
+        await this.caseProjects.assertCaseReadableInContext(context, caseId)
+      }
+      const item = caseId ? await this.commercial.getWorkbench(caseId, scope, query.page ?? 1, query.pageSize ?? 100) : null
+      const safeItem = readOnly && item
+        ? { ...item, gates: { canCreateCosting: false, canValidateCosting: false, canLockCosting: false, canCreateQuotation: false, canLockQuotation: false } }
+        : item
+      return { item: safeItem, meta: { table, readOnly } }
     }
     if (table === 'price_lists') {
+      if (readOnly) return { items: [], total: 0, meta: { table, readOnly: true } }
       const result = await this.prices.listPriceLists(scope, { page: 1, pageSize: 100, status: 'active' })
       return { items: result.items, total: result.total, meta: { table } }
     }
-    const result = await this.query.listCases(scope, Math.max(1, query.page ?? 1), Math.min(100, Math.max(1, query.pageSize ?? 50)), query.search)
-    return { ...result, meta: { table } }
+    const availableCaseIds = this.caseProjects
+      ? await this.caseProjects.availableCaseIdsForContext(context)
+      : readOnly ? [] : undefined
+    const result = await this.query.listCases(scope, Math.max(1, query.page ?? 1), Math.min(100, Math.max(1, query.pageSize ?? 50)), query.search, availableCaseIds)
+    return { ...result, meta: { table, readOnly } }
   }
 
   async executeViewAction(context: XpertResolvedViewHostContext, viewKey: string, actionKey: string, request: XpertViewActionRequest): Promise<XpertViewActionResult> {
     if (viewKey !== BOM_QUOTATION_VIEW_KEY) return failure('不支持的 View')
-    if (!hasFeature(context, BOM_COMMERCIAL_FEATURE)) return featureFailure(BOM_COMMERCIAL_FEATURE)
+    if (isReadOnlyViewContext(context)) return failure('当前为只读模式，不可执行报价修改或导出操作')
+    if (!hasViewFeatureOrProjectHost(context, BOM_COMMERCIAL_FEATURE)) return featureFailure(BOM_COMMERCIAL_FEATURE)
     const input = request.input as Record<string, unknown> | undefined
     const scope = scopeFromContext(context)
     try {
@@ -100,19 +126,21 @@ export class BomQuotationViewProvider implements IXpertViewExtensionProvider {
   }
 
   async resolveViewFile(context: XpertResolvedViewHostContext, viewKey: string, request: XpertViewFileAccessRequest): Promise<XpertViewFileResource> {
+    if (isPublicWorkbenchOnly(context)) throw new Error('公开项目不提供原文件。')
     if (viewKey !== BOM_QUOTATION_VIEW_KEY || request.purpose !== 'download') throw new Error('报价文件访问请求无效')
     if (!hasFeature(context, BOM_COMMERCIAL_FEATURE)) throw new Error('view_feature_not_available')
     const filePath = request.fileKey.trim()
     if (!filePath.startsWith(`${EXPORT_FOLDER}/`) || filePath.includes('..')) throw new Error('报价文件路径无效')
     const fileName = filePath.slice(filePath.lastIndexOf('/') + 1)
-    const reference = workspaceReference(context, filePath, fileName)
     const workspaceFiles = this.runtimeCapabilities?.get(WorkspaceFilesRuntimeCapability)
     if (!workspaceFiles) throw new Error('Workspace Files 运行时能力不可用')
+    const reference = viewWorkspaceFileReference(context, { filePath, fileName, mimeType: XLSX_MIME_TYPE }, workspaceFiles)
     const resolved = await workspaceFiles.resolveFile(reference)
     return { reference: { ...reference, size: resolved.size ?? reference.size ?? null }, fileName, mimeType: XLSX_MIME_TYPE, ...(typeof resolved.size === 'number' ? { size: resolved.size } : {}) }
   }
 
-  async getRemoteComponentEntry(_context: XpertResolvedViewHostContext, viewKey: string, component: XpertRemoteComponentViewSchema['component']): Promise<XpertRemoteComponentEntry> {
+  async getRemoteComponentEntry(context: XpertResolvedViewHostContext, viewKey: string, component: XpertRemoteComponentViewSchema['component']): Promise<XpertRemoteComponentEntry> {
+    if (isPublicWorkbenchOnly(context)) return publicEntry(context, viewKey, 'quotation', component)
     if (viewKey !== BOM_QUOTATION_VIEW_KEY || component.entry !== BOM_QUOTATION_REMOTE_ENTRY_KEY) return { html: 'Unsupported component', contentType: 'text/html; charset=utf-8' }
     return loadRemoteComponent(BOM_QUOTATION_REMOTE_ENTRY_KEY, 'Quotation Workbench')
   }
@@ -135,7 +163,7 @@ export class BomQuotationViewProvider implements IXpertViewExtensionProvider {
         assumptions: data.costing.assumptions, lines: data.costing.analysisLines
       }
     } satisfies QuotationExcelModel, context.locale)
-    const uploaded = await workspaceFiles.uploadBuffer({ tenantId: context.tenantId, userId: context.userId, catalog: 'xperts', xpertId: context.hostId, isolateByUser: false, buffer: created.buffer, originalName: created.fileName, mimeType: XLSX_MIME_TYPE, size: created.buffer.length, folder: EXPORT_FOLDER })
+    const uploaded = await workspaceFiles.uploadBuffer({ ...viewWorkspaceFileScope(context, workspaceFiles), buffer: created.buffer, originalName: created.fileName, mimeType: XLSX_MIME_TYPE, size: created.buffer.length, folder: EXPORT_FOLDER })
     return { ...success('Excel 报价单已生成'), refresh: false, data: { file: { id: uploaded.filePath, fileKey: uploaded.filePath, name: created.fileName, mimeType: uploaded.mimeType, size: uploaded.size ?? created.buffer.length } } }
   }
 }
@@ -146,4 +174,3 @@ function featureFailure(featureKey: string): XpertViewActionResult { return { su
 function mutation<T extends Record<string, string>>(input: Record<string, unknown> | undefined, scope: ReturnType<typeof scopeFromContext>, extra: T) { return { caseId: inputString(input, 'caseId', true)!, expectedRevision: requireInteger(input, 'expectedRevision'), changeSummary: inputString(input, 'changeSummary', true)!, idempotencyKey: inputString(input, 'idempotencyKey', true)!, scope, ...extra } }
 function requireInteger(input: Record<string, unknown> | undefined, key: string) { const value = inputNumber(input, key); if (!Number.isInteger(value) || (value ?? 0) < 1) throw new Error(`${key} 必须是正整数`); return value! }
 function readAssumptions(input: Record<string, unknown> | undefined) { const raw = input?.['assumptions']; if (raw === undefined) return undefined; const object = inputObject(input, 'assumptions'); return Object.fromEntries(Object.entries(object).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isFinite(entry[1]))) }
-function workspaceReference(context: XpertResolvedViewHostContext, filePath: string, fileName: string): WorkspacePortableFileReference { return { source: 'platform.workspace.files', filePath, workspacePath: filePath, tenantId: context.tenantId, userId: context.userId, catalog: 'xperts', scopeId: context.hostId, xpertId: context.hostId, isolateByUser: false, originalName: fileName, name: fileName, mimeType: XLSX_MIME_TYPE } }

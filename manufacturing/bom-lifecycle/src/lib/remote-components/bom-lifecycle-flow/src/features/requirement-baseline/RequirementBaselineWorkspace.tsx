@@ -311,6 +311,7 @@ export function RequirementBaselineWorkspace(props: StepWorkspaceProps) {
       total={requirements.total || summaryTotal}
       blockers={reviewBlockerCount || blockingIssues.length}
       locked={locked}
+      readOnly={props.readOnly}
       baselineId={baselineId}
       busy={busy}
       agentActive={agentActive}
@@ -324,7 +325,7 @@ export function RequirementBaselineWorkspace(props: StepWorkspaceProps) {
       onRestartExtraction={() => void restartExtraction()}
       onOpenExecution={(execution) => void openAgentConversation(execution)}
     />}
-    overview={overview} i18n={i18n} refreshing={requirements.loading} onBack={props.onBack} onRefresh={() => void refresh()}
+    overview={overview} i18n={i18n} refreshing={requirements.loading} readOnly={props.readOnly} onBack={props.onBack} onRefresh={() => void refresh()}
     actions={<>
       <DropdownMenu>
         <DropdownMenuTrigger asChild><Button type="button" size="icon-sm" variant="outline" aria-label={i18n.t('baseline.moreActions')}><Icon icon={MoreHorizontalIcon} className="size-4" /></Button></DropdownMenuTrigger>
@@ -358,7 +359,7 @@ export function RequirementBaselineWorkspace(props: StepWorkspaceProps) {
       selectedId={selectedId}
       detail={detail}
       detailLoading={loadingDetail}
-      locked={locked}
+      locked={locked || Boolean(props.readOnly)}
       onSelect={(row) => {
         setSelectedId(stringValue(row['id']))
         void loadDetail(row)
@@ -398,6 +399,7 @@ function BaselineContextStrip({
   total,
   blockers,
   locked,
+  readOnly = false,
   baselineId,
   busy,
   agentActive,
@@ -415,6 +417,7 @@ function BaselineContextStrip({
   total: number
   blockers: number
   locked: boolean
+  readOnly?: boolean
   baselineId: string
   busy: string
   agentActive: boolean
@@ -451,14 +454,14 @@ function BaselineContextStrip({
           {agentActive ? i18n.t('baseline.contextLatestRunning') : total ? i18n.t('baseline.contextLatestCompleted', { count: total }) : executionStatus}
         </p>
       </div>
-      {!baselineId ? <Button type="button" size="sm" variant="outline" disabled={busy !== ''} onClick={onStartBaseline}><Icon icon={ListFilterIcon} className="size-3.5" />{i18n.t('baseline.create')}</Button>
+      {!readOnly && (!baselineId ? <Button type="button" size="sm" variant="outline" disabled={busy !== ''} onClick={onStartBaseline}><Icon icon={ListFilterIcon} className="size-3.5" />{i18n.t('baseline.create')}</Button>
         : agentActive && restartRunId ? <AlertDialog>
           <AlertDialogTrigger asChild><Button type="button" size="sm" variant="outline" disabled={busy !== ''}><Icon icon={RotateCcwIcon} className="size-3.5" />{i18n.t('baseline.restartAgent')}</Button></AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader><AlertDialogTitle>{i18n.t('baseline.restartAgentTitle')}</AlertDialogTitle><AlertDialogDescription>{i18n.t('baseline.restartAgentDescription')}</AlertDialogDescription></AlertDialogHeader>
             <AlertDialogFooter><AlertDialogCancel>{i18n.t('actions.cancel')}</AlertDialogCancel><AlertDialogAction onClick={onRestartExtraction}>{i18n.t('baseline.confirmRestartAgent')}</AlertDialogAction></AlertDialogFooter>
           </AlertDialogContent>
-        </AlertDialog> : <Button type="button" size="sm" variant="outline" disabled={busy !== '' || locked || sourceCount === 0} onClick={onRunExtraction}><Icon icon={SparklesIcon} className="size-3.5" />{busy === 'run_inquiry_agent' ? i18n.t('workspace.processing') : canContinueExtraction ? i18n.t('baseline.reextract') : i18n.t('baseline.runAgent')}</Button>}
+        </AlertDialog> : <Button type="button" size="sm" variant="outline" disabled={busy !== '' || locked || sourceCount === 0} onClick={onRunExtraction}><Icon icon={SparklesIcon} className="size-3.5" />{busy === 'run_inquiry_agent' ? i18n.t('workspace.processing') : canContinueExtraction ? i18n.t('baseline.reextract') : i18n.t('baseline.runAgent')}</Button>)}
     </div>
     <div className="flex min-h-20 min-w-0 items-center gap-3 px-4 py-3">
       <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg', locked ? 'bg-emerald-500/10 text-emerald-700' : 'bg-muted text-muted-foreground')}><Icon icon={LockKeyholeIcon} className="size-4" /></span>

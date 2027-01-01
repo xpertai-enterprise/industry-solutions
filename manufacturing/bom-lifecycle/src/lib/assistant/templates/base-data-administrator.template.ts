@@ -40,8 +40,13 @@ export function buildBaseDataAdministratorTemplate(applicationScenario?: string)
     category: 'BOM 全生命周期',
     type: XpertTypeEnum.Agent,
     avatar: BASE_DATA_ADMINISTRATOR_AVATAR,
-    targetApps: ['data-xpert'],
+    targetApps: ['xpert', 'data-xpert'],
     targetAppMeta: {
+      xpert: {
+        types: ['assistant-template', 'business-assistant'],
+        capabilities,
+        requiredPlugins: [BOM_LIFECYCLE_PLUGIN_NAME],
+      },
       'data-xpert': {
         types: ['business-assistant'], capabilities, requiredPlugins: [BOM_LIFECYCLE_PLUGIN_NAME],
         defaultConfig: { assistantKind: 'business-assistant', managedBy: 'data-xpert', businessDomain: 'bom-lifecycle-master-data', role: 'base_data_administrator' }

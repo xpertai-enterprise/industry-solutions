@@ -5,7 +5,7 @@ import type {
   IconDefinition, XpertExtensionViewManifest, XpertRemoteComponentEntry, XpertRemoteComponentViewSchema,
   XpertResolvedViewHostContext, XpertViewActionRequest, XpertViewActionResult, XpertViewDataResult, XpertViewQuery
 } from '@xpert-ai/contracts'
-import { ViewExtensionProvider, type IPluginConfigResolver, type IXpertViewExtensionProvider, PLUGIN_CONFIG_RESOLVER_TOKEN } from '@xpert-ai/plugin-sdk'
+import { ViewExtensionProvider, type IPluginConfigResolver, type IXpertViewExtensionProvider, type XpertViewProviderRuntime, PLUGIN_CONFIG_RESOLVER_TOKEN } from '@xpert-ai/plugin-sdk'
 import { BomOntologySyncService } from '../application/capabilities/master-data/bom-ontology-sync.service'
 import { buildBomOntologyTemplate } from '../domain/bom-ontology'
 import { resolveOntologySystemEnabled } from '../bom-lifecycle.config'
@@ -63,7 +63,7 @@ export class BomOntologySyncViewProvider implements IXpertViewExtensionProvider 
     }]
   }
 
-  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, _query: XpertViewQuery): Promise<XpertViewDataResult> {
+  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, _query: XpertViewQuery, _runtime?: XpertViewProviderRuntime): Promise<XpertViewDataResult> {
     assertMasterDataManage()
 
     if (viewKey !== BOM_ONTOLOGY_SYNC_VIEW_KEY) return {}

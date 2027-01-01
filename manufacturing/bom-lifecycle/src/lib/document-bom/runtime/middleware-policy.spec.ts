@@ -29,6 +29,10 @@ it.each(['contract', 'sales_order'])('resolves persisted feature workflow names 
     }))
     const policy = await documentMiddlewarePolicy(dataSource, engineeringContext)
     expect(policy?.workflowName).toBe(dispatched.name)
+    if (selection === sourceScanWorkflow.name) {
+      expect(policy?.allowedAgentToolNames).toEqual(expect.arrayContaining(['bom_lifecycle_document_requirement_scan', 'bom_lifecycle_document_review_source_chunk', 'bom_lifecycle_document_finish_extraction']))
+      expect(policy?.allowedAgentToolNames.filter(name => /put_feature|apply_evidence|apply_conflict/.test(name))).toEqual([])
+    } else expect(policy?.allowedAgentToolNames).toContain('bom_lifecycle_document_put_features')
     const loaded = extractionWorkflow(kind, policy!.nodeKey, policy!.workflowName)!
     expect(loaded).toBe(dispatched)
     expect(() => assertExtractionWorkflowLoaded([new HumanMessage(dispatched.definition.template)], loaded)).not.toThrow()

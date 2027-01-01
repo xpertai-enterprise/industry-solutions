@@ -10,6 +10,8 @@ export const bomDraftMessages = {
   bomDraftReview: text('调整变更', 'Edit changes'),
   bomDraftMaterials: text('完善物料编码', 'Complete material codes'),
   bomDraftValidate: text('进入校验锁定', 'Continue to validation'),
+  bomReuseReady: text('可复用参考 BOM', 'Reference BOM ready for reuse'),
+  bomReuseReadyHint: text('当前产品与参考 BOM 一致。确认复用后将沿用参考版本，完成当前产品，无需另行锁定。', 'This product matches the reference BOM. Confirm reuse to complete this product with the reference revision. No separate lock is needed.'),
   bomDraftUnknown: text('参考值未登记，目标要求已保留', 'Reference value is unknown; target requirement retained'),
   bomDraftBaseline: text('原组件配置待核实', 'Original component configuration needs checking'),
   bomDraftMaterial: text('物料编码待完善', 'Material code needed'),

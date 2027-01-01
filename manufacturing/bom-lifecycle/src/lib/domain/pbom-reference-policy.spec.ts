@@ -33,14 +33,17 @@ it('does not let many supporting matches or a perfect structure offset a core sp
   expect(referenceRankingReason(closest, other)).toBe('core')
 })
 
-it('keeps hard conflicts and unknown key values out of adoption while allowing reviewed core changes', () => {
+it('admits missing reference values for review without waiving required conflicts or incompatible units', () => {
   expect(referenceAdmission([row('power', 'value_mismatch', { required: true })])).toBe('blocked')
-  expect(referenceAdmission([row('power', 'reference_missing', { required: true })])).toBe('unresolved')
+  expect(referenceAdmission([row('power', 'reference_missing', { required: true })])).toBe('passed')
   expect(referenceAdmission([row('power', 'unit_mismatch', { priority: 'core' })])).toBe('unresolved')
-  expect(referenceAdmission([row('power', 'reference_missing', { priority: 'core' })])).toBe('unresolved')
-  expect(referenceAdmission([row('finish', 'reference_missing', { missingPolicy: 'block' })])).toBe('unresolved')
+  expect(referenceAdmission([row('power', 'reference_missing', { priority: 'core' })])).toBe('passed')
+  expect(referenceAdmission([row('finish', 'reference_missing', { missingPolicy: 'block' })])).toBe('passed')
   expect(referenceAdmission([row('power', 'value_mismatch', { priority: 'core' })])).toBe('passed')
   expect(referenceAdmission([row('finish', 'reference_missing')])).toBe('passed')
+  expect(referenceAdmission([row('plate', 'reference_mapping_unresolved', { required: true })])).toBe('passed')
+  expect(referenceAdmission([row('frame', 'object_ambiguous', { required: true })])).toBe('unresolved')
+  expect(referenceAdmission([row('frame', 'contract_mismatch', { required: true })])).toBe('unresolved')
 })
 
 it('ranks known core constraints before unknown ones and never rewards empty evidence', () => {

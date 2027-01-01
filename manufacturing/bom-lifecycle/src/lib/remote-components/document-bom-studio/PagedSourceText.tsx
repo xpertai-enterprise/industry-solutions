@@ -16,9 +16,10 @@ export function PagedSourceText({ caseId, source, evidence, request, i18n }: { c
     const revision = evidence?.sourceRevision ?? source.revision ?? source.originalFile?.revision
     if (!revision || revision === 'unprocessed') { setData(undefined); setError('来源尚未完成解析，正文暂不可用。'); return }
     let cancelled = false
+    setError('')
     void remoteBridge.requestData({ selectionId: caseId, page, search: query, parameters: { table: 'studio_source_text', sourceId: source.id, revision, ...(locate && evidence?.anchor ? { chunkId: evidence.anchor.blockId } : {}) } }).then(response => {
       if (!cancelled) { setData(studioSourceTextSchema.parse(response['item'])); setError('') }
-    }).catch(reason => { if (!cancelled) setError(reason instanceof Error ? reason.message : '来源正文加载失败') })
+    }).catch(() => { if (!cancelled) { setData(undefined); setError(query ? i18n.t('studioSearchFailed') : '来源正文加载失败，请稍后重试。') } })
     return () => { cancelled = true }
   }, [caseId, source.id, source.revision, source.originalFile?.revision, evidence?.sourceRevision, evidence?.anchor?.blockId, page, query, locate, request])
   const changePage = (next: number) => { setLocate(false); setPage(next) }

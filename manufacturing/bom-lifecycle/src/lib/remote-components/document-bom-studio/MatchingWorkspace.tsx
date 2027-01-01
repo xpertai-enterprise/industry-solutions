@@ -1,3 +1,4 @@
+import { formatFeatureUnit } from '../../domain/feature-value-format'
 import { ReferenceMappingBadge, ReferenceMappingEvidence } from './ReferenceMappingEvidence'
 import { CandidateComparisonDialog } from './CandidateComparisonDialog'
 import { ReferenceStructureSummary, ReferenceStructureDetails } from './ReferenceStructureDetails'
@@ -24,7 +25,7 @@ const statusKeys = { matched: 'matchStatusMatched', case_missing: 'matchStatusIn
 function Difference({ row, i18n }: { row: ObjectComparison; i18n: StudioI18n }) {
   return <span className={`inline-flex items-center gap-2 ${row.status === 'matched' ? 'text-muted-foreground' : 'text-[var(--studio-warning)]'}`}>{row.status === 'matched' ? <Icon icon={CheckmarkCircle02Icon} className="size-4 shrink-0" /> : <Icon icon={AlertCircleIcon} className="size-4 shrink-0" />}{i18n.t(statusKeys[row.status])}</span>
 }
-const valueText = (value: string | null, unit: string | null, i18n: StudioI18n) => value === null ? i18n.t('matchUnknown') : `${value}${unit ? ` ${unit}` : ''}`
+const valueText = (value: string | null, unit: string | null, i18n: StudioI18n) => value === null ? i18n.t('matchUnknown') : formatFeatureUnit(value, unit)
 export function MatchingWorkspace({ product, i18n, candidateId, onCandidateChange, returnViewKey }: { returnViewKey?: string; product: StudioProduct; i18n: StudioI18n; candidateId?: string; onCandidateChange?: (id: string) => void }) {
   const [comparisonOpen, setComparisonOpen] = React.useState(false)
   const [localCandidate, setLocalCandidate] = React.useState<string>()

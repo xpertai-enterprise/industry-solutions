@@ -115,3 +115,103 @@ describe('PBOM references from a business workbench', () => {
     expect(manifest.actions).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'save_pbom_object_features' })]))
   })
 })
+
+describe('PBOM package import action', () => {
+  const versionId = '22222222-2222-4222-8222-222222222222'
+  const requestId = '11111111-1111-4111-8111-111111111111'
+  const pkg = {
+    format: 'pbom-object-features' as const,
+    schemaVersion: 2 as const,
+    binding: { versionId: '33333333-3333-4333-8333-333333333333', contentHash: 'legacy-hash' },
+    root: {
+      rootExternalKey: 'AUTO-MOTOR-1',
+      itemNumber: 'AUTO-MOTOR-1',
+      name: '汽车电动机 1',
+      version: '1',
+      productFamily: 'AUTO',
+      sourceType: 'upload' as const,
+      sourceSystem: 'workbook'
+    },
+    nodes: [{ nodeKey: 'root', level: 0, sortIndex: 0, itemNumber: 'AUTO-MOTOR-1', name: '汽车电动机', quantity: 1, unit: 'EA', attributes: {} }],
+    features: [],
+    candidates: []
+  }
+
+  it('forwards targetSuperBomVersionId and returns importedRootIds without synchronous domain indexing', async () => {
+    const importObjectPackage = jest.fn(async () => ({ roots: [{ id: 'root-a' }, { id: 'root-b' }], replayed: false }))
+    const indexLibrary = jest.fn(async () => ({ indexedRootCount: 2, unchangedCount: 0, warnings: [] }))
+    const getStatus = jest.fn(async () => ({ layers: [{ key: 'domain', connected: true, knowledgebaseId: 'kb-domain' }] }))
+    const provider = new BomPbomLibraryViewProvider(
+      { importObjectPackage } as never,
+      {} as never,
+      { indexLibrary } as never,
+      { getStatus } as never
+    )
+
+    const result = await provider.executeViewAction(
+      {
+        hostType: 'agent',
+        hostId: 'xpert-1',
+        workspaceId: 'ws-1',
+        tenantId: 'tenant-1',
+        organizationId: 'org-1',
+        hostState: { agent: { key: 'Agent_BaseDataAdministrator', connections: [{ type: 'knowledgebase', id: 'kb-domain' }] } }
+      } as never,
+      'bom_lifecycle_pbom_library',
+      'import_pbom_object_package',
+      { input: { requestId, targetSuperBomVersionId: versionId, package: pkg } } as never
+    )
+
+    expect(importObjectPackage).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: 'tenant-1', organizationId: 'org-1' }),
+      { requestId, targetSuperBomVersionId: versionId, package: pkg }
+    )
+    expect(indexLibrary).not.toHaveBeenCalled()
+    expect(result).toMatchObject({
+      success: true,
+      refresh: true,
+      data: { roots: [{ id: 'root-a' }, { id: 'root-b' }], importedRootIds: ['root-a', 'root-b'] }
+    })
+  })
+
+  it('returns localized errors when package import fails and handles batch/default domain indexing options', async () => {
+    const importObjectPackage = jest.fn(async () => { throw new Error('所选超级 BOM 版本不存在或未发布') })
+    const indexLibrary = jest.fn(async () => ({ indexedRootCount: 2, unchangedCount: 0, warnings: [] }))
+    const getStatus = jest.fn(async () => ({ layers: [{ key: 'domain', connected: true, knowledgebaseId: 'kb-domain' }] }))
+    const provider = new BomPbomLibraryViewProvider(
+      { importObjectPackage } as never,
+      {} as never,
+      { indexLibrary } as never,
+      { getStatus } as never
+    )
+    const context = {
+      hostType: 'agent',
+      hostId: 'xpert-1',
+      workspaceId: 'ws-1',
+      tenantId: 'tenant-1',
+      organizationId: 'org-1',
+      hostState: { agent: { key: 'Agent_BaseDataAdministrator', connections: [{ type: 'knowledgebase', id: 'kb-domain' }] } }
+    } as never
+
+    const failed = await provider.executeViewAction(context, 'bom_lifecycle_pbom_library', 'import_pbom_object_package', {
+      input: { requestId, targetSuperBomVersionId: versionId, package: pkg }
+    } as never)
+    expect(failed).toEqual({
+      success: false,
+      message: { en_US: '所选超级 BOM 版本不存在或未发布', zh_Hans: '所选超级 BOM 版本不存在或未发布' }
+    })
+
+    const rootIds = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222']
+    const batchIndex = await provider.executeViewAction(context, 'bom_lifecycle_pbom_library', 'index_pbom_domain_knowledge', {
+      input: { rootIds, force: false }
+    } as never)
+    expect(batchIndex).toMatchObject({ success: true, data: { projectionIndex: { indexedRootCount: 2 } } })
+    expect(indexLibrary).toHaveBeenLastCalledWith(expect.objectContaining({ rootIds, force: false }))
+
+    const fullRebuild = await provider.executeViewAction(context, 'bom_lifecycle_pbom_library', 'index_pbom_domain_knowledge', {
+      input: {}
+    } as never)
+    expect(fullRebuild).toMatchObject({ success: true, data: { projectionIndex: { indexedRootCount: 2 } } })
+    expect(indexLibrary).toHaveBeenLastCalledWith(expect.objectContaining({ rootIds: undefined, force: true }))
+  })
+})

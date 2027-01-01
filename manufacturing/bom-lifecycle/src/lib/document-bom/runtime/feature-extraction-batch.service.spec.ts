@@ -59,6 +59,26 @@ function fixture() {
     batch: () => batch!, execution: () => execution! }
 }
 
+it('refuses new batches and stale or foreign resume requests from the workbench', async () => {
+  const f = fixture()
+  await expect(f.service.resume(actor, input)).rejects.toMatchObject({ code: 'feature_batch_resume_only' })
+  expect(f.batch()).toBeNull()
+  expect(f.enqueue).not.toHaveBeenCalled()
+  await f.service.start(actor, input)
+  const batch = f.batch()
+  batch.status = 'paused'
+  f.enqueue.mockClear()
+  await expect(f.service.resume(actor, { ...input, operationId: 'fresh-request' })).rejects.toMatchObject({ code: 'feature_batch_resume_only' })
+  await expect(f.service.resume({ ...actor, scope: { ...actor.scope, userId: id(99) } }, input)).rejects.toMatchObject({ code: 'feature_batch_resume_only' })
+  expect(batch.status).toBe('paused')
+  expect(f.enqueue).not.toHaveBeenCalled()
+  await expect(f.service.resume(actor, input)).resolves.toMatchObject({ status: 'running' })
+  expect(f.batch().state).toEqual(batch.state)
+  expect(f.enqueue).toHaveBeenCalledWith(expect.objectContaining({ payload: watch }))
+  await f.service.cancel(actor, input.caseId)
+  await expect(f.service.resume(actor, input)).rejects.toMatchObject({ code: 'feature_batch_resume_only' })
+})
+
 it('dispatches complete product analysis including source coverage before advancing to the next product', async () => {
   const f = fixture()
   await f.service.start(actor, input)

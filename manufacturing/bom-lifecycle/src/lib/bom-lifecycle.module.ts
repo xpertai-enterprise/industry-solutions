@@ -10,6 +10,7 @@ import { BomPipelineRefreshService } from './integration/project-pipeline/bom-pi
 import { BomExecutionObserverService } from './integration/project-pipeline/bom-execution-observer.service'
 import { RetryFlowNodeService } from './application/flow/retry-flow-node.service'
 import { FeatureMappingGenerationService } from './application/capabilities/master-data/feature-mapping-generation.service'
+import { FeatureMappingGenerationProcessor } from './application/capabilities/master-data/feature-mapping-generation.processor'
 import { FeatureDispatchService } from './document-bom/evolution/feature-dispatch.service'
 import { FeatureDispatchProcessor } from './document-bom/evolution/feature-dispatch.processor'
 import { FeatureProposalService } from './document-bom/evolution/feature-proposal.service'
@@ -136,8 +137,10 @@ import {
   BomEvolutionRuntimeService
 } from './evolution'
 import { SalesInquiryModule } from './sales-inquiry/sales-inquiry.module'
+import { SalesInquiryMiddleware } from './sales-inquiry/agent/sales-inquiry.middleware'
 import { OPERATIONS_PROVIDERS } from './operations/operations.providers'
 import { TechnicalNoticeModule } from './technical-notice/technical-notice.module'
+import { BomSopPipelineModule, BOM_SOP_RUNTIME_PROVIDERS } from './sop-pipeline'
 
 const BOM_LIFECYCLE_PROVIDERS = [
   CaseProjectTypeProvider,
@@ -157,7 +160,7 @@ const BOM_LIFECYCLE_PROVIDERS = [
   FlowAccessPolicyService,
   LifecycleStore,
   SuperBomFeatureEvolutionProvider, FeatureEvaluationModelService, FeatureExtractionEvaluationService,
-  FeatureProposalService, FeatureCandidateGenerationService, FeatureMappingGenerationService, FeatureDraftTaskService,
+  FeatureProposalService, FeatureCandidateGenerationService, FeatureMappingGenerationService, FeatureMappingGenerationProcessor, FeatureDraftTaskService,
   FeatureDispatchService, FeatureDispatchProcessor, FeatureDraftProcessor, ProductIntakeTaskService, ProductIntakeProcessor, ProductIntakeRecoveryService,
   FeatureExtractionBatchService, FeatureExtractionBatchProcessor, FeatureExtractionBatchRecoveryService,
   ReferenceMatchRecoveryService, ReferenceMatchRecoveryProcessor, ReferenceMatchRecoveryScanner,
@@ -222,9 +225,11 @@ const BOM_LIFECYCLE_PROVIDERS = [
   BomPipelineAssignmentsService,
   BomPipelineRefreshService,
   BomExecutionObserverService,
+  ...BOM_SOP_RUNTIME_PROVIDERS,
   RetryFlowNodeService,
   ...OPERATIONS_PROVIDERS,
   CaseCoordinationMiddleware,
+  SalesInquiryMiddleware,
   PbomConfigurationMiddleware,
   EngineeringLifecycleMiddleware,
   CommercialLifecycleMiddleware,
@@ -254,7 +259,7 @@ const BOM_LIFECYCLE_PROVIDERS = [
 
 /** The only NestJS/Xpert composition root for the new bounded contexts. */
 @XpertServerPlugin({
-  imports: [BomLifecyclePersistenceModule, CaseProjectModule, SalesInquiryModule, TechnicalNoticeModule],
+  imports: [BomLifecyclePersistenceModule, CaseProjectModule, BomSopPipelineModule, SalesInquiryModule, TechnicalNoticeModule],
   entities: BOM_LIFECYCLE_REGISTERED_ENTITIES,
   providers: BOM_LIFECYCLE_PROVIDERS,
   exports: BOM_LIFECYCLE_PROVIDERS

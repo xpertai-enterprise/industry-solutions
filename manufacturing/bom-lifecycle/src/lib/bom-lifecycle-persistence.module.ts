@@ -9,12 +9,14 @@ import { BOM_LIFECYCLE_ENTITIES } from './infrastructure/entities'
 import { BomPipelineProjectionEntity, BomPipelineRefreshEntity } from './integration/project-pipeline/bom-pipeline.entity'
 import { OPERATIONS_ENTITIES } from './operations/infrastructure/operations.entities'
 import { SALES_INQUIRY_ENTITIES } from './sales-inquiry/infrastructure/entities/sales-inquiry.entities'
+import { BomSopReceiptEntity } from './sop-pipeline/sop-receipt.entity'
 import { TECHNICAL_NOTICE_ENTITIES } from './technical-notice/infrastructure/technical-notice.entities'
 
 export const BOM_LIFECYCLE_REGISTERED_ENTITIES = [
   FeatureExtractionBatchEntity,
   BomPipelineProjectionEntity,
   BomPipelineRefreshEntity,
+  BomSopReceiptEntity,
   ConflictExperienceEntity,
   ...DOCUMENT_EVOLUTION_ENTITIES,
   ...DOCUMENT_BOM_ENTITIES,

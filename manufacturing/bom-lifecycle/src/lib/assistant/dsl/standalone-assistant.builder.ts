@@ -8,7 +8,15 @@ import type { RoleTemplateDefinition } from '../roles'
 import { requirementEvidenceSpecialist } from '../roles/requirement-evidence-specialist.role'
 import { roleExecutionConfig } from '../roles/role-execution.catalog'
 import { primaryRoleAgentNode } from './agent-node.builder'
-import { agentConnection, middlewareNode, workflowConnection, yamlScalar } from './dsl.helpers'
+import {
+  AGENT_OUTBOX_MIDDLEWARE_SPEC,
+  AGENT_OUTBOX_NOTIFICATION_GUIDELINE,
+  agentConnection,
+  middlewareNode,
+  suggestedAppRolesYaml,
+  workflowConnection,
+  yamlScalar
+} from './dsl.helpers'
 import {
   buildEvidenceConnections,
   buildEvidenceMiddlewareNodes,
@@ -22,8 +30,9 @@ export function buildStandaloneAssistantDsl(definition: RoleTemplateDefinition) 
   const config = roleExecutionConfig(definition.role)
   const hasEvidenceSpecialist = definition.role === 'bom_engineer'
   const evidenceSpecs = hasEvidenceSpecialist ? requirementEvidenceMiddlewareSpecs('Standalone_') : []
-  const middlewareNodes = config.middlewares.map((spec, index) => middlewareNode(spec, 120 + index * 260)).join('\n')
-  const middlewareConnections = config.middlewares.map((spec) => workflowConnection(definition.agentKey, spec.key)).join('\n')
+  const primaryMiddlewares = [...config.middlewares, AGENT_OUTBOX_MIDDLEWARE_SPEC]
+  const middlewareNodes = primaryMiddlewares.map((spec, index) => middlewareNode(spec, 120 + index * 260)).join('\n')
+  const middlewareConnections = primaryMiddlewares.map((spec) => workflowConnection(definition.agentKey, spec.key)).join('\n')
   const requiredPlugins = hasEvidenceSpecialist
     ? [BOM_LIFECYCLE_PLUGIN_NAME, LOOP_GUARD_PLUGIN_NAME]
     : [BOM_LIFECYCLE_PLUGIN_NAME]
@@ -32,11 +41,11 @@ export function buildStandaloneAssistantDsl(definition: RoleTemplateDefinition) 
   const agentPositions = hasEvidenceSpecialist
     ? `      ${definition.agentKey}:\n        position: { x: 320, y: 20 }\n      ${requirementEvidenceSpecialist.agentKey}:\n        position: { x: 820, y: 20 }`
     : `      ${definition.agentKey}:\n        position: { x: 420, y: 20 }`
-  const workflowPositions = [...config.middlewares, ...evidenceSpecs]
+  const workflowPositions = [...primaryMiddlewares, ...evidenceSpecs]
     .map((spec, index) => `      ${spec.key}:\n        position: { x: ${120 + index * 260}, y: 360 }`)
     .join('\n')
   const evidenceAgent = hasEvidenceSpecialist ? `\n${requirementEvidenceAgentNode(definition.agentKey, 820, 20)}` : ''
-  const evidenceNodes = hasEvidenceSpecialist ? `\n${buildEvidenceMiddlewareNodes(evidenceSpecs, 120 + config.middlewares.length * 260, 360)}` : ''
+  const evidenceNodes = hasEvidenceSpecialist ? `\n${buildEvidenceMiddlewareNodes(evidenceSpecs, 120 + primaryMiddlewares.length * 260, 360)}` : ''
   const evidenceConnections = hasEvidenceSpecialist
     ? `\n${agentConnection(definition.agentKey, requirementEvidenceSpecialist.agentKey)}\n${buildEvidenceConnections(evidenceSpecs)}\n${workflowConnection(requirementEvidenceSpecialist.agentKey, knowledgebaseToolsSpec.key)}`
     : ''
@@ -62,6 +71,7 @@ export function buildStandaloneAssistantDsl(definition: RoleTemplateDefinition) 
         applicationKey: '${BOM_LIFECYCLE_PLUGIN_NAME}:bom-lifecycle'
         projectTypeKey: case
     templateKey: ${definition.key}
+${suggestedAppRolesYaml(BOM_LIFECYCLE_PLUGIN_NAME, definition.role)}
     dataXpert:
       managedBy: data-xpert
       templateKey: ${definition.key}
@@ -94,19 +104,15 @@ ${rolePromptWorkflows(definition.role).length ? `  commandProfile: ${JSON.string
       enabled: true
       message: ''
       questions: ${yamlScalar(definition.startPrompts)}
-  version: '${definition.role === 'sales_inquiry_coordinator' ? '6' : definition.role === 'inquiry_engineer' ? '27' : definition.role === 'bom_engineer' ? '44' : definition.role === 'fulfillment_coordinator' ? '10' : '9'}'
+  version: '${definition.role === 'sales_inquiry_coordinator' ? '7' : definition.role === 'inquiry_engineer' ? '28' : definition.role === 'bom_engineer' ? '45' : definition.role === 'fulfillment_coordinator' ? '11' : '10'}'
   agent:
     key: ${definition.agentKey}
-  copilotModel:
-    referencedId: null
-    modelType: llm
-    model: qwen3.6-plus
-    options: { context_size: 256000, temperature: 0.2, maxRetries: 4, max_tokens: 8192 }
+  copilotModel: null
   knowledgebases: []
   toolsets: []
   tags: []
 nodes:
-${primaryRoleAgentNode(definition, hasEvidenceSpecialist ? 320 : 420)}${evidenceAgent}${hasEvidenceSpecialist ? `\n${documentEvidenceAgentNode(definition.agentKey)}` : ''}
+${primaryRoleAgentNode({ ...definition, prompt: `${definition.prompt}\n${AGENT_OUTBOX_NOTIFICATION_GUIDELINE}` }, hasEvidenceSpecialist ? 320 : 420)}${evidenceAgent}${hasEvidenceSpecialist ? `\n${documentEvidenceAgentNode(definition.agentKey)}` : ''}
 ${middlewareNodes}${evidenceNodes}${hasEvidenceSpecialist ? `\n${documentEvidenceMiddlewareNodes()}` : ''}
 connections:
 ${middlewareConnections}${evidenceConnections}${hasEvidenceSpecialist ? `\n${documentEvidenceConnections(definition.agentKey)}` : ''}

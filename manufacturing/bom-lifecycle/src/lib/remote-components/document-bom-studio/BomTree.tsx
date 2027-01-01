@@ -3,7 +3,8 @@ import { useLazyBomTree, type LazyBomVersion } from './use-lazy-bom-tree'
 import * as React from 'react'
 import { isKnownComponentUnit } from '../../document-bom/runtime/component-requirements'
 import { ArrowRight01Icon, ArrowRight02Icon, Layers01Icon } from '@hugeicons/core-free-icons'
-import { Icon, Badge, Button, Input, cn } from '@xpert-ai/plugin-shadcn-ui'
+import { StudioSearchBar } from './StudioSearchBar'
+import { Icon, Badge, Button, cn } from '@xpert-ai/plugin-shadcn-ui'
 import type { StudioBomNode, StudioProduct } from '../../document-bom/contracts'
 import { ancestorKeys, indexBomTree, visibleBomRows, type BomTreeIndex } from './bom-tree-model'
 import type { StudioI18n } from './i18n'
@@ -23,12 +24,25 @@ export interface BomTreeProps {
 /** Shared by reference, change-review and Technical BOM surfaces. */
 export function BomTree(props: BomTreeProps) {
   const lazy = useLazyBomTree(props.nodes, props.version)
-  const [query, setQuery] = React.useState('')
+  const { i18n, version } = props
   const index = React.useMemo(() => {
     try { return indexBomTree(lazy.nodes) } catch { return undefined }
   }, [lazy.nodes])
-  if (!index) return <p role="alert" className="rounded-lg border p-4 text-sm text-destructive">{props.i18n.t('invalidTree')}</p>
-  return <div className="space-y-2">{props.version && <form className="flex gap-2" onSubmit={event => { event.preventDefault(); lazy.searchAll(query) }}><Input aria-label="搜索整棵 BOM" placeholder="搜索整棵 BOM" value={query} onChange={event => setQuery(event.target.value)} /><Button variant="outline" type="submit" disabled={lazy.loading}>搜索</Button>{lazy.search && <Button type="button" variant="ghost" onClick={() => { setQuery(''); lazy.searchAll('') }}>清除</Button>}</form>}{lazy.error && <p role="alert" className="text-xs text-destructive">{lazy.error}</p>}<BomTreeIssues issues={lazy.globalIssues} i18n={props.i18n} /><IndexedBomTree {...props} tree={index} searching={Boolean(lazy.results)} loadChildren={props.version ? lazy.load : undefined} remaining={lazy.remaining} loading={lazy.loading} />{lazy.results && <div className="flex items-center gap-2"><Button variant="outline" size="sm" disabled={lazy.results.page <= 1 || lazy.loading} onClick={() => lazy.searchAll(lazy.search, lazy.results!.page - 1)}>上一页</Button><span className="text-xs">匹配 {lazy.results.matching} 项 · 第 {lazy.results.page} 页</span><Button variant="outline" size="sm" disabled={!lazy.results.hasMore || lazy.loading} onClick={() => lazy.searchAll(lazy.search, lazy.results!.page + 1)}>下一页</Button></div>}</div>
+  if (!index) return <p role="alert" className="rounded-lg border p-4 text-sm text-destructive">{i18n.t('invalidTree')}</p>
+  const results = lazy.results
+  return <div className="space-y-2">
+    {version && <StudioSearchBar key={version.artifactId} i18n={i18n} label={i18n.t('bomSearch')}
+      loading={lazy.loading} search={lazy.search} onSearch={lazy.searchAll} />}
+    {lazy.error && <p role="alert" className="text-xs text-destructive">{i18n.t(lazy.error)}</p>}
+    <BomTreeIssues issues={lazy.globalIssues} i18n={i18n} />
+    {results?.matching === 0 ? <p role="status" className="py-3 text-sm text-muted-foreground">{i18n.t('bomSearchEmpty')}</p> :
+      <IndexedBomTree {...props} tree={index} searching={Boolean(results)} loadChildren={version ? lazy.load : undefined} remaining={lazy.remaining} loading={lazy.loading} />}
+    {results && results.matching > 0 && <div className="flex items-center gap-2">
+      <Button variant="outline" size="sm" disabled={results.page <= 1 || lazy.loading} onClick={() => lazy.searchAll(lazy.search, results.page - 1)}>{i18n.t('previousPage')}</Button>
+      <span className="text-xs">{i18n.t('bomSearchPage', { count: results.matching, page: results.page })}</span>
+      <Button variant="outline" size="sm" disabled={!results.hasMore || lazy.loading} onClick={() => lazy.searchAll(lazy.search, results.page + 1)}>{i18n.t('nextPage')}</Button>
+    </div>}
+  </div>
 }
 
 function IndexedBomTree({ tree, i18n, selected, onSelect, operations = [], onOperationSelect, revealRequest, label, version, loadChildren, remaining, loading, searching }: BomTreeProps & { tree: BomTreeIndex; loadChildren?: (key: string) => Promise<void>; remaining: (key: string) => number; loading: boolean; searching: boolean }) {

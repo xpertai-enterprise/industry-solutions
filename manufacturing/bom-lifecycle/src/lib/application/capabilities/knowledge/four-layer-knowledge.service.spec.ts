@@ -172,3 +172,50 @@ it.each([{ providers: [] }, { providers: ['custom_middleware'] }])('does not ini
   expect(provisioning.ensure).not.toHaveBeenCalled()
   expect(provisioning.connectAgent).not.toHaveBeenCalled()
 })
+
+describe('FourLayerKnowledgeService.getStatus with guard inspection', () => {
+  it('returns not_initialized with connectionGuardReady=true without requesting provisioning capability', async () => {
+    const requireCapability = jest.fn((capability: { key: string }) => {
+      if (capability.key === 'platform.knowledgebase') return { list: jest.fn(async () => []) }
+      throw new Error('403 Forbidden: provisioning capability is unavailable in ReadData')
+    })
+    const service = new FourLayerKnowledgeService({ require: requireCapability } as never)
+
+    const status = await service.getStatus('workspace-auto', ['kb-source'], middlewareProviders)
+
+    expect(status).toMatchObject({
+      state: 'not_initialized',
+      connectionGuardReady: true,
+      workspaceId: 'workspace-auto',
+      provisionedCount: 0,
+      connectedCount: 0
+    })
+    expect(status.layers).toHaveLength(4)
+    expect(status.layers.every((layer) => !layer.error)).toBe(true)
+    expect(requireCapability).toHaveBeenCalledTimes(1)
+    expect(requireCapability).toHaveBeenCalledWith({ key: 'platform.knowledgebase' })
+  })
+
+  it.each([{ providers: [] }, { providers: ['custom_middleware'] }])(
+    'reports partial with connectionGuardReady=false for unguarded providers %j without requesting provisioning capability',
+    async ({ providers }) => {
+      const layers = ['source', 'requirement', 'domain', 'experience'].map((key) => ({
+        id: `kb-${key}`,
+        key,
+        name: `Automotive ${key}`
+      }))
+      const requireCapability = jest.fn((capability: { key: string }) => {
+        if (capability.key === 'platform.knowledgebase') return { list: jest.fn(async () => layers) }
+        throw new Error('403 Forbidden: provisioning capability is unavailable in ReadData')
+      })
+      const service = new FourLayerKnowledgeService({ require: requireCapability } as never)
+
+      const status = await service.getStatus('workspace-auto', layers.map((layer) => layer.id), providers)
+
+      expect(status).toMatchObject({ state: 'partial', connectionGuardReady: false })
+      expect(status.layers.every((layer) => layer.error?.startsWith('knowledge_guard_required:'))).toBe(true)
+      expect(requireCapability).toHaveBeenCalledTimes(1)
+      expect(requireCapability).toHaveBeenCalledWith({ key: 'platform.knowledgebase' })
+    }
+  )
+})

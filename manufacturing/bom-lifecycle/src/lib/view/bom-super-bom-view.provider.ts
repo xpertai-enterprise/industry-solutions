@@ -12,8 +12,8 @@ import type {
 import { WORKBENCH_NAVIGATION_OPEN_COMMAND } from '@xpert-ai/contracts'
 import {
   AgentMiddlewareRuntimeCapabilityRegistry, AssistantTaskRuntimeCapability, ViewExtensionProvider, WorkspaceFilesRuntimeCapability,
-  type IXpertViewExtensionProvider, type WorkspacePortableFileReference, type XpertViewFileActionFile,
-  type XpertViewFileResource, XPERT_RUNTIME_CAPABILITIES_TOKEN
+  type IXpertViewExtensionProvider, type XpertViewFileActionFile,
+  type XpertViewFileResource, type XpertViewProviderRuntime, XPERT_RUNTIME_CAPABILITIES_TOKEN
 } from '@xpert-ai/plugin-sdk'
 import { SuperBomService } from '../application/capabilities/master-data/super-bom.service'
 import { SuperBomImportService } from '../application/capabilities/master-data/super-bom-import.service'
@@ -29,7 +29,7 @@ import {
 } from '../constants'
 import type { JsonObject } from '../domain/types'
 import { SUPER_BOM_DRAWING_SOURCE_MIME_TYPES } from '../domain/super-bom-model'
-import { failure, inputBoolean, inputNumber, inputObject, inputString, loadRemoteComponent, parameter, scopeFromContext, success } from './master-data-view.helpers'
+import { failure, inputBoolean, inputNumber, inputObject, inputString, loadRemoteComponent, parameter, scopeFromContext, success, viewWorkspaceFileReference, viewWorkspaceFileScope } from './master-data-view.helpers'
 import { toolCompletedHostEvents } from './tool-completed-host-events'
 
 const SUPER_BOM_EXPORT_FOLDER = 'exports/super-bom'
@@ -103,8 +103,10 @@ export class BomSuperBomViewProvider implements IXpertViewExtensionProvider {
     }]
   }
 
-  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery): Promise<XpertViewDataResult> {
+  async getViewData(context: XpertResolvedViewHostContext, viewKey: string, query: XpertViewQuery, runtime?: XpertViewProviderRuntime): Promise<XpertViewDataResult> {
     assertMasterDataManage()
+    const _capabilities = runtime?.capabilities ?? this.runtimeCapabilities
+    void _capabilities
 
     if (viewKey !== BOM_SUPER_BOM_VIEW_KEY) return {}
     const scope = scopeFromContext(context)
@@ -211,12 +213,14 @@ export class BomSuperBomViewProvider implements IXpertViewExtensionProvider {
     if ((!templateDownload && !drawingPreview) || filePath.includes('..')) throw new Error('超级 BOM 文件访问请求无效')
     const workspaceFiles = this.runtimeCapabilities?.get(WorkspaceFilesRuntimeCapability)
     if (!workspaceFiles) throw new Error('Workspace Files 运行时能力不可用')
-    const resolved = await workspaceFiles.resolveFile(workspaceReference(context, filePath, filePath.slice(filePath.lastIndexOf('/') + 1), templateDownload ? PACKAGE_MIME_TYPE : undefined))
+    const resolved = await workspaceFiles.resolveFile(
+      viewWorkspaceFileReference(context, { filePath, fileName: filePath.slice(filePath.lastIndexOf('/') + 1), mimeType: templateDownload ? PACKAGE_MIME_TYPE : undefined }, workspaceFiles)
+    )
     const fileName = resolved.name || filePath.slice(filePath.lastIndexOf('/') + 1)
     const mimeType = templateDownload ? PACKAGE_MIME_TYPE : drawingMimeType(fileName, resolved.mimeType)
     if (drawingPreview && !DRAWING_MIME_TYPES.has(mimeType)) throw new Error('图纸资料类型不支持预览')
     return {
-      reference: workspaceReference(context, filePath, fileName, mimeType, resolved.size),
+      reference: viewWorkspaceFileReference(context, { filePath, fileName, mimeType, size: resolved.size ?? null }, workspaceFiles),
       fileName,
       mimeType,
       ...(typeof resolved.size === 'number' ? { size: resolved.size } : {})
@@ -239,11 +243,7 @@ export class BomSuperBomViewProvider implements IXpertViewExtensionProvider {
     if (!workspaceFiles) throw new Error('Workspace Files 运行时能力不可用')
     const created = await this.imports.exportPackage(scope, versionId)
     const uploaded = await workspaceFiles.uploadBuffer({
-      tenantId: context.tenantId,
-      userId: context.userId,
-      catalog: 'xperts',
-      xpertId: context.hostId,
-      isolateByUser: false,
+      ...viewWorkspaceFileScope(context, workspaceFiles),
       buffer: created.buffer,
       originalName: created.fileName,
       mimeType: PACKAGE_MIME_TYPE,
@@ -282,11 +282,7 @@ export class BomSuperBomViewProvider implements IXpertViewExtensionProvider {
     const versionId = inputString(input, 'versionId', true)!
     const featureKey = inputString(input, 'featureKey', true)!
     const uploaded = await workspaceFiles.uploadBuffer({
-      tenantId: context.tenantId,
-      userId: context.userId,
-      catalog: 'xperts',
-      xpertId: context.hostId,
-      isolateByUser: false,
+      ...viewWorkspaceFileScope(context, workspaceFiles),
       buffer: file.buffer,
       originalName: fileName,
       mimeType,
@@ -338,7 +334,7 @@ export class BomSuperBomViewProvider implements IXpertViewExtensionProvider {
     if (!workspaceFiles) throw new Error('Workspace Files 运行时能力不可用')
     const assistantTask = this.runtimeCapabilities?.get(AssistantTaskRuntimeCapability)
     if (!assistantTask) throw new Error('当前平台未提供图纸识别任务能力')
-    const reference = workspaceReference(context, fileKey, fileName, mimeType)
+    const reference = viewWorkspaceFileReference(context, { filePath: fileKey, fileName, mimeType }, workspaceFiles)
     const resolved = await workspaceFiles.resolveFile(reference)
     const understood = await workspaceFiles.understandFile({
       ...reference,
@@ -536,7 +532,9 @@ export class BomSuperBomViewProvider implements IXpertViewExtensionProvider {
     if (!workspaceFiles) throw new Error('Workspace Files 运行时能力不可用')
     const resultPath = `${SUPER_BOM_DRAWING_TRIAL_FOLDER}/${trialId}.json`
     try {
-      const resultFile = await workspaceFiles.readBuffer(workspaceReference(context, resultPath, `${trialId}.json`, 'application/json'))
+      const resultFile = await workspaceFiles.readBuffer(
+        viewWorkspaceFileReference(context, { filePath: resultPath, fileName: `${trialId}.json`, mimeType: 'application/json' }, workspaceFiles)
+      )
       const result = JSON.parse(resultFile.buffer.toString('utf8')) as unknown
       if (!result || typeof result !== 'object' || Array.isArray(result)) throw new Error('图纸识别任务返回了无效结果')
       return result as Record<string, unknown>
@@ -638,30 +636,6 @@ function optionalTrialText(input: Record<string, unknown>, key: string, maxLengt
   if (!normalized) return undefined
   if (normalized.length > maxLength) throw new Error(`${key} 内容过长`)
   return normalized
-}
-
-function workspaceReference(
-  context: XpertResolvedViewHostContext,
-  filePath: string,
-  fileName: string,
-  mimeType?: string,
-  size?: number
-): WorkspacePortableFileReference {
-  return {
-    source: 'platform.workspace.files',
-    filePath,
-    workspacePath: filePath,
-    tenantId: context.tenantId,
-    userId: context.userId,
-    catalog: 'xperts',
-    scopeId: context.hostId,
-    xpertId: context.hostId,
-    isolateByUser: false,
-    originalName: fileName,
-    name: fileName,
-    mimeType: mimeType ?? null,
-    size: size ?? null
-  }
 }
 
 function drawingMimeType(fileName: string, mimeType?: string) {

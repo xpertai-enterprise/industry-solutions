@@ -12,6 +12,7 @@ import { BOM_LIFECYCLE_FEATURE, BOM_LIFECYCLE_PLUGIN_NAME } from './lib/constant
 import { bomLifecycleDataXpertMetadata } from './lib/bom-lifecycle.data-xpert'
 import { BOM_LIFECYCLE_PLUGIN_CONTEXT } from './lib/tokens'
 import { bomLifecycleApp } from './lib/bom-lifecycle.app'
+import { bomLifecyclePermissions } from './lib/permissions'
 
 // src/index.ts and dist/index.js both resolve the package manifest one directory up.
 const packageJson = require('../package.json') as {
@@ -27,11 +28,13 @@ const plugin: XpertPlugin<BomLifecyclePluginConfigInput> = {
     version: packageJson.version,
     artifactNamespace: packageJson.xpert.plugin.artifactNamespace,
     level: packageJson.xpert.plugin.level,
+    dependencies: [{ pluginName: '@xpert-ai/plugin-loop-guard' }],
     targetApps: ['xpert', 'data-xpert'],
     targetAppMeta: {
       xpert: {
-        types: ['business-app'],
-        capabilities: [BOM_LIFECYCLE_FEATURE],
+        types: ['business-app', 'workbench-view', 'assistant-template', 'assistant-tool'],
+        capabilities: bomLifecycleDataXpertMetadata.capabilities,
+        runtime: bomLifecycleDataXpertMetadata.runtime,
         marketplace: {
           category: 'business-operations',
           contents: [bomLifecycleApp]
@@ -49,7 +52,7 @@ const plugin: XpertPlugin<BomLifecyclePluginConfigInput> = {
     keywords: ['bom', 'ddd', 'lifecycle', 'manufacturing', 'agent-tools'],
     author: 'XpertAI Team'
   },
-  permissions: [{ type: 'integration', service: 'baidu-ocr', operations: ['read'] }],
+  permissions: bomLifecyclePermissions,
   config: {
     schema: configSchema,
     formSchema: bomLifecycleConfigFormSchema,
@@ -80,6 +83,14 @@ export * from './lib/bom-lifecycle.templates'
 export * from './lib/bom-lifecycle.config'
 export * from './lib/bom-lifecycle.app'
 export * from './lib/bom-lifecycle.data-xpert'
+export * from './lib/permissions'
+export * from './lib/app-roles'
+export * from './lib/project-type'
+export * from './lib/sop-pipeline'
+export * from './lib/platform-governance'
+export { BOM_PUBLIC_TOOL_PRESENTATION_CATALOG, type BomPublicToolPresentationSummary } from './lib/agent/core/tool-display-metadata'
+export { assertLiveAppRole, withAppRoleGuard } from './lib/agent/core/app-role-guard'
+export { AGENT_TOOL_DISPLAY_FIELD_SYMBOL, markDisplayFields } from './lib/agent/core/define-agent-tool'
 export * from './lib/assistant/application-scenario'
 export * from './lib/constants'
 export * from './lib/domain/errors'

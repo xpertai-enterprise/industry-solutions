@@ -18,6 +18,7 @@ import { ComponentSubstitutionPolicyService } from '../../../technical-notice/ap
 import {
   BOM_ENGINEERING_FEATURE,
   BOM_ENGINEERING_MIDDLEWARE_NAME,
+  BOM_ENGINEERING_TOOL_NAMES,
   lifecycleArtifactName
 } from '../../../constants'
 import { defineContextualCaseAgentTool } from '../../core/define-agent-tool'
@@ -125,6 +126,10 @@ export class EngineeringLifecycleMiddleware implements IAgentMiddlewareStrategy 
     features: [BOM_ENGINEERING_FEATURE]
   }
 
+  getToolNames(_options?: unknown): readonly string[] {
+    return BOM_ENGINEERING_TOOL_NAMES
+  }
+
   async createMiddleware(_options: unknown, context: IAgentMiddlewareContext): Promise<AgentMiddleware> {
     if (await documentMiddlewarePolicy(this.policyDataSource, context)) return { name: this.meta.name, tools: [] }
     const scope = scopeFromContext(context)
@@ -163,7 +168,8 @@ export class EngineeringLifecycleMiddleware implements IAgentMiddlewareStrategy 
     return createLifecycleMiddlewareRuntime({
       providerName: BOM_ENGINEERING_MIDDLEWARE_NAME,
       tools,
-      progressToolNames: ENGINEERING_PROGRESS_TOOL_NAMES
+      progressToolNames: ENGINEERING_PROGRESS_TOOL_NAMES,
+      allowedRoleKeys: ['bom_engineer']
     }, context)
   }
 }

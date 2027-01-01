@@ -3,7 +3,8 @@
 import { z } from 'zod/v3'
 import type { SuperBomFeature } from './super-bom-model'
 import type { JsonValue } from './types'
-import { valuesMatch, type PbomCandidateFeature } from './pbom-matching'
+import { createFeatureValueMatcher } from './feature-value-comparison'
+import type { PbomCandidateFeature } from './pbom-matching'
 
 export const PBOM_PRIORITY_ALGORITHM = 'family-priority-prefix-v3' as const
 export const PBOM_CANDIDATE_LIMIT = 10
@@ -32,6 +33,7 @@ export function compareFeatureImportance(a: PriorityFeature, b: PriorityFeature)
 export interface PriorityObservation { featureKey: string; value: JsonValue; unit?: string }
 
 export function assessPriorityCandidate(definitions: SuperBomFeature[], observations: PriorityObservation[], values: PbomCandidateFeature[]) {
+  const matches = createFeatureValueMatcher()
   const targets = new Map(observations.map(item => [item.featureKey, item]))
   const reference = new Map(values.map(item => [item.featureKey, item]))
   const fields = definitions.filter(field => field.ownerKind === 'root' && (field.required || field.matchPolicy.requiredForMatch || hasValue(targets.get(field.key)?.value))).sort(compareFeatureImportance)
@@ -44,7 +46,7 @@ export function assessPriorityCandidate(definitions: SuperBomFeature[], observat
     const required = field.required || field.matchPolicy.requiredForMatch
     const status = !hasValue(target?.value) ? 'case_missing' : !hasValue(candidate?.normalizedValue) ? 'reference_missing'
       : (target?.unit?.trim() ?? '') !== (candidate?.unit?.trim() ?? '') ? 'unit_mismatch'
-        : valuesMatch(field.matchPolicy.mode, target!.value, candidate!.normalizedValue) ? 'matched' : 'value_mismatch'
+        : matches(field, target!.value, candidate!.normalizedValue, field.matchPolicy.mode) ? 'matched' : 'value_mismatch'
     if (required) requiredWeight += field.matchPolicy.weight
     if (status === 'matched') {
       matchedWeight += field.matchPolicy.weight

@@ -183,6 +183,7 @@ export function PbomSelectionWorkspace(props: StepWorkspaceProps) {
     overview={overview}
     i18n={i18n}
     refreshing={loading}
+    readOnly={props.readOnly}
     onBack={props.onBack}
     onRefresh={() => void refresh()}
     actions={<Button size="sm" disabled={!canRun || selected || busy !== ''} onClick={() => void runMatch()}>
@@ -195,7 +196,7 @@ export function PbomSelectionWorkspace(props: StepWorkspaceProps) {
       filters={manualFilters}
       developmentOverride={developmentOverride}
       developmentOverrideAllowed={facets['developmentOverrideAllowed'] === true}
-      disabled={selected || busy !== '' || facetsBusy}
+      disabled={Boolean(props.readOnly) || selected || busy !== '' || facetsBusy}
       onDevelopmentOverrideChange={(enabled) => {
         setDevelopmentOverride(enabled)
         void loadFacets(manualFiltersRef.current, enabled)
@@ -241,6 +242,7 @@ export function PbomSelectionWorkspace(props: StepWorkspaceProps) {
           onSelect={() => void selectCandidate()}
           developmentOverride={objectValue(run?.['recallTrace'])?.['developmentOverride'] === true}
           busy={busy !== ''}
+          readOnly={props.readOnly}
           i18n={i18n}
         /> : <div className="grid min-h-[610px] place-items-center px-6 text-center text-sm text-muted-foreground">{i18n.t('pbom.selectCandidateHint')}</div>}
       </section>
@@ -511,7 +513,7 @@ function CandidateCard({ candidate, active, selected, onClick, i18n }: { candida
   </button>
 }
 
-function CandidateDetail({ detail, selection, justification, onJustification, onSelect, developmentOverride, busy, i18n }: { detail: JsonObject; selection?: JsonObject; justification: string; onJustification: (value: string) => void; onSelect: () => void; developmentOverride: boolean; busy: boolean; i18n: StepWorkspaceProps['i18n'] }) {
+function CandidateDetail({ detail, selection, justification, onJustification, onSelect, developmentOverride, busy, readOnly = false, i18n }: { detail: JsonObject; selection?: JsonObject; justification: string; onJustification: (value: string) => void; onSelect: () => void; developmentOverride: boolean; busy: boolean; readOnly?: boolean; i18n: StepWorkspaceProps['i18n'] }) {
   const candidate = objectValue(detail['candidate']) ?? {}
   const root = objectValue(detail['root']) ?? {}
   const features = objectArray(detail['features'])
@@ -532,10 +534,10 @@ function CandidateDetail({ detail, selection, justification, onJustification, on
       <TabsContent value="features"><FeatureTable items={features} i18n={i18n} /></TabsContent>
       <TabsContent value="structure"><StructureTable items={nodes} i18n={i18n} /></TabsContent>
     </Tabs>
-    <div className="border-t bg-muted/20 p-4">
+    {(isSelected || !readOnly) && <div className="border-t bg-muted/20 p-4">
       {isSelected ? <div className="flex items-start gap-3 rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-4"><Icon icon={ShieldCheckIcon} className="mt-0.5 size-4 shrink-0" /><div><h3 className="font-semibold">{i18n.t('pbom.selectionLocked')}</h3><p className="mt-1 text-sm text-muted-foreground">{stringValue(selection?.['justification'])}</p></div></div>
         : <div className="space-y-3">{developmentOverride && <div className="flex items-start gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-xs text-amber-900"><Icon icon={FlaskConicalIcon} className="mt-0.5 size-4 shrink-0" /><span>{i18n.t('pbom.developmentSelectionHint')}</span></div>}<div><h3 className="font-semibold">{i18n.t('pbom.humanGate')}</h3><p className="mt-1 text-xs text-muted-foreground">{i18n.t('pbom.humanGateHint')}</p></div><Textarea value={justification} onChange={(event) => onJustification(event.target.value)} placeholder={i18n.t('pbom.justificationPlaceholder')} disabled={!eligible || busy} /><AlertDialog><AlertDialogTrigger asChild><Button disabled={!eligible || justification.trim().length < 3 || busy}><Icon icon={ShieldCheckIcon} className="size-4" />{i18n.t('pbom.select')}</Button></AlertDialogTrigger><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{i18n.t('pbom.selectTitle')}</AlertDialogTitle><AlertDialogDescription>{developmentOverride ? i18n.t('pbom.developmentSelectDescription') : i18n.t('pbom.selectDescription')}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>{i18n.t('actions.cancel')}</AlertDialogCancel><AlertDialogAction onClick={onSelect}>{i18n.t('pbom.confirmSelect')}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>{!eligible && <p className="text-xs text-destructive">{i18n.t('pbom.ineligibleHint')}</p>}</div>}
-    </div>
+    </div>}
   </div>
 }
 

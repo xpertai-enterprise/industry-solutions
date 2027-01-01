@@ -70,6 +70,10 @@ export class KnowledgeGovernanceMiddleware implements IAgentMiddlewareStrategy {
     features: [BOM_KNOWLEDGE_GOVERNANCE_FEATURE]
   }
 
+  getToolNames(_options?: unknown): readonly string[] {
+    return BOM_KNOWLEDGE_GOVERNANCE_TOOL_NAMES
+  }
+
   createMiddleware(_options: unknown, context: IAgentMiddlewareContext): PromiseOrValue<AgentMiddleware> {
     const scope = scopeFromMiddlewareContext(context)
     const fields = (name: typeof BOM_KNOWLEDGE_GOVERNANCE_TOOL_NAMES[number], description: string, schema: z.ZodTypeAny) => masterDataToolFields(name, description, schema)
@@ -137,6 +141,6 @@ export class KnowledgeGovernanceMiddleware implements IAgentMiddlewareStrategy {
     return withMasterDataProgress(BOM_KNOWLEDGE_GOVERNANCE_MIDDLEWARE_NAME, new Set([
       'knowledge_governance_initialize', 'knowledge_governance_ensure_case_scope',
       'knowledge_governance_validate_case_scope', 'knowledge_governance_move_document'
-    ]), tools, context)
+    ]), tools, context, ['base_data_administrator'])
   }
 }

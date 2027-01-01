@@ -1,4 +1,5 @@
 import { assertDocumentExecutionReady } from './document-execution-readiness'
+import { assertTargetAssistantAppointmentReady } from '../../application/core/case-project/assistant-appointment-readiness'
 import { savePipelineExecution } from '../../integration/project-pipeline/bom-pipeline-execution'
 import { appendCasePipelineRefresh } from '../../integration/project-pipeline/bom-pipeline-refresh'
 import { CaseProjectService } from '../../application/core/case-project/case-project.service'
@@ -62,7 +63,7 @@ export class DocumentExecutionService {
   async startFromWorkbench(actor: DocumentActor, raw: unknown, roundId?: string) {
     const input = parseExecution(raw)
     if (input.nodeKey === 'document-products') {
-      const intakeTask = await this.intake?.resumeRecovery(actor, input.caseId, roundId)
+      const intakeTask = await this.intake?.resumeRecovery(actor, input.caseId, roundId, input)
       if (intakeTask) return { intakeTask }
     }
     return this.dispatchWorkbenchStart(actor, await this.prepareWorkbenchStart(actor, raw, roundId))
@@ -75,10 +76,32 @@ export class DocumentExecutionService {
       throw new DomainRuleViolation('view_execution_required', '请从当前 Case 的工作台启动助手。')
     const manager = this.store.dataSource.manager
     const { caseEntity } = await this.store.requireCase(manager, input.caseId, actor.scope)
-    if (!findDocumentBlueprint(caseEntity.flowTemplateKey, caseEntity.flowTemplateVersion)?.pipelineLayout)
+    const targetAgentKey = input.nodeKey === 'document-products' ? 'Agent_InquiryEngineer' : 'Agent_BomEngineer'
+    const targetTemplateKey = input.nodeKey === 'document-products' ? 'bom-lifecycle-inquiry-engineer' : 'bom-lifecycle-bom-engineer'
+    if (!findDocumentBlueprint(caseEntity.flowTemplateKey, caseEntity.flowTemplateVersion)?.pipelineLayout) {
+      const projectId = await this.caseProjects.executionProject(actor.scope, input.caseId)
+      await assertTargetAssistantAppointmentReady(this.capabilities, {
+        documentTask: true,
+        scope: actor.scope,
+        projectId,
+        requesterXpertId: actor.scope.xpertId,
+        requesterAgentKey: actor.agentKey,
+        targetAgentKey,
+        targetTemplateKey,
+      })
       return { kind: 'legacy', input }
+    }
 
     const { graph, links, context } = await this.workbenchRound(actor, input.caseId, roundId)
+    await assertTargetAssistantAppointmentReady(this.capabilities, {
+      documentTask: true,
+      scope: actor.scope,
+      projectId: context.projectId,
+      requesterXpertId: actor.scope.xpertId,
+      requesterAgentKey: actor.agentKey,
+      targetAgentKey,
+      targetTemplateKey,
+    })
     const owner = documentExecutionOwner(input.nodeKey)
     const node = graph.nodes.find(item => item.projection.nodeKey === owner && item.projection.kind === 'work' &&
       item.projection.expansionKey === (input.productLineId ?? input.caseId))
@@ -87,8 +110,12 @@ export class DocumentExecutionService {
     const listing = await actions.list(context, { instanceId: links.instanceId, nodeInstanceId: node.id })
     const specialist = owner !== input.nodeKey
     const action = listing.items.find(item => item.ref === (specialist ? BOM_PIPELINE_FEATURE_TASK : BOM_PIPELINE_RUN_NODE))
-    if (!action || listing.dispatchEnabled === false || listing.target.roundId !== graph.roundId)
-      throw new DomainRuleViolation('pipeline_action_unavailable', '当前节点暂时无法运行所选助手，请刷新后重试。')
+    if (listing.target.roundId !== graph.roundId)
+      throw new DomainRuleViolation('pipeline_action_unavailable', '流水线轮次已变化，请刷新后从当前轮次启动助手。')
+    if (listing.dispatchEnabled === false)
+      throw new DomainRuleViolation('pipeline_action_unavailable', '当前环境已暂停派发流水线任务，请联系管理员检查任务派发设置。')
+    if (!action)
+      throw new DomainRuleViolation('pipeline_action_unavailable', '当前节点没有可执行的助手操作。请核对节点执行条件、项目执行权限及当前应用的岗位任职。')
     const subject = input.productLineId ? await manager.findOneBy(LifecycleCaseProductEntity,
       scopedWhere<LifecycleCaseProductEntity>(actor.scope, { id: input.productLineId, caseId: input.caseId })) :
       (await this.store.requireCase(manager, input.caseId, actor.scope)).documentCase
@@ -121,6 +148,15 @@ export class DocumentExecutionService {
     if (actor.surface !== 'view' || !actor.scope.xpertId) throw new DomainRuleViolation('view_execution_required', 'Start a document task from its Studio')
     const projectId = await this.caseProjects.executionProject(actor.scope, input.caseId)
     const xpertId = actor.scope.xpertId
+    await assertTargetAssistantAppointmentReady(this.capabilities, {
+      documentTask: true,
+      scope: actor.scope,
+      projectId,
+      requesterXpertId: xpertId,
+      requesterAgentKey: actor.agentKey,
+      targetAgentKey: input.nodeKey === 'document-products' ? 'Agent_InquiryEngineer' : 'Agent_BomEngineer',
+      targetTemplateKey: input.nodeKey === 'document-products' ? 'bom-lifecycle-inquiry-engineer' : 'bom-lifecycle-bom-engineer',
+    })
     await this.refresh(actor, input.caseId)
     await this.sources.refresh(actor, input.caseId, { rereadText: input.nodeKey === 'document-products' })
     const prepared = await this.store.dataSource.transaction(async (manager) => {
@@ -149,7 +185,7 @@ export class DocumentExecutionService {
       const intake = input.nodeKey === 'document-products'
       const agentKey = intake ? 'Agent_InquiryEngineer' : 'Agent_BomEngineer'
       const templateKey = intake ? 'bom-lifecycle-inquiry-engineer' : 'bom-lifecycle-bom-engineer'
-      const allowedAgentToolNames = documentStageToolNames(input.nodeKey)
+      const allowedAgentToolNames = documentStageToolNames(input.nodeKey, input.workflowKey)
       const extraction = extractionWorkflow(documentCase.kind, input.nodeKey, input.workflowKey)
       const promptWorkflow = extraction ? { name: extraction.name, hash: extraction.hash } : input.nodeKey === 'product-feature-conflict' ? { name: FEATURE_CONFLICT_WORKFLOW_NAME, hash: FEATURE_CONFLICT_WORKFLOW_HASH } : input.nodeKey === 'product-feature-investigation' ? { name: FEATURE_INVESTIGATION_WORKFLOW_NAME, hash: FEATURE_INVESTIGATION_WORKFLOW_HASH } : undefined
       if (intake && documentCase.kind !== 'technical_notice' && this.intake) await this.intake.prepare(manager, actor, documentCase, input.operationId, extraction!.name,
@@ -215,15 +251,35 @@ export class DocumentExecutionService {
     const repository = this.store.dataSource.getRepository(LifecycleAgentExecutionEntity)
     const executions = await repository.find({ where: [scopedWhere<LifecycleAgentExecutionEntity>(actor.scope, { caseId, requestId: Like('document:%') }), scopedWhere<LifecycleAgentExecutionEntity>(actor.scope, { caseId, nodeKey: 'feature-model-draft', requestId: Like('feature-evolution:%') })], order: { createdAt: 'ASC' } })
     // Evolution tasks are reconciled by FeatureDraftTaskService, with their own correlation namespace.
-    const unlinked = executions.filter((item) => item.requestId.startsWith('document:') && !item.executionId && ['queued', 'running', 'unknown'].includes(item.status))
-    if (unlinked.length && actor.scope.xpertId) {
-      const correlated = await this.api().listCorrelatedExecutions?.({ requesterXpertId: actor.scope.xpertId, requesterAgentKey: actor.agentKey, namespace: 'bom_lifecycle.document_bom', subjectId: caseId, limit: 200 }).catch(() => [])
-      for (const item of unlinked) {
-        const match = correlated?.find((execution) => execution.operationId === item.operationId && execution.subjectId === caseId && execution.attributes?.['nodeKey'] === item.nodeKey && (execution.attributes?.['productLineId'] || undefined) === (item.productLineId || undefined))
-        if (match) { Object.assign(item, { executionId: match.executionId, threadId: match.threadId, executorXpertId: match.executorXpertId, executorAssistantTemplateKey: match.executorAssistantTemplateKey }); Object.assign(item, await savePipelineExecution(repository, item)) }
+    const active = executions.filter(item => item.requestId.startsWith('document:') && ['queued', 'running', 'unknown'].includes(item.status))
+    const requester = actor.scope.xpertId
+    // A View may only call getTaskStatus as its host. Delegated work is visible through the requester's correlations.
+    const delegated = (item: LifecycleAgentExecutionEntity) => actor.surface === 'view' && !!item.executorXpertId && item.executorXpertId !== requester
+    const correlated = requester && active.some(item => !item.executionId || delegated(item))
+      ? await this.api().listCorrelatedExecutions?.({ requesterXpertId: requester, requesterAgentKey: actor.agentKey, namespace: 'bom_lifecycle.document_bom', subjectId: caseId, limit: 200 }).catch(() => [])
+      : []
+    for (const item of active) {
+      if (!item.executionId || delegated(item)) {
+        const match = correlated?.find(execution =>
+          (!item.requestingXpertId || item.requestingXpertId === requester) &&
+          (!item.executionId || execution.executionId === item.executionId) &&
+          (!item.executorXpertId || execution.executorXpertId === item.executorXpertId) &&
+          execution.operationId === item.operationId && execution.subjectId === caseId &&
+          execution.attributes?.['nodeKey'] === item.nodeKey &&
+          (execution.attributes?.['productLineId'] || undefined) === (item.productLineId || undefined))
+        if (match) {
+          item.executionId = match.executionId
+          item.threadId = match.threadId ?? item.threadId
+          item.executorXpertId = match.executorXpertId
+          item.executorAssistantTemplateKey = match.executorAssistantTemplateKey ?? item.executorAssistantTemplateKey
+          if (delegated(item)) {
+            item.status = match.status
+            if (!['queued', 'running', 'unknown'].includes(item.status)) item.completedAt = new Date()
+          }
+          Object.assign(item, await savePipelineExecution(repository, item))
+        }
+        if (delegated(item)) continue
       }
-    }
-    for (const item of executions.filter((item) => item.requestId.startsWith('document:') && ['queued', 'running', 'unknown'].includes(item.status))) {
       const task = await this.api().getTaskStatus?.({ clientMessageId: `bom-document:${item.operationId}`, taskId: item.taskId, executionId: item.executionId, conversationId: item.conversationId, threadId: item.threadId, xpertId: item.executorXpertId ?? actor.scope.xpertId! }).catch(() => null)
       if (task) { Object.assign(item, { taskId: task.taskId ?? item.taskId, executionId: task.executionId ?? item.executionId, conversationId: task.conversationId ?? item.conversationId, threadId: task.threadId ?? item.threadId, executorXpertId: task.executorXpertId ?? item.executorXpertId }); item.status = task.status; item.errorMessage = task.errorMessage ?? item.errorMessage; if (!['queued', 'running', 'unknown'].includes(task.status)) item.completedAt = new Date(); Object.assign(item, await savePipelineExecution(repository, item)) }
     }

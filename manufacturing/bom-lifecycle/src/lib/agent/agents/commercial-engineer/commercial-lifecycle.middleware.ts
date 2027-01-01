@@ -14,6 +14,7 @@ import { MaterialPriceService } from '../../../application/nodes/quotation/mater
 import {
   BOM_COMMERCIAL_FEATURE,
   BOM_COMMERCIAL_MIDDLEWARE_NAME,
+  BOM_COMMERCIAL_TOOL_NAMES,
   lifecycleArtifactName
 } from '../../../constants'
 import { defineAgentTool, defineContextualCaseAgentTool } from '../../core/define-agent-tool'
@@ -99,6 +100,10 @@ export class CommercialLifecycleMiddleware implements IAgentMiddlewareStrategy {
     features: [BOM_COMMERCIAL_FEATURE]
   }
 
+  getToolNames(_options?: unknown): readonly string[] {
+    return BOM_COMMERCIAL_TOOL_NAMES
+  }
+
   createMiddleware(_options: unknown, context: IAgentMiddlewareContext): PromiseOrValue<AgentMiddleware> {
     const scope = scopeFromContext(context)
     const tools = [
@@ -133,7 +138,8 @@ export class CommercialLifecycleMiddleware implements IAgentMiddlewareStrategy {
     return createLifecycleMiddlewareRuntime({
       providerName: BOM_COMMERCIAL_MIDDLEWARE_NAME,
       tools,
-      progressToolNames: COMMERCIAL_PROGRESS_TOOL_NAMES
+      progressToolNames: COMMERCIAL_PROGRESS_TOOL_NAMES,
+      allowedRoleKeys: ['commercial_engineer']
     }, context)
   }
 

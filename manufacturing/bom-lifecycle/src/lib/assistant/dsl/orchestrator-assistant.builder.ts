@@ -6,7 +6,16 @@ import {
 } from '../../constants'
 import type { OrchestratorTemplateDefinition } from '../roles'
 import { ORCHESTRATOR_FEATURES } from '../roles/role-execution.catalog'
-import { indent, middlewareNode, workflowConnection, yamlScalar, type MiddlewareNodeSpec } from './dsl.helpers'
+import {
+  AGENT_OUTBOX_MIDDLEWARE_SPEC,
+  AGENT_OUTBOX_NOTIFICATION_GUIDELINE,
+  indent,
+  middlewareNode,
+  suggestedAppRolesYaml,
+  workflowConnection,
+  yamlScalar,
+  type MiddlewareNodeSpec
+} from './dsl.helpers'
 
 const LOOP_GUARD_PLUGIN_NAME = '@xpert-ai/plugin-loop-guard'
 
@@ -19,7 +28,8 @@ export function buildOrchestratorAssistantDsl(orchestrator: OrchestratorTemplate
     { key: 'Middleware_Orchestrator_CaseCoordination', title: '流程只读查询', provider: BOM_CASE_COORDINATION_MIDDLEWARE_NAME, options: { mode: 'orchestrator_read' } },
     { key: 'Middleware_Orchestrator_CaseKnowledgeRetrieval', title: 'Case 资料只读检索', provider: BOM_CASE_KNOWLEDGE_RETRIEVAL_MIDDLEWARE_NAME },
     { key: 'Middleware_Orchestrator_BusinessViews', title: '业务工作台只读发现', provider: BOM_ORCHESTRATOR_VIEW_CAPABILITIES_MIDDLEWARE_NAME },
-    { key: 'Middleware_Orchestrator_LoopGuard', title: 'Orchestrator 循环熔断', provider: 'LoopGuardMiddleware', options: { warnThreshold: 3, hardLimit: 5, windowSize: 16, onLoop: 'end' } }
+    { key: 'Middleware_Orchestrator_LoopGuard', title: 'Orchestrator 循环熔断', provider: 'LoopGuardMiddleware', options: { warnThreshold: 3, hardLimit: 5, windowSize: 16, onLoop: 'end' } },
+    AGENT_OUTBOX_MIDDLEWARE_SPEC
   ]
   const requiredCapabilityLines = ORCHESTRATOR_FEATURES.map((feature) => `        - ${feature}`).join('\n')
   const workflowPositions = middlewares
@@ -41,6 +51,7 @@ export function buildOrchestratorAssistantDsl(orchestrator: OrchestratorTemplate
         applicationKey: '${BOM_LIFECYCLE_PLUGIN_NAME}:bom-lifecycle'
         projectTypeKey: case
     templateKey: ${orchestrator.key}
+${suggestedAppRolesYaml(BOM_LIFECYCLE_PLUGIN_NAME, orchestrator.role)}
     dataXpert:
       managedBy: data-xpert
       templateKey: ${orchestrator.key}
@@ -73,14 +84,10 @@ ${workflowPositions}
       enabled: true
       message: ''
       questions: ${yamlScalar(orchestrator.startPrompts)}
-  version: '50'
+  version: '51'
   agent:
     key: ${orchestrator.agentKey}
-  copilotModel:
-    referencedId: null
-    modelType: llm
-    model: qwen3.6-plus
-    options: { context_size: 256000, temperature: 0.2, maxRetries: 4, max_tokens: 8192 }
+  copilotModel: null
   knowledgebases: []
   toolsets: []
   tags: []
@@ -95,7 +102,7 @@ nodes:
       description: ${orchestrator.description}
       avatar: ${yamlScalar({ emoji: orchestrator.emoji, background: orchestrator.background })}
       prompt: |
-${indent(orchestrator.prompt, 8)}
+${indent(`${orchestrator.prompt}\n${AGENT_OUTBOX_NOTIFICATION_GUIDELINE}`, 8)}
       promptTemplates: null
       parameters: null
       outputVariables: null

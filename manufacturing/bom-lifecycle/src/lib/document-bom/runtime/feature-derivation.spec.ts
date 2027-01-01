@@ -203,3 +203,14 @@ it('keeps unresolved mappings pending through the real review path until explici
   await f.service.putObservation(f.actor, { ...f.input, observation: { ...source, featureKey: 'plate', value: '另一个未知值' } })
   expect(f.product.observations.find(o => o.featureKey === 'rotation')).toMatchObject({ value: null, derivation: { pendingReason: 'unmapped' } })
 })
+
+it('keeps a documented direction outside a partial mapping when the plate is manually supplied', () => {
+  const pair = { ...bidirectionalModel, featureDerivations: bidirectionalModel.featureDerivations!.map(rule =>
+    rule.kind === 'value_mapping' ? { ...rule, mappings: [{ from: '双', to: '双向' }] } : rule) }
+  const direction = { ...source, value: '顺时针', evidence: [{ ...source.evidence[0], quote: '从轴伸端看顺时针' }] }
+  const plate = { ...source, featureKey: 'plate', value: '双向', humanReview: human }
+  const observed = reconcileFeatureDerivations(pair, [direction, plate], 'partial')
+  expect(observed).toEqual([direction, plate])
+  expect(reconcileFeatureDerivations(pair, [plate], 'partial')).toContainEqual(expect.objectContaining({featureKey:'rotation',value:'双'}))
+  expect(reconcileFeatureDerivations(pair, [direction], 'partial')).toContainEqual(expect.objectContaining({featureKey:'plate',value:null}))
+})

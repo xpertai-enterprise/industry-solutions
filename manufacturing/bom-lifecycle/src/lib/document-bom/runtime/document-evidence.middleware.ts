@@ -9,7 +9,7 @@ import { defineAgentTool } from '../../agent/core/define-agent-tool'
 import { lifecycleToolFields, scopeFromContext } from '../../agent/core/lifecycle-middleware.shared'
 import { DocumentBomStore } from './document-bom.store'
 import { documentMiddlewarePolicy } from './middleware-policy'
-import { DOCUMENT_EVIDENCE_AGENT, DOCUMENT_EVIDENCE_MIDDLEWARE } from './evidence-groups'
+import { DOCUMENT_EVIDENCE_AGENT, DOCUMENT_EVIDENCE_MIDDLEWARE, DOCUMENT_EVIDENCE_OWNED_TOOLS } from './evidence-groups'
 import { DocumentEvidenceService } from './document-evidence.service'
 import { DOCUMENT_BOM_ENGINEERING_FEATURE } from './capability-contracts'
 import type { DocumentActor } from './contracts'
@@ -26,6 +26,10 @@ export const DOCUMENT_EVIDENCE_TOOLS = ['bom_lifecycle_document_evidence_group',
 export class DocumentEvidenceMiddleware implements IAgentMiddlewareStrategy {
   constructor(private readonly store: DocumentBomStore, private readonly evidence: DocumentEvidenceService) {}
   readonly meta = { name: DOCUMENT_EVIDENCE_MIDDLEWARE, icon: DOCUMENT_EVIDENCE_ICON, label: { en_US: 'Document evidence worker', zh_Hans: '文档证据子助手' }, description: { en_US: 'Bounded product evidence retrieval and candidate preparation.', zh_Hans: '在产品任务组内检索、看图并准备候选。' }, features: [DOCUMENT_BOM_ENGINEERING_FEATURE] }
+  getToolNames(_options?: unknown): readonly string[] {
+    return DOCUMENT_EVIDENCE_OWNED_TOOLS
+  }
+
   async createMiddleware(_options: unknown, context: IAgentMiddlewareContext): Promise<AgentMiddleware> {
     const policy = await documentMiddlewarePolicy(this.store.dataSource, context)
     if (!policy || policy.nodeKey !== 'product-features' || context.agentKey !== DOCUMENT_EVIDENCE_AGENT) return withManagedKnowledgeToolGuard({ name: this.meta.name, tools: [] }, context)

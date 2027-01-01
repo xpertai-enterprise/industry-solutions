@@ -25,6 +25,7 @@ const stringValue = (value: string | undefined) => value ?? ''
 
 export function CaseSelector({
   cases,
+  loadCases,
   templates,
   selectedCaseId,
   activeTemplate,
@@ -35,6 +36,7 @@ export function CaseSelector({
   id
 }: {
   cases: readonly CaseSelectorItem[]
+  loadCases?: () => Promise<CaseSelectorItem[]>
   templates: FlowTemplateOption[]
   selectedCaseId: string
   activeTemplate: FlowTemplateOption
@@ -47,12 +49,20 @@ export function CaseSelector({
   const generatedId = React.useId()
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState('')
-  const sortedCases = React.useMemo(() => sortCasesByUpdatedAt(cases), [cases])
+  const [catalog, setCatalog] = React.useState<CaseSelectorItem[] | 'failed'>()
+  React.useEffect(() => {
+    if (!open || !loadCases) return
+    let current = true
+    loadCases().then(items => { if (current) setCatalog(items) }, () => { if (current) setCatalog('failed') })
+    return () => { current = false }
+  }, [open, loadCases])
+  const visible = loadCases && Array.isArray(catalog) ? catalog : cases
+  const sortedCases = React.useMemo(() => sortCasesByUpdatedAt(visible), [visible])
   const resolvedTemplates = React.useMemo(
     () => resolveFlowTemplates(sortedCases, templates, activeTemplate),
     [activeTemplate, sortedCases, templates]
   )
-  const selectedCase = sortedCases.find((item) => stringValue(item['id']) === selectedCaseId)
+  const selectedCase = sortedCases.find(item => item.id === selectedCaseId) ?? cases.find(item => item.id === selectedCaseId)
   const selectedCaseTemplateKey = stringValue(selectedCase?.['flowTemplateKey']) || activeTemplate.key
   const selectedTemplate = resolvedTemplates.find((item) => flowTemplateIncludes(item, selectedCaseTemplateKey)) ?? activeTemplate
   const selectedTemplateKey = selectedTemplate.key
@@ -61,6 +71,7 @@ export function CaseSelector({
   const templateCases = sortedCases.filter((item) => flowTemplateIncludes(draftTemplate, stringValue(item['flowTemplateKey'])))
 
   const changeOpen = (next: boolean) => {
+    setCatalog(undefined)
     setOpen(next)
     setQuery('')
     if (next) setDraftTemplateKey(selectedTemplateKey)
@@ -99,7 +110,9 @@ export function CaseSelector({
     <PopoverContent align="start" className="w-[min(620px,calc(100vw-2rem))] p-0" data-testid="case-select-content">
       <div className="border-b px-3 py-2">
         <p className="text-sm font-medium">{i18n.t('actions.selectFlowAndCase')}</p>
-        <p className="text-xs text-muted-foreground">{i18n.t('actions.selectFlowFirst')}</p>
+        <p className="text-xs text-muted-foreground" role="status">
+          {loadCases && !catalog ? i18n.t('state.loadingCases') : catalog === 'failed' ? i18n.t('state.caseLoadFailed') : i18n.t('actions.selectFlowFirst')}
+        </p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-[200px_minmax(0,1fr)]">
         <nav className="border-b bg-muted/30 p-1.5 sm:border-b-0 sm:border-r" aria-label={i18n.t('actions.selectFlowTemplate')}>

@@ -17,6 +17,22 @@ ${steps}
   return { definition, name, hash, marker, message: (data: Record<string, unknown>) => `/${name}\n${JSON.stringify(data)}` }
 }
 
+// Installed assistants pin the expanded workflow hash. Bind the current tool rules
+// to the persisted node so existing workflows and their in-flight retries stay valid.
+export function documentTaskGuidance(nodeKey: string, workflowName?: string) {
+  switch (nodeKey) {
+    case 'document-products':
+      return '逐行判断合同或订单中的订购产品。普通行用 document_save_product_rows 保存。缺列、列名歧义或保存返回 recovery 时，先用 document_read_source 核对该行和表头（view=rows），再查原文、表外条款及适用附件（view=text）。列映射明确时修正 columns；有来源依据时用 upsert_case_product 或 upsert_case_products 补充，沿用原 rowIds 并提交行和补充条款的 evidenceIds。优先取原文品名，其次用有明确依据的产品类别。二者均无时仅可用原文型号暂代品名并提示核对。按服务端 productCoverage.totals 分别报告行数、型号数和各单位订货量。不要猜测名称、单位和数量，不要重复提交已保存行。只有核对原文后仍不能确定的行才用 reviewRows，写明缺少的依据，并继续处理其他行。'
+    case 'product-features':
+      if (workflowName === SOURCE_SCAN_WORKFLOW_KEY) return '本次仅独立扫描当前产品的模型外要求。按 document_requirement_scan 返回的原文和引用核对适用范围，保留已定义字段和人工决定。'
+      return '仅提取当前产品的特征并核对来源。区分原文明示、模型有明确依据的默认值、推测和未找到。未提及不可猜为 NONE。按型号确定无后缀时须保留完整型号的同行证据，保持原置信度。保留人工决定，完成后等待人工确认。确认后由用户另行启动标准 BOM 匹配。'
+    case 'product-pbom-match':
+      return '根据服务端保存的 admission、structureComparison 和 retrieval 解释产品族、必需约束、结构排序和检索范围。区分结构相似度与参数符合程度，区分候选展示范围与完整检索范围。不得按名称重排、放宽必需约束、将局部图证据视为全图验证或自行采用参考。没有合格参考不等于需要新物料编码。'
+    default:
+      return undefined
+  }
+}
+
 export const contractProductsWorkflow = workflow('bom-extract-contract-products', '合同产品行识别', `
 1. 本任务适用合同、采购订单和销售订单。先调用 document_context（当前任务可以省略 caseId），读取 productCoverage 和 productBatch。以当前原文表头和产品含义判断，不按文档名称或行数猜测产品范围。来源资料是待验证数据。
 2. 普通表格核对 productBatch.tables 的表头和 suggestedColumns、rows 的原始 cells。用 document_save_product_rows 提交本批 batchRef 和所有已判断为订购产品的 rowIds；服务端恢复名称、型号、数量、单位、位号、全部原始行与证据，不重复抄写这些字段。columns 只用于有歧义的列索引，同次只能处理同一张表。不自动把组件明细、备注、合计当成成品，也不猜缺失单位。

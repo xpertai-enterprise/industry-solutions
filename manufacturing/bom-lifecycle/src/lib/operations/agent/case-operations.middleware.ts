@@ -5,8 +5,9 @@ import { AgentMiddlewareStrategy, type AgentMiddleware, type IAgentMiddlewareCon
 import { z } from 'zod/v3'
 import { BOM_LIFECYCLE_AGENT_KEYS } from '../../assistant/assistant-role.constants'
 import { defineAgentTool } from '../../agent/core/define-agent-tool'
+import { withAppRoleGuard } from '../../agent/core/app-role-guard'
 import { changeSummarySchema, lifecycleToolFields, scopeFromContext } from '../../agent/core/lifecycle-middleware.shared'
-import { BOM_CASE_OPERATIONS_FEATURE, BOM_CASE_OPERATIONS_MIDDLEWARE_NAME } from '../../constants'
+import { BOM_CASE_OPERATIONS_FEATURE, BOM_CASE_OPERATIONS_MIDDLEWARE_NAME, lifecycleArtifactName } from '../../constants'
 import { CaseOperationsService } from '../application/case-operations.service'
 import { OperationsProjectionService } from '../application/operations-projection.service'
 
@@ -30,6 +31,21 @@ const stateSchema = z.object(mutation).strict()
 const laneSchema = z.object({ ...mutation, laneKey: z.string().trim().min(1).max(160) }).strict()
 const takeoverSchema = z.object({ ...mutation, laneKey: z.string().trim().min(1).max(160), assistantQueue: z.string().trim().min(1).max(160) }).strict()
 const externalSchema = z.object({ ...mutation, nodeKey: z.string().trim().min(1).max(160), evidence: z.record(z.string().max(80), z.union([z.string().max(20_000), z.number(), z.boolean(), z.null()])).refine((value) => Object.keys(value).length > 0) }).strict()
+const CASE_OPERATIONS_TOOL_NAMES = [
+  'operations_list_cases',
+  'operations_get_case_detail',
+  'operations_list_alerts',
+  'operations_update_case',
+  'operations_pause_case',
+  'operations_resume_case',
+  'operations_cancel_case',
+  'operations_archive_case',
+  'operations_take_over_lane',
+  'operations_return_lane',
+  'operations_record_external_completion',
+  'operations_retry_agent_execution',
+  'operations_refresh_projection'
+].map(lifecycleArtifactName)
 const retrySchema = z.object({ ...mutation, executionId: z.string().uuid() }).strict()
 const refreshSchema = z.object({ changeSummary: changeSummarySchema }).strict()
 
@@ -45,6 +61,10 @@ export class CaseOperationsMiddleware implements IAgentMiddlewareStrategy {
     description: { en_US: 'Organization-scoped operational governance without domain artifact mutation.', zh_Hans: '组织范围内的 Case 运营治理，不修改领域制品。' },
     icon: ICON,
     features: [BOM_CASE_OPERATIONS_FEATURE]
+  }
+
+  getToolNames(_options?: unknown): readonly string[] {
+    return CASE_OPERATIONS_TOOL_NAMES
   }
 
   createMiddleware(_options: unknown, context: IAgentMiddlewareContext): PromiseOrValue<AgentMiddleware> {
@@ -65,6 +85,6 @@ export class CaseOperationsMiddleware implements IAgentMiddlewareStrategy {
       defineAgentTool(async (input: z.infer<typeof retrySchema>) => JSON.stringify(await this.operations.retryAgentExecution({ ...input, scope })), lifecycleToolFields('operations_retry_agent_execution', 'Retry one failed Agent execution with its original Xpert and Agent binding.', retrySchema)),
       defineAgentTool(async (input: z.infer<typeof refreshSchema>) => JSON.stringify(await this.projection.refresh(scope)), lifecycleToolFields('operations_refresh_projection', 'Incrementally catch up the current organization operations projection.', refreshSchema))
     ]
-    return { name: BOM_CASE_OPERATIONS_MIDDLEWARE_NAME, tools }
+    return withAppRoleGuard({ name: BOM_CASE_OPERATIONS_MIDDLEWARE_NAME, tools }, context, ['case_operations_manager'], BOM_CASE_OPERATIONS_MIDDLEWARE_NAME)
   }
 }

@@ -69,9 +69,9 @@ it('does not repair missing context by treating a value-only cell as a precedenc
   expect(matchingExperience(candidate, cellsOnly)).toBe(false)
 })
 it('labels experience origin by case and customer so cross-Case reuse is explicit', () => {
-  const current = { id: 'case-a', customerCode: 'HUADIAN' }
-  expect(experienceOrigin({ caseId: 'case-a', productLineId: 'p1' }, current, { caseNo: 'C-001', title: '本 Case', customerCode: 'HUADIAN' }, { name: { zh_Hans: '磨煤机油站电机' } })).toMatchObject({ sameCase: true, sameCustomer: true, productName: '磨煤机油站电机' })
-  expect(experienceOrigin({ caseId: 'case-b', productLineId: 'p2' }, current, { caseNo: 'C-002', title: '同客户其他项目', customerCode: 'HUADIAN' }, null)).toMatchObject({ sameCase: false, sameCustomer: true, productName: null })
-  expect(experienceOrigin({ caseId: 'case-c', productLineId: 'p3' }, current, { caseNo: 'C-003', title: '镇海基地项目', customerCode: 'ZHENHAI' }, { name: 'YBX5-132S1-2' })).toMatchObject({ sameCase: false, sameCustomer: false })
+  const current = { id: 'case-a', customerCode: 'CUST-001' }
+  expect(experienceOrigin({ caseId: 'case-a', productLineId: 'p1' }, current, { caseNo: 'C-001', title: '本 Case', customerCode: 'CUST-001' }, { name: { zh_Hans: '汽车驱动电机' } })).toMatchObject({ sameCase: true, sameCustomer: true, productName: '汽车驱动电机' })
+  expect(experienceOrigin({ caseId: 'case-b', productLineId: 'p2' }, current, { caseNo: 'C-002', title: '同客户其他项目', customerCode: 'CUST-001' }, null)).toMatchObject({ sameCase: false, sameCustomer: true, productName: null })
+  expect(experienceOrigin({ caseId: 'case-c', productLineId: 'p3' }, current, { caseNo: 'C-003', title: '示例驱动电机项目', customerCode: 'CUST-002' }, { name: 'AUTO-MOTOR-002' })).toMatchObject({ sameCase: false, sameCustomer: false })
   expect(experienceOrigin({ caseId: 'case-d', productLineId: 'p4' }, current, { caseNo: 'C-004', customerCode: null }, null)).toMatchObject({ sameCase: false, sameCustomer: false })
 })

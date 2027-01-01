@@ -15,6 +15,9 @@ import type { StudioI18n } from './i18n'
 import type { DocumentTextSegment } from '../../document-bom/document-search'
 import { highlightOriginalQuote, scrollToEvidence } from './preview-dom'
 import { startPdfRenderSession } from './pdf-render-session'
+import { installReadableStreamAsyncIteratorPolyfill } from './readable-stream-async-iterator'
+
+installReadableStreamAsyncIteratorPolyfill()
 
 export function PdfSourcePreview({ blob, quote, originalPage, request, i18n, fileMeta }: { blob: Blob; quote: string; originalPage?: number; request: number; i18n: StudioI18n; fileMeta?: React.ReactNode }) {
   const [pdf, setPdf] = React.useState<PDFDocumentProxy>(); const [pageNumber, setPageNumber] = React.useState(1)
